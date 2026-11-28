@@ -2422,7 +2422,10 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
     xOffset = ximage;
     yOffset = yimage;
 
-    int mcu_row_width = image_info.m_width * image_info.m_comps;
+    /* RGB triples whatever the file's components: picojpeg's copyY gives a grey pixel's three.  It was m_width *
+       m_comps, a third of a row for a greyscale file, which every write below (x * 3) overran: the heap after the
+       buffer was overwritten (a hard fault in littlefs as the file was closed) and the image garbled. */
+    int mcu_row_width = image_info.m_width * 3;
     int mcu_row_height = image_info.m_MCUHeight;
     unsigned char *mcu_row_buffer = GetTempMainMemory(mcu_row_height * mcu_row_width);
 
