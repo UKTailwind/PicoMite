@@ -80,6 +80,15 @@ static uint32_t m0_rfmt;
 static uint32_t m0_timing;
 int MemLoadProgram(unsigned char *fname, unsigned char *ram);
 #endif
+/* A file name argument, evaluated now and kept in buf (STRINGSIZE + 2 bytes) as a string literal, for a
+   loader that clears the variables, and the temporary memory the name was evaluated into, before it reads
+   the name: a name in a variable gave "Could not find the file".  RUN and CHAIN keep theirs the same way
+   (Commands.c). */
+static unsigned char *FileNameLiteral(unsigned char *arg, unsigned char *buf)
+{
+    sprintf((char *)buf, "\"%s\"", (char *)getFstring(arg));
+    return buf;
+}
 int BMPfnbr;
 // 8*8*4 bytes * 3 = 768
 int16_t *gCoeffBuf;
@@ -1099,11 +1108,14 @@ void MIPS16 cmd_psram(void)
         uint8_t *c = (uint8_t *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
         if (*(uint32_t *)c != 0 && overwrite == 0)
             error("Already programmed");
-        memset(c, 0xFF, MAX_PROG_SIZE);
+        unsigned char fname[STRINGSIZE + 2];
+        FileNameLiteral(argv[2], fname); // (before ClearTempMemory and MemLoadProgram's ClearRuntime)
         ClearTempMemory();
         unsigned char *running = ProgMemory; // the program that goes on after this (RAM RUN / FLASH RUN: a slot)
         SaveContext();
-        MemLoadProgram(argv[2], c);
+        /* (SaveProgramToRAM empties the slot once the file has been read.  It was emptied here as well,
+           first, so a name that was wrong left the slot full of 0xFF: in use, and "Already programmed".) */
+        MemLoadProgram(fname, c);
         RestoreContext(false);
         /* MemLoadProgram's m_alloc(M_LIMITED) points ProgMemory at program memory.  A program run from a
            RAM or flash slot then carried on with its tables, symbols and line numbers rebuilt below from
@@ -5424,7 +5436,8 @@ void MIPS16 loadCMM2(unsigned char *p, bool autorun, bool message)
     if (CurrentLinePtr != NULL && !autorun)
         StandardError(10);
 
-    if (!FileLoadCMM2Program((char *)argv[0], message))
+    unsigned char fname[STRINGSIZE + 2];
+    if (!FileLoadCMM2Program((char *)FileNameLiteral(argv[0], fname), message))
         return;
     FlashLoad = 0;
     if (autorun)
@@ -5677,7 +5690,8 @@ void MIPS16 cmd_load(void)
     }
     if (!autorun && CurrentLinePtr != NULL)
         StandardError(10);
-    if (!FileLoadProgram(argv[0], false, crunch))
+    unsigned char fname[STRINGSIZE + 2];
+    if (!FileLoadProgram(FileNameLiteral(argv[0], fname), false, crunch))
     {
         RestoreFontAfterLoad(oldfont);
         return;
@@ -7048,12 +7062,18 @@ void MIPS16 cmd_files(void)
     // FILES #n lists each entry as it is read, in directory order. With nothing to sort it
     // needs no file list, so neither the variables nor the open files (#n among them) are cleared
     int stream = ConsoleRedirect;
-    strcpy((char *)cmdbuf, (char *)fp);
-    if (*cmdbuf)
-    {
-        t = drivecheck((char *)getFstring(fp), &waste);
-        cmdbuf += waste;
-        *cmdbuf = '"';
+    if (*fp)
+    { /* The name, evaluated now, as a string literal without its drive and followed by the sort order: at
+         the prompt the variables are cleared below.  The drive was cut from the command's text, which only
+         worked for a quoted name: a variable gave "Invalid syntax". */
+        getcsargs(&fp, 3);
+        if (!(argc == 1 || argc == 3))
+            SyntaxError();
+        char *name = (char *)getFstring(argv[0]);
+        t = drivecheck(name, &waste);
+        if (snprintf((char *)cmdbuf, STRINGSIZE, "\"%s\"%s%s", name + waste, argc == 3 ? "," : "",
+                     argc == 3 ? (char *)argv[2] : "") >= STRINGSIZE)
+            error("File name too long");
     }
     int oldfont = PromptFont;
     if (!CurrentLinePtr && !stream)
