@@ -1958,6 +1958,24 @@ void __not_in_flash_func (*GetTempMemory)(int NbrBytes)
     g_TempMemoryIsChanged = true;
     return (void *)g_StrTmp[g_StrTmpIndex++];
 }
+#ifdef rp2350
+// GetTempMemory's, but NULL when there is no room (or the list of temporary blocks is full) instead of the error:
+// a block whose failure the caller reports once it has tidied up (LOAD JPG's coefficient store for a progressive
+// file, with the file open).  From GetMemoryNull: the PSRAM, if there is one, for a large block; freed with the
+// others at the command's end.
+void *GetTempMemoryNull(int NbrBytes)
+{
+    void *p;
+    if (g_StrTmpIndex >= TempLimit)
+        return NULL;
+    if ((p = GetMemoryNull(NbrBytes)) == NULL)
+        return NULL;
+    g_StrTmpLocalIndex[g_StrTmpIndex] = g_LocalIndex;
+    g_StrTmp[g_StrTmpIndex++] = p;
+    g_TempMemoryIsChanged = true;
+    return p;
+}
+#endif
 #if defined(rp2350)
 void __not_in_flash_func (*GetTempStrMemory)(void)
 {

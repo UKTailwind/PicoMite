@@ -111,9 +111,25 @@ typedef struct
    unsigned char *m_pMCUBufR;
    unsigned char *m_pMCUBufG;
    unsigned char *m_pMCUBufB;
+
+#ifdef rp2350
+   // MMBasic: 1 for a progressive JPEG (SOF2), which pjpeg_decode_init decodes whole into its coefficient store
+   int m_progressive;
+#endif
 } pjpeg_image_info_t;
 
 typedef unsigned char (*pjpeg_need_bytes_callback_t)(unsigned char* pBuf, unsigned char buf_size, unsigned char *pBytes_actually_read, void *pCallback_data);
+
+#ifdef rp2350
+// MMBasic (the RP2350 builds): progressive JPEGs (SOF2). Every scan is read by pjpeg_decode_init into a store of the image's DCT
+// coefficients, 2 bytes each (3 bytes a pixel for 4:2:0, 4 for 4:2:2, 6 for 4:4:4, 2 for grey), asked for through
+// pjpeg_alloc, which the caller sets before pjpeg_decode_init and frees after (NULL: a progressive file is refused,
+// PJPG_UNSUPPORTED_MODE, as before; no room: PJPG_NOTENOUGHMEM). pjpeg_decode_mcu then makes each MCU from the store
+// through the same dequantising, IDCT and colour conversion as a baseline file's: a progressive file made from a
+// baseline one without loss (jpegtran -progressive) decodes to exactly the same pixels.
+typedef void *(*pjpeg_alloc_t)(unsigned long size, void *pCallback_data);
+extern pjpeg_alloc_t pjpeg_alloc;
+#endif
 
 // Initializes the decompressor. Returns 0 on success, or one of the above error codes on failure.
 // pNeed_bytes_callback will be called to fill the decompressor's internal input buffer.

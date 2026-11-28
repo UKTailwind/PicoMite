@@ -2325,6 +2325,9 @@ static void dither_image_row(uint8_t *row_buffer, int row_width,
 unsigned char pjpeg_need_bytes_callback(unsigned char *pBuf, unsigned char buf_size, unsigned char *pBytes_actually_read, void *pCallback_data)
 {
     uint n, n_read;
+#ifdef rp2350
+    CheckAudio(); // (the sound kept going while a progressive file's scans are all read, before the first MCU)
+#endif
     n = min(g_nInFileSize - g_nInFileOfs, buf_size);
     FileGetData(jpgfnbr, pBuf, n, &n_read);
     if (n != n_read)
@@ -2333,7 +2336,18 @@ unsigned char pjpeg_need_bytes_callback(unsigned char *pBuf, unsigned char buf_s
     g_nInFileOfs += n;
     return 0;
 }
+#ifdef rp2350
+// a progressive JPEG's coefficient store (picojpeg.h): temporary, and NULL if there is no room for it, which is then
+// reported with the file closed
+static void *jpgstore(unsigned long size, void *data)
+{
+    (void)data;
+    return GetTempMemoryNull((int)size);
+}
+#endif
 
+// On the RP2350 builds a progressive file is read whole first, into a store of its coefficients (3 bytes a pixel for
+// 4:2:0, 6 for 4:4:4: the PSRAM's, if there is one, for a large image), then shown as a baseline file is.
 void MIPS16 cmd_LoadJPGImage(unsigned char *p)
 {
     pjpeg_image_info_t image_info;
@@ -2396,6 +2410,9 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
     g_nInFileSize = FileSize((char *)p);
     if (!BasicFileOpen((char *)p, jpgfnbr, FA_READ))
         return;
+#ifdef rp2350
+    pjpeg_alloc = jpgstore;
+#endif
     status = pjpeg_decode_init(&image_info, pjpeg_need_bytes_callback, NULL, 0);
 
     if (status)
@@ -2405,6 +2422,13 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
             FileClose(jpgfnbr);
             error("Progressive JPEG files are not supported");
         }
+#ifdef rp2350
+        if (status == PJPG_NOTENOUGHMEM)
+        {
+            FileClose(jpgfnbr);
+            error("Not enough memory for this progressive JPEG");
+        }
+#endif
         FileClose(jpgfnbr);
         error("pjpeg_decode_init() failed with status %", status);
     }

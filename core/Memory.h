@@ -191,6 +191,9 @@ void *GetPSMemoryNull(int msize);
 #endif
 void *GetSystemMemory(int msize);
 void *GetTempMemory(int NbrBytes);
+#ifdef rp2350
+void *GetTempMemoryNull(int NbrBytes); /* as GetTempMemory, NULL when there is no room (LOAD JPG) */
+#endif
 #if defined(rp2350)
 void *GetTempStrMemory(void);
 void *GetTempMainMemory(int NbrBytes);

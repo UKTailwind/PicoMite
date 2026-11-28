@@ -6770,7 +6770,11 @@ specify where in the image file to start writing to the display (defaults to
 or 4 for 25% (a 4x4 block).  The default is 1 which displays the image at full
 size.
 If an extension is not specified ".JPG" will be added to the file name.
-Progressive jpg images are not supported.
+Progressive jpg images are supported on the RP2350 versions only. They are
+read in full before they are displayed, into memory that holds the whole
+image: 3 bytes a pixel for the usual 4:2:0 colour subsampling (4 for 4:2:2, 6
+for 4:4:4 and 2 for greyscale), from the PSRAM if one is fitted. A 320x240
+image needs 225KB and a 640x480 one 900KB.
 
 ~LOAD PNG
 LOAD PNG fname$ [, x] [, y] [,transparent] [,alphacut] [,ximage] [,yimage]

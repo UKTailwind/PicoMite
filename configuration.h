@@ -445,7 +445,8 @@ extern "C"
    /* +48 KB (2026-09-29): Route B (P1-P5) went 30.7 KB over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1200 * 1024)
+   /* +16 KB (2026-11-28, Peter): progressive JPEGs in LOAD JPG, 2.4 KB, put it 424 bytes over. */
+#define FLASH_TARGET_OFFSET (1216 * 1024)
    /* Was 304 KB. Reduced by 4 KB to make headroom for the BSS growth
       from the cursor module (~650 bytes for user_cursor.pixels +
       state) and the click/cursor ownership tracking. Heap and BSS
