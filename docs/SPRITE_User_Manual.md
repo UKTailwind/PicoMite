@@ -386,13 +386,14 @@ SPRITE SCROLL x, y [, fill_color]
 |-----------|-------------|
 | `x` | Horizontal scroll amount (positive = right) |
 | `y` | Vertical scroll amount (positive = up) |
-| `fill_color` | Color to fill exposed areas, or -1 for no fill, or -2 (default) for wrap-around |
+| `fill_color` | Color to fill exposed areas, or -1 to leave them as they are. Omit it for wrap-around |
 
 **Notes:**
 - Layer 0 sprites scroll with the background
 - Layers 1-4 remain stationary
 - Static objects also scroll with the background
-- With wrap-around (-2), content wraps from one edge to the opposite
+- With wrap-around (no `fill_color`), content wraps from one edge to the opposite
+- To scroll each row at its own speed instead (parallax bands, a rippling reflection, a curving road), draw the background into a framebuffer and use `FRAMEBUFFER WARPH` (V8, VGA and HDMI builds; see the User Manual and the Game Development Guide)
 
 ---
 

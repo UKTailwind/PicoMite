@@ -221,7 +221,13 @@ volatile bool Keycomplete = false;
 int keyselect = 0;
 extern volatile unsigned int ScrewUpTimer;
 int SaveNextData = 0;
+#ifdef USE_THREADS
+struct sa_data datastore_main[MAXRESTORE];
+struct sa_data *datastore = datastore_main;
+int RestoreLimit = MAXRESTORE;
+#else
 struct sa_data datastore[MAXRESTORE];
+#endif
 int restorepointer = 0;
 uint64_t g_flag = 0;
 const uint8_t i2clist[] = {
@@ -604,6 +610,30 @@ const uint8_t i2clist[] = {
 	0,
 	0,
 };
+/* USE_THREADS: these stacks are the running thread's own, and the names point at its arrays (Commands.h).  The main
+   program's are the *_main arrays below, of the sizes they always were. */
+#ifdef USE_THREADS
+// stack to keep track of nested FOR/NEXT loops
+struct s_forstack g_forstack_main[MAXFORLOOPS + 1];
+struct s_forstack *g_forstack = g_forstack_main;
+int ForLimit = MAXFORLOOPS;
+int g_forindex;
+
+// stack to keep track of nested DO/LOOP loops
+struct s_dostack g_dostack_main[MAXDOLOOPS];
+struct s_dostack *g_dostack = g_dostack_main;
+int DoLimit = MAXDOLOOPS;
+int g_doindex; // counts the number of nested DO/LOOP loops
+
+// stack to keep track of GOSUBs, SUBs and FUNCTIONs; substack is the SUB/FUNCTION definition (its subfun[] token)
+// each frame is running, NULL for a GOSUB: STATIC names its variable after the innermost one
+unsigned char *gosubstack_main[MAXGOSUB], *errorstack_main[MAXGOSUB], *substack_main[MAXGOSUB];
+unsigned char **gosubstack = gosubstack_main;
+unsigned char **errorstack = errorstack_main;
+unsigned char **substack = substack_main;
+int GosubLimit = MAXGOSUB;
+int gosubindex;
+#else
 // stack to keep track of nested FOR/NEXT loops
 struct s_forstack g_forstack[MAXFORLOOPS + 1];
 int g_forindex;
@@ -619,6 +649,7 @@ unsigned char *errorstack[MAXGOSUB];
 // for a GOSUB: STATIC names its variable after the innermost one
 unsigned char *substack[MAXGOSUB];
 int gosubindex;
+#endif
 
 unsigned char g_DimUsed = false; // used to catch OPTION BASE after DIM has been used
 
@@ -2010,6 +2041,8 @@ static int countWrappedLines(const char *text, int screenWidth)
 
 void ListFilePaged(char *pp, int always_wait)
 {
+	if (CurrentLinePtr)
+		StandardError(10); // a paged listing is the prompt's: LIST ALL in a program (Peter)
 	int fnbr;
 	int page_starts[LIST_MAX_PAGES];
 	int nstarts, cur_page, list_cnt;
@@ -2115,6 +2148,8 @@ void MIPS16 ListNewLine(int *ListCnt, int all)
 
 void MIPS16 ListProgram(unsigned char *p, int all)
 {
+	if (!all && CurrentLinePtr)
+		StandardError(10); // (paged: the prompt's, as LIST's; LIBRARY LIST ALL in a program)
 	char b[STRINGSIZE];
 	char *pp;
 	int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
@@ -2165,6 +2200,8 @@ void MIPS16 ListProgram(unsigned char *p, int all)
 
 void ListProgramPaged(unsigned char *prog)
 {
+	if (CurrentLinePtr)
+		StandardError(10); // a paged listing is the prompt's: LIST ALL in a program (Peter)
 	char b[STRINGSIZE];
 	char *pp;
 	unsigned char *page_starts[LIST_MAX_PAGES];
@@ -2275,7 +2312,15 @@ void ListProgramPaged(unsigned char *prog)
 	}
 }
 
+#ifdef LOADER
+#include "Loader.h"
+#endif
 bool ProgramRunStarted = false; // set where do_run starts the program; the prompt runs MM.END when it runs off its end
+/* Set where CHAIN, RAM CHAIN and FLASH CHAIN start the next program, cleared by
+   ClearRuntime(true), which every other way of starting one goes through.
+   LIBRARY LOAD refuses to run in a chained program: its restart clears the
+   runtime, and with it the variables the chain kept. */
+bool ChainedProgram = false;
 void MIPS16 do_run(unsigned char *cmdline, bool CMM2mode)
 {
 	extern void ResetPerfCounters(void);
@@ -2347,6 +2392,13 @@ void MIPS16 do_run(unsigned char *cmdline, bool CMM2mode)
 		error("RUN command line too long");
 	}
 	unsigned char *pcmd_args = buf + strlen((char *)filename) + 3; // *** THW 16/4/23
+#ifdef LOADER
+	if (*filename && LoaderIsApp((char *)filename))
+	{ // a loadable program (misc/Loader.c): run, then on with the next statement; nothing of BASIC's is cleared
+		LoaderRun((char *)filename, (char *)pcmd_args);
+		return;
+	}
+#endif
 
 #ifdef rp2350
 	if (CMM2mode)
@@ -2467,10 +2519,11 @@ static int ListPinNo(int gp)
 #endif
 	return codemap(gp);
 }
-/* LIST PINS [#n]: each GP pin, its physical pin and its use, as MM.INFO(PIN) gives it.  This was a tokenised BASIC
+/* LIST PINS [ALL] [#n]: each GP pin, its physical pin and its use, as MM.INFO(PIN) gives it.  This was a tokenised BASIC
    program (If MM.DISPLAY Then CLS; If MM.WIDTH <= 40 Then FONT 7; a PRINT for each pin, with a "Press any key to
-   continue" every MM.HEIGHT - 3 lines) and prints the same; sent to #n it leaves the screen alone and is not paged. */
-static void ListPins(void)
+   continue" every MM.HEIGHT - 3 lines) and prints the same; sent to #n it leaves the screen alone and is not paged,
+   and with ALL it is not paged either. */
+static void ListPins(int all)
 {
 	char s[STRINGSIZE];
 	int maxgp, lines;
@@ -2505,7 +2558,7 @@ static void ListPins(void)
 		PinStatusText(pin, s);
 		MMPrintString(s);
 		MMPrintString("\r\n");
-		if (!ConsoleRedirect && lines > 0 && gp % lines == 0 && gp != 0)
+		if (!all && !ConsoleRedirect && lines > 0 && gp % lines == 0 && gp != 0)
 		{
 			MMPrintString("Press any key to continue");
 			while (MMInkey() == -1)
@@ -2517,6 +2570,7 @@ static void ListPins(void)
 }
 void MIPS16 cmd_list(void)
 {
+	THREAD_MAIN_ONLY(); // (it takes the console, and pages it: Thread.c)
 	unsigned char *p;
 	int i, j, k, m, step;
 	if ((p = checkstring(cmdline, (unsigned char *)"ALL")))
@@ -2559,12 +2613,21 @@ void MIPS16 cmd_list(void)
 		int64_t *dest = NULL;
 		char *buff = NULL;
 		int j = 0;
+		int all = 0;
+		unsigned char *q;
+		if ((q = checkstring(p, (unsigned char *)"ALL")))
+		{ // LIST VARIABLES ALL: not paged
+			all = 1;
+			p = q;
+		}
 		getcsargs(&p, 1);
 		if (argc)
 		{
 			j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8;
 			dest[0] = 0;
 		}
+		if (!all && dest == NULL && CurrentLinePtr)
+			StandardError(10); // a paged listing is the prompt's: LIST VARIABLES ALL in a program (Peter)
 		for (int i = 0; i < MAXVARS; i++)
 		{
 #ifdef STRUCTENABLED
@@ -2696,7 +2759,7 @@ void MIPS16 cmd_list(void)
 			{
 				MMPrintString(c[i]);
 				if (Option.DISPLAY_CONSOLE)
-					ListNewLine(&ListCnt, 0);
+					ListNewLine(&ListCnt, all);
 				else
 					MMPrintString("\r\n");
 			}
@@ -2845,9 +2908,18 @@ void MIPS16 cmd_list(void)
 #endif
 	else if ((p = checkstring(cmdline, (unsigned char *)"PINS")))
 	{
-		p = OutputRedirect(p); // LIST PINS #n
+		int all = 0;
+		unsigned char *q;
+		if ((q = checkstring(p, (unsigned char *)"ALL")))
+		{ // LIST PINS ALL: not paged
+			all = 1;
+			p = q;
+		}
+		p = OutputRedirect(p); // LIST PINS [ALL] [#n]
 		checkend(p);
-		ListPins();
+		if (!all && !ConsoleRedirect && CurrentLinePtr)
+			StandardError(10); // a paged listing is the prompt's: LIST PINS ALL in a program (Peter)
+		ListPins(all);
 		ConsoleRedirect = 0;
 		return;
 	}
@@ -2861,6 +2933,9 @@ void MIPS16 cmd_list(void)
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"COMMANDS")))
 	{
+		int all = checkstring(p, (unsigned char *)"ALL") != NULL; // LIST COMMANDS ALL: not paged
+		if (!all && CurrentLinePtr)
+			StandardError(10); // a paged listing is the prompt's: LIST COMMANDS ALL in a program (Peter)
 		int ListCnt = 2;
 		step = Option.DISPLAY_CONSOLE ? HRes / gui_font_width / 20 : 5;
 		if (Option.DISPLAY_CONSOLE && (SPIREAD || Option.NoScroll))
@@ -2895,7 +2970,7 @@ void MIPS16 cmd_list(void)
 				}
 			}
 			if (Option.DISPLAY_CONSOLE)
-				ListNewLine(&ListCnt, 0);
+				ListNewLine(&ListCnt, all);
 			else
 				MMPrintString("\r\n");
 		}
@@ -2905,6 +2980,9 @@ void MIPS16 cmd_list(void)
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"FUNCTIONS")))
 	{
+		int all = checkstring(p, (unsigned char *)"ALL") != NULL; // LIST FUNCTIONS ALL: not paged
+		if (!all && CurrentLinePtr)
+			StandardError(10); // a paged listing is the prompt's: LIST FUNCTIONS ALL in a program (Peter)
 		m = 0;
 		int ListCnt = 2;
 		step = Option.DISPLAY_CONSOLE ? HRes / gui_font_width / 20 : 5;
@@ -2916,7 +2994,11 @@ void MIPS16 cmd_list(void)
 		}
 		static const char *dummy_funcs[] = {
 			"Bin$(", "Oct$(", "Hex$(", "LCase$(", "UCase$(",
-			"Min(", "Max(", "Left$(", "Right$("};
+			"Min(", "Max(", "Left$(", "Right$(", "Eof(", "Loc(", "Lof(",
+#ifdef RAYCASTER
+			"Ray(", // (sprite('s token: tokenise() writes SPRITE(RAY,)
+#endif
+		};
 		const int dummy_count = sizeof(dummy_funcs) / sizeof(dummy_funcs[0]);
 		int x = 3 + MMEND + dummy_count;
 		char **c = GetTempMainMemory((TokenTableSize + x) * sizeof(*c) + (TokenTableSize + x) * 20);
@@ -2927,7 +3009,8 @@ void MIPS16 cmd_list(void)
 			{
 				// skip the consolidated stubs — the user-facing names are added as dummies below
 				if (as_strcmpi((char *)tokentbl[i].name, "SChange$(") == 0 ||
-					as_strcmpi((char *)tokentbl[i].name, "TopBottom(") == 0)
+					as_strcmpi((char *)tokentbl[i].name, "TopBottom(") == 0 ||
+					as_strcmpi((char *)tokentbl[i].name, "EofLocLof(") == 0)
 					continue;
 				strcpy(c[m], (char *)tokentbl[i].name);
 			}
@@ -2957,7 +3040,7 @@ void MIPS16 cmd_list(void)
 				}
 			}
 			if (Option.DISPLAY_CONSOLE)
-				ListNewLine(&ListCnt, 0);
+				ListNewLine(&ListCnt, all);
 			else
 				MMPrintString("\r\n");
 		}
@@ -3126,6 +3209,7 @@ void cmd_help(void)
 }
 void MIPS16 cmd_run(void)
 {
+	THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
 	do_run(cmdline, false);
 }
 
@@ -3163,6 +3247,7 @@ void MIPS16 cmd_continue(void)
 
 void MIPS16 cmd_new(void)
 {
+	THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
 	closeframebuffer('A');
 	checkend(cmdline);
 	ClearProgram(true);
@@ -3184,6 +3269,7 @@ void MIPS16 cmd_new(void)
 
 void MIPS16 cmd_clear(void)
 {
+	THREADS_NONE(); // (every thread's variables: Thread.c)
 	checkend(cmdline);
 	if (g_LocalIndex)
 		error("Invalid in a subroutine");
@@ -3953,6 +4039,9 @@ void __not_in_flash_func(cmd_else)(void)
 }
 void do_end(bool ecmd)
 {
+	if (ecmd)
+		THREADS_STOP(); // END, actual or implied: no other thread runs from here on (Thread.c; not an error's
+						// do_end, whose landing lists where each thread was)
 	ConsoleRedirect = 0; // a Ctrl-C in LIST ALL #n etc: what follows is for the console
 #ifdef rp2350
 	// On runtime error termination, abort steppers to a safe state.
@@ -4358,12 +4447,9 @@ void cmd_end(void)
 }
 extern unsigned int mmap[HEAP_MEMORY_SIZE / PAGESIZE / PAGESPERWORD];
 extern unsigned int psmap[PSMAPWORDS];
-extern struct s_hash g_hashlist[MAXLOCALLIST];
 extern int g_hashlistpointer;
 extern int g_StrTmpIndex;
 extern bool g_TempMemoryIsChanged;
-extern char *g_StrTmp[MAXTEMPSTRINGS];			// used to track temporary string space on the heap
-extern char g_StrTmpLocalIndex[MAXTEMPSTRINGS]; // used to track the g_LocalIndex for each temporary string space on the heap
 #if defined(rp2350)
 /* Everything SaveContext writes below goes into the 384 KB at the base of the
    2 MB PSRAM reserve, immediately under RAM slot 1, and nothing checked that it
@@ -4374,7 +4460,7 @@ extern char g_StrTmpLocalIndex[MAXTEMPSTRINGS]; // used to track the g_LocalInde
    the copies below. */
 #define CONTEXT_BYTES 0x60000 // (the 384 KB under RAM slot 1)
 #define CONTEXT_FIXED_BYTES(heap) (sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) +   \
-								   sizeof(g_StrTmp) + sizeof(g_StrTmpLocalIndex) +           \
+								   sizeof(g_StrTmp_main) + sizeof(g_StrTmpLocalIndex_main) +           \
 								   sizeof(g_LocalIndex) + sizeof(g_OptionBase) +             \
 								   sizeof(g_DimUsed) + sizeof(g_varcnt) +                    \
 								   sizeof(g_Globalvarcnt) + sizeof(g_Localvarcnt) +          \
@@ -4383,7 +4469,7 @@ extern char g_StrTmpLocalIndex[MAXTEMPSTRINGS]; // used to track the g_LocalInde
 								   sizeof(struct s_forstack) * MAXFORLOOPS +                 \
 								   sizeof(struct s_dostack) * MAXDOLOOPS +                   \
 								   sizeof(g_slotrec) + sizeof(g_varmem) +                    \
-								   sizeof(g_hashlist) +                                      \
+								   sizeof(g_hashlist_main) +                                      \
 								   ((heap) + 256) + sizeof(mmap) + sizeof(psmap))
 _Static_assert(CONTEXT_FIXED_BYTES(HEAP_MEMORY_SIZE) <= CONTEXT_BYTES,
 			   "the SaveContext image no longer fits below the RAM slots");
@@ -4443,10 +4529,10 @@ void SaveContext(void)
 		p += sizeof(g_StrTmpIndex);
 		memcpy(p, &g_TempMemoryIsChanged, sizeof(g_TempMemoryIsChanged));
 		p += sizeof(g_TempMemoryIsChanged);
-		memcpy(p, (void *)g_StrTmp, sizeof(g_StrTmp));
-		p += sizeof(g_StrTmp);
-		memcpy(p, (void *)g_StrTmpLocalIndex, sizeof(g_StrTmpLocalIndex));
-		p += sizeof(g_StrTmpLocalIndex);
+		memcpy(p, (void *)g_StrTmp, sizeof(g_StrTmp_main));
+		p += sizeof(g_StrTmp_main);
+		memcpy(p, (void *)g_StrTmpLocalIndex, sizeof(g_StrTmpLocalIndex_main));
+		p += sizeof(g_StrTmpLocalIndex_main);
 		memcpy(p, &g_LocalIndex, sizeof(g_LocalIndex));
 		p += sizeof(g_LocalIndex);
 		memcpy(p, &g_OptionBase, sizeof(g_OptionBase));
@@ -4473,8 +4559,8 @@ void SaveContext(void)
 		p += sizeof(g_slotrec);
 		memcpy(p, &g_varmem, sizeof(g_varmem));
 		p += sizeof(g_varmem);
-		memcpy(p, g_hashlist, sizeof(g_hashlist));
-		p += sizeof(g_hashlist);
+		memcpy(p, g_hashlist, sizeof(g_hashlist_main));
+		p += sizeof(g_hashlist_main);
 		memcpy(p, MMHeap, heap_memory_size + 256);
 		p += heap_memory_size + 256;
 		memcpy(p, mmap, sizeof(mmap));
@@ -4491,10 +4577,10 @@ void SaveContext(void)
 		FSerror = lfs_stat(&lfs, "/.vars", &lfsinfo);
 		if (lfsinfo.type == LFS_TYPE_REG)
 			lfs_remove(&lfs, "/.vars");
-		int sizeneeded = sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) + sizeof(g_StrTmp) + sizeof(g_StrTmpLocalIndex) +
+		int sizeneeded = sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) + sizeof(g_StrTmp_main) + sizeof(g_StrTmpLocalIndex_main) +
 						 sizeof(g_LocalIndex) + sizeof(g_OptionBase) + sizeof(g_DimUsed) + sizeof(g_varcnt) + sizeof(g_Globalvarcnt) + sizeof(g_Localvarcnt) +
 						 sizeof(g_hashlistpointer) + sizeof(g_forindex) + sizeof(g_doindex) + sizeof(struct s_forstack) * MAXFORLOOPS + sizeof(struct s_dostack) * MAXDOLOOPS +
-						 sizeof(g_slotrec) + sizeof(g_varmem) + sizeof(g_hashlist) + heap_memory_size + 256 + sizeof(mmap);
+						 sizeof(g_slotrec) + sizeof(g_varmem) + sizeof(g_hashlist_main) + heap_memory_size + 256 + sizeof(mmap);
 		if (sizeneeded >= Option.FlashSize - FlashStoreStart - lfs_fs_size(&lfs) * 4096)
 			error("Not enough free space on A: drive: % needed", sizeneeded);
 		lfs_file_open(&lfs, &lfs_file, ".vars", LFS_O_RDWR | LFS_O_CREAT);
@@ -4504,8 +4590,8 @@ void SaveContext(void)
 		//		lfs_setattr(&lfs, ".vars", 'A', &dt,   4);
 		lfs_file_write(&lfs, &lfs_file, &g_StrTmpIndex, sizeof(g_StrTmpIndex));
 		lfs_file_write(&lfs, &lfs_file, &g_TempMemoryIsChanged, sizeof(g_TempMemoryIsChanged));
-		lfs_file_write(&lfs, &lfs_file, (void *)g_StrTmp, sizeof(g_StrTmp));
-		lfs_file_write(&lfs, &lfs_file, (void *)g_StrTmpLocalIndex, sizeof(g_StrTmpLocalIndex));
+		lfs_file_write(&lfs, &lfs_file, (void *)g_StrTmp, sizeof(g_StrTmp_main));
+		lfs_file_write(&lfs, &lfs_file, (void *)g_StrTmpLocalIndex, sizeof(g_StrTmpLocalIndex_main));
 		lfs_file_write(&lfs, &lfs_file, &g_LocalIndex, sizeof(g_LocalIndex));
 		lfs_file_write(&lfs, &lfs_file, &g_OptionBase, sizeof(g_OptionBase));
 		lfs_file_write(&lfs, &lfs_file, &g_DimUsed, sizeof(g_DimUsed));
@@ -4519,7 +4605,7 @@ void SaveContext(void)
 		lfs_file_write(&lfs, &lfs_file, g_dostack, sizeof(struct s_dostack) * MAXDOLOOPS);
 		lfs_file_write(&lfs, &lfs_file, g_slotrec, sizeof(g_slotrec));
 		lfs_file_write(&lfs, &lfs_file, &g_varmem, sizeof(g_varmem));
-		lfs_file_write(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist));
+		lfs_file_write(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist_main));
 		lfs_file_write(&lfs, &lfs_file, MMHeap, heap_memory_size + 256);
 		lfs_file_write(&lfs, &lfs_file, mmap, sizeof(mmap));
 		lfs_file_close(&lfs, &lfs_file);
@@ -4540,10 +4626,10 @@ void RestoreContext(bool keep)
 		p += sizeof(g_StrTmpIndex);
 		memcpy(&g_TempMemoryIsChanged, p, sizeof(g_TempMemoryIsChanged));
 		p += sizeof(g_TempMemoryIsChanged);
-		memcpy((void *)g_StrTmp, p, sizeof(g_StrTmp));
-		p += sizeof(g_StrTmp);
-		memcpy((void *)g_StrTmpLocalIndex, p, sizeof(g_StrTmpLocalIndex));
-		p += sizeof(g_StrTmpLocalIndex);
+		memcpy((void *)g_StrTmp, p, sizeof(g_StrTmp_main));
+		p += sizeof(g_StrTmp_main);
+		memcpy((void *)g_StrTmpLocalIndex, p, sizeof(g_StrTmpLocalIndex_main));
+		p += sizeof(g_StrTmpLocalIndex_main);
 		memcpy(&g_LocalIndex, p, sizeof(g_LocalIndex));
 		p += sizeof(g_LocalIndex);
 		memcpy(&g_OptionBase, p, sizeof(g_OptionBase));
@@ -4570,8 +4656,8 @@ void RestoreContext(bool keep)
 		p += sizeof(g_slotrec);
 		memcpy(&g_varmem, p, sizeof(g_varmem));
 		p += sizeof(g_varmem);
-		memcpy(g_hashlist, p, sizeof(g_hashlist));
-		p += sizeof(g_hashlist);
+		memcpy(g_hashlist, p, sizeof(g_hashlist_main));
+		p += sizeof(g_hashlist_main);
 		memcpy(MMHeap, p, heap_memory_size + 256);
 		p += heap_memory_size + 256;
 		memcpy(mmap, p, sizeof(mmap));
@@ -4595,8 +4681,8 @@ void RestoreContext(bool keep)
 		lfs_file_open(&lfs, &lfs_file, "/.vars", LFS_O_RDONLY);
 		lfs_file_read(&lfs, &lfs_file, &g_StrTmpIndex, sizeof(g_StrTmpIndex));
 		lfs_file_read(&lfs, &lfs_file, &g_TempMemoryIsChanged, sizeof(g_TempMemoryIsChanged));
-		lfs_file_read(&lfs, &lfs_file, (void *)g_StrTmp, sizeof(g_StrTmp));
-		lfs_file_read(&lfs, &lfs_file, (void *)g_StrTmpLocalIndex, sizeof(g_StrTmpLocalIndex));
+		lfs_file_read(&lfs, &lfs_file, (void *)g_StrTmp, sizeof(g_StrTmp_main));
+		lfs_file_read(&lfs, &lfs_file, (void *)g_StrTmpLocalIndex, sizeof(g_StrTmpLocalIndex_main));
 		lfs_file_read(&lfs, &lfs_file, &g_LocalIndex, sizeof(g_LocalIndex));
 		lfs_file_read(&lfs, &lfs_file, &g_OptionBase, sizeof(g_OptionBase));
 		lfs_file_read(&lfs, &lfs_file, &g_DimUsed, sizeof(g_DimUsed));
@@ -4610,7 +4696,7 @@ void RestoreContext(bool keep)
 		lfs_file_read(&lfs, &lfs_file, g_dostack, sizeof(struct s_dostack) * MAXDOLOOPS);
 		lfs_file_read(&lfs, &lfs_file, g_slotrec, sizeof(g_slotrec));
 		lfs_file_read(&lfs, &lfs_file, &g_varmem, sizeof(g_varmem));
-		lfs_file_read(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist));
+		lfs_file_read(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist_main));
 		lfs_file_read(&lfs, &lfs_file, MMHeap, heap_memory_size + 256);
 		lfs_file_read(&lfs, &lfs_file, mmap, sizeof(mmap));
 		HeapHintsReset(); /* the page map was replaced wholesale */
@@ -4759,10 +4845,12 @@ void MIPS16 do_chain(unsigned char *cmdline)
 	if (mouse0 == false && Option.MOUSE_CLOCK)
 		initMouse0(0); // see if there is a mouse to initialise
 #endif
+	ChainedProgram = true;
 	nextstmt = ProgMemory;
 }
 void cmd_chain(void)
 {
+	THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
 	do_chain(cmdline);
 }
 
@@ -5001,7 +5089,15 @@ void cmd_input(void)
 		SyntaxError();
 	;								 // no variable to input to
 	*inpbuf = 0;					 // start with an empty buffer
+#ifdef USE_THREADS
+	{ // (a line of its own while it waits: another thread's EVAL or EXECUTE writes inpbuf meanwhile, Thread.c)
+		unsigned char *line = GetTempStrMemory();
+		MMgetline(fnbr, (char *)line);
+		memcpy(inpbuf, line, STRINGSIZE);
+	}
+#else
 	MMgetline(fnbr, (char *)inpbuf); // get the line
+#endif
 	p = inpbuf;
 
 	// step through the variables listed for the input statement
@@ -5327,7 +5423,7 @@ void __not_in_flash_func(cmd_for)(void)
 			}
 		}
 
-		if (g_forindex == MAXFORLOOPS)
+		if (g_forindex == ForLimit)
 			error("Too many nested FOR loops");
 
 		g_forstack[g_forindex].var = vptr;			 // save the variable index
@@ -5720,7 +5816,7 @@ void MIPS16 __not_in_flash_func(cmd_do)(void)
 	}
 
 	// add our pointers to the top of the stack
-	if (g_doindex == MAXDOLOOPS)
+	if (g_doindex == DoLimit)
 		error("Too many nested DO or WHILE loops");
 	g_dostack[g_doindex].evalptr = evalp;
 	g_dostack[g_doindex].doptr = nextstmt;
@@ -5987,7 +6083,7 @@ void cmd_endcomment(void)
 
 void cmd_gosub(void)
 {
-	if (gosubindex >= MAXGOSUB)
+	if (gosubindex >= GosubLimit)
 		error("Too many nested GOSUB");
 	char *return_to = (char *)nextstmt;
 	if (isnamestartsym(*cmdline))
@@ -8013,6 +8109,7 @@ bool array_comp(short in[MAXDIM], short out[MAXDIM])
 
 void cmd_redim(void)
 {
+    THREADS_NONE(); // (every thread's variables: Thread.c)
 #ifdef rp2350
 	int dims[MAXDIM] = {0}, newdims[MAXDIM] = {0};
 #else
@@ -8113,6 +8210,7 @@ void cmd_redim(void)
 }
 void MIPS16 cmd_erase(void)
 {
+	THREADS_NONE(); // (every thread's variables: Thread.c)
 	int i;
 	char p[MAXVARLEN + 1];
 	getcsargs(&cmdline, (MAX_ARG_COUNT * 2) - 1); // macro must be the first executable stmt in a block
@@ -8161,7 +8259,7 @@ void MIPS16 cmd_read(void)
 	int vcnt, vidx, num_to_read = 0;
 	if (checkstring(cmdline, (unsigned char *)"SAVE"))
 	{
-		if (restorepointer == MAXRESTORE - 1)
+		if (restorepointer == RestoreLimit - 1)
 			error((char *)"Too many saves");
 		datastore[restorepointer].SaveNextDataLine = NextDataLine;
 		datastore[restorepointer].SaveNextData = NextData;
@@ -8570,7 +8668,15 @@ void cmd_lineinput(void)
 #endif
 	if (!(linp_vtype & T_STR))
 		StandardError(6);
+#ifdef USE_THREADS
+	{ // (as INPUT's: a line of its own while it waits, Thread.c)
+		unsigned char *line = GetTempStrMemory();
+		MMgetline(fnbr, (char *)line);
+		memcpy(inpbuf, line, STRINGSIZE);
+	}
+#else
 	MMgetline(fnbr, (char *)inpbuf); // get the input line
+#endif
 	if (strlen((char *)inpbuf) > linp_size)
 		error("String too long");
 	strcpy((char *)vp, (char *)inpbuf);
@@ -8698,7 +8804,7 @@ void cmd_on(void)
 		if (*argv[1] == ss[1])
 		{
 			// this is a GOSUB, same as a GOTO but we need to first push the return pointer
-			if (gosubindex >= MAXGOSUB)
+			if (gosubindex >= GosubLimit)
 				error("Too many nested GOSUB");
 			errorstack[gosubindex] = CurrentLinePtr;
 			substack[gosubindex] = NULL; // a GOSUB runs in the SUB it was called from
@@ -11195,6 +11301,12 @@ unsigned char *llist(unsigned char *b, unsigned char *p)
 		STR_REPLACE((char *)b_start, "TOPBOTTOM(A,", "MAX(", 2);
 		STR_REPLACE((char *)b_start, "SCHANGE$(E,", "LEFT$(", 2);
 		STR_REPLACE((char *)b_start, "SCHANGE$(R,", "RIGHT$(", 2);
+		STR_REPLACE((char *)b_start, "EOFLOCLOF(1,", "EOF(", 2);
+		STR_REPLACE((char *)b_start, "EOFLOCLOF(2,", "LOC(", 2);
+		STR_REPLACE((char *)b_start, "EOFLOCLOF(3,", "LOF(", 2);
+#ifdef RAYCASTER
+		STR_REPLACE((char *)b_start, "SPRITE(RAY,", "RAY(", 2);
+#endif
 		return ++p;
 	} // end while
 }
@@ -11264,6 +11376,39 @@ void execute(char *mycmd)
 			i++;
 		}
 		multi = false;
+#ifdef USE_THREADS
+		{ // A thread's line runs from a buffer of its own (Thread.c): the main program may be part way through one in
+		  // tknbuf, waiting in a FUNCTION, which is kept here while the tokeniser uses it and put back before any
+		  // statement runs. And an EXECUTE run from inside another (by a SUB that one called) keeps the outer one's
+		  // line and its timeout. As the CMM2's (tests/threads/tdata.bas).
+			unsigned char savetkn[STRINGSIZE];
+			unsigned int savescrew = ScrewUpTimer;
+			unsigned char *line = (unsigned char *)ThreadTokenBuffer();
+			memcpy(savetkn, line, STRINGSIZE);
+			if (line != tknbuf)
+				memcpy(line, tknbuf, STRINGSIZE);
+			tokenise(true); // and tokenise it (the result is in tknbuf)
+			memset(inpbuf, 0, STRINGSIZE);
+			tknbuf[strlen((char *)tknbuf)] = 0;
+			tknbuf[strlen((char *)tknbuf) + 1] = 0;
+			if (line != tknbuf)
+				for (int k = 0; k < STRINGSIZE; k++)
+				{ // the new line to the thread's buffer, the one that was in tknbuf back to it
+					unsigned char c = line[k];
+					line[k] = tknbuf[k];
+					tknbuf[k] = c;
+				}
+			if (CurrentLinePtr)
+				ttp = nextstmt; // save the globals used by commands
+			ScrewUpTimer = 1000;
+			ExecuteProgram(line); // execute the function's code
+			ScrewUpTimer = savescrew;
+			memcpy(line, savetkn, STRINGSIZE);
+			if (CurrentLinePtr)
+				nextstmt = ttp;
+			return;
+		}
+#endif
 		tokenise(true); // and tokenise it (the result is in tknbuf)
 		memset(inpbuf, 0, STRINGSIZE);
 		tknbuf[strlen((char *)tknbuf)] = 0;

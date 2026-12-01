@@ -63,13 +63,21 @@ extern "C"
    /* 192 local entries since the local region became a stack (P6); the globals
       keep the total they had (544 + 192 = 480 + 256), so a program that lowers
       OPTION LOCAL VARIABLES to get more globals gets as many as before. */
+#if defined(USE_THREADS) && defined(PICOMITEPC3)
+   /* Threads (Peter, 26 Nov: "Up the local variable slots to 256 on the PC3"): a thread's locals are a range of the
+      local region, eight threads of LOCALS 24 take 200 slots, so it is 256 again, the split it had before P6. The
+      total is the same (no RAM): 480 globals unless a program sets OPTION LOCAL VARIABLES 192 for the 544. */
+#define MAXGLOBALVARS 480 // Configurable split
+#define MAXLOCALVARS 256
+#else
 #define MAXGLOBALVARS 544 // Configurable split
 #define MAXLOCALVARS 192
+#endif
 #define MAXVARS (MAXGLOBALVARS + MAXLOCALVARS)
 
 #ifdef HDMI // RP2350 HDMI
 #define MAXMODES 5
-#define MAX_CPU Freq378P
+#define MAX_CPU Freq576 // 576p's 404 MHz (graphics/Screens.h)
 #define MIN_CPU FreqX
 #ifdef USBKEYBOARD
 #if defined(PICOMITEPC3)
@@ -87,7 +95,7 @@ extern "C"
    /* 108 KB: the SRAM heap the review's budget gives with the full 153600-byte
       pool (4.2 KB of RAM margin left for the stack); the boot-time resize for
       800x600, 848x480 and 800x480 takes its pool from this, as on HDMIUSB. */
-#define HEAP_MEMORY_SIZE (108 * 1024)
+#define HEAP_MEMORY_SIZE (104 * 1024)
 #define MAX_PROG_SIZE (248 * 1024) // Four 248 KiB regions keep the system flash below 3 MiB
 #define MagicKey 0x7C3A11E3
 #elif defined(PICOMITEHDMIBTH)
@@ -204,7 +212,8 @@ extern "C"
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~3.7 KB of RAM margin left for the stack. */
    /* +4 KB heap and +4 KB program (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4 KB of RAM margin left for the stack.  The larger program size moves the flash layout and A:. */
-#define HEAP_MEMORY_SIZE (212 * 1024)
+   /* -4 KB (2026-11-26, Peter): threads left 1,140 bytes of RAM margin for the stack (5.1 KB now). MAX_PROG_SIZE is pinned. */
+#define HEAP_MEMORY_SIZE (208 * 1024)
 #define MAX_PROG_SIZE (152 * 1024) // (148 KB until 2026-10-02; moving it moves the flash layout and A:)
 #define MagicKey 0xDD897EB9
 #endif
@@ -227,12 +236,13 @@ extern "C"
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~3.4 KB of RAM margin left for the stack. */
    /* +4 KB heap and +4 KB program (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4 KB of RAM margin left for the stack.  The larger program size moves the flash layout and A:. */
-#define HEAP_MEMORY_SIZE (220 * 1024)
+   /* -4 KB (2026-11-26, Peter): threads left 1,324 bytes of RAM margin for the stack (5.3 KB now). MAX_PROG_SIZE is pinned. */
+#define HEAP_MEMORY_SIZE (216 * 1024)
 #define MAX_PROG_SIZE (160 * 1024) // (156 KB until 2026-10-02; moving it moves the flash layout and A:)
 #endif
 #else // rp2350 VGA
 #define MAXMODES 3
-#define MAX_CPU 378000
+#define MAX_CPU 404000 // the nearest to 405 MHz the PLL makes, for 576p (graphics/Screens.h's Freq576)
 #define MIN_CPU 252000
 #ifdef USBKEYBOARD
    /* +32 KB (2026-09-29): Route B (P1-P5) went 19.5 KB over. */
@@ -376,7 +386,11 @@ extern "C"
    so the two definitions don't collide; MaxPcb and the lwipopts include
    below are still shared. */
 #ifndef PICOMITEHDMIWEB
+#ifdef rp2350
+#define MAX_CPU 444000 // (see the PICOMITE block)
+#else
 #define MAX_CPU 396000
+#endif
 #define MIN_CPU 126000
 
 #ifdef rp2350
@@ -443,7 +457,12 @@ extern "C"
 #define MAXGLOBALVARS 576 // Configurable split (the total as before 192 locals: see the VGA block)
 #define MAXLOCALVARS 192
 #define MAXVARS (MAXGLOBALVARS + MAXLOCALVARS)
-#define MAX_CPU 420000
+   /* RP2350 CPU speed limits (23 November 2026): measured on a PC3 (its core at a fixed 1.3 V) with the flash
+      written in direct mode at its own clock (FileIO.c) and its read timing worked out from clk_sys (PicoMite.c's
+      flash_m0_timing): A: writes, the flash and a PSRAM test good at every 12 MHz step from 378 to 456 MHz; at 468
+      the CPU failed (a branch to a bad address in an interrupt) with the flash slowed to a crawl. So 444 MHz, a step
+      below 456, for the builds without a display, PSRAM or not */
+#define MAX_CPU 444000
 #define MAXSUBFUN 512
 
 #ifdef USBKEYBOARD
@@ -491,7 +510,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 200000
 #undef MAX_CPU
-#define MAX_CPU 396000
+#define MAX_CPU 444000
 #define MagicKey 0xEA895E8C
    /* +32 KB (2026-09-29): Route B (P1-P5) went 17.9 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
@@ -512,7 +531,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 200000
 #undef MAX_CPU
-#define MAX_CPU 396000
+#define MAX_CPU 444000
 #define MagicKey 0x8D8186E7
    /* +32 KB (2026-09-29): Route B (P1-P5) went 15.7 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
@@ -664,7 +683,7 @@ extern "C"
  * Memory configuration
  * ============================================================================ */
 #if defined(PICOMITEMIN)
-#define MAX_PROG_SIZE (112 * 1024) // 4 KB less for each 16 KB step of FLASH_TARGET_OFFSET above (A: keeps RC2's start)
+#define MAX_PROG_SIZE (108 * 1024) // 4 KB less for each 16 KB step of FLASH_TARGET_OFFSET above (A: keeps RC2's start)
 #elif defined(PICOMITE) && !defined(rp2350)
 #define MAX_PROG_SIZE (120 * 1024) // Maximum program size in bytes (adjust as needed     )
 #elif !defined(MAX_PROG_SIZE)

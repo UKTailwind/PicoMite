@@ -478,6 +478,9 @@ NOT_A_MANUAL = (
     # a keyword ("Not in V7 with symbols...") became that keyword's topic
     # (~NOT), so it was filtered out by hand at every regeneration
     "performance_guide",
+    # a design for a command not built yet (FRAMEBUFFER_WARP_Design.md): its
+    # syntax blocks became topics (~FRAMEBUFFER WARPH, ~CMM2)
+    "design",
 )
 EXTRA_SOURCES = ["generate_stepper_pdf.py", "Advanced Graphics Functions.docx"]
 
@@ -876,7 +879,7 @@ def internal_tokens(mmbasic_c, documented, tokens):
     if not os.path.exists(mmbasic_c):
         return set()
     src = open(mmbasic_c, encoding="utf-8", errors="replace").read()
-    m = re.search(r"void\s+(?:MIPS16\s+)?tokenise\s*\([^)]*\)\s*\{", src)
+    m = re.search(r"(?:void|int)\s+(?:MIPS16\s+)?tokenise\s*\([^)]*\)\s*\{", src)
     if not m:                       # only the rewrites tokenise() itself does:
         return set()                # elsewhere STR_REPLACE handles board names
     depth, i = 1, m.end()

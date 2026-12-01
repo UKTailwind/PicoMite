@@ -4064,9 +4064,7 @@ void cmd_map(void)
         StandardError(40);
     if ((p = checkstring(cmdline, (unsigned char *)"RESET")))
     {
-        while (QVgaScanLine != 0)
-        {
-        }
+        FrameWait();
         for (int i = 0; i < 16; i++)
             remap[i] = RGB121map[i];
         for (int i = 0; i < 16; i++)
@@ -4075,9 +4073,7 @@ void cmd_map(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"MAXIMITE")))
     {
-        while (QVgaScanLine != 0)
-        {
-        }
+        FrameWait();
         for (int i = 0; i < 16; i++)
             remap[i] = CMM1map[i];
         for (int i = 0; i < 16; i++)
@@ -4086,9 +4082,7 @@ void cmd_map(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SET")))
     {
-        while (QVgaScanLine != 0)
-        {
-        }
+        FrameWait();
         for (int i = 0; i < 16; i++)
             map16[i] = RGB121(remap[i]);
         CommitMapRGB();
@@ -4187,36 +4181,10 @@ void cmd_tile(void)
  */
 void DrawRectangle555(int x1, int y1, int x2, int y2, int c)
 {
-    int x, y, t;
+    int x, y;
     uint16_t col = ((c & 0xf8) >> 3) | ((c & 0xf800) >> 6) | ((c & 0xf80000) >> 9);
-    if (x1 < 0)
-        x1 = 0;
-    if (x1 >= HRes)
-        x1 = HRes - 1;
-    if (x2 < 0)
-        x2 = 0;
-    if (x2 >= HRes)
-        x2 = HRes - 1;
-    if (y1 < 0)
-        y1 = 0;
-    if (y1 >= VRes)
-        y1 = VRes - 1;
-    if (y2 < 0)
-        y2 = 0;
-    if (y2 >= VRes)
-        y2 = VRes - 1;
-    if (x2 <= x1)
-    {
-        t = x1;
-        x1 = x2;
-        x2 = t;
-    }
-    if (y2 <= y1)
-    {
-        t = y1;
-        y1 = y2;
-        y2 = t;
-    }
+    if (!ClipRectangle(&x1, &y1, &x2, &y2))
+        return;
     for (y = y1; y <= y2; y++)
     {
         uint16_t *p = (uint16_t *)((uint8_t *)(WriteBuf + ((y * HRes + x1) * 2)));
@@ -4472,36 +4440,10 @@ void ScrollLCD555(int lines)
 }
 void DrawRectangle256(int x1, int y1, int x2, int y2, int c)
 {
-    int y, t;
+    int y;
     uint8_t colour = RGB332(c);
-    if (x1 < 0)
-        x1 = 0;
-    if (x1 >= HRes)
-        x1 = HRes - 1;
-    if (x2 < 0)
-        x2 = 0;
-    if (x2 >= HRes)
-        x2 = HRes - 1;
-    if (y1 < 0)
-        y1 = 0;
-    if (y1 >= VRes)
-        y1 = VRes - 1;
-    if (y2 < 0)
-        y2 = 0;
-    if (y2 >= VRes)
-        y2 = VRes - 1;
-    if (x2 <= x1)
-    {
-        t = x1;
-        x1 = x2;
-        x2 = t;
-    }
-    if (y2 <= y1)
-    {
-        t = y1;
-        y1 = y2;
-        y2 = t;
-    }
+    if (!ClipRectangle(&x1, &y1, &x2, &y2))
+        return;
     for (y = y1; y <= y2; y++)
     {
         volatile uint8_t *p = WriteBuf + (y * HRes + x1);
@@ -4875,9 +4817,7 @@ void cmd_map(void)
     }
     else if (checkstring(cmdline, (unsigned char *)"GRAYSCALE") || checkstring(cmdline, (unsigned char *)"GREYSCALE"))
     {
-        while (v_scanline != 0)
-        {
-        }
+        FrameWait();
         for (int i = 1; i <= 32; i++)
         {
             int j = i * 8 - (8 - i / 4 + 1);
@@ -4901,9 +4841,7 @@ void cmd_map(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"MAXIMITE")))
     {
-        while (v_scanline != 0)
-        {
-        }
+        FrameWait();
         for (int i = 0; i < 16; i++)
             map256[i] = remap256[i] = RGB555(CMM1map[i]);
         for (int i = 0; i < 16; i++)
@@ -4915,9 +4853,7 @@ void cmd_map(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SET")))
     {
-        while (v_scanline != 0)
-        {
-        }
+        FrameWait();
         for (int i = 0; i < 256; i++)
             map256[i] = remap256[i];
         for (int i = 0; i < 16; i++)
@@ -5088,6 +5024,9 @@ void setmode(int mode, bool clear)
     }
 
     clearrepeat();
+#ifdef USE_THREADS
+    ThreadsScreenReset(); // every thread has the new mode's screen state (Thread.c)
+#endif
 }
 
 void cmd_mode(void)
@@ -5237,6 +5176,8 @@ void cmd_resolution(void)
         newres = R1024x768;
     else if (checkstring(argv[0], (unsigned char *)"1024x600"))
         newres = R1024x600;
+    else if (checkstring(argv[0], (unsigned char *)"720x576"))
+        newres = R720x576;
     else if (checkstring(argv[0], (unsigned char *)"720") || checkstring(argv[0], (unsigned char *)"720x400"))
         newres = R720x400;
     else if (checkstring(argv[0], (unsigned char *)"800") || checkstring(argv[0], (unsigned char *)"800x600"))
@@ -5252,6 +5193,7 @@ void cmd_resolution(void)
        the framebuffer pool main() would have allocated for it at boot.
        Must fit the pool the CURRENT boot actually allocated. */
     uint32_t need = (newres == R800x600)   ? 400 * 300 * 2
+                    : (newres == R720x576) ? 360 * 288 * 2
                     : (newres == R848x480) ? 424 * 240 * 2
                     : (newres == R800x480) ? 400 * 240 * 2
                                            : 320 * 240 * 2;
@@ -5372,7 +5314,7 @@ void DrawPixel2(int x, int y, int c)
 }
 void DrawRectangle2(int x1, int y1, int x2, int y2, int c)
 {
-    int x, y, x1p, x2p, t;
+    int x, y, x1p, x2p;
     unsigned char mask;
     volatile unsigned char *p;
 #if PICOMITERP2350
@@ -5382,46 +5324,8 @@ void DrawRectangle2(int x1, int y1, int x2, int y2, int c)
     if ((Option.DISPLAY_TYPE >= VIRTUAL) && WriteBuf == NULL)
         WriteBuf = FRAMEBUFFER;
 #endif
-    if (x1 < 0)
-        x1 = 0;
-    if (x1 >= HRes)
-        x1 = HRes - 1;
-    if (x2 < 0)
-        x2 = 0;
-    if (x2 >= HRes)
-        x2 = HRes - 1;
-    if (y1 < 0)
-        y1 = 0;
-    if (y1 >= VRes)
-        y1 = VRes - 1;
-    if (y2 < 0)
-        y2 = 0;
-    if (y2 >= VRes)
-        y2 = VRes - 1;
-    if (x2 <= x1)
-    {
-        t = x1;
-        x1 = x2;
-        x2 = t;
-    }
-    if (y2 <= y1)
-    {
-        t = y1;
-        y1 = y2;
-        y2 = t;
-    }
-    if (x2 <= x1)
-    {
-        t = x1;
-        x1 = x2;
-        x2 = t;
-    }
-    if (y2 <= y1)
-    {
-        t = y1;
-        y1 = y2;
-        y2 = t;
-    }
+    if (!ClipRectangle(&x1, &y1, &x2, &y2))
+        return;
     if (x1 == x2)
     {
         for (y = y1; y <= y2; y++)
@@ -6214,29 +6118,8 @@ void fun_getscanline(void)
 //    c - the colour
 void MIPS16 DrawRectangleUser(int x1, int y1, int x2, int y2, int c)
 {
-    // Clamp coordinates (branchless where beneficial)
-    x1 = (x1 < 0) ? 0 : (x1 >= HRes) ? HRes - 1
-                                     : x1;
-    x2 = (x2 < 0) ? 0 : (x2 >= HRes) ? HRes - 1
-                                     : x2;
-    y1 = (y1 < 0) ? 0 : (y1 >= VRes) ? VRes - 1
-                                     : y1;
-    y2 = (y2 < 0) ? 0 : (y2 >= VRes) ? VRes - 1
-                                     : y2;
-
-    // Swap if needed
-    if (x2 < x1)
-    {
-        int t = x1;
-        x1 = x2;
-        x2 = t;
-    }
-    if (y2 < y1)
-    {
-        int t = y1;
-        y1 = y2;
-        y2 = t;
-    }
+    if (!ClipRectangle(&x1, &y1, &x2, &y2)) // (MM.USER_RECTANGLE is not called for one wholly off the screen)
+        return;
     char callstr[256];
     unsigned char *nextstmtSaved = nextstmt;
     if (FindSubFun((unsigned char *)"MM.USER_RECTANGLE", 0) >= 0)
@@ -6364,6 +6247,8 @@ void MIPS16 ResetDisplay(void)
 #endif
     )
         HRes = ((DISPLAY_TYPE == SCREENMODE1 || DISPLAY_TYPE == SCREENMODE3) ? 720 : 360);
+    else if (Option.Resolution == R720x576)
+        HRes = ((DISPLAY_TYPE == SCREENMODE1 || DISPLAY_TYPE == SCREENMODE3) ? 720 : 360);
     else if (Option.Resolution == R800x600 || Option.Resolution == R800x480)
         HRes = ((DISPLAY_TYPE == SCREENMODE1 || DISPLAY_TYPE == SCREENMODE3) ? 800 : 400);
     else
@@ -6381,6 +6266,8 @@ void MIPS16 ResetDisplay(void)
     )
         VRes = ((DISPLAY_TYPE == SCREENMODE1 || DISPLAY_TYPE == SCREENMODE3) ? 400 : 200);
 #ifdef rp2350
+    else if (Option.Resolution == R720x576)
+        VRes = ((DISPLAY_TYPE == SCREENMODE1 || DISPLAY_TYPE == SCREENMODE3) ? 576 : 288);
     else if (Option.Resolution == R800x600)
         VRes = ((DISPLAY_TYPE == SCREENMODE1 || DISPLAY_TYPE == SCREENMODE3) ? 600 : 300);
 #endif

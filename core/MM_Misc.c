@@ -711,13 +711,25 @@ void fun_epoch(void)
     targ = T_INT;
 }
 
+#ifdef USE_THREADS
+uint64_t PauseStart; // the running thread's: an interrupted PAUSE goes on from it (MM_Misc.h)
+#endif
+#ifdef USE_THREADS
+/* PAUSE's wait of f microseconds, pausetoken the statement to run again if an interrupt cuts it short. CPU SLEEP's
+   too while the program has threads: a PAUSE there, as the CMM2's, so the other threads run meanwhile. */
+void PauseUs(MMFLOAT f, unsigned char *pausetoken)
+{
+    uint64_t us;
+    static uint64_t IntPauseTimer;
+#else
 void cmd_pause(void)
 {
     unsigned char *pausetoken = CmdTokenPtr; // this statement, to re-run if an interrupt cuts the pause short
     MMFLOAT f;
     uint64_t us;
-    static uint64_t PauseTimer, IntPauseTimer;
+    static uint64_t PauseStart, IntPauseTimer;
     f = getnumber(cmdline) * 1000;    // the delay in microseconds
+#endif
     if (f < 0 || f > 2147483647000.0) // up to 2147483647 ms (about 24 days), as the manual says
         StandardError(21);
     if (f < 2)
@@ -725,8 +737,8 @@ void cmd_pause(void)
 
     if (f < 1500)
     {
-        PauseTimer = time_us_64() + (uint64_t)f;
-        while (time_us_64() < PauseTimer)
+        PauseStart = time_us_64() + (uint64_t)f;
+        while (time_us_64() < PauseStart)
         {
         } // if less than 1.5mS do the pause right now
         return; // and exit straight away
@@ -739,14 +751,20 @@ void cmd_pause(void)
         // first check if we have reentered (from an interrupt) and only zero the timer if we have NOT been interrupted.
         // This means an interrupted pause will resume from where it was when interrupted
         if (!PauseInterrupted)
-            PauseTimer = time_us_64();
+            PauseStart = time_us_64();
         PauseInterrupted = false;
+#ifdef USE_THREADS
+        ThreadDoing(1); // (the list after Ctrl-C: in PAUSE)
+#endif
 
-        while (time_us_64() < us + PauseTimer)
+        while (time_us_64() < us + PauseStart)
         {
             CheckAbort();
             if (check_interrupt())
             {
+#ifdef USE_THREADS
+                ThreadDoing(0);
+#endif
                 // if there is an interrupt fake the return point to the start of this stmt
                 // and return immediately to the program processor so that it can send us off
                 // to the interrupt routine.  When the interrupt routine finishes we should reexecute
@@ -757,8 +775,15 @@ void cmd_pause(void)
                 PauseInterrupted = true;      // show that this stmt was interrupted
                 return;                       // and let the interrupt run
             }
+#ifdef USE_THREADS
+            if (ThreadCount) // the threads run meanwhile (Thread.c): back at the time, for an interrupt, or when none can run
+                ThreadSleepUntil(us + PauseStart);
+#endif
         }
         PauseInterrupted = false;
+#ifdef USE_THREADS
+        ThreadDoing(0);
+#endif
     }
     else
     {
@@ -769,6 +794,13 @@ void cmd_pause(void)
             CheckAbort();
     }
 }
+#ifdef USE_THREADS
+void cmd_pause(void)
+{
+    unsigned char *pausetoken = CmdTokenPtr;        // this statement, to re-run if an interrupt cuts the pause short
+    PauseUs(getnumber(cmdline) * 1000, pausetoken); // the delay in microseconds
+}
+#endif
 
 #ifdef rp2350
 void cmd_longString(void)
@@ -1418,8 +1450,8 @@ void fun_LGetStr(void)
     p = (char *)sret + 1;
     *sret = nbr;
     while (nbr--)
-        *p++ = *s++;
-    *p = 0;
+        *p++ = *s++; // (no terminating zero: the string is length-prefixed, and at 255 characters it
+                     // would land one byte past the 256-byte temporary string, #162)
     targ = T_STR;
 }
 void fun_linputstr(void)
@@ -1955,13 +1987,30 @@ void cmd_ireturn(void)
     strcpy(MMErrMsg, SaveErrorMessage);
     MMerrno = Saveerrno;
     MMerrline = Saveerrline;
+#ifdef USE_THREADS
+    if (ThreadCount)
+        ThreadIntDone(); // (a routine handed out of turn: back to the thread it cut, #167)
+#endif
 }
 
 /* How many source files one LIBRARY LOAD may concatenate.  Only bounds the
    local array of argument pointers; the real ceiling is the library slot. */
 #define MAXLIBFILES 8
+#ifndef PICOMITEMIN
+/* LIBRARY LOAD's restart clears the runtime as RUN does, but RUN has already
+   set MM.CMDLINE$ by then and ClearRuntime empties it: keep it across, or a
+   program that starts by loading its library never sees its arguments. */
+static void LibraryRestartClear(void)
+{
+    unsigned char keep[STRINGSIZE];
+    memcpy(keep, cmdlinebuff, sizeof(keep));
+    ClearRuntime(true);
+    memcpy(cmdlinebuff, keep, sizeof(keep));
+}
+#endif
 void MIPS16 cmd_library(void)
 {
+    THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
     unsigned char *tp;
     /********************************************************************************************************************
      ******* LIBRARY SAVE **********************************************************************************************/
@@ -2375,6 +2424,10 @@ void MIPS16 cmd_library(void)
         }
         if (nfiles == 0)
             SyntaxError();
+        /* The restart below clears the runtime, and with it the variables a
+           chain kept (see ChainedProgram in Commands.c). */
+        if (savedline && ChainedProgram)
+            error("Invalid in a chained program");
         (void)wantram; /* only read on the RP2350, where the RAM slot exists */
         /* Must be the program's first statement.  Counting variables cannot
            tell us that: by the time the program's first line runs, the
@@ -2454,7 +2507,7 @@ void MIPS16 cmd_library(void)
             }
             CurrentLinePtr = savedline;
             if (savedline)
-                ClearRuntime(true); /* as RUN does - and this releases any RAM library */
+                LibraryRestartClear(); /* as RUN does - and this releases any RAM library */
             RamLibMemory = rambase;
             LibMemory = rambase;
             if (PrepareProgram(true))
@@ -2508,8 +2561,8 @@ void MIPS16 cmd_library(void)
                loaded then its declarations are still there and the new ones
                would collide.  The guard above has already established that the
                program itself has declared nothing, so there is nothing of the
-               program's to lose. */
-            ClearRuntime(true);
+               program's to lose - except MM.CMDLINE$, which RUN has set. */
+            LibraryRestartClear();
         }
         if (PrepareProgram(true))
         {
@@ -3068,6 +3121,8 @@ void MIPS16 printoptions(void)
         PO2StrInt("RESOLUTION", "1024x600", Option.CPU_Speed);
     if (Option.Resolution == R800x480)
         PO2StrInt("RESOLUTION", "800x480", Option.CPU_Speed);
+    if (Option.Resolution == R720x576)
+        PO2StrInt("RESOLUTION", "720x576", Option.CPU_Speed);
     if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378)
         PO2StrInt("RESOLUTION", "640x480", Option.CPU_Speed);
 #endif
@@ -5527,6 +5582,7 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"PROFILING");
     if (tp)
     {
+        THREADS_NONE(); // (it makes and frees the main program's frame times: Thread.c, ProfileFrames)
         unsigned char *p;
         if ((p = checkstring(tp, (unsigned char *)"ON")))
         {
@@ -5923,8 +5979,6 @@ void MIPS16 cmd_option(void)
             error("Pin | is in use", pin1);
         if (!(pin1 == 1 || pin1 == 11 || pin1 == 25 || pin1 == 62))
             error("Invalid pin for PSRAM chip select (GP0,GP8,GP19,GP47)");
-        if (Option.CPU_Speed > 384000)
-            error("PSRAM cannot be enabled when CPUSPEED exceeds 384000 KHz");
         Option.PSRAM_CS_PIN = pin1;
         SaveOptions();
         SoftReset(SOFT_RESET);
@@ -7093,6 +7147,11 @@ void MIPS16 cmd_option(void)
             Option.Resolution = R800x480;
             Option.DefaultFont = 1;
         }
+        else if (checkstring(argv[0], (unsigned char *)"720x576"))
+        {
+            Option.Resolution = R720x576;
+            Option.DefaultFont = 1;
+        }
 #endif
 #ifdef rp2350
         else if (checkstring(argv[0], (unsigned char *)"800") || checkstring(argv[0], (unsigned char *)"800x600"))
@@ -7284,8 +7343,6 @@ void MIPS16 cmd_option(void)
         if (ProgramRunning())
             StandardError(10);
         speed = getint(tp, MIN_CPU, MAX_CPU);
-        if (speed > 384000 && Option.PSRAM_CS_PIN != 0)
-            error("CPUSPEED cannot exceed 384000 KHz when PSRAM is enabled");
         uint vco, postdiv1, postdiv2;
         if (!check_sys_clock_khz(speed, &vco, &postdiv1, &postdiv2))
             error("Invalid clock speed");
@@ -7572,6 +7629,8 @@ void MIPS16 cmd_option(void)
             Option.RTC = true;
             SaveOptions();
             RtcGetTime(0);
+            if (RTCtimeNotSet) // the RTC is there (the option stays on) but has lost its time (#164)
+                error("RTC time not set");
             return;
         }
         if (checkstring(tp, (unsigned char *)"DISABLE"))
@@ -9667,7 +9726,13 @@ void MIPS16 fun_info(void)
         }
         else if (checkstring(ep, (unsigned char *)"STACK"))
         {
+#ifdef USE_THREADS
+            uint32_t sp;
+            READ_STACK_POINTER(sp); // (the running thread's)
+            iret = (int64_t)sp;
+#else
             iret = (int64_t)((uint32_t)__get_MSP());
+#endif
             targ = T_INT;
             return;
         }
@@ -9734,6 +9799,26 @@ void MIPS16 fun_info(void)
             strcpy((char *)sret, "Ready");
         CtoM(sret);
         targ = T_STR;
+        return;
+    }
+#endif
+#ifdef USE_THREADS
+    else if ((tp = checkstring(ep, (unsigned char *)"THREAD")))
+    { // the thread running: 0 the main program (Thread.c)
+        unsigned char *lp = checkstring(tp, (unsigned char *)"LOCK"); // THREAD LOCK k: the thread that has lock k, -1 none
+        unsigned char *ap = checkstring(tp, (unsigned char *)"ARG");  // THREAD ARG n: a thread's call asks for its arguments
+        if (ap)
+        {
+            targ = ThreadArg(getinteger(ap), &iret, &fret, (char *)sret);
+            return;
+        }
+        if (lp)
+            iret = ThreadLockOwner(getint(lp, 1, MAXLOCKS));
+        else if (*tp)
+            iret = ThreadState(getint(tp, 0, MAXTHREADS)); // 0 not running, 1 running or ready, 2 in PAUSE, 3 paused, 4 waiting
+        else
+            iret = ThreadNumber();
+        targ = T_INT;
         return;
     }
 #endif
@@ -9905,10 +9990,20 @@ void MIPS16 cmd_cpu(void)
     {
         //        	int pullup=0;
         MMFLOAT totalseconds;
+#ifdef USE_THREADS
+        unsigned char *pausetoken = CmdTokenPtr; // (this statement, to run again after an interrupt: as PAUSE's)
+#endif
         getcsargs(&p, 3);
         totalseconds = getnumber(p);
         if (totalseconds <= 0.0)
             error("Invalid period");
+#ifdef USE_THREADS
+        if (ThreadCount)
+        { // with threads a PAUSE of n seconds, as the CMM2's CPU SLEEP: the other threads run meanwhile (Thread.c)
+            PauseUs(totalseconds * 1000000, pausetoken);
+            return;
+        }
+#endif
         sleep_us(totalseconds * 1000000);
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SPEED")))
@@ -9922,8 +10017,6 @@ void MIPS16 cmd_cpu(void)
         error("Not available on this version");
 #else
         uint32_t speed = getint(p, MIN_CPU, MAX_CPU);
-        if (speed > 384000 && Option.PSRAM_CS_PIN != 0)
-            error("CPUSPEED cannot exceed 384000 KHz when PSRAM is enabled");
         if (UserPIOActive())
             error("Invalid while PIO in use");
         if (CPUSpeedRuntime(speed))
@@ -10397,69 +10490,168 @@ void fun_peek(void)
     iret = *(char *)(((int)getinteger(argv[0]) << 16) + (int)getinteger(argv[2]));
     targ = T_INT;
 }
-// corrected decimal exponent of a non-zero magnitude (libm log10 can be a hair
-// off at exact powers of ten, so nudge it back into [10^X, 10^(X+1)) )
-static int format_decexp(double av)
+// The decimal digits of |val| as C's printf makes them: exact, and rounded half to even on the binary value, which the
+// firmware's own FloatToStr is not past about 15 digits (it adds 0.5/10^n and multiplies by 10 for each digit). Done
+// with newlib's big-number routines, which its strtod links already (newlib's own _dtoa_r would add 4 KB): the value
+// is M * 2^E exactly (__d2b), made r / s in [1, 10) by 10^X, and each digit taken by subtracting s. mode 2: ndig
+// significant digits; mode 3: ndig digits after the point. Trailing zeros are left out; the count is returned,
+// *decpt is where the point goes (9999 for an infinity or a NaN: D is then "I" or "N"), *neg the sign.
+extern struct _Bigint *_Balloc(struct _reent *, int);
+extern void _Bfree(struct _reent *, struct _Bigint *);
+extern struct _Bigint *__d2b(struct _reent *, double, int *, int *);
+extern struct _Bigint *__i2b(struct _reent *, int);
+extern struct _Bigint *__pow5mult(struct _reent *, struct _Bigint *, int);
+extern struct _Bigint *__lshift(struct _reent *, struct _Bigint *, int);
+extern struct _Bigint *__multadd(struct _reent *, struct _Bigint *, int, int);
+extern struct _Bigint *__multiply(struct _reent *, struct _Bigint *, struct _Bigint *);
+extern struct _Bigint *__mdiff(struct _reent *, struct _Bigint *, struct _Bigint *);
+extern int __mcmp(struct _Bigint *, struct _Bigint *);
+__attribute__((optimize("Os"))) static int format_digits(char *D, double val, int mode, int ndig, int *decpt, int *neg)
 {
-    int X = (int)floor(log10(av));
-    double p10 = pow(10.0, (double)X);
-    if (av < p10)
+    struct _reent *re = _REENT;
+    struct _Bigint *r, *s, *t;
+    int e, bits, X, S, i, n, c;
+    *neg = signbit(val) != 0;
+    val = fabs(val);
+    if (isinf(val) || isnan(val))
+    {
+        D[0] = isnan(val) ? 'N' : 'I';
+        *decpt = 9999;
+        return 1;
+    }
+    if (val == 0)
+    {
+        D[0] = '0';
+        *decpt = 1;
+        return 1;
+    }
+    r = __d2b(re, val, &e, &bits); // val = r * 2^e
+    s = __i2b(re, 1);
+    if (e > 0)
+        r = __lshift(re, r, e);
+    else if (e < 0)
+        s = __lshift(re, s, -e);
+    X = (int)floor(log10(val)); // (an estimate: put right below)
+    if (X > 0)
+        s = __lshift(re, __pow5mult(re, s, X), X);
+    else if (X < 0)
+        r = __lshift(re, __pow5mult(re, r, -X), -X);
+    if (__mcmp(r, s) < 0) // r / s below 1
+    {
         X--;
-    else if (av >= p10 * 10.0)
-        X++;
-    return X;
-}
-
-// strip trailing zeros (and a bare trailing '.') from a fixed-notation string
-static void format_striptz(char *s)
-{
-    char *dot = strchr(s, '.');
-    char *e;
-    if (!dot)
-        return;
-    e = s + strlen(s);
-    while (e > dot + 1 && e[-1] == '0')
-        e--;
-    if (e == dot + 1)
-        e--; // drop the '.' as well
-    *e = '\0';
-}
-
-// render 'val' in exponential form "<mantissa>e<sign><exp>" with 'mantdec'
-// mantissa decimals, using FloatToStr for the mantissa (its exponent handling is
-// correct at powers of ten, unlike pico printf).  Optionally trims the mantissa.
-static void format_exp(char *num, double val, int mantdec, int trimz)
-{
-    double av = fabs(val);
-    int X = (av == 0.0) ? 0 : format_decexp(av);
-    double mant = (av == 0.0) ? 0.0 : val / pow(10.0, (double)X);
-    char *d;
-    FloatToStr(num, mant, 0, mantdec, ' ');
-    d = (num[0] == '-') ? num + 1 : num;
-    if (d[0] == '1' && d[1] == '0') // rounding pushed |mantissa| up to 10.x
+        r = __multadd(re, r, 10, 0);
+    }
+    struct _Bigint *k = __i2b(re, 10);
+    t = __multiply(re, s, k);
+    _Bfree(re, k);
+    if (__mcmp(r, t) >= 0) // r / s 10 or more
     {
         X++;
-        mant = val / pow(10.0, (double)X);
-        FloatToStr(num, mant, 0, mantdec, ' ');
+        _Bfree(re, s);
+        s = t;
     }
-    if (trimz)
-        format_striptz(num);
-    num += strlen(num);
-    *num++ = 'e';
-    IntToStrPad(num, X, '0', -3, 10); // sign + at least 2 exponent digits, e.g. "+05"
+    else
+        _Bfree(re, t);
+    S = mode == 2 ? ndig : X + 1 + ndig; // the digits wanted
+    if (S > 79)
+        S = 79;
+    n = 0;
+    if (S <= 0)
+    { // %f of a value below its last decimal: 0, or 1 in that decimal if more than half of it (r / s / 10 > 0.5)
+        c = -1;
+        if (S == 0)
+        {
+            k = __i2b(re, 5);
+            t = __multiply(re, s, k);
+            c = __mcmp(r, t);
+            _Bfree(re, k);
+            _Bfree(re, t);
+        }
+        if (c > 0)
+        {
+            D[n++] = '1';
+            X++;
+        }
+        else
+            X = -ndig - 1;
+    }
+    else
+    {
+        for (i = 0; i < S; i++)
+        {
+            int d = 0;
+            while (__mcmp(r, s) >= 0)
+            {
+                t = __mdiff(re, r, s);
+                _Bfree(re, r);
+                r = t;
+                d++;
+            }
+            D[n++] = '0' + d;
+            if (i < S - 1)
+                r = __multadd(re, r, 10, 0);
+        }
+        r = __lshift(re, r, 1); // the rest against half of the last digit: up, or to even on a tie
+        c = __mcmp(r, s);
+        if (c > 0 || (c == 0 && (D[n - 1] & 1)))
+        {
+            for (i = n - 1; i >= 0 && D[i] == '9'; i--)
+                D[i] = '0';
+            if (i >= 0)
+                D[i]++;
+            else
+            { // 99..9 became 100..0: one more place before the point
+                D[0] = '1';
+                X++;
+            }
+        }
+    }
+    _Bfree(re, r);
+    _Bfree(re, s);
+    while (n > 1 && D[n - 1] == '0')
+        n--;
+    D[n] = 0;
+    *decpt = X + 1;
+    return n;
 }
 
-// Render a floating point value per a printf-style spec, using the in-built
-// FloatToStr (NOT pico printf, whose float conversions are broken).  Handles
-// %f/%e/%g (and E/G uppercase), the -, 0, + and space flags, field width,
-// precision (default 4 per the manual) and any literal text around the
-// specifier.  'fmt' is validated by the caller to contain exactly one specifier.
-static void format_float(char *out, const unsigned char *fmt, double val)
+// D's n digits as d.ddd and an exponent X ("e+05": sign and two digits at least), with dec decimals (zeros added)
+__attribute__((optimize("Os"))) static char *format_e(char *o, const char *D, int n, int X, int dec)
+{
+    *o++ = D[0];
+    if (dec > 0)
+        *o++ = '.';
+    for (int i = 1; i <= dec; i++)
+        *o++ = i < n ? D[i] : '0';
+    *o++ = 'e';
+    IntToStrPad(o, X, '0', -3, 10);
+    return o + strlen(o);
+}
+
+// D's n digits with the point decpt digits in, and dec decimals (zeros added before and after as needed)
+__attribute__((optimize("Os"))) static void format_fixed(char *o, const char *D, int n, int decpt, int dec)
+{
+    if (decpt <= 0)
+        *o++ = '0';
+    for (int i = 0; i < decpt; i++)
+        *o++ = i < n ? D[i] : '0';
+    if (dec > 0)
+        *o++ = '.';
+    for (int i = decpt; i < decpt + dec; i++)
+        *o++ = (i >= 0 && i < n) ? D[i] : '0';
+    *o = 0;
+}
+
+// Render a floating point value per a printf-style spec, as C's printf does (format_digits: newlib's dtoa, not pico
+// printf, whose float conversions are broken, nor FloatToStr, inexact past 15 digits). Handles %f/%e/%g (and E/G
+// uppercase), the -, 0, + and space flags, field width, precision (default 4 per the manual), inf and nan, and any
+// literal text around the specifier. 'fmt' is validated by the caller to contain exactly one specifier.
+__attribute__((optimize("Os"))) static void format_float(char *out, const unsigned char *fmt, double val)
 {
     const unsigned char *pct = (const unsigned char *)strchr((const char *)fmt, '%');
     const unsigned char *q;
     char flagbuf[8], num[80], body[88];
-    int nf = 0, width = 0, prec = 4, type, upper, bl, pad; // manual: default precision is 4
+    int nf = 0, width = 0, prec = 4, type, upper, bl, pad, finite = 1; // manual: default precision is 4
 
     // copy any literal text before the '%'
     size_t pre = (size_t)(pct - fmt);
@@ -10495,37 +10687,45 @@ static void format_float(char *out, const unsigned char *fmt, double val)
     if (width > 250)
         width = 250; // keep the result inside the caller's STRINGSIZE buffer
 
-    // generate the core number string (FloatToStr emits '-' for negatives and no
-    // leading character for positives; flags/width are applied afterwards)
-    if (type == 'e' || type == 'E')
+    // generate the core number string ('-' for negatives and no leading character for positives; flags/width are
+    // applied afterwards)
     {
-        format_exp(num, val, prec, 0);
-    }
-    else if (type == 'g' || type == 'G')
-    {
-        int P = prec ? prec : 1;
-        double av = fabs(val);
-        int X = (av == 0.0) ? 0 : format_decexp(av);
-        if (X >= -4 && X < P) // fixed notation, trimmed
-        {
-            int dec = P - 1 - X;
-            if (dec < 0)
-                dec = 0;
-            FloatToStr(num, val, 0, dec, ' ');
-            format_striptz(num);
+        char D[80], *o = num;
+        int n, decpt, neg, alt = strchr(flagbuf, '#') != NULL;
+        int P = prec ? prec : 1; // (%g: significant digits)
+        if (type == 'e' || type == 'E')
+            n = format_digits(D, val, 2, prec + 1, &decpt, &neg);
+        else if (type == 'g' || type == 'G')
+            n = format_digits(D, val, 2, P, &decpt, &neg);
+        else // 'f' / 'F'
+            n = format_digits(D, val, 3, prec, &decpt, &neg);
+        if (neg)
+            *o++ = '-';
+        if (decpt == 9999)
+        { // an infinity or a NaN: "inf" or "nan" as C has them (no zeros padded)
+            strcpy(o, D[0] == 'N' ? "nan" : "inf");
+            finite = 0;
         }
-        else // exponential notation, trimmed
-            format_exp(num, val, P - 1, 1);
-    }
-    else // 'f' / 'F'
-    {
-        FloatToStr(num, val, 0, prec, ' ');
+        else if (type == 'e' || type == 'E')
+            format_e(o, D, n, decpt - 1, prec);
+        else if (type == 'g' || type == 'G')
+        { // exponential below 1e-4 or from 10^P, else fixed; trailing zeros left out unless the # flag
+            int X = decpt - 1;
+            if (X < -4 || X >= P)
+                format_e(o, D, n, X, alt ? P - 1 : n - 1);
+            else
+                format_fixed(o, D, n, decpt, alt ? P - 1 - X : (n > decpt ? n - decpt : 0));
+        }
+        else if (decpt + prec < (int)sizeof(num) - 4)
+            format_fixed(o, D, n, decpt, prec);
+        else // (a %f of more digits than num holds: the firmware's own conversion, as before)
+            FloatToStr(num, val, 0, prec, ' ');
     }
 
     if (upper)
         for (char *s = num; *s; s++)
-            if (*s == 'e')
-                *s = 'E';
+            if (*s >= 'a' && *s <= 'z')
+                *s -= 'a' - 'A';
 
     // sign: FloatToStr already emitted '-' for negatives; add '+'/' ' for positives
     {
@@ -10546,7 +10746,7 @@ static void format_float(char *out, const unsigned char *fmt, double val)
     pad = width - bl;
     if (pad > 0 && strchr(flagbuf, '-') == NULL)
     {
-        if (strchr(flagbuf, '0'))
+        if (strchr(flagbuf, '0') && finite)
         {
             int sgn = (body[0] == '+' || body[0] == '-' || body[0] == ' ') ? 1 : 0;
             memcpy(out, body, (size_t)sgn);
@@ -10814,14 +11014,22 @@ static void ClearI2CStatus(volatile unsigned int *status, unsigned int bit)
 
 // check if an interrupt has occured and if so, set the next command to the interrupt routine
 // will return true if interrupt detected or false if not
+#ifdef USE_THREADS
+static int IntScanOnly = 0;  // IntScan: find a source that is due, take it, and give its routine back unrun
+static char *IntScanFound;
+#endif
 int checkdetailinterrupts(void)
 {
     int i, v;
     char *intaddr;
     static char rti[4]; // the IRETURN token, then zeros: the statement has to end in this array
+#ifdef USE_THREADS
+    if (!IntScanOnly && ThreadCount && (intaddr = ThreadIntTake()) != NULL)
+        goto GotAnInterrupt; // a routine another thread found and handed to this one, its owner (Thread.c)
+#endif
     for (int i = 1; i <= MAXPID; i++)
     {
-        if (PIDchannels[i].interrupt != NULL && time_us_64() > PIDchannels[i].timenext && PIDchannels[i].active)
+        if (PIDchannels[i].interrupt != NULL && time_us_64() > PIDchannels[i].timenext && PIDchannels[i].active && INTMAY(PIDchannels[i].interrupt))
         {
             PIDchannels[i].timenext = time_us_64() + (PIDchannels[i].PIDparams->T * 1000000);
             intaddr = (char *)PIDchannels[i].interrupt;
@@ -10830,20 +11038,20 @@ int checkdetailinterrupts(void)
     }
 
     // check for an  ON KEY loc  interrupt
-    if (KeyInterrupt != NULL && Keycomplete)
+    if (KeyInterrupt != NULL && Keycomplete && INTMAY(KeyInterrupt))
     {
         Keycomplete = false;
         intaddr = KeyInterrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 
-    if (OnKeyGOSUB && kbhitConsole())
+    if (OnKeyGOSUB && kbhitConsole() && INTMAY(OnKeyGOSUB))
     {
         intaddr = (char *)OnKeyGOSUB; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #ifndef USBKEYBOARD
-    if (OnPS2GOSUB && PS2int)
+    if (OnPS2GOSUB && PS2int && INTMAY(OnPS2GOSUB))
     {
         intaddr = (char *)OnPS2GOSUB; // set the next stmt to the interrupt location
         PS2int = false;
@@ -10857,15 +11065,17 @@ int checkdetailinterrupts(void)
             for (int sm = 0; sm < 4; sm++)
             {
                 if (pioRXinterrupts[sm][pio] &&
+                    INTMAY(pioRXinterrupts[sm][pio]) &&
                     !pm_pio_fifo_is_c_hw(pio, sm, 0) &&
                     pm_pio_fifo_event_hw(pio, sm, 0, NULL))
                 {
                     intaddr = pioRXinterrupts[sm][pio];
                     goto GotAnInterrupt;
                 }
-                if (!pm_pio_fifo_is_c_hw(pio, sm, 1) &&
-                    pm_pio_fifo_event_hw(pio, sm, 1, &pioTXlast[sm][pio]) &&
-                    pioTXinterrupts[sm][pio])
+                if (pioTXinterrupts[sm][pio] &&
+                    INTMAY(pioTXinterrupts[sm][pio]) &&
+                    !pm_pio_fifo_is_c_hw(pio, sm, 1) &&
+                    pm_pio_fifo_event_hw(pio, sm, 1, &pioTXlast[sm][pio]))
                 {
                     intaddr = pioTXinterrupts[sm][pio];
                     goto GotAnInterrupt;
@@ -10873,14 +11083,14 @@ int checkdetailinterrupts(void)
             }
         }
     }
-    if (DMAinterruptRX && !pm_pio_dma_is_c_hw(0) && pm_pio_dma_complete_hw(0))
+    if (DMAinterruptRX && INTMAY(DMAinterruptRX) && !pm_pio_dma_is_c_hw(0) && pm_pio_dma_complete_hw(0))
     {
         intaddr = (char *)DMAinterruptRX;
         DMAinterruptRX = NULL;
         pm_pio_stop_hw(dma_rx_pio, dma_rx_sm);
         goto GotAnInterrupt;
     }
-    if (DMAinterruptTX && !pm_pio_dma_is_c_hw(1) && pm_pio_dma_complete_hw(1))
+    if (DMAinterruptTX && INTMAY(DMAinterruptTX) && !pm_pio_dma_is_c_hw(1) && pm_pio_dma_complete_hw(1))
     {
         intaddr = (char *)DMAinterruptTX;
         DMAinterruptTX = NULL;
@@ -10891,14 +11101,14 @@ int checkdetailinterrupts(void)
 #ifdef GUICONTROLS
     if (Ctrl != NULL)
     {
-        if (gui_int_down && GuiIntDownVector)
+        if (gui_int_down && GuiIntDownVector && INTMAY(GuiIntDownVector))
         {                               // interrupt on pen down
             intaddr = GuiIntDownVector; // get a pointer to the interrupt routine
             gui_int_down = false;
             goto GotAnInterrupt;
         }
 
-        if (gui_int_up && GuiIntUpVector)
+        if (gui_int_up && GuiIntUpVector && INTMAY(GuiIntUpVector))
         {
             intaddr = GuiIntUpVector; // get a pointer to the interrupt routine
             gui_int_up = false;
@@ -10907,32 +11117,32 @@ int checkdetailinterrupts(void)
     }
 #endif
 
-    if (COLLISIONInterrupt != NULL && CollisionFound)
+    if (COLLISIONInterrupt != NULL && CollisionFound && INTMAY(COLLISIONInterrupt))
     {
         CollisionFound = false;
         intaddr = (char *)COLLISIONInterrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (STCollisionInterrupt != NULL && STCollisionFound)
+    if (STCollisionInterrupt != NULL && STCollisionFound && INTMAY(STCollisionInterrupt))
     {
         STCollisionFound = false;
         intaddr = (char *)STCollisionInterrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #ifdef PICOMITEWEB
-    if (TCPreceived && TCPreceiveInterrupt)
+    if (TCPreceived && TCPreceiveInterrupt && INTMAY(TCPreceiveInterrupt))
     {
         intaddr = (char *)TCPreceiveInterrupt; // get a pointer to the interrupt routine
         TCPreceived = 0;
         goto GotAnInterrupt;
     }
-    if (MQTTComplete && MQTTInterrupt != NULL)
+    if (MQTTComplete && MQTTInterrupt != NULL && INTMAY(MQTTInterrupt))
     {
         MQTTComplete = false;
         intaddr = (char *)MQTTInterrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (UDPreceive && UDPinterrupt != NULL)
+    if (UDPreceive && UDPinterrupt != NULL && INTMAY(UDPinterrupt))
     {
         UDPreceive = false;
         intaddr = (char *)UDPinterrupt; // set the next stmt to the interrupt location
@@ -10941,7 +11151,7 @@ int checkdetailinterrupts(void)
 #endif
     for (int i = 0; i < 6; i++)
     {
-        if (nunInterruptc[i] != NULL && nunfoundc[i])
+        if (nunInterruptc[i] != NULL && nunfoundc[i] && INTMAY(nunInterruptc[i]))
         {
             nunfoundc[i] = false;
             intaddr = nunInterruptc[i];
@@ -10950,7 +11160,7 @@ int checkdetailinterrupts(void)
     }
     if (ADCInterrupt && dmarunning)
     {
-        if (!dma_channel_is_busy(ADC_dma_chan))
+        if (!dma_channel_is_busy(ADC_dma_chan) && INTMAY(ADCInterrupt))
         {
             __compiler_memory_barrier();
             adc_run(false);
@@ -10978,38 +11188,38 @@ int checkdetailinterrupts(void)
             goto GotAnInterrupt;
         }
     }
-    if (ADCInterrupt && ADCDualBuffering)
+    if (ADCInterrupt && ADCDualBuffering && INTMAY(ADCInterrupt))
     {
         ADCDualBuffering = false;
         intaddr = ADCInterrupt;
         goto GotAnInterrupt;
     }
 
-    if ((I2C_Status & I2C_Status_Slave_Receive_Rdy))
+    if ((I2C_Status & I2C_Status_Slave_Receive_Rdy) && INTMAY(I2C_Slave_Receive_IntLine))
     {
         ClearI2CStatus(&I2C_Status, I2C_Status_Slave_Receive_Rdy); // clear completed flag
         intaddr = I2C_Slave_Receive_IntLine;         // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if ((I2C_Status & I2C_Status_Slave_Send_Rdy))
+    if ((I2C_Status & I2C_Status_Slave_Send_Rdy) && INTMAY(I2C_Slave_Send_IntLine))
     {
         ClearI2CStatus(&I2C_Status, I2C_Status_Slave_Send_Rdy); // clear completed flag
         intaddr = I2C_Slave_Send_IntLine;         // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if ((I2C2_Status & I2C_Status_Slave_Receive_Rdy))
+    if ((I2C2_Status & I2C_Status_Slave_Receive_Rdy) && INTMAY(I2C2_Slave_Receive_IntLine))
     {
         ClearI2CStatus(&I2C2_Status, I2C_Status_Slave_Receive_Rdy); // clear completed flag
         intaddr = I2C2_Slave_Receive_IntLine;         // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if ((I2C2_Status & I2C_Status_Slave_Send_Rdy))
+    if ((I2C2_Status & I2C_Status_Slave_Send_Rdy) && INTMAY(I2C2_Slave_Send_IntLine))
     {
         ClearI2CStatus(&I2C2_Status, I2C_Status_Slave_Send_Rdy); // clear completed flag
         intaddr = I2C2_Slave_Send_IntLine;         // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (WAVInterrupt != NULL && WAVcomplete)
+    if (WAVInterrupt != NULL && WAVcomplete && INTMAY(WAVInterrupt))
     {
         WAVcomplete = false;
         intaddr = WAVInterrupt; // set the next stmt to the interrupt location
@@ -11017,59 +11227,59 @@ int checkdetailinterrupts(void)
     }
 
     // interrupt routines for the serial ports
-    if (com1_interrupt != NULL && SerialRxStatus(1) >= com1_ilevel)
+    if (com1_interrupt != NULL && SerialRxStatus(1) >= com1_ilevel && INTMAY(com1_interrupt))
     {                             // do we need to interrupt?
         intaddr = com1_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com2_interrupt != NULL && SerialRxStatus(2) >= com2_ilevel)
+    if (com2_interrupt != NULL && SerialRxStatus(2) >= com2_ilevel && INTMAY(com2_interrupt))
     {                             // do we need to interrupt?
         intaddr = com2_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #ifdef USBKEYBOARD
-    if (com3_interrupt != NULL && SerialRxStatus(3) >= com3_ilevel)
+    if (com3_interrupt != NULL && SerialRxStatus(3) >= com3_ilevel && INTMAY(com3_interrupt))
     {                             // do we need to interrupt?
         intaddr = com3_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com4_interrupt != NULL && SerialRxStatus(4) >= com4_ilevel)
+    if (com4_interrupt != NULL && SerialRxStatus(4) >= com4_ilevel && INTMAY(com4_interrupt))
     {                             // do we need to interrupt?
         intaddr = com4_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com5_interrupt != NULL && SerialRxStatus(5) >= com5_ilevel)
+    if (com5_interrupt != NULL && SerialRxStatus(5) >= com5_ilevel && INTMAY(com5_interrupt))
     {                             // do we need to interrupt?
         intaddr = com5_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com6_interrupt != NULL && SerialRxStatus(6) >= com6_ilevel)
+    if (com6_interrupt != NULL && SerialRxStatus(6) >= com6_ilevel && INTMAY(com6_interrupt))
     {                             // do we need to interrupt?
         intaddr = com6_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #endif
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
-    if (com7_interrupt != NULL && SerialRxStatus(7) >= com7_ilevel)
+    if (com7_interrupt != NULL && SerialRxStatus(7) >= com7_ilevel && INTMAY(com7_interrupt))
     {                             // do we need to interrupt? (the Bluetooth serial device)
         intaddr = com7_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #endif
-    if (IrGotMsg && IrInterrupt != NULL)
+    if (IrGotMsg && IrInterrupt != NULL && INTMAY(IrInterrupt))
     {
         IrGotMsg = false;
         intaddr = (char *)IrInterrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 
-    if (KeypadInterrupt != NULL && KeypadCheck())
+    if (KeypadInterrupt != NULL && INTMAY(KeypadInterrupt) && KeypadCheck())
     {
         intaddr = (char *)KeypadInterrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 
-    if (CSubInterrupt != NULL && CSubComplete)
+    if (CSubInterrupt != NULL && CSubComplete && INTMAY(CSubInterrupt))
     {
         intaddr = CSubInterrupt; // set the next stmt to the interrupt location
         CSubComplete = 0;
@@ -11096,6 +11306,8 @@ int checkdetailinterrupts(void)
             // check if interrupt occured
             if ((inttbl[i].lohi == T_HILO && v < inttbl[i].last) || (inttbl[i].lohi == T_LOHI && v > inttbl[i].last) || (inttbl[i].lohi == T_BOTH && v != inttbl[i].last))
             {
+                if (!INTMAY(inttbl[i].intp))
+                    continue;              // (its thread cannot take it now: the edge kept, Thread.c)
                 intaddr = inttbl[i].intp; // set the next stmt to the interrupt location
                 inttbl[i].last = v;       // save the new pin value
                 goto GotAnInterrupt;
@@ -11108,7 +11320,7 @@ int checkdetailinterrupts(void)
     // check if one of the tick interrupts is enabled and if it has occured
     for (i = 0; i < NBRSETTICKS; i++)
     {
-        if (TickInt[i] != NULL && TickTimer[i] > TickPeriod[i])
+        if (TickInt[i] != NULL && TickTimer[i] > TickPeriod[i] && INTMAY(TickInt[i]))
         {
             // reset for the next tick but skip any ticks completely missed
             while (TickTimer[i] > TickPeriod[i])
@@ -11126,6 +11338,15 @@ int checkdetailinterrupts(void)
 
     // an interrupt was found if we jumped to here
 GotAnInterrupt:
+#ifdef USE_THREADS
+    if (IntScanOnly)
+    { // (IntScan)
+        IntScanFound = intaddr;
+        return 0;
+    }
+    if (ThreadCount && !ThreadIntHere(intaddr))
+        return 0; // another thread's: handed to it, and it runs now; this one goes on when its turn comes round
+#endif
     g_LocalIndex++; // IRETURN will decrement this
     if (OptionErrorSkip != 0)
         SaveOptionErrorSkip = OptionErrorSkip;
@@ -11146,7 +11367,7 @@ GotAnInterrupt:
     {
         rti[0] = (cmdIRET & 0x7f) + C_BASETOKEN;
         rti[1] = (cmdIRET >> 7) + C_BASETOKEN; // tokens can be 14-bit
-        if (gosubindex >= MAXGOSUB)
+        if (gosubindex >= GosubLimit)
             error("Too many SUBs for interrupt");
         errorstack[gosubindex] = CurrentLinePtr;
         substack[gosubindex] = (unsigned char *)intaddr;  // for STATIC: the interrupt SUB is the SUB running
@@ -11173,6 +11394,18 @@ GotAnInterrupt:
     nextstmt = (unsigned char *)intaddr; // the next command will be in the interrupt routine
     return 1;
 }
+#ifdef USE_THREADS
+// The routine of a source that is due, taken but not run, or NULL: for a thread going into a wait that takes no
+// interrupt, which hands it to its thread (Thread.c, ScanForOthers). As the CMM2's IntScan.
+char *IntScan(void)
+{
+    IntScanOnly = 1;
+    IntScanFound = NULL;
+    checkdetailinterrupts();
+    IntScanOnly = 0;
+    return IntScanFound;
+}
+#endif
 int __not_in_flash_func(check_interrupt)(void)
 {
 #ifdef GUICONTROLS
@@ -11206,14 +11439,36 @@ int __not_in_flash_func(check_interrupt)(void)
     /* Cursor refresh lives in routinechecks() — it fires from the
        prompt's getchar loop too, so the cursor tracks the mouse even
        when no program is running. */
+#ifdef USE_THREADS
+    if (ThreadFrameDue)
+    { // a frame has started and a thread waits for it (the scan-out sets this, core 1): its turn first (Thread.c)
+        ThreadFrameDue = 0;
+        if (ThreadCount)
+            ThreadSchedule();
+    }
+    if ((IntReady.tick & INT_TICK_SLICE) && ThreadCount)
+    { // THREAD YIELD, or (Stage P2) the slice is up: another thread's turn, and back here when this one's comes round
+        uint32_t s = save_and_disable_interrupts();
+        IntReady.tick &= ~INT_TICK_SLICE;
+        restore_interrupts(s);
+        ThreadSchedule();
+    }
+    if (!IntReady.any && !(ThreadCount && ThreadIntWaiting()))
+        return 0; // quick exit: nothing signalled, nothing to poll, and no routine handed to this thread
+#else
     if (!IntReady.any)
         return 0; // quick exit: nothing signalled and nothing to poll
+#endif
 #ifndef PICOMITEMIN
     if (PrintScreenPending)
         PrintScreenNow(); // OPTION PRINTSCREEN: Print Screen or Ctrl-\ while the program runs (FileIO.c)
 #endif
     if (InterruptReturn != NULL || CurrentLinePtr == NULL)
         return 0; // skip if we are in an interrupt or in immediate mode
+#ifdef USE_THREADS
+    if (ThreadCount && ThreadIntWaiting())
+        return checkdetailinterrupts(); // a routine another thread handed to this one runs now (Thread.c)
+#endif
     if (IntReady.count)
     { // consume one signal; sources only ever add, so this cannot underflow
         uint32_t save = save_and_disable_interrupts();
@@ -11238,7 +11493,18 @@ void __not_in_flash_func(IntSignal)(void)
 // get the address for a MMBasic interrupt
 // this will handle a line number, a label or a subroutine
 // all areas of MMBasic that can generate an interrupt use this function
+#ifdef USE_THREADS
+static unsigned char *GetIntAddressOf(unsigned char *p);
 unsigned char *GetIntAddress(unsigned char *p)
+{ // the routine's interrupts run in the thread that set it up (Thread.c)
+    unsigned char *r = GetIntAddressOf(p);
+    ThreadIntOwn((char *)r);
+    return r;
+}
+static unsigned char *GetIntAddressOf(unsigned char *p)
+#else
+unsigned char *GetIntAddress(unsigned char *p)
+#endif
 {
     int i;
     if (isnamestartsym((uint8_t)*p))

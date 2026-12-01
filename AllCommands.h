@@ -180,6 +180,15 @@ void cmd_spi(void);
 void cmd_spi2(void);
 void cmd_xmodem(void);
 void cmd_zmodem(void);
+#ifdef USE_THREADS
+void cmd_thread(void); /* THREAD START, YIELD, EXIT and the rest: threads for a BASIC program (core/Thread.c) */
+#endif
+#ifdef LOADER
+void cmd_user(void); /* USER and USER(: a USER module's (misc/User.c) */
+void fun_user(void);
+void cmd_sql(void); /* SQL and SQL(: SQLite, the SQL module's (misc/SQL.c) */
+void fun_sql(void);
+#endif
 void cmd_ctrlval(void);
 void cmd_GUIpage(unsigned char *p);
 void cmd_gamepad(void);
@@ -323,6 +332,7 @@ void fun_sprite(void);
 void fun_eof(void);
 void fun_loc(void);
 void fun_lof(void);
+void fun_eofloclof(void); // EOF( LOC( LOF(: one function token (FileIO.c)
 void fun_cwd(void);
 void fun_inputstr(void);
 void fun_mmfname(void);
@@ -726,6 +736,13 @@ void fun_frame(void);
 #ifdef rp2350
 	{(unsigned char *)"TCC", T_CMD, 0, cmd_tcc}, /* TinyCC, core/tcc/tcc_picomite.c (appended: earlier tokens keep their numbers) */
 #endif
+#ifdef LOADER
+	{(unsigned char *)"User", T_CMD, 0, cmd_user},
+	{(unsigned char *)"SQL", T_CMD, 0, cmd_sql},
+#endif
+#ifdef USE_THREADS
+	{(unsigned char *)"Thread", T_CMD, 0, cmd_thread},
+#endif
 
 {
 	(unsigned char *)"", 0, 0, cmd_null
@@ -828,9 +845,8 @@ void fun_frame(void);
 	{(unsigned char *)"To", T_NA, 0, op_invalid},
 	{(unsigned char *)"Until", T_NA, 0, op_invalid},
 	{(unsigned char *)"While", T_NA, 0, op_invalid},
-	{(unsigned char *)"Eof(", T_FUN | T_INT, 0, fun_eof},
-	{(unsigned char *)"Loc(", T_FUN | T_INT, 0, fun_loc},
-	{(unsigned char *)"Lof(", T_FUN | T_INT, 0, fun_lof},
+	// EOF( LOC( LOF(: one token, which tokenise() writes EOFLOCLOF(1, 2 or 3 (as the CMM2 does: function tokens are one byte)
+	{(unsigned char *)"EofLocLof(", T_FUN | T_INT, 0, fun_eofloclof},
 	{(unsigned char *)"Cwd$", T_FNA | T_STR, 0, fun_cwd},
 	{(unsigned char *)"As", T_NA, 0, op_invalid},
 	{(unsigned char *)"Input$(", T_FUN | T_STR, 0, fun_inputstr},
@@ -902,11 +918,13 @@ void fun_frame(void);
 #ifdef rp2350
 	{(unsigned char *)"Frame(", T_FUN | T_INT | T_NBR | T_STR, 0, fun_frame},
 #endif
-#ifdef RAYCASTER
-	{(unsigned char *)"Ray(", T_FUN | T_INT | T_NBR, 0, fun_ray},
-#endif
+	// RAY( has no token of its own: tokenise() writes it SPRITE(RAY, and fun_sprite hands it to fun_ray (as on the CMM2)
 #if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
 	{(unsigned char *)"Tilemap(", T_FUN | T_INT, 0, fun_tilemap},
+#endif
+#ifdef LOADER
+	{(unsigned char *)"User(", T_FUN | T_INT | T_NBR | T_STR, 0, fun_user},
+	{(unsigned char *)"SQL(", T_FUN | T_INT | T_NBR | T_STR, 0, fun_sql},
 #endif
 
 {

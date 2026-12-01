@@ -221,6 +221,17 @@ static pjpeg_need_bytes_callback_t g_pNeedBytesCallback;
 static void *g_pCallback_data;
 static uint8 gCallbackStatus;
 static uint8 gReduce;
+
+#ifdef rp2350 // MMBasic: progressive JPEGs (picojpeg.h), on the RP2350 builds (an RP2040 heap holds only a small one)
+pjpeg_alloc_t pjpeg_alloc;
+static uint8 gProgressive;
+static int16 *gCoeffStore[3];      // each component's blocks of 64 coefficients, in natural order, not dequantised
+static uint16 gCoeffBPR[3];        // a component's blocks a row in the store: the MCU grid's
+static uint16 gCompBlocksX[3];     // a component's own blocks across and down (a scan of it alone covers these)
+static uint16 gCompBlocksY[3];
+static uint8 gSpecStart, gSpecEnd, gSuccHigh, gSuccLow;   // the scan's (SOS)
+static uint16 gEOBRun;
+#endif
 //------------------------------------------------------------------------------
 static void fillInBuf(void)
 {
@@ -713,10 +724,17 @@ static uint8 readSOSMarker(void)
       gCompACTab[ci] = (c & 15);
    }
 
-	getBits1(8);
-	getBits1(8);
-	getBits1(4);
-	getBits1(4);
+#ifdef rp2350
+   gSpecStart = (uint8)getBits1(8);     // (MMBasic: kept, for a progressive file's scans)
+   gSpecEnd = (uint8)getBits1(8);
+   gSuccHigh = (uint8)getBits1(4);
+   gSuccLow = (uint8)getBits1(4);
+#else
+   getBits1(8);
+   getBits1(8);
+   getBits1(4);
+   getBits1(4);
+#endif
 
    left -= 3;
 
@@ -895,9 +913,20 @@ static uint8 locateSOFMarker(void)
    {
       case M_SOF2:
       {
+#ifdef rp2350
+         // Progressive JPEG: MMBasic, when the caller gives the coefficient store (pjpeg_alloc)
+         if (!pjpeg_alloc)
+            return PJPG_UNSUPPORTED_MODE;
+         status = readSOFMarker();
+         if (status)
+            return status;
+         gProgressive = 1;
+         break;
+#else
          // Progressive JPEG - not supported by picojpeg (would require too
          // much memory, or too many IDCT's for embedded systems).
          return PJPG_UNSUPPORTED_MODE;
+#endif
       }
       case M_SOF0:  /* baseline DCT */
       {
@@ -2239,6 +2268,325 @@ static uint8 decodeNextMCU(void)
    return 0;
 }
 //------------------------------------------------------------------------------
+#ifdef rp2350
+// MMBasic: progressive JPEGs (SOF2), after the JPEG standard's Annex G and stb_image's decoder (public domain). Each
+// scan's coefficients go into the store, in natural order and as they are coded (not dequantised): the DC and AC
+// first scans give a coefficient's top bits (shifted up by Al), the refinement scans one bit more each.
+static uint8 decodeBlockDC(int16 *pBlock, uint8 c)
+{
+   if (gSuccHigh == 0)
+   {
+      uint8 t = huffDecode(gCompDCTab[c] ? &gHuffTab1 : &gHuffTab0, gCompDCTab[c] ? gHuffVal1 : gHuffVal0);
+      uint16 r = 0;
+
+      if (t > 15)
+         return PJPG_DECODE_ERROR;
+      if (t)
+         r = getBits2(t);
+      gLastDC[c] = (int16)(gLastDC[c] + huffExtend(r, t));
+      pBlock[0] = (int16)(gLastDC[c] * (1 << gSuccLow));
+   }
+   else if (getBit())
+      pBlock[0] |= (int16)(1 << gSuccLow);
+
+   return 0;
+}
+//------------------------------------------------------------------------------
+static uint8 decodeBlockAC(int16 *pBlock, uint8 c)
+{
+   const HuffTable *pTable = gCompACTab[c] ? &gHuffTab3 : &gHuffTab2;
+   const uint8 *pVal = gCompACTab[c] ? gHuffVal3 : gHuffVal2;
+   uint8 k = gSpecStart;
+
+   if (gSuccHigh == 0)                 // a first scan of these coefficients
+   {
+      if (gEOBRun)
+      {
+         gEOBRun--;
+         return 0;
+      }
+      while (k <= gSpecEnd)
+      {
+         uint8 rs = huffDecode(pTable, pVal);
+         uint8 s = rs & 15, r = rs >> 4;
+
+         if (s == 0)
+         {
+            if (r < 15)                // an end of band: this block and 2^r - 1 + bits more
+            {
+               gEOBRun = (uint16)(1 << r);
+               if (r)
+                  gEOBRun = (uint16)(gEOBRun + getBits2(r));
+               gEOBRun--;
+               break;
+            }
+            k = (uint8)(k + 16);       // 16 zeros
+         }
+         else
+         {
+            k = (uint8)(k + r);
+            if (k > 63)
+               return PJPG_DECODE_ERROR;
+            pBlock[ZAG[k]] = (int16)(huffExtend(getBits2(s), s) * (1 << gSuccLow));
+            k++;
+         }
+      }
+   }
+   else                                // a refinement scan: a bit more of each coefficient, and new ones of +-1
+   {
+      int16 bit = (int16)(1 << gSuccLow);
+
+      if (gEOBRun)
+      {
+         gEOBRun--;
+         for ( ; k <= gSpecEnd; k++)
+         {
+            int16 *p = &pBlock[ZAG[k]];
+            if (*p != 0 && getBit() && (*p & bit) == 0)
+               *p = (int16)(*p + (*p > 0 ? bit : -bit));
+         }
+         return 0;
+      }
+      do
+      {
+         uint8 rs = huffDecode(pTable, pVal);
+         uint8 s = rs & 15, r = rs >> 4;
+         int16 v = 0;
+
+         if (s == 0)
+         {
+            if (r < 15)
+            {
+               gEOBRun = (uint16)((1 << r) - 1);
+               if (r)
+                  gEOBRun = (uint16)(gEOBRun + getBits2(r));
+               r = 64;                 // the rest of the block refined, nothing new
+            }                          // (r 15: 16 zeros, 15 skipped and the 16th written 0)
+         }
+         else
+         {
+            if (s != 1)
+               return PJPG_DECODE_ERROR;
+            v = getBit() ? bit : (int16)-bit;
+         }
+         while (k <= gSpecEnd)
+         {
+            int16 *p = &pBlock[ZAG[k++]];
+            if (*p != 0)
+            {
+               if (getBit() && (*p & bit) == 0)
+                  *p = (int16)(*p + (*p > 0 ? bit : -bit));
+            }
+            else
+            {
+               if (r == 0)
+               {
+                  *p = v;
+                  break;
+               }
+               r--;
+            }
+         }
+      } while (k <= gSpecEnd);
+   }
+   return 0;
+}
+//------------------------------------------------------------------------------
+// One scan's entropy-coded data, its SOS just read
+static uint8 decodeProgressiveScan(void)
+{
+   uint16 i, j;
+   uint8 n, status;
+
+   if (gSpecStart == 0 ? gSpecEnd != 0 : (gSpecEnd < gSpecStart || gSpecEnd > 63 || gCompsInScan != 1))
+      return PJPG_BAD_SOS_SPECTRAL;
+   if (gSuccLow > 13 || (gSuccHigh && gSuccHigh != gSuccLow + 1))
+      return PJPG_BAD_SOS_SUCCESSIVE;
+   for (n = 0; n < gCompsInScan; n++)
+   {
+      uint8 c = gCompList[n];
+      uint8 t = gSpecStart ? (gCompACTab[c] ? 3 : 2) : (gCompDCTab[c] ? 1 : 0);
+      if ((gSpecStart || !gSuccHigh) && !(gValidHuffTables & (1 << t)))
+         return PJPG_UNDEFINED_HUFF_TABLE;
+   }
+
+   gLastDC[0] = gLastDC[1] = gLastDC[2] = 0;
+   gEOBRun = 0;
+   if (gRestartInterval)
+   {
+      gRestartsLeft = gRestartInterval;
+      gNextRestartNum = 0;
+   }
+   fixInBuffer();
+
+   if (gCompsInScan == 1)              // one component: its own blocks, across and down (each one an MCU)
+   {
+      uint8 c = gCompList[0];
+      for (j = 0; j < gCompBlocksY[c]; j++)
+         for (i = 0; i < gCompBlocksX[c]; i++)
+         {
+            int16 *pBlock = gCoeffStore[c] + 64 * ((unsigned long)j * gCoeffBPR[c] + i);
+            if (gRestartInterval)
+            {
+               if (gRestartsLeft == 0)
+               {
+                  status = processRestart();
+                  if (status)
+                     return status;
+                  gEOBRun = 0;
+               }
+               gRestartsLeft--;
+            }
+            status = gSpecStart ? decodeBlockAC(pBlock, c) : decodeBlockDC(pBlock, c);
+            if (status)
+               return status;
+         }
+   }
+   else                                // the components interleaved (DC only): MCU by MCU
+   {
+      for (j = 0; j < gMaxMCUSPerCol; j++)
+         for (i = 0; i < gMaxMCUSPerRow; i++)
+         {
+            if (gRestartInterval)
+            {
+               if (gRestartsLeft == 0)
+               {
+                  status = processRestart();
+                  if (status)
+                     return status;
+               }
+               gRestartsLeft--;
+            }
+            for (n = 0; n < gCompsInScan; n++)
+            {
+               uint8 c = gCompList[n], x, y;
+               for (y = 0; y < gCompVSamp[c]; y++)
+                  for (x = 0; x < gCompHSamp[c]; x++)
+                  {
+                     status = decodeBlockDC(gCoeffStore[c] + 64 * ((unsigned long)(j * gCompVSamp[c] + y) *
+                                            gCoeffBPR[c] + i * gCompHSamp[c] + x), c);
+                     if (status)
+                        return status;
+                  }
+            }
+         }
+   }
+   return gCallbackStatus;
+}
+//------------------------------------------------------------------------------
+// The marker after a scan's data, and those after it to the next SOS (read) or the EOI. The bit buffer's look-ahead
+// put back any marker it met (getOctet); the marker found is put back too, and read again as the frame's were.
+static uint8 nextScan(uint8 *pFoundEOI)
+{
+   uint8 c;
+
+   for ( ; ; )
+   {
+      do
+         c = getChar();
+      while (c != 0xFF);               // (at the end of the file getChar gives FF and D9, an EOI)
+      do
+         c = getChar();
+      while (c == 0xFF);
+      if (c != 0 && (c < M_RST0 || c > M_RST7))
+         break;
+   }
+   stuffChar(c);
+   stuffChar(0xFF);
+   gBitBuf = 0;
+   gBitsLeft = 8;
+   getBits1(8);
+   getBits1(8);
+   return locateSOSMarker(pFoundEOI);
+}
+//------------------------------------------------------------------------------
+// A progressive file's scans, all of them, into the store (from pjpeg_decode_init, the frame read)
+static uint8 decodeProgressive(void)
+{
+   uint8 c, status, foundEOI, hmax = 1, vmax = 1;
+   unsigned long total = 0;
+   int16 *p;
+
+   for (c = 0; c < gCompsInFrame; c++)
+   {
+      if (gCompHSamp[c] > hmax) hmax = gCompHSamp[c];
+      if (gCompVSamp[c] > vmax) vmax = gCompVSamp[c];
+   }
+   for (c = 0; c < gCompsInFrame; c++)
+   {
+      gCoeffBPR[c] = (uint16)(gMaxMCUSPerRow * gCompHSamp[c]);
+      gCompBlocksX[c] = (uint16)((((unsigned long)gImageXSize * gCompHSamp[c] + hmax - 1) / hmax + 7) >> 3);
+      gCompBlocksY[c] = (uint16)((((unsigned long)gImageYSize * gCompVSamp[c] + vmax - 1) / vmax + 7) >> 3);
+      total += (unsigned long)gCoeffBPR[c] * gMaxMCUSPerCol * gCompVSamp[c] * 64;
+   }
+   p = (int16 *)(*pjpeg_alloc)(total * sizeof(int16), g_pCallback_data);
+   if (!p)
+      return PJPG_NOTENOUGHMEM;
+   memset(p, 0, total * sizeof(int16));
+   for (c = 0; c < gCompsInFrame; c++)
+   {
+      gCoeffStore[c] = p;
+      p += (unsigned long)gCoeffBPR[c] * gMaxMCUSPerCol * gCompVSamp[c] * 64;
+   }
+
+   status = locateSOSMarker(&foundEOI);
+   if (status)
+      return status;
+   if (foundEOI)
+      return PJPG_UNEXPECTED_MARKER;
+   for ( ; ; )
+   {
+      status = decodeProgressiveScan();
+      if (status)
+         return status;
+      status = nextScan(&foundEOI);
+      if (status)
+         return status;
+      if (foundEOI)
+         break;
+   }
+   for (c = 0; c < gCompsInFrame; c++)
+      if (!(gValidQuantTables & (gCompQuant[c] ? 2 : 1)))
+         return PJPG_UNDEFINED_QUANT_TABLE;
+   return 0;
+}
+//------------------------------------------------------------------------------
+// The next MCU of a progressive file, from the store: dequantised, then as decodeNextMCU's blocks
+static uint8 decodeNextMCUProgressive(void)
+{
+   uint16 mx = (uint16)(gMaxMCUSPerRow - gNumMCUSRemainingX), my = (uint16)(gMaxMCUSPerCol - gNumMCUSRemainingY);
+   uint8 mcuBlock, lumaBlock = 0, k;
+
+   for (mcuBlock = 0; mcuBlock < gMaxBlocksPerMCU; mcuBlock++)
+   {
+      uint8 c = gMCUOrg[mcuBlock];
+      const int16 *pQ = gCompQuant[c] ? gQuant1 : gQuant0;
+      unsigned long bx = (unsigned long)mx * gCompHSamp[c], by = (unsigned long)my * gCompVSamp[c];
+      const int16 *pSrc;
+
+      if (c == 0)                      // (the luma's blocks in the MCU: across, then down)
+      {
+         bx += lumaBlock % gCompHSamp[0];
+         by += lumaBlock / gCompHSamp[0];
+         lumaBlock++;
+      }
+      pSrc = gCoeffStore[c] + 64 * (by * gCoeffBPR[c] + bx);
+      if (gReduce)
+      {
+         gCoeffBuf[0] = (int16)(pSrc[0] * pQ[0]);
+         transformBlockReduce(mcuBlock);
+      }
+      else
+      {
+         for (k = 0; k < 64; k++)
+            gCoeffBuf[ZAG[k]] = (int16)(pSrc[ZAG[k]] * pQ[k]);
+         transformBlock(mcuBlock);
+      }
+   }
+   return 0;
+}
+#endif
+//------------------------------------------------------------------------------
 unsigned char pjpeg_decode_mcu(void)
 {
    uint8 status;
@@ -2249,7 +2597,11 @@ unsigned char pjpeg_decode_mcu(void)
    if ((!gNumMCUSRemainingX) && (!gNumMCUSRemainingY))
       return PJPG_NO_MORE_BLOCKS;
          
+#ifdef rp2350
+   status = gProgressive ? decodeNextMCUProgressive() : decodeNextMCU();
+#else
    status = decodeNextMCU();
+#endif
    if ((status) || (gCallbackStatus))
       return gCallbackStatus ? gCallbackStatus : status;
       
@@ -2295,6 +2647,12 @@ unsigned char pjpeg_decode_init(pjpeg_image_info_t *pInfo, pjpeg_need_bytes_call
    gImageYSize= gCompsInFrame= gRestartInterval= gNextRestartNum =gRestartsLeft=0;
    gCompsInScan= gMaxBlocksPerMCU= gMaxMCUXSize= gMaxMCUYSize=gMaxMCUSPerRow= gMaxMCUSPerCol=0;
    gNumMCUSRemainingX= gNumMCUSRemainingY =gCallbackStatus=gReduce=0;
+#ifdef rp2350
+   gProgressive = gSpecStart = gSpecEnd = gSuccHigh = gSuccLow = 0;
+   gEOBRun = 0;
+   memset(gCoeffStore, 0, sizeof(gCoeffStore));
+   pInfo->m_progressive = 0;
+#endif
    pInfo->m_width = 0; pInfo->m_height = 0; pInfo->m_comps = 0;
    pInfo->m_MCUSPerRow = 0; pInfo->m_MCUSPerCol = 0;
    pInfo->m_scanType = PJPG_GRAYSCALE;
@@ -2320,10 +2678,17 @@ unsigned char pjpeg_decode_init(pjpeg_image_info_t *pInfo, pjpeg_need_bytes_call
    if ((status) || (gCallbackStatus))
       return gCallbackStatus ? gCallbackStatus : status;
 
+#ifdef rp2350
+   status = gProgressive ? decodeProgressive() : initScan();
+#else
    status = initScan();
+#endif
    if ((status) || (gCallbackStatus))
       return gCallbackStatus ? gCallbackStatus : status;
 
+#ifdef rp2350
+   pInfo->m_progressive = gProgressive;
+#endif
    pInfo->m_width = gImageXSize; pInfo->m_height = gImageYSize; pInfo->m_comps = gCompsInFrame;
    pInfo->m_scanType = gScanType;
    pInfo->m_MCUSPerRow = gMaxMCUSPerRow; pInfo->m_MCUSPerCol = gMaxMCUSPerCol;

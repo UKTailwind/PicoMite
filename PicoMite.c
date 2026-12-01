@@ -481,6 +481,9 @@ uint8_t PSRAMpin;
        address is not fixed: CSUBs find it at run time through vector-table slot 7
        (PicoCFunctions.h), filled at the top of main(), and MM.INFO(CALLTABLE)
        reports it. */
+#ifndef USE_THREADS
+    static void CSubYield(void) {} // (a build without threads: THREAD YIELD in a CSUB has nothing to yield to)
+#endif
     const void *const CallTable[] __attribute__((section(".text.calltable"))) = {
         (void *)uSecFunc,           // 0x00
         (void *)putConsole,         // 0x04
@@ -635,6 +638,8 @@ uint8_t PSRAMpin;
         (void *)PCMStop,         // 0x1d8 stop PCM and free owned data
         (void *)PCMPlaying,      // 0x1dc PCM active (including paused)
         (void *)PCMPoll,         // 0x1e0 service PCM outside the IRQ
+        // THREAD YIELD from a CSUB; appended after the existing native C ABI entries.
+        (void *)CSubYield,      // 0x1e4 void CSubYield(void)
     };
 #ifdef rp2350
     // once a frig to place the call table at 0x1000023C as in earlier releases; the
@@ -922,9 +927,33 @@ uint8_t PSRAMpin;
         // Note: classicread and nunchuckread are global variables declared in I2C.c
         static uint64_t lastrun = 0;
         uint64_t timenow = time_us_64();
+#ifdef USE_THREADS
+        /* A thread's stack is in use: the housekeeping runs on the main stack (Thread.c), this function called again
+           there. That call is past the time test already: the test, met again with the time just noted, sent it
+           straight back, and while only threads ran nothing here ran at all (no USB console read, so no INPUT in a
+           thread and no Ctrl-C, on a PicoMite whose console is USB). Calls nested inside it are tested as always. */
+        static int OnMain = 0;
+        if (OnMain)
+            OnMain = 0;
+        else
+        {
+            if (timenow - lastrun < 100)
+                return;
+            lastrun = timenow;
+            if (ThreadCount)
+            {
+                OnMain = 1;
+                int ran = ThreadOnMainStack(routinechecks);
+                OnMain = 0;
+                if (ran)
+                    return;
+            }
+        }
+#else
         if (timenow - lastrun < 100)
             return;
         lastrun = timenow;
+#endif
         pm_resident_service();
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)
         /* Mouse / virtual-cursor refresh. routinechecks() runs from the
@@ -1645,7 +1674,13 @@ int __not_in_flash_func(MMInkey)(void)
                 break;
             c = MMfgetc(filenbr);
             if (c <= 0)
+            {
+#ifdef USE_THREADS
+                if (ThreadCount)
+                    ThreadPoll(); // INPUT with threads: they run meanwhile, and this takes no interrupt in it, as always
+#endif
                 continue; // keep looping if there are no chars
+            }
 
             // If the previous console line ended on CR, ignore a following LF once.
             if (filenbr == 0 && skip_console_lf)
@@ -2367,6 +2402,10 @@ int __not_in_flash_func(MMInkey)(void)
         {
             ShowCursor(1);
             c = MMInkey();
+#ifdef USE_THREADS
+            if (c == -1 && ThreadCount)
+                ThreadPoll(); // a program with threads: they run while this waits for a key (Thread.c; INPUT, INPUT$)
+#endif
         } while (c == -1);
         ShowCursor(0);
         return c;
@@ -2474,6 +2513,18 @@ int __not_in_flash_func(MMInkey)(void)
         InkeyTimer++;
         PauseTimer++;
         IntPauseTimer++;
+#ifdef USE_THREADS
+        if (ThreadSliceLeft && --ThreadSliceLeft == 0)
+        { // the running thread's time slice is up: the statement tail lets the next run (Thread.c). Nothing with no thread
+            ThreadSliceLeft = ThreadSliceLen;
+            IntReady.tick |= INT_TICK_SLICE;
+        }
+        if (ThreadWakeMs && (int)((unsigned int)mSecTimer - ThreadWakeMs) >= 0)
+        { // a sleeping thread's PAUSE has ended: likewise
+            ThreadWakeMs = 0;
+            IntReady.tick |= INT_TICK_SLICE;
+        }
+#endif
         ds18b20Timer++;
         GPSTimer++;
         I2CTimer++;
@@ -2802,6 +2853,9 @@ int __not_in_flash_func(MMInkey)(void)
 #endif
     }
     /* ProcessWeb() moved to net/WiFi.c */
+#ifdef LOADER
+#include "Loader.h"
+#endif
     void __not_in_flash_func(CheckAbort)(void)
     {
 #ifdef PICOMITEWEB
@@ -2810,7 +2864,11 @@ int __not_in_flash_func(MMInkey)(void)
 #endif
         ProcessBT();
         routinechecks();
+#ifdef LOADER
+        if (MMAbort && !LoaderActive && !LoaderModBusy) // (a loadable program's Ctrl-C, or the SQL module's, is its poll()'s to report: misc/Loader.c)
+#else
         if (MMAbort)
+#endif
         {
             MMAbort = false;
             WDTimer = 0; // turn off the watchdog timer
@@ -3491,6 +3549,32 @@ uint32_t testPSRAM(void)
     }
 #endif
 
+#ifdef rp2350
+    /* The flash's read timing (QMI M0) for clk_sys at khz. Measured on a PC3's W25Q128 with
+       tools/sdk/examples/flashprobe.c at 252, 315 and 378 MHz: the data is good from about 6.0-6.6 ns
+       after SCK's falling edge (the flash's output delay and the pads') until about 5.3-6 ns after the
+       next, so the middle of the window is about 6 ns after the rising edge at any divider. RXDELAY
+       counts half system clocks: round(clk_sys x 12 ns) puts the sample there (2 at 150 MHz, the
+       SDK's, 3 at 252, 4 at 315, 5 at 378-420). CLKDIV keeps SCK within 133 MHz, a W25Q-JV's rating
+       (the PC3's ran at 157.5). COOLDOWN 1 and MIN_DESELECT 6 as before (at least 10 ns below 600 MHz).
+       both: a timing that holds at this clock and any slower one, for the moment a clock changes (it
+       passes through clk_ref): RXDELAY no more than CLKDIV, so the sample is never later than a whole
+       SCK period. */
+    uint32_t flash_m0_timing(uint32_t khz, bool both)
+    {
+        uint32_t div = (khz + 132999) / 133000;
+        uint32_t rx = (khz * 12 + 500000) / 1000000;
+        if (div < 2)
+            div = 2;
+        if (both && rx > div)
+            rx = div;
+        if (rx > 7)
+            rx = 7;
+        return (1u << QMI_M0_TIMING_COOLDOWN_LSB) | (6u << QMI_M0_TIMING_MIN_DESELECT_LSB) |
+               (rx << QMI_M0_TIMING_RXDELAY_LSB) | (div << QMI_M0_TIMING_CLKDIV_LSB);
+    }
+#endif
+
 #if !defined(PICOMITEVGA) || defined(HDMI)
     /* ------------------------------------------------------------------
        Change the system clock (PLL_SYS) at runtime, without rebooting.
@@ -3593,10 +3677,7 @@ uint32_t testPSRAM(void)
         pads_qspi_hw->io[3] = 0x6B;
         pads_qspi_hw->io[4] = 0x6B;
         pads_qspi_hw->io[5] = 0x6B;
-        if (preswitch <= 288000)
-            qmi_hw->m[0].timing = 0x40006202; // CLKDIV=2
-        else
-            qmi_hw->m[0].timing = 0x40006204; // CLKDIV=4
+        qmi_hw->m[0].timing = flash_m0_timing(preswitch, true);
         /* The PSRAM (M1) likewise: divider and deselect for the faster clock,
            the select-time limit for the slower one, so it holds at both. */
         psram_retime(preswitch * 1000, ((old < speed) ? old : speed) * 1000);
@@ -3612,10 +3693,7 @@ uint32_t testPSRAM(void)
         pads_qspi_hw->io[3] = 0x6B;
         pads_qspi_hw->io[4] = 0x6B;
         pads_qspi_hw->io[5] = 0x6B;
-        if (speed <= 288000)
-            qmi_hw->m[0].timing = 0x40006202;
-        else
-            qmi_hw->m[0].timing = 0x40006204;
+        qmi_hw->m[0].timing = flash_m0_timing(speed, false);
         psram_retime(speed * 1000, speed * 1000);
         busy_wait_us(2);
 #endif
@@ -3905,7 +3983,7 @@ uint32_t testPSRAM(void)
         SaveOptions();
     }
 #else
-    if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480))
+    if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480 || Option.Resolution == R720x576))
     {
         Option.CPU_Speed = Freq480P;
         SaveOptions();
@@ -3978,10 +4056,10 @@ uint32_t testPSRAM(void)
         pads_qspi_hw->io[3] = 0x6B;
         pads_qspi_hw->io[4] = 0x6B;
         pads_qspi_hw->io[5] = 0x6B;
-        if (Option.CPU_Speed <= 288000)
-            qmi_hw->m[0].timing = 0x40006202; // COOLDOWN=1, RXDELAY=2, MIN_DESELECT=6, CLKDIV=2
-        else
-            qmi_hw->m[0].timing = 0x40006204; // COOLDOWN=1, RXDELAY=2, MIN_DESELECT=6, CLKDIV=4
+        {   // (valid at the boot clock and the new one alike while it changes)
+            uint32_t now = clock_get_hz(clk_sys) / 1000;
+            qmi_hw->m[0].timing = flash_m0_timing(now > Option.CPU_Speed ? now : Option.CPU_Speed, true);
+        }
         sleep_ms(2);
 #endif
         set_sys_clock_khz(Option.CPU_Speed, false);
@@ -3993,10 +4071,7 @@ uint32_t testPSRAM(void)
         pads_qspi_hw->io[3] = 0x6B;
         pads_qspi_hw->io[4] = 0x6B;
         pads_qspi_hw->io[5] = 0x6B;
-        if (Option.CPU_Speed <= 288000)
-            qmi_hw->m[0].timing = 0x40006202; // COOLDOWN=1, RXDELAY=2, MIN_DESELECT=6, CLKDIV=2
-        else
-            qmi_hw->m[0].timing = 0x40006204; // COOLDOWN=1, RXDELAY=2, MIN_DESELECT=6, CLKDIV=4
+        qmi_hw->m[0].timing = flash_m0_timing(Option.CPU_Speed, false);
         sleep_ms(2);
 #endif
         PWM_FREQ = 44100;
@@ -4094,6 +4169,12 @@ uint32_t testPSRAM(void)
     if (Option.Resolution == R800x480)
     { // adjust the size of the heap
         framebuffersize = 400 * 240 * 2;
+        heap_memory_size = HEAP_MEMORY_SIZE - MRoundUp(framebuffersize) + 320 * 240 * 2;
+        FRAMEBUFFER = AllMemory + heap_memory_size + 256;
+    }
+    if (Option.Resolution == R720x576)
+    { // adjust the size of the heap: 576p's modes need 360 x 288 x 2 (MODE 1's bitmap, its layers and tiles; MODE 3 at 720x576)
+        framebuffersize = 360 * 288 * 2;
         heap_memory_size = HEAP_MEMORY_SIZE - MRoundUp(framebuffersize) + 320 * 240 * 2;
         FRAMEBUFFER = AllMemory + heap_memory_size + 256;
     }
@@ -4498,6 +4579,8 @@ uint32_t testPSRAM(void)
             SaveOptions();
             MMPrintString("RTC not found, OPTION RTC AUTO disabled\r\n");
         }
+        if (RTCtimeNotSet) // the boot read found a time the RTC has lost: not taken (#164)
+            MMPrintString("RTC time not set\r\n");
         if (noI2C)
         {
             noI2C = 0;
@@ -4575,6 +4658,12 @@ uint32_t testPSRAM(void)
 #endif
         if (setjmp(mark) != 0)
         {
+#ifdef USE_THREADS
+            THREAD_LANDING();   // first: a longjmp from a thread's own stack left SP in PSP (Thread.h)
+            ThreadsStopped();   // where each thread was, then they end: this is the main stack now (Thread.c)
+            int hadthreads = ThreadsEnd();
+            ThreadsStoppedShow();
+#endif
             // we got here via a long jump which means an error or CTRL-C or the program wants to exit to the command prompt
             ConsoleRedirect = 0; // LIST ALL #n etc cut short: the prompt is the console's (SerialPutchar's Ctrl-C jumps here directly)
             pm_resident_unwind(); // a resident callback may have longjmp'd here
@@ -4590,6 +4679,10 @@ uint32_t testPSRAM(void)
             ProgMemory = (uint8_t *)flash_progmemory;
             ContinuePoint = nextstmt; // in case the user wants to use the continue command
             ContinueLocalIndex = g_LocalIndex; // and its level: a break in a SUB goes on in it (the prompt runs at 0)
+#ifdef USE_THREADS
+            if (hadthreads)
+                ContinuePoint = NULL; // nor a program that had threads: their stacks have gone (as the CMM2's main.c)
+#endif
             *tknbuf = 0;              // we do not want to run whatever is in the token buffer
             {
                 /* a call whose arguments were being processed (a CTRL-C in them) is gone:

@@ -96,13 +96,24 @@ static err_t tcp_client_sent(void *arg, struct altcp_pcb *tpcb, u16_t len)
 
 static void tcp_client_err(void *arg, err_t err)
 {
+    /* lwIP frees the pcb after this callback, whatever the code: drop our
+       reference for every error, ERR_ABRT too, so nothing closes it again.
+       ERR_ABRT is not only an abort of our own (tcp_client_close takes this
+       callback off before it closes or aborts).  The TLS layer gives it when
+       the server closes a connection that has finished its handshake but
+       passed no data up yet, and then frees the pcb: the pointer kept here
+       was closed again by WEB CLOSE TCP CLIENT, the next WEB OPEN or RUN, on
+       freed memory (a hard fault in altcp_poll on the Colour Maximite 2).
+       With connected false a later REQUEST stops with "No connection".
+       Issue #166. */
+    TCP_CLIENT_T *state = (TCP_CLIENT_T *)arg;
+    if (state)
+    {
+        state->tcp_pcb = NULL;
+        state->connected = false;
+    }
     if (err != ERR_ABRT)
     {
-        /* lwIP has already aborted the pcb. Drop our reference so the next
-           command starting up doesn't try to reuse a dead pcb. */
-        TCP_CLIENT_T *state = (TCP_CLIENT_T *)arg;
-        if (state)
-            state->tcp_pcb = NULL;
         /* Include the err_t code for diagnosis. For TLS connections this is
            usually ERR_ABRT (above, silently ignored) or ERR_CLSD/ERR_RST
            when the server reset us mid-handshake; in either case a
@@ -361,7 +372,7 @@ int cmd_tcpclient(void)
                 Timer4 = timeout;
                 while (!state->complete && Timer4 && !(err == ERR_OK))
                     if (startupcomplete)
-                        cyw43_arch_poll();
+                        { cyw43_arch_poll(); NetYield(); }
                 web_async_check_error();
                 if (!Timer4)
                     error("Failed to convert web address");
@@ -378,7 +389,7 @@ int cmd_tcpclient(void)
         Timer4 = timeout;
         while (!state->connected && Timer4)
             if (startupcomplete)
-                cyw43_arch_poll();
+                { cyw43_arch_poll(); NetYield(); }
         web_async_check_error();
         if (!Timer4)
         {
@@ -427,7 +438,7 @@ int cmd_tcpclient(void)
             {
                 Timer4 = timeout;
                 while (!state->complete && Timer4 && !(err == ERR_OK))
-                    ProcessWeb(0);
+                    { ProcessWeb(0); NetYield(); }
                 if (!Timer4)
                     error("Failed to convert web address");
                 state->complete = 0;
@@ -445,7 +456,7 @@ int cmd_tcpclient(void)
         {
             {
                 if (startupcomplete)
-                    ProcessWeb(0);
+                    { ProcessWeb(0); NetYield(); }
             }
         }
         if (!Timer4)
@@ -505,7 +516,7 @@ int cmd_tcpclient(void)
                 Timer4 = timeout;
                 while (!state->complete && Timer4 && !(err == ERR_OK))
                     if (startupcomplete)
-                        cyw43_arch_poll();
+                        { cyw43_arch_poll(); NetYield(); }
                 web_async_check_error();
                 if (!Timer4)
                     error("Failed to convert web address");
@@ -522,7 +533,7 @@ int cmd_tcpclient(void)
         Timer4 = timeout;
         while (!state->connected && Timer4)
             if (startupcomplete)
-                cyw43_arch_poll();
+                { cyw43_arch_poll(); NetYield(); }
         if (!state->connected)
         {
             /* Handshake never completed (timeout or async TLS error). Tear the
@@ -580,7 +591,7 @@ int cmd_tcpclient(void)
             {
                 Timer4 = timeout;
                 while (!state->complete && Timer4 && !(err == ERR_OK))
-                    ProcessWeb(0);
+                    { ProcessWeb(0); NetYield(); }
                 if (!Timer4)
                     error("Failed to convert web address");
                 state->complete = 0;
@@ -597,7 +608,7 @@ int cmd_tcpclient(void)
         while (!state->connected && Timer4)
         {
             if (startupcomplete)
-                ProcessWeb(0);
+                { ProcessWeb(0); NetYield(); }
         }
         if (!state->connected)
         {
@@ -647,7 +658,7 @@ int cmd_tcpclient(void)
             error("write failed %", err);
         Timer4 = timeout;
         while (!state->buffer_len && Timer4)
-            ProcessWeb(0);
+            { ProcessWeb(0); NetYield(); }
         if (!Timer4)
         {
             tcp_client_disarm(state); /* the reply may still be coming */
@@ -656,7 +667,7 @@ int cmd_tcpclient(void)
         else
             Timer4 = 500;
         while (Timer4)
-            ProcessWeb(0);
+            { ProcessWeb(0); NetYield(); }
         tcp_client_disarm(state); /* the command is over: data after it must not land in the array, which may be a LOCAL */
         return 1;
     }
@@ -697,7 +708,7 @@ int cmd_tcpclient(void)
         state->buffer_len = 0;
         Timer4 = timeout;
         while (!state->buffer_len && Timer4)
-            ProcessWeb(0);
+            { ProcessWeb(0); NetYield(); }
         if (!Timer4)
         {
             tcp_client_disarm(state); /* the reply may still be coming */
@@ -706,7 +717,7 @@ int cmd_tcpclient(void)
         else
             Timer4 = 500;
         while (Timer4)
-            ProcessWeb(0);
+            { ProcessWeb(0); NetYield(); }
         tcp_client_disarm(state); /* the command is over: data after it must not land in the array, which may be a LOCAL */
         return 1;
     }
@@ -767,7 +778,7 @@ int cmd_tcpclient(void)
                 if (!Timer4 || (inflight <= INFLIGHT_CAP && space >= 512))
                     break;
                 altcp_output((struct altcp_pcb *)state->tcp_pcb);
-                ProcessWeb(0);
+                { ProcessWeb(0); NetYield(); }
             }
             if (!Timer4)
                 break;
@@ -781,19 +792,19 @@ int cmd_tcpclient(void)
             {
                 sent += n;
                 altcp_output((struct altcp_pcb *)state->tcp_pcb);
-                ProcessWeb(0);
+                { ProcessWeb(0); NetYield(); }
             }
             else if (err == ERR_MEM)
             {
                 /* momentarily out of pbufs — drain and retry the same segment */
                 altcp_output((struct altcp_pcb *)state->tcp_pcb);
-                ProcessWeb(0);
+                { ProcessWeb(0); NetYield(); }
             }
             else
                 error("write failed %", err);
         }
         altcp_output((struct altcp_pcb *)state->tcp_pcb);
-        ProcessWeb(0);
+        { ProcessWeb(0); NetYield(); }
         if (sent < len)
             error("Send timeout");
         return 1;

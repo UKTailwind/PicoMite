@@ -109,6 +109,7 @@ set(COMMON_SOURCES
 	graphics/Sprite.c
 	graphics/Blit.c
 	graphics/FrameBuffer.c
+	graphics/Warp.c
 	misc/Editor.c
 	misc/XModem.c
 	misc/ZModem.c
@@ -170,6 +171,7 @@ set(OPTIMIZED_SOURCES
 	graphics/Sprite.c
 	graphics/Blit.c
 	graphics/FrameBuffer.c
+	graphics/Warp.c
 	graphics/Raycaster.c
 	io/GPS.c
 	io/I2C.c
@@ -186,7 +188,18 @@ set(OPTIMIZED_SOURCES
 	io/AudioBBC.c
 	misc/FileIO.c
 	core/Stream.c
+	misc/Loader.c
+	misc/User.c
+	misc/LoaderNet.c
+	misc/SQL.c
+	net/MMntp.c
+	net/MMping.c
+	net/MMudp.c
+	net/MMtftp.c
 )
+# net/MMntp.c, MMping.c, MMudp.c and MMtftp.c (2026-11-24) make room on WebMiteRP2350 for FORMAT$'s exact conversion
+# (MM_Misc.c format_digits): none is speed-critical, and none reads a char array as words (ntp_stamps is decoded byte
+# by byte; ping's headers are in lwIP's aligned pbufs).
 # misc/FileIO.c is here for ~3.7 KB of flash, which is what lets VGA's
 # FLASH_TARGET_OFFSET sit at 800 KB rather than 816 KB.
 # It boot-looped every RP2040 image until 2026-09-16: -Os turns off GCC's arm
@@ -310,6 +323,37 @@ set(RAYCASTER_VARIANTS
 	PC3
 )
 
+# Loadable programs, RUN "name.app" (docs/Loader_Plan.md): the PC3 first, the
+# others once their flash margin has been measured (the plan's Phase 11).
+set(LOADER_VARIANTS
+	PC3
+	HDMIUSB
+)
+
+# BASIC threads, THREAD START and the rest (docs/Threads_PicoMite_Review.md): every
+# build if it fits, the RP2350 ones if not. A build left out of this list compiles
+# none of the threads' code (USE_THREADS) and is as it was without them.
+set(THREADS_VARIANTS
+	PICO
+	PICOMIN
+	PICOUSB
+	VGA
+	VGAUSB
+	WEB
+	PICORP2350
+	PICOUSBRP2350
+	VGARP2350
+	VGAUSBRP2350
+	WEBRP2350
+	PICOBTRP2350
+	PICOBTHRP2350
+	HDMI
+	HDMIUSB
+	HDMIWEB
+	HDMIBTH
+	PC3
+)
+
 set(VGA_PIO_VARIANTS
 	VGA
 	M2P1VGA
@@ -419,6 +463,8 @@ compile_is_in(IS_FULL_RP2040 ${FULL_RP2040_VARIANTS})
 compile_is_in(USES_USB_HOST ${USB_HOST_VARIANTS})
 compile_is_in(USES_UPNG ${UPNG_VARIANTS})
 compile_is_in(USES_RAYCASTER ${RAYCASTER_VARIANTS})
+compile_is_in(USES_LOADER ${LOADER_VARIANTS})
+compile_is_in(USES_THREADS ${THREADS_VARIANTS})
 compile_is_in(USES_VGA_PIO ${VGA_PIO_VARIANTS})
 compile_is_in(IS_VGA ${VGA_VARIANTS})
 compile_is_in(IS_HDMI ${HDMI_VARIANTS})
@@ -785,6 +831,18 @@ endif()
 
 if(USES_RAYCASTER)
 	target_sources(PicoMite PRIVATE graphics/Raycaster.c)
+endif()
+
+if(USES_LOADER)
+	target_sources(PicoMite PRIVATE misc/Loader.c misc/User.c misc/LoaderNet.c misc/SQL.c)
+	target_compile_definitions(PicoMite PRIVATE LOADER)
+endif()
+
+if(USES_THREADS)
+	target_sources(PicoMite PRIVATE core/Thread.c)
+	# the CMM2's file, as copied: its text is char *, the PicoMite's unsigned char *
+	set_source_files_properties(core/Thread.c PROPERTIES COMPILE_OPTIONS -Wno-pointer-sign)
+	target_compile_definitions(PicoMite PRIVATE USE_THREADS)
 endif()
 
 if(USES_SUBPROFILE)

@@ -61,6 +61,7 @@ extern mutex_t frameBufferMutex;
 #endif
 #ifdef rp2350
 #include "hardware/structs/qmi.h"
+#include "hardware/xip_cache.h"
 #endif
 #if !defined(USBKEYBOARD) && !defined(PICOMITEBT)
 #include "class/cdc/cdc_device.h"
@@ -85,6 +86,15 @@ static uint32_t m0_rfmt;
 static uint32_t m0_timing;
 int MemLoadProgram(unsigned char *fname, unsigned char *ram);
 #endif
+/* A file name argument, evaluated now and kept in buf (STRINGSIZE + 2 bytes) as a string literal, for a
+   loader that clears the variables, and the temporary memory the name was evaluated into, before it reads
+   the name: a name in a variable gave "Could not find the file".  RUN and CHAIN keep theirs the same way
+   (Commands.c). */
+static unsigned char *FileNameLiteral(unsigned char *arg, unsigned char *buf)
+{
+    sprintf((char *)buf, "\"%s\"", (char *)getFstring(arg));
+    return buf;
+}
 int BMPfnbr;
 // 8*8*4 bytes * 3 = 768
 int16_t *gCoeffBuf;
@@ -386,9 +396,9 @@ volatile bool irqs_off_pico = false; // interrupts are off for a flash write (er
 #ifdef rp2350
 static void __not_in_flash_func(save_psram_settings)(void)
 {
-    // No XIP cache clean here: the SDK's flash_range_erase, flash_range_program and
-    // flash_do_cmd clean it themselves (at safe offsets, RP2350-E11) before they flush it,
-    // and the other callers (WS2812, BITSTREAM, serial, Onewire) never flush it.  The
+    // No XIP cache clean here: the flash writers below invalidate only the flash lines they
+    // change (by address), and the other callers (WS2812, BITSTREAM, serial, Onewire) never
+    // touch the cache.  The
     // clean that was here used offsets 0..16K, which E11 turns into dirty PSRAM lines
     // reading back as flash 0x10000000-0x10003FFF.
     m1_timing = qmi_hw->m[1].timing;
@@ -409,13 +419,6 @@ static void __not_in_flash_func(restore_psram_settings)(void)
         qmi_hw->m[0].rfmt = m0_rfmt;
 }
 
-// Safe flash wrappers: boot2 re-runs inside flash_range_erase/program and
-// sets M0 CLKDIV=2. At 378MHz that means flash SPI=189MHz (above spec).
-// These wrappers save/restore M0 timing from RAM before returning to XIP code.
-/* Same core1 lockout protocol as pico-gameboy: no XIP may run on core1
- * while core0 erases/programs Flash. The SDK permits lockout before core1
- * launches and after the VGA worker has installed its victim handler.
- * Keep the lockout across QMI restoration; only then resume core1. */
 #if defined(MURMULATOR_RP2350_VGA222)
 static inline bool m2_flash_lockout_begin(void)
 {
@@ -429,53 +432,194 @@ static inline void m2_flash_lockout_end(bool locked)
 }
 #endif
 
+/* The flash written in the QMI's direct mode at a clock of our own (RP2350).
+
+   The SDK's flash_range_erase, flash_range_program and flash_do_cmd go through the boot ROM, which knows nothing of
+   clk_sys: flash_exit_xip puts direct mode at a fixed divider with no sample delay (RXDELAY 0), and the erase or
+   program runs its commands and its busy polls (status register 05h) there; then the ROM's XIP setup, left in boot RAM
+   at boot, puts the flash's (and the PSRAM's) read timing back to its own boot-time CLKDIV 3, RXDELAY 2. Read with
+   RXDELAY 0, the flash's answers are good only while half an SCK period covers its output delay and the pads' (about
+   6.3 ns on a PC3's W25Q128, measured with tools/sdk/examples/flashprobe.c at 252, 315 and 378 MHz): an SCK of about
+   78 MHz at most. So a write to A: (or SaveOptions, SAVE, the library...) was the first thing to fail as the clock went
+   up, and at a cold start the erase and its address were clocked in at that speed while the supply settled.
+
+   Here every command is sent at FLASH_CMD_HZ or less (FLASH_CMD_RXDELAY half cycles of sample delay, inside the window
+   at any divider that slow), whatever clk_sys is: write enable (06h), 64 KB block erase (D8h) where the range allows,
+   else 4 KB sector erase (20h), page program (02h), and the busy polls (05h). The flash's read mode leaves it taking
+   commands between reads (EBh with mode bits 00: no continuous read), so nothing has to take it out of XIP or put it
+   back: the read timing (M0) is never touched. After an erase or program only the lines of the range written are
+   invalidated in the XIP cache, by address (the PSRAM's lines, dirty ones included, are left alone).
+
+   While direct mode is on the QMI serves no memory-mapped access, the PSRAM's included: everything these use then is
+   in the SRAM (the code, the stack, the page buffer), as before. Interrupts are off around them (the callers'
+   disable_interrupts_pico) and core 1 runs from the SRAM, as it did for the ROM's. */
+#define FLASH_CMD_HZ 50000000u                       // the commands' SCK at most: any flash takes every command at this
+#define FLASH_CMD_RXDELAY 1u                         // half system clock cycles of sample delay
+#define QSPI_PAGE 256u
+static uint8_t flash_page_buf[QSPI_PAGE];            // a page to program, copied here while the flash is readable
+
+static uint32_t __not_in_flash_func(qspi_csr)(void) // (called before direct mode: clock_get_hz may be in the flash)
+{
+    uint32_t div = (clock_get_hz(clk_sys) + FLASH_CMD_HZ - 1) / FLASH_CMD_HZ;
+    if (div < 2)
+        div = 2;
+    if (div > 255)
+        div = 255;
+    return (FLASH_CMD_RXDELAY << QMI_DIRECT_CSR_RXDELAY_LSB) | (div << QMI_DIRECT_CSR_CLKDIV_LSB);
+}
+
+static void __not_in_flash_func(qspi_begin)(uint32_t csr) // direct mode on, once the last read's cooldown is over
+{
+    qmi_hw->direct_csr = csr | QMI_DIRECT_CSR_EN_BITS;
+    while (qmi_hw->direct_csr & QMI_DIRECT_CSR_BUSY_BITS)
+        ;
+}
+
+static void __not_in_flash_func(qspi_end)(uint32_t csr) // direct mode off: reads from the flash again
+{
+    qmi_hw->direct_csr = csr;
+}
+
+static void __not_in_flash_func(qspi_deselect)(void) // the chip select up at least 50 ns (a W25Q's tSHSL2) before the next
+{
+    for (volatile int i = 0; i < 24; i++) // (a few system clocks each: above 100 ns at 600 MHz)
+        ;
+}
+
+// one command: ntx bytes of tx, then nrx more clocked in to rx (either may be NULL with its count 0)
+static void __not_in_flash_func(qspi_xfer)(uint32_t csr, const uint8_t *tx, uint32_t ntx, uint8_t *rx, uint32_t nrx)
+{
+    uint32_t total = ntx + nrx, ti = 0, ri = 0;
+    qmi_hw->direct_csr = csr | QMI_DIRECT_CSR_EN_BITS | QMI_DIRECT_CSR_ASSERT_CS0N_BITS;
+    while (ti < total || ri < total)
+    {
+        uint32_t f = qmi_hw->direct_csr;
+        if (!(f & QMI_DIRECT_CSR_TXFULL_BITS) && ti < total)
+        {
+            qmi_hw->direct_tx = ti < ntx ? tx[ti] : 0;
+            ti++;
+        }
+        if (!(f & QMI_DIRECT_CSR_RXEMPTY_BITS) && ri < total)
+        {
+            uint8_t b = (uint8_t)qmi_hw->direct_rx;
+            if (ri >= ntx)
+                rx[ri - ntx] = b;
+            ri++;
+        }
+    }
+    while (qmi_hw->direct_csr & QMI_DIRECT_CSR_BUSY_BITS)
+        ;
+    qmi_hw->direct_csr = csr | QMI_DIRECT_CSR_EN_BITS; // (chip select up)
+    qspi_deselect();
+}
+
+static void __not_in_flash_func(qspi_wren)(uint32_t csr)
+{
+    uint8_t c = 0x06; // (on the stack: a constant would be in the flash, unreadable now)
+    qspi_xfer(csr, &c, 1, NULL, 0);
+}
+
+static void __not_in_flash_func(qspi_wait)(uint32_t csr) // until the flash's erase or program is done
+{
+    uint8_t c = 0x05;
+    uint8_t s;
+    do
+        qspi_xfer(csr, &c, 1, &s, 1);
+    while (s & 1);
+}
+
+static void __not_in_flash_func(qspi_cmd_addr)(uint32_t csr, uint8_t cmd, uint32_t addr, const uint8_t *data, uint32_t n)
+{
+    uint8_t h[4] = {cmd, (uint8_t)(addr >> 16), (uint8_t)(addr >> 8), (uint8_t)addr};
+    uint32_t ti = 0, total = 4 + n, ri = 0;
+    qmi_hw->direct_csr = csr | QMI_DIRECT_CSR_EN_BITS | QMI_DIRECT_CSR_ASSERT_CS0N_BITS;
+    while (ti < total || ri < total)
+    {
+        uint32_t f = qmi_hw->direct_csr;
+        if (!(f & QMI_DIRECT_CSR_TXFULL_BITS) && ti < total)
+        {
+            qmi_hw->direct_tx = ti < 4 ? h[ti] : data[ti - 4];
+            ti++;
+        }
+        if (!(f & QMI_DIRECT_CSR_RXEMPTY_BITS) && ri < total)
+        {
+            (void)qmi_hw->direct_rx;
+            ri++;
+        }
+    }
+    while (qmi_hw->direct_csr & QMI_DIRECT_CSR_BUSY_BITS)
+        ;
+    qmi_hw->direct_csr = csr | QMI_DIRECT_CSR_EN_BITS;
+    qspi_deselect();
+}
+
+// The flash from flash_offs (a multiple of 4 KB) for count bytes (one too) erased
 void __not_in_flash_func(safe_flash_range_erase)(uint32_t flash_offs, size_t count)
 {
 #if defined(MURMULATOR_RP2350_VGA222)
     bool locked = m2_flash_lockout_begin();
 #endif
-    uint32_t saved_timing = qmi_hw->m[0].timing;
-    uint32_t saved_rfmt = qmi_hw->m[0].rfmt;
-    flash_range_erase(flash_offs, count);
-    if (qmi_hw->m[0].timing != saved_timing)
-        qmi_hw->m[0].timing = saved_timing;
-    if (qmi_hw->m[0].rfmt != saved_rfmt)
-        qmi_hw->m[0].rfmt = saved_rfmt;
+    uint32_t csr = qspi_csr(), offs = flash_offs, end = flash_offs + count;
+    qspi_begin(csr);
+    while (offs < end)
+    {
+        bool block = !(offs & 0xFFFF) && end - offs >= 0x10000;
+        qspi_wren(csr);
+        qspi_cmd_addr(csr, block ? 0xD8 : 0x20, offs, NULL, 0);
+        qspi_wait(csr);
+        offs += block ? 0x10000 : 0x1000;
+    }
+    qspi_end(csr);
+    xip_cache_invalidate_range(flash_offs, count);
 #if defined(MURMULATOR_RP2350_VGA222)
     m2_flash_lockout_end(locked);
 #endif
 }
 
+// count bytes (a multiple of 256) of data programmed at flash_offs (a multiple of 256), a page at a time: each copied
+// to the SRAM first, while the flash and the PSRAM (data may be in either) can be read
 void __not_in_flash_func(safe_flash_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
 #if defined(MURMULATOR_RP2350_VGA222)
     bool locked = m2_flash_lockout_begin();
 #endif
-    uint32_t saved_timing = qmi_hw->m[0].timing;
-    uint32_t saved_rfmt = qmi_hw->m[0].rfmt;
-    flash_range_program(flash_offs, data, count);
-    if (qmi_hw->m[0].timing != saved_timing)
-        qmi_hw->m[0].timing = saved_timing;
-    if (qmi_hw->m[0].rfmt != saved_rfmt)
-        qmi_hw->m[0].rfmt = saved_rfmt;
+    uint32_t csr = qspi_csr();
+    for (uint32_t done = 0; done < count; done += QSPI_PAGE)
+    {
+        for (uint32_t k = 0; k < QSPI_PAGE; k++)
+            flash_page_buf[k] = data[done + k];
+        qspi_begin(csr);
+        qspi_wren(csr);
+        qspi_cmd_addr(csr, 0x02, flash_offs + done, flash_page_buf, QSPI_PAGE);
+        qspi_wait(csr);
+        qspi_end(csr);
+    }
+    xip_cache_invalidate_range(flash_offs, count);
 #if defined(MURMULATOR_RP2350_VGA222)
     m2_flash_lockout_end(locked);
 #endif
 }
 
-// flash_do_cmd leaves XIP the same way, so the same restore
+// a command of count bytes, its answer in rxbuf as it is clocked in (txbuf and rxbuf in the SRAM, as the stack is)
 void __not_in_flash_func(safe_flash_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
 {
 #if defined(MURMULATOR_RP2350_VGA222)
     bool locked = m2_flash_lockout_begin();
 #endif
-    uint32_t saved_timing = qmi_hw->m[0].timing;
-    uint32_t saved_rfmt = qmi_hw->m[0].rfmt;
-    flash_do_cmd(txbuf, rxbuf, count);
-    if (qmi_hw->m[0].timing != saved_timing)
-        qmi_hw->m[0].timing = saved_timing;
-    if (qmi_hw->m[0].rfmt != saved_rfmt)
-        qmi_hw->m[0].rfmt = saved_rfmt;
+    uint32_t csr = qspi_csr(), ti = 0, ri = 0;
+    qspi_begin(csr);
+    qmi_hw->direct_csr = csr | QMI_DIRECT_CSR_EN_BITS | QMI_DIRECT_CSR_ASSERT_CS0N_BITS;
+    while (ti < count || ri < count)
+    {
+        uint32_t f = qmi_hw->direct_csr;
+        if (!(f & QMI_DIRECT_CSR_TXFULL_BITS) && ti < count)
+            qmi_hw->direct_tx = txbuf[ti++];
+        if (!(f & QMI_DIRECT_CSR_RXEMPTY_BITS) && ri < count)
+            rxbuf[ri++] = (uint8_t)qmi_hw->direct_rx;
+    }
+    while (qmi_hw->direct_csr & QMI_DIRECT_CSR_BUSY_BITS)
+        ;
+    qspi_end(csr);
 #if defined(MURMULATOR_RP2350_VGA222)
     m2_flash_lockout_end(locked);
 #endif
@@ -920,6 +1064,10 @@ void MIPS16 cmd_psram(void)
         if (argc)
         {
             int i = getint(argv[0], 1, MAXRAMSLOTS);
+            if (!(argc == 1 || (argc == 3 && checkstring(argv[2], (unsigned char *)"ALL"))))
+                SyntaxError(); // (before the switch: the program in memory stays)
+            if (argc == 1 && CurrentLinePtr)
+                StandardError(10); // a paged listing is the prompt's: ALL in a program (Peter)
             ProgMemory = (uint8_t *)PSRAMblock + ((i - 1) * MAX_PROG_SIZE);
             SymSetProgram(ProgMemory); // list the slot's names from its own symbol table
             SymSetLibrary(ProgMemory); // (a library's names are library symbols)
@@ -991,6 +1139,7 @@ void MIPS16 cmd_psram(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"FILE LOAD")))
     {
+        THREADS_NONE(); // (its loader clears the runtime, which ends every thread: Thread.c)
         int overwrite = 0;
         getcsargs(&p, 5);
         if (!(argc == 3 || argc == 5))
@@ -1010,11 +1159,21 @@ void MIPS16 cmd_psram(void)
         uint8_t *c = (uint8_t *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
         if (*(uint32_t *)c != 0 && overwrite == 0)
             error("Already programmed");
-        memset(c, 0xFF, MAX_PROG_SIZE);
+        unsigned char fname[STRINGSIZE + 2];
+        FileNameLiteral(argv[2], fname); // (before ClearTempMemory and MemLoadProgram's ClearRuntime)
         ClearTempMemory();
+        unsigned char *running = ProgMemory; // the program that goes on after this (RAM RUN / FLASH RUN: a slot)
         SaveContext();
-        MemLoadProgram(argv[2], c);
+        /* (SaveProgramToRAM empties the slot once the file has been read.  It was emptied here as well,
+           first, so a name that was wrong left the slot full of 0xFF: in use, and "Already programmed".) */
+        MemLoadProgram(fname, c);
         RestoreContext(false);
+        /* MemLoadProgram's m_alloc(M_LIMITED) points ProgMemory at program memory.  A program run from a
+           RAM or flash slot then carried on with its tables, symbols and line numbers rebuilt below from
+           whatever program memory held: its names looked up in that program's symbol table (MM.INFO$(LINE)
+           listed as MM.Info(?), "Invalid syntax") and its lines reported as the library's. */
+        ProgMemory = running;
+        SymSetProgram(ProgMemory);
         /* RAM FILE LOAD is meant to be used from inside a running program -
            that is how a launcher loads the overlays it is about to CHAIN to -
            but MemLoadProgram() calls ClearRuntime(), which NULLs the whole of
@@ -1091,32 +1250,34 @@ void MIPS16 cmd_psram(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"CHAIN")))
     {
+        THREAD_MAIN_ONLY(); // (a thread cannot replace the program: Thread.c)
         if (!CurrentLinePtr)
             error("Invalid at command prompt");
         int i = getint(p, 0, MAXRAMSLOTS);
-        if (i)
-            ProgMemory = (unsigned char *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
-        else
-            ProgMemory = (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
-        if (!(*ProgMemory == T_NEWLINE))
-            error("RAM slot empty");
+        unsigned char *slotmem = i ? (unsigned char *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE))
+                                   : (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
+        if (!(*slotmem == T_NEWLINE))
+            error("RAM slot empty"); // (before the switch: the program in memory stays)
+        ProgMemory = slotmem;
+        THREADS_END(); // (its threads end with the program it replaces, as CHAIN's do)
         FlashLoad = i;
         if (PrepareProgram(true))
         {
             PrintPreprogramError();
             return;
         }
+        ChainedProgram = true; /* LIBRARY LOAD refuses to run in it (Commands.c) */
         nextstmt = (unsigned char *)ProgMemory;
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"RUN")))
     {
+        THREAD_MAIN_ONLY(); // (a thread cannot replace the program: Thread.c)
         int i = getint(p, 0, MAXRAMSLOTS);
-        if (i)
-            ProgMemory = (unsigned char *)(uint8_t *)PSRAMblock + ((i - 1) * MAX_PROG_SIZE);
-        else
-            ProgMemory = (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
-        if (!(*ProgMemory == T_NEWLINE))
-            error("RAM slot empty");
+        unsigned char *slotmem = i ? (unsigned char *)(uint8_t *)PSRAMblock + ((i - 1) * MAX_PROG_SIZE)
+                                   : (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
+        if (!(*slotmem == T_NEWLINE))
+            error("RAM slot empty"); // (before the switch: the program in memory stays)
+        ProgMemory = slotmem;
         ClearRuntime(true);
         FlashLoad = i;
         if (PrepareProgram(true))
@@ -1474,12 +1635,17 @@ void MIPS16 cmd_flash(void)
                 StandardErrorParam(25, MAXFLASHSLOTS);
             if (ConsoleRedirect && argc == 1)
                 error("ALL needed with #n"); // the paged listing would print PRESS ANY KEY to #n and wait
-            ProgMemory = (unsigned char *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
-            if ((unsigned char)*ProgMemory != T_NEWLINE)
+            unsigned char *slotmem = (unsigned char *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
+            if (!(argc == 1 || (argc == 3 && checkstring(argv[2], (unsigned char *)"ALL"))))
+                SyntaxError(); // (before the switch: the program in memory stays)
+            if (argc == 1 && CurrentLinePtr)
+                StandardError(10); // a paged listing is the prompt's: ALL in a program (Peter)
+            if ((unsigned char)*slotmem != T_NEWLINE)
             {
                 ConsoleRedirect = 0;
-                return;
+                return; // (an empty slot: nothing listed, and the program in memory stays)
             }
+            ProgMemory = slotmem;
             SymSetProgram(ProgMemory); // list the slot's names from its own symbol table
             SymSetLibrary(ProgMemory); // (a library's names are library symbols)
             if (!ConsoleRedirect && Option.DISPLAY_CONSOLE && (SPIREAD || Option.NoScroll))
@@ -1722,36 +1888,38 @@ void MIPS16 cmd_flash(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"CHAIN")))
     {
+        THREAD_MAIN_ONLY(); // (a thread cannot replace the program: Thread.c)
         if (!CurrentLinePtr)
             error("Invalid at command prompt");
         int i = getint(p, 0, MAXFLASHSLOTS);
         if (Option.LIBRARY_FLASH_SIZE == MAX_PROG_SIZE && i == MAXFLASHSLOTS)
             StandardErrorParam(25, MAXFLASHSLOTS);
-        if (i)
-            ProgMemory = (unsigned char *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
-        else
-            ProgMemory = (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
-        if (!(*ProgMemory == T_NEWLINE))
-            error("Flash slot empty");
+        unsigned char *slotmem = i ? (unsigned char *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE)
+                                   : (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
+        if (!(*slotmem == T_NEWLINE))
+            error("Flash slot empty"); // (before the switch: the program in memory stays)
+        ProgMemory = slotmem;
+        THREADS_END(); // (its threads end with the program it replaces, as CHAIN's do)
         FlashLoad = i;
         if (PrepareProgram(true))
         {
             PrintPreprogramError();
             return;
         }
+        ChainedProgram = true; /* LIBRARY LOAD refuses to run in it (Commands.c) */
         nextstmt = (unsigned char *)ProgMemory;
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"RUN")))
     {
+        THREAD_MAIN_ONLY(); // (a thread cannot replace the program: Thread.c)
         int i = getint(p, 0, MAXFLASHSLOTS);
         if (Option.LIBRARY_FLASH_SIZE == MAX_PROG_SIZE && i == MAXFLASHSLOTS)
             StandardErrorParam(25, MAXFLASHSLOTS);
-        if (i)
-            ProgMemory = (unsigned char *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
-        else
-            ProgMemory = (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
-        if (!(*ProgMemory == T_NEWLINE))
-            error("Flash slot empty");
+        unsigned char *slotmem = i ? (unsigned char *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE)
+                                   : (unsigned char *)(flash_target_contents + MAXFLASHSLOTS * MAX_PROG_SIZE);
+        if (!(*slotmem == T_NEWLINE))
+            error("Flash slot empty"); // (before the switch: the program in memory stays)
+        ProgMemory = slotmem;
         ClearRuntime(true);
         FlashLoad = i;
         if (PrepareProgram(true))
@@ -2208,6 +2376,9 @@ static void dither_image_row(uint8_t *row_buffer, int row_width,
 unsigned char pjpeg_need_bytes_callback(unsigned char *pBuf, unsigned char buf_size, unsigned char *pBytes_actually_read, void *pCallback_data)
 {
     uint n, n_read;
+#ifdef rp2350
+    CheckAudio(); // (the sound kept going while a progressive file's scans are all read, before the first MCU)
+#endif
     n = min(g_nInFileSize - g_nInFileOfs, buf_size);
     FileGetData(jpgfnbr, pBuf, n, &n_read);
     if (n != n_read)
@@ -2216,7 +2387,18 @@ unsigned char pjpeg_need_bytes_callback(unsigned char *pBuf, unsigned char buf_s
     g_nInFileOfs += n;
     return 0;
 }
+#ifdef rp2350
+// a progressive JPEG's coefficient store (picojpeg.h): temporary, and NULL if there is no room for it, which is then
+// reported with the file closed
+static void *jpgstore(unsigned long size, void *data)
+{
+    (void)data;
+    return GetTempMemoryNull((int)size);
+}
+#endif
 
+// On the RP2350 builds a progressive file is read whole first, into a store of its coefficients (3 bytes a pixel for
+// 4:2:0, 6 for 4:4:4: the PSRAM's, if there is one, for a large image), then shown as a baseline file is.
 void MIPS16 cmd_LoadJPGImage(unsigned char *p)
 {
     pjpeg_image_info_t image_info;
@@ -2279,6 +2461,9 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
     g_nInFileSize = FileSize((char *)p);
     if (!BasicFileOpen((char *)p, jpgfnbr, FA_READ))
         return;
+#ifdef rp2350
+    pjpeg_alloc = jpgstore;
+#endif
     status = pjpeg_decode_init(&image_info, pjpeg_need_bytes_callback, NULL, 0);
 
     if (status)
@@ -2288,6 +2473,13 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
             FileClose(jpgfnbr);
             error("Progressive JPEG files are not supported");
         }
+#ifdef rp2350
+        if (status == PJPG_NOTENOUGHMEM)
+        {
+            FileClose(jpgfnbr);
+            error("Not enough memory for this progressive JPEG");
+        }
+#endif
         FileClose(jpgfnbr);
         error("pjpeg_decode_init() failed with status %", status);
     }
@@ -2305,7 +2497,10 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
     xOffset = ximage;
     yOffset = yimage;
 
-    int mcu_row_width = image_info.m_width * image_info.m_comps;
+    /* RGB triples whatever the file's components: picojpeg's copyY gives a grey pixel's three.  It was m_width *
+       m_comps, a third of a row for a greyscale file, which every write below (x * 3) overran: the heap after the
+       buffer was overwritten (a hard fault in littlefs as the file was closed) and the image garbled. */
+    int mcu_row_width = image_info.m_width * 3;
     int mcu_row_height = image_info.m_MCUHeight;
     unsigned char *mcu_row_buffer = GetTempMainMemory(mcu_row_height * mcu_row_width);
 
@@ -3399,6 +3594,7 @@ void MIPS16 cmd_save(void)
     }
     if ((p = checkstring(cmdline, (unsigned char *)"CONTEXT")) != NULL)
     {
+        THREADS_NONE(); // (the main program's state alone is saved: Thread.c)
         SaveContext();
         if (checkstring(p, (unsigned char *)"CLEAR"))
             ClearVars(0, false);
@@ -4156,7 +4352,13 @@ static unsigned char *MIPS16 lib_firstword(unsigned char *s, const char *word)
    text and bin may be NULL, which is the measuring pass - what comes out of a library file
    is wildly lopsided (sefunc.bas is 86 KB of which 752 bytes are BASIC), so guessing a size
    for either would mean reserving far more than the whole file to be safe. */
-#define LIB_HASH_SEED 2166136261u /* FNV-1a, folded across every file in order */
+/* The hash covers the token tables' format too: LIB_TOKEN_FORMAT goes up whenever a token moves (a function folded, or
+   a table entry added or removed before the end of its table).  LIBRARY LOAD skips its work when the hash it recorded
+   (the option for the flash library, the tag of a RAM library, which PSRAM can keep across a restart) matches the
+   files', so without it a library an earlier firmware tokenised from the same files would be kept and run with the
+   wrong tokens.  1: EOF( LOC( LOF( one token, RAY( sprite('s (7384d21, 23 Nov 2026). */
+#define LIB_TOKEN_FORMAT 1u
+#define LIB_HASH_SEED (2166136261u ^ LIB_TOKEN_FORMAT) /* FNV-1a, folded across every file in order */
 /* Scan one library source file.  'hash', 'nfixout' and 'nrecout' are RUNNING
    TOTALS, seeded by the caller and updated here, so several files can be fed
    through in turn and come out as one library: the hash then covers every file
@@ -4802,6 +5004,16 @@ int FileLoadProgram(unsigned char *fname, bool chain, bool crunch)
     fnbr = FindFreeFileNbr();
     p = (char *)getFstring(fname);
     AppendDefaultExtension(p, ".bas");
+    { // a loadable program (a name ending .APP, the loader's rule) is code: read as BASIC it was "Line is too long"
+        size_t n = strlen(p);
+        if (n > 4 && p[n - 4] == '.' && mytoupper(p[n - 3]) == 'A' && mytoupper(p[n - 2]) == 'P' &&
+            mytoupper(p[n - 1]) == 'P')
+#ifdef LOADER
+            error("Start a loadable program with RUN"); // (RUN takes it to the loader before this)
+#else
+            error("This firmware cannot run loadable programs (.app)");
+#endif
+    }
     char q[FF_MAX_LFN] = {0};
     FatFSFileSystemSave = FatFSFileSystem;
     getfullfilename(p, q);
@@ -5462,7 +5674,8 @@ void MIPS16 loadCMM2(unsigned char *p, bool autorun, bool message)
     if (ProgramRunning() && !autorun)
         StandardError(10);
 
-    if (!FileLoadCMM2Program((char *)argv[0], message))
+    unsigned char fname[STRINGSIZE + 2];
+    if (!FileLoadCMM2Program((char *)FileNameLiteral(argv[0], fname), message))
         return;
     FlashLoad = 0;
     if (autorun)
@@ -5639,6 +5852,7 @@ void MIPS16 cmd_load(void)
     p = checkstring(cmdline, (unsigned char *)"CONTEXT");
     if (p)
     {
+        THREADS_NONE(); // (it puts back the main program's stacks: Thread.c)
         if (checkstring(p, (unsigned char *)"KEEP"))
             RestoreContext(true);
         else
@@ -5695,6 +5909,7 @@ void MIPS16 cmd_load(void)
         return;
     }
 #endif
+    THREAD_MAIN_ONLY(); // (loading a program is the main program's only: Thread.c; LOAD IMAGE and the rest are any thread's)
     getcsargs(&cmdline, 5);
     CloseAudio(1);
     if (!(argc & 1) || argc == 0)
@@ -5713,7 +5928,8 @@ void MIPS16 cmd_load(void)
     }
     if (!autorun && ProgramRunning())
         StandardError(10);
-    if (!FileLoadProgram(argv[0], false, crunch))
+    unsigned char fname[STRINGSIZE + 2];
+    if (!FileLoadProgram(FileNameLiteral(argv[0], fname), false, crunch))
     {
         RestoreFontAfterLoad(oldfont);
         return;
@@ -7102,6 +7318,7 @@ static int MIPS16 FilesEntry(fentry *fe, char *ts, char *outbuff, int *ListCnt)
 
 void MIPS16 cmd_files(void)
 {
+    THREAD_MAIN_ONLY(); // (in a program it empties the heap for its list, and a thread's stack is in the heap: Thread.c)
     int waste = 0, t = FatFSFileSystem + 1;
     unsigned char cmdbuffer[STRINGSIZE] = {0};
     unsigned char *cmdbuf = cmdbuffer;
@@ -7109,12 +7326,18 @@ void MIPS16 cmd_files(void)
     // FILES #n lists each entry as it is read, in directory order. With nothing to sort it
     // needs no file list, so neither the variables nor the open files (#n among them) are cleared
     int stream = ConsoleRedirect;
-    strcpy((char *)cmdbuf, (char *)fp);
-    if (*cmdbuf)
-    {
-        t = drivecheck((char *)getFstring(fp), &waste);
-        cmdbuf += waste;
-        *cmdbuf = '"';
+    if (*fp)
+    { /* The name, evaluated now, as a string literal without its drive and followed by the sort order: at
+         the prompt the variables are cleared below.  The drive was cut from the command's text, which only
+         worked for a quoted name: a variable gave "Invalid syntax". */
+        getcsargs(&fp, 3);
+        if (!(argc == 1 || argc == 3))
+            SyntaxError();
+        char *name = (char *)getFstring(argv[0]);
+        t = drivecheck(name, &waste);
+        if (snprintf((char *)cmdbuf, STRINGSIZE, "\"%s\"%s%s", name + waste, argc == 3 ? "," : "",
+                     argc == 3 ? (char *)argv[2] : "") >= STRINGSIZE)
+            error("File name too long");
     }
     int oldfont = PromptFont;
     if (!ProgramRunning() && !stream)
@@ -7578,6 +7801,7 @@ int check_line_length(const char *text, int *linein)
 }
 void cmd_autosave(void)
 {
+    THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
     unsigned char *buf, *p;
     int c, prevc = 0, crunch = false;
     int count = 0;
@@ -8013,6 +8237,29 @@ void fun_lof(void)
             iret = (SerialTxBufferSize(FileTable[fnbr].com) - SerialTxStatus(FileTable[fnbr].com));
     }
     targ = T_INT;
+}
+
+/* EOF(, LOC( and LOF( are one function token, to free two of the one-byte function tokens (as the CMM2 did,
+   15 Nov 2026): tokenise() writes them EOFLOCLOF(1, EOFLOCLOF(2, and EOFLOCLOF(3, before the file number, and LIST
+   turns them back.  Each is limited by its file or serial port, so the selector costs nothing that shows. */
+void fun_eofloclof(void)
+{
+    int which;
+    skipspace(ep);
+    which = *ep - '0';
+    if (which < 1 || which > 3)
+        SyntaxError();
+    ep++;
+    skipspace(ep);
+    if (*ep != ',')
+        SyntaxError();
+    ep++;
+    if (which == 1)
+        fun_eof();
+    else if (which == 2)
+        fun_loc();
+    else
+        fun_lof();
 }
 
 void cmd_close(void)
