@@ -14394,9 +14394,9 @@ deg/min over |dA|.
 A G2 or G3 arc runs at its feed rate along the arc, as a line does along the
 line. An arc is also held to 70% of sqrt(a x r), where a is the lowest
 acceleration of the X and Y axes (and of Z if the arc moves it) and r is the
-arc's radius, so that the axes can turn it, and to 70% of the lowest of those
-axes' maximum speeds: at 200 mm/s^2 an arc of radius 50 mm runs at up to 70
-mm/s (F4200), whatever F asks for.
+arc's radius, so that the axes can turn it, and to the lowest of those axes'
+maximum speeds: at 200 mm/s^2 an arc of radius 50 mm runs at up to 70 mm/s
+(F4200), whatever F asks for.
 Example: STEPPER GC G1 X10 Y5 F500
 Example: STEPPER GC G1 A90 F360
 
