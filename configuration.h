@@ -206,7 +206,11 @@ extern "C"
       0.4 KB over; the firmware ends at 1408.4 KB. */
    /* +16 KB (2026-11-04): editor F2 support exceeded 1424 KB.  This moves
       options and program slots, but the RP2350 A: drive stays at 4 MB. */
+#if defined(MURMULATOR_M2P2) && defined(USBKEYBOARD)
+#define FLASH_TARGET_OFFSET (1600 * 1024)
+#else
 #define FLASH_TARGET_OFFSET (1440 * 1024)
+#endif
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 872 bytes past the end of RAM. */
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
@@ -215,7 +219,11 @@ extern "C"
    /* -4 KB (2026-11-26, Peter): threads left 1,140 bytes of RAM margin for the stack (5.1 KB now). MAX_PROG_SIZE is pinned. */
 #define HEAP_MEMORY_SIZE (208 * 1024)
 #define MAX_PROG_SIZE (152 * 1024) // (148 KB until 2026-10-02; moving it moves the flash layout and A:)
+#if defined(MURMULATOR_M2P2) && defined(USBKEYBOARD)
+#define MagicKey 0x4D324838
+#else
 #define MagicKey 0xDD897EB9
+#endif
 #endif
 #else
 #define MagicKey 0xDDE229A1
