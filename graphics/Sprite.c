@@ -797,7 +797,9 @@ void MIPS16 loadsprite(unsigned char *p)
             height = getinteger(argv[4]);
         if (height == 0)
             height = width;
-        if (width < 1 || width > MAXSTRLEN || height < 1 || number < 1)
+        /* (the height is limited too: width * height overflowed and gave a tiny buffer, which the rows then ran past -
+           Gerad, 7.00.00 review C9; a sprite's height is a short) */
+        if (width < 1 || width > MAXSTRLEN || height < 1 || height > 32767 || number < 1)
         { // (a line of the file is at most MAXSTRLEN characters, read into buff)
             FileClose(fnbr);
             error((char *)"Invalid sprite file");
