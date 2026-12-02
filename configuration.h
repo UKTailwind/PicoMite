@@ -221,7 +221,9 @@ extern "C"
    /* +32 KB (2026-09-29): Route B (P1-P5) went 19.5 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
       BLIT went 3.9 KB over. */
-#define FLASH_TARGET_OFFSET (1104 * 1024)
+   /* +16 KB (2026-12-02, Peter): the backport of Gerad's fixes (paths, sound, pictures, PIO DMA)
+      went 212 bytes over. */
+#define FLASH_TARGET_OFFSET (1120 * 1024)
    /* -4 KB (2026-09-07): the newlib C heap is the gap between __end__ (top of
       BSS) and __StackLimit, and TinyUSB 0.21 + CFG_TUH_TASK_QUEUE_SZ 64 pushed
       __end__ up until that gap fell well under 4096 bytes - below which
@@ -352,7 +354,9 @@ extern "C"
    /* +48 KB (2026-09-29): Route B (P1-P6) went 37.4 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
       BLIT went 6.0 KB over. */
-#define FLASH_TARGET_OFFSET (1536 * 1024)
+   /* +16 KB (2026-12-02, Peter): the backport of Gerad's fixes (network, paths, sound, pictures,
+      PIO DMA) went 972 bytes over; it had been down to 644 bytes. */
+#define FLASH_TARGET_OFFSET (1552 * 1024)
 #else
 #define MagicKey 0x060B6881
 #define MAXSUBFUN 256
