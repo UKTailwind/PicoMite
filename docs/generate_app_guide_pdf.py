@@ -26,7 +26,8 @@ URL = 'https://github.com/UKTailwind/PicoMite'
 FRONT = [
     ('About This Guide',
      'This guide is for anyone using the programs that come with the PicoMitePC3 and PicoMiteHDMIUSB firmware: '
-     'MicroPython, Doom, the NES and BBC Micro emulators, ScummVM, curl, and the SQLite engine of MMBasic\'s SQL '
+     'MicroPython, Doom, Heretic, Hexen, the NES and BBC Micro emulators, ScummVM, curl, and the SQLite engine of '
+     'MMBasic\'s SQL '
      'command. '
      'It covers installing each one, starting it, its keys and leaving it. It assumes you can use the MMBasic '
      'command prompt and copy files to the SD card. The firmware, the programs and this guide are at ' + URL + '.'),

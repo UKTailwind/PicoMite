@@ -2,9 +2,9 @@
 
 ## Introduction
 
-Your PicoComputer 3 can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
-You do not need to be a programmer to use any of them, apart from MicroPython. They are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
+You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
 ### What Is Here
 
@@ -13,6 +13,8 @@ You do not need to be a programmer to use any of them, apart from MicroPython. T
 |---|---|---|
 | MicroPython | Python, with the screen, sound, files, I/O pins and the network | B:/ |
 | Doom | The classic game, with the free Freedoom game data | B:/Doom |
+| Heretic | Raven's dark fantasy game on the Doom engine (bring its game data: the free shareware episode, or the full game) | B:/Heretic |
+| Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
@@ -27,6 +29,7 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | Program | Needs firmware |
 |---|---|
 | MicroPython, Doom, NES | V8.00.00b1 or later |
+| Heretic, Hexen | V8.00.00b1 or later, from the programs zip after V8.00.00b5 |
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
 | curl | V8.00.00b5 or later, PicoMitePC3 only |
@@ -41,7 +44,7 @@ The programs are in the programs zip posted with each release of the firmware, n
 
 You need only copy the folders you want. Keep the `licences` folder with the programs if you pass them on to anyone else.
 
-A program can also be on the A: drive or a USB flash drive (C:), except Doom, whose game data is too big for A:. Copy a program to the board only with a transfer that keeps its exact size, such as TFTP. XMODEM pads a file to a whole number of blocks, and `RUN` then refuses it.
+A program can also be on the A: drive or a USB flash drive (C:), except Doom, Heretic and Hexen, whose game data is too big for A:. Copy a program to the board only with a transfer that keeps its exact size, such as TFTP. XMODEM pads a file to a whole number of blocks, and `RUN` then refuses it.
 
 ### Starting a Program
 
@@ -68,7 +71,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Program | How to leave it |
 |---|---|
 | MicroPython | `machine.reset()` at its prompt |
-| Doom | Ctrl-C |
+| Doom, Heretic, Hexen | Ctrl-C |
 | NES | Ctrl+Alt+End, or Ctrl-C |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
@@ -83,13 +86,13 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **USB gamepads.** The NES and BBC Micro emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Three of them need the 640x480 resolution, as their pictures are 320x240 or 640x480. At 720x576 the display modes are other sizes, and they say so:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Five of them need the 640x480 resolution, as their pictures are 320x240 or 640x480. At 720x576 the display modes are other sizes, and they say so:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
 |---|---|
 | MicroPython | `OPTION RESOLUTION 640x480` for its display modes |
-| Doom | `OPTION RESOLUTION 640x480` (it uses MODE 5 with a palette) |
+| Doom, Heretic, Hexen | `OPTION RESOLUTION 640x480` (they use MODE 5 with a palette) |
 | ScummVM | `OPTION RESOLUTION 640x480` (it shows its games in MODE 5, 320x240) |
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 
@@ -238,6 +241,109 @@ To measure its speed, run its timedemo:
 
 ```
 RUN "doom.app", "-timedemo demo1"
+```
+
+## Heretic
+
+Raven Software's Heretic, on the Doom engine: a fantasy world of magic weapons, artifacts to collect and use, and flight. It is Chocolate Heretic through frank-heretic (by Mikhail Matveev, for the RP2350), as on the Colour Maximite 2. It runs at 28 frames a second in its timedemo, with its sound effects.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/Heretic"
+RUN "heretic.app"
+```
+
+Run it from its folder, so that its settings and saved games are kept there. It takes a few seconds to start. It needs `OPTION RESOLUTION 640x480`.
+
+### The Game Data
+
+The game data is not in the programs zip: copy it into `B:/Heretic` yourself. Either is found by its name:
+
+- `heretic1.wad`, the shareware episode, *City of the Damned*, which is free to pass on. It is in Raven's shareware release, `idstuff/heretic/htic_v12.zip` in the idgames archive (www.doomworld.com/idgames), in its DOS installer.
+- `heretic.wad`, the full game, *Heretic: Shadow of the Serpent Riders*, from Steam or GOG.
+
+Or name a WAD when you start the game:
+
+```
+RUN "heretic.app", "-iwad x.wad"
+```
+
+### The Keys
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| The arrows | Move and turn |
+| Ctrl | Fire |
+| Space | Open doors, use switches |
+| Shift | Run |
+| Alt with the arrows, or , and . | Strafe |
+| 1 to 7 | Choose a weapon |
+| [ and ] | Choose an artifact |
+| Enter | Use the artifact chosen |
+| Page Up, Insert, Home | Fly up, down, level (with the Wings of Wrath) |
+| Page Down, Delete, End | Look up, down, ahead |
+| Tab | The map |
+| Esc | The menu |
+| Ctrl-C | Back to MMBasic |
+
+### Sound
+
+It has the game's sound effects, through `OPTION AUDIO`'s output, but no music: the PicoMite has no FM synthesiser.
+
+To measure its speed, run its timedemo:
+
+```
+RUN "heretic.app", "-timedemo demo1"
+```
+
+## Hexen
+
+Raven Software's Hexen, Heretic's sequel: choose to be a fighter, a cleric or a mage, and cross hubs of levels linked together, whose switches and puzzles change the levels around them. It is Chocolate Hexen through frank-idtech1 (by Mikhail Matveev, for the RP2350). It runs at 25 frames a second in the 4-level demo's timedemo, with its sound effects.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/Hexen"
+RUN "hexen.app"
+```
+
+Run it from its folder: its settings and saved games are kept in the `idtech1` folder there. It takes about 15 seconds to start. It needs `OPTION RESOLUTION 640x480`.
+
+### The Game Data
+
+The game data is not in the programs zip: copy `hexen.wad` into `B:/Hexen` yourself. It can be either:
+
+- The 4-level demo's, which is free to pass on: `idstuff/hexen/hexndemo.zip` in the idgames archive (www.doomworld.com/idgames).
+- The full game's, *Hexen: Beyond Heretic*, from Steam or GOG.
+
+Or name a WAD when you start the game:
+
+```
+RUN "hexen.app", "-iwad x.wad"
+```
+
+### The Keys
+
+As Heretic's, with these:
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| / | Jump |
+| 1 to 4 | Choose a weapon |
+| Page Down, Delete, End | Look up, down, ahead |
+| Page Up, Insert, Home | Fly up, down, level (with the Wings of Wrath) |
+
+### Sound
+
+It has the game's sound effects, through `OPTION AUDIO`'s output, but no music: the PicoMite has no FM synthesiser.
+
+To measure its speed, run its timedemo:
+
+```
+RUN "hexen.app", "-timedemo demo1"
 ```
 
 ## The NES Emulator
@@ -564,6 +670,18 @@ MicroPython (MIT), ulab (MIT), usqlite (MIT), SQLite (public domain), micropytho
 `doom.app`: the GNU GPL version 2 (`GPL-2.0.txt`). Its source is doomgeneric (github.com/ozkl/doomgeneric) at the commit named in `apps/doom/make.py` of the firmware's repository (github.com/UKTailwind/PicoMite), with the files of that folder.
 
 `freedoom1.wad`: copyright the Freedoom project's contributors, under the BSD 3-Clause licence (`Freedoom-COPYING.txt`).
+
+### Heretic
+
+`heretic.app`: the GNU GPL version 2 (`GPL-2.0.txt`). Its source is frank-heretic, copyright (c) 2024-2025 Mikhail Matveev (github.com/rh1tech/frank-heretic), at the commit named in `apps/heretic/make.py` of the firmware's repository, with the patches and the files in `apps/heretic`. It is Chocolate Heretic, on doomgeneric, from Raven Software's source, which is under the GPL.
+
+The game data is not part of it: `heretic1.wad` and `heretic.wad` are copyright Raven Software and id Software. The shareware episode may be passed on as its own licence says.
+
+### Hexen
+
+`hexen.app`: the GNU GPL version 2 or later (`GPL-2.0.txt`). Its source is frank-idtech1, copyright (c) 2024-2025 Mikhail Matveev (github.com/rh1tech/frank-idtech1), at the commit named in `apps/hexen/make.py` of the firmware's repository, with the patches and the files in `apps/hexen`. It is Chocolate Hexen, on doomgeneric, from Raven Software's source, which is under the GPL.
+
+The game data is not part of it: `hexen.wad` is copyright Raven Software and id Software. The 4-level demo may be passed on as its own licence says.
 
 ### The NES Emulator and Its Games
 
