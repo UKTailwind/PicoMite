@@ -78,7 +78,7 @@ static uint32_t m1_rfmt;
 static uint32_t m1_timing;
 static uint32_t m0_rfmt;
 static uint32_t m0_timing;
-int MemLoadProgram(unsigned char *fname, unsigned char *ram);
+static void RamFileLoad(unsigned char *fname, unsigned char *ram);
 #endif
 /* A file name argument, evaluated now and kept in buf (STRINGSIZE + 2 bytes) as a string literal, for a
    loader that clears the variables, and the temporary memory the name was evaluated into, before it reads
@@ -536,7 +536,7 @@ static void __not_in_flash_func(qspi_cmd_addr)(uint32_t csr, uint8_t cmd, uint32
 }
 
 // The flash from flash_offs (a multiple of 4 KB) for count bytes (one too) erased
-void __not_in_flash_func(safe_flash_range_erase)(uint32_t flash_offs, size_t count)
+static void __not_in_flash_func(qspi_range_erase)(uint32_t flash_offs, size_t count)
 {
     uint32_t csr = qspi_csr(), offs = flash_offs, end = flash_offs + count;
     qspi_begin(csr);
@@ -554,7 +554,7 @@ void __not_in_flash_func(safe_flash_range_erase)(uint32_t flash_offs, size_t cou
 
 // count bytes (a multiple of 256) of data programmed at flash_offs (a multiple of 256), a page at a time: each copied
 // to the SRAM first, while the flash and the PSRAM (data may be in either) can be read
-void __not_in_flash_func(safe_flash_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
+static void __not_in_flash_func(qspi_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
     uint32_t csr = qspi_csr();
     for (uint32_t done = 0; done < count; done += QSPI_PAGE)
@@ -571,7 +571,7 @@ void __not_in_flash_func(safe_flash_range_program)(uint32_t flash_offs, const ui
 }
 
 // a command of count bytes, its answer in rxbuf as it is clocked in (txbuf and rxbuf in the SRAM, as the stack is)
-void __not_in_flash_func(safe_flash_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
+static void __not_in_flash_func(qspi_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
 {
     uint32_t csr = qspi_csr(), ti = 0, ri = 0;
     qspi_begin(csr);
@@ -587,6 +587,51 @@ void __not_in_flash_func(safe_flash_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf
     while (qmi_hw->direct_csr & QMI_DIRECT_CSR_BUSY_BITS)
         ;
     qspi_end(csr);
+}
+
+/* The three as the rest of the firmware calls them. While one runs the QMI serves no memory-mapped access, the PSRAM's
+   included, and a thread's stack may be in the PSRAM (Thread.c: when the SRAM has no room for it). So from a thread
+   they run on the main stack, which is in the SRAM (ThreadOnMainStack3, as the Loader's ld_veneer does for a program's
+   services). The pages to program are copied to the SRAM before each page's command, so their data may be anywhere; a
+   command's bytes, which the QMI reads and writes while it runs, go through buffers in the SRAM. */
+#ifdef USE_THREADS
+static void erase3(uint32_t offs, uint32_t count, uint32_t unused) { qspi_range_erase(offs, count); }
+static void program3(uint32_t offs, uint32_t data, uint32_t count) { qspi_range_program(offs, (const uint8_t *)data, count); }
+static void cmd3(uint32_t tx, uint32_t rx, uint32_t count) { qspi_do_cmd((const uint8_t *)tx, (uint8_t *)rx, count); }
+#endif
+void safe_flash_range_erase(uint32_t flash_offs, size_t count)
+{
+#ifdef USE_THREADS
+    if (ThreadOnMainStack3(erase3, flash_offs, count, 0))
+        return;
+#endif
+    qspi_range_erase(flash_offs, count);
+}
+void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count)
+{
+#ifdef USE_THREADS
+    if (ThreadOnMainStack3(program3, flash_offs, (uint32_t)data, count))
+        return;
+#endif
+    qspi_range_program(flash_offs, data, count);
+}
+void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
+{
+#ifdef USE_THREADS
+    uint32_t control;
+    __asm volatile("mrs %0, control" : "=r"(control));
+    if (control & 2)
+    { // a thread: its stack, and so the caller's buffers, may be in the PSRAM
+        static uint8_t tx[16], rx[16];
+        if (count > sizeof(tx))
+            error("Internal error");
+        memcpy(tx, txbuf, count);
+        ThreadOnMainStack3(cmd3, (uint32_t)tx, (uint32_t)rx, count);
+        memcpy(rxbuf, rx, count);
+        return;
+    }
+#endif
+    qspi_do_cmd(txbuf, rxbuf, count);
 }
 #endif
 
@@ -1089,7 +1134,7 @@ void MIPS16 cmd_psram(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"FILE LOAD")))
     {
-        THREADS_NONE(); // (its loader clears the runtime, which ends every thread: Thread.c)
+        THREADS_NONE(); // (not while threads run, as from V8.00.00b5, when its loader still cleared the runtime)
         int overwrite = 0;
         getcsargs(&p, 5);
         if (!(argc == 3 || argc == 5))
@@ -1107,43 +1152,13 @@ void MIPS16 cmd_psram(void)
         if (i == MAXRAMSLOTS && RamLibMemory)
             error("RAM slot % holds the library", MAXRAMSLOTS);
         uint8_t *c = (uint8_t *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
+        if (c == ProgMemory)
+            error("RAM slot % holds the running program", i); // (RAM RUN n, then a load into n)
         if (*(uint32_t *)c != 0 && overwrite == 0)
             error("Already programmed");
         unsigned char fname[STRINGSIZE + 2];
-        FileNameLiteral(argv[2], fname); // (before ClearTempMemory and MemLoadProgram's ClearRuntime)
-        ClearTempMemory();
-        unsigned char *running = ProgMemory; // the program that goes on after this (RAM RUN / FLASH RUN: a slot)
-        SaveContext();
-        /* (SaveProgramToRAM empties the slot once the file has been read.  It was emptied here as well,
-           first, so a name that was wrong left the slot full of 0xFF: in use, and "Already programmed".) */
-        MemLoadProgram(fname, c);
-        RestoreContext(false);
-        /* MemLoadProgram's m_alloc(M_LIMITED) points ProgMemory at program memory.  A program run from a
-           RAM or flash slot then carried on with its tables, symbols and line numbers rebuilt below from
-           whatever program memory held: its names looked up in that program's symbol table (MM.INFO$(LINE)
-           listed as MM.Info(?), "Invalid syntax") and its lines reported as the library's. */
-        ProgMemory = running;
-        SymSetProgram(ProgMemory);
-        /* RAM FILE LOAD is meant to be used from inside a running program -
-           that is how a launcher loads the overlays it is about to CHAIN to -
-           but MemLoadProgram() calls ClearRuntime(), which NULLs the whole of
-           subfun[], and SaveContext()/RestoreContext() carry the variables and
-           the heap but not the subroutine, function and label tables.  So the
-           program we are about to hand control back to is left with no idea
-           where its own SUBs are, and its next call to one of them finds a null
-           definition pointer and dies with "Inconsistent type suffix" - an
-           error that names a type suffix, points at the call site, and is
-           neither.  Rebuild the tables from the program we are returning to; at
-           the command prompt there is nothing to return to and the next RUN
-           prepares them anyway. */
-        if (CurrentLinePtr)
-        {
-            if (PrepareProgram(true))
-            {
-                PrintPreprogramError();
-                return;
-            }
-        }
+        FileNameLiteral(argv[2], fname);
+        RamFileLoad(fname, c); // (the running program goes on as it was: RamFileLoad)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SAVE")))
     {
@@ -4992,7 +5007,7 @@ void MIPS16 SaveProgramToRAM(unsigned char *pm, int msg, uint8_t *ram)
     multi = false;
     tokenise_insub = false;
     uint32_t storedupdates[MAXCFUNCTION], updatecount = 0, realmemsave;
-    initFonts();
+    // (no initFonts: the fonts are the running program's, which goes on - RamFileLoad)
     clearrepeat();
     memcpy(buf, tknbuf, STRINGSIZE); // save the token buffer because we are going to use it
     memset(ram, 0xFF, MAX_PROG_SIZE);
@@ -5386,23 +5401,22 @@ exiterror:
         error("Line is too long");
     StandardError(29);
 }
-int MemLoadProgram(unsigned char *fname, unsigned char *ram)
+/* RAM FILE LOAD: the BASIC file fname tokenised into the RAM slot at ram, the running program left exactly as it was,
+   so that a program can load the next one while it runs (a launcher, overlays). The loader used to clear the runtime
+   first, as LOAD does, inside SAVE CONTEXT's snapshot, which put back only the variables, the heap and the loops: the
+   returns of the SUBs, FUNCTIONs, GOSUBs and interrupt routine running, the DATA pointer, ON ERROR, the OPTIONs, the
+   RAM library, the interrupts (SETTICK, ON KEY, the web's), the open files and what else owned memory in the heap were
+   lost (Gerad's C14-C17), and its saved variables (VAR SAVE) were erased. Now nothing
+   of the program is touched: the text is read into temporary memory, SaveProgramToRAM collects its symbols in
+   temporary memory of its own and writes only the slot, and the line being run is put back after its scan for CSUBs
+   and fonts, which steps CurrentLinePtr through the slot. */
+static void RamFileLoad(unsigned char *fname, unsigned char *ram)
 {
-    int fnbr;
+    int fnbr, c, size;
     char *p, *buf;
-    int c, oldfont = gui_font;
+    unsigned char *line = CurrentLinePtr;
     if (!InitSDCard())
-        return false;
-    initFonts();
-    m_alloc(M_LIMITED); // init the variables for program memory
-    ClearRuntime(false);
-    PSize = 0;
-    StartEditPoint = NULL;
-    StartEditChar = 0;
-    ProgramChanged = false;
-    TraceOn = false;
-    RestoreFontAfterLoad(oldfont);
-    fnbr = FindFreeFileNbr();
+        return;
     p = (char *)getFstring(fname);
     AppendDefaultExtension((char *)p, ".bas");
     char q[FF_MAX_LFN] = {0};
@@ -5410,16 +5424,16 @@ int MemLoadProgram(unsigned char *fname, unsigned char *ram)
     getfullfilename(p, q);
     int CurrentFileSystem = FatFSFileSystem;
     FatFSFileSystem = FatFSFileSystemSave;
-    /* Release the records' chunks before the file is opened.  ClearRuntime
-       seeded them at the top of the emptied heap, so a file opened first puts
-       its descriptor and sector buffer below them, and freeing them afterwards
-       leaves those blocks in the middle of the heap: the free run below them
-       is then one page short of the buffer on an RP2350 with no PSRAM and no
-       display (WebMite, LOAD from B:: 16 pages of records + 5 of FAT file). */
-    HeapReleaseForBuffer(); // (after ClearRuntime: the variables are cleared and the interrupts stopped)
+    fnbr = FindFreeFileNbr();
     if (!BasicFileOpen(p, fnbr, FA_READ))
-        return false;
-    p = buf = GetTempMemory(EDIT_BUFFER_SIZE - 2048); // get all the memory while leaving space for the couple of buffers defined and the file handle
+        return;
+    size = FileSize(p) + strlen(q) + 16; // the text, after its first line: '#, the drive, the path and CR LF
+    if (size > EDIT_BUFFER_SIZE - 2048 - 512)
+    {
+        FileClose(fnbr);
+        StandardError(29);
+    }
+    p = buf = GetTempMemory(size);
     *p++ = '\'';
     *p++ = '#';
     strcpy(p, filesystem_drive_prefix(CurrentFileSystem));
@@ -5429,22 +5443,22 @@ int MemLoadProgram(unsigned char *fname, unsigned char *ram)
     *p++ = '\r';
     *p++ = '\n';
     while (!FileEOF(fnbr))
-    { // while waiting for the end of file
-        if ((p - buf) >= EDIT_BUFFER_SIZE - 2048 - 512)
-            StandardError(29);
+    {
+        if ((p - buf) >= size - 1)
+            break; // (the file has grown since its size was read)
         c = FileGetChar(fnbr) & 0x7f;
         if (isprint(c) || c == '\r' || c == '\n' || c == TAB)
         {
             if (c == TAB)
                 c = ' ';
-            *p++ = c; // get the input into RAM
+            *p++ = c;
         }
     }
-    *p = 0; // terminate the string in RAM
+    *p = 0;
     FileClose(fnbr);
-    ClearSavedVars(); // clear any saved variables
     SaveProgramToRAM((unsigned char *)buf, false, ram);
-    return true;
+    CurrentLinePtr = line;
+    ClearSpecificTempMemory(buf);
 }
 
 void MIPS16 loadCMM2(unsigned char *p, bool autorun, bool message)

@@ -2567,9 +2567,9 @@ int FreeSpaceOnHeap(void)
     return nbr * PAGESIZE;
 }
 
-/* The largest block the SRAM heap could give now, in bytes (MM.INFO(THREAD FREE)): its longest run of free pages, the
-   most that TopDownFind (GetSRAMMemoryNull) finds in one piece. A thread's stack is one such block, and its record
-   another: never the PSRAM, which FreeSpaceOnHeap counts too. */
+/* The largest block the SRAM heap could give now, in bytes: its longest run of free pages, the most that TopDownFind
+   (GetSRAMMemoryNull) finds in one piece. A thread's stack is one such block, and its record another, in the SRAM
+   while it has room (MM.INFO(THREAD FREE): the larger of this and LargestFreePSRAMBlock). */
 int LargestFreeSRAMBlock(void)
 {
     unsigned int run = 0, best = 0;
@@ -2583,6 +2583,26 @@ int LargestFreeSRAMBlock(void)
     }
     return best * PAGESIZE;
 }
+
+#ifdef rp2350
+/* The same of the PSRAM heap: the most GetPSMemoryNull finds in one piece (0 without PSRAM). A thread's stack and
+   record go there when the SRAM has no room for them (Thread.c). */
+int LargestFreePSRAMBlock(void)
+{
+    unsigned int run = 0, best = 0;
+    unsigned char *addr;
+    if (!PSRAMsize)
+        return 0;
+    for (addr = (unsigned char *)PSRAMbase; addr < (unsigned char *)(PSRAMbase + PSRAMsize); addr += PAGESIZE)
+    {
+        if (SBitsGet(addr) & PUSED)
+            run = 0;
+        else if (++run > best)
+            best = run;
+    }
+    return best * PAGESIZE;
+}
+#endif
 
 int LargestContiguousHeap(void)
 {

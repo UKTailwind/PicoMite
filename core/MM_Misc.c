@@ -9774,9 +9774,13 @@ void MIPS16 fun_info(void)
         unsigned char *lp = checkstring(tp, (unsigned char *)"LOCK"); // THREAD LOCK k: the thread that has lock k, -1 none
         unsigned char *ap = checkstring(tp, (unsigned char *)"ARG");  // THREAD ARG n: a thread's call asks for its arguments
         if (checkstring(tp, (unsigned char *)"FREE"))
-        { // THREAD FREE: the largest block of the SRAM heap free, in bytes. A thread's stack (its SIZE) is one block of
-          // it and its record another: the PSRAM is never used for either
+        { // THREAD FREE: the largest block free for a thread's stack (its SIZE), in bytes: the SRAM heap's, or the PSRAM's
+          // if larger, where the stack goes when the SRAM has no room (Thread.c). Its record is another block
             iret = LargestFreeSRAMBlock();
+#ifdef rp2350
+            if (LargestFreePSRAMBlock() > iret)
+                iret = LargestFreePSRAMBlock();
+#endif
             targ = T_INT;
             return;
         }
