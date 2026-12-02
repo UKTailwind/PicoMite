@@ -1,0 +1,13 @@
+diff --git a/src/heretic/d_main.c b/src/heretic/d_main.c
+index 3fae3c1..1241d95 100644
+--- a/src/heretic/d_main.c
++++ b/src/heretic/d_main.c
+@@ -889,7 +889,7 @@ void D_DoomMain(void)
+     }
+     else
+     {
+-        M_SetConfigDir(NULL);
++        M_SetConfigDir("heretic/");      // (the PicoMite: beside heretic/saves, in the game's folder)
+     }
+ 
+     // Load defaults before initing other systems

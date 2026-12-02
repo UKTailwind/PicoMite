@@ -254,7 +254,7 @@ DRIVE "B:" : CHDIR "/Heretic"
 RUN "heretic.app"
 ```
 
-Run it from its folder, so that its saved games are kept there, in `heretic/saves`. Its settings are kept in `heretic.cfg` and `doomgenericheretic.cfg` at the root of the drive. It takes a few seconds to start. It needs `OPTION RESOLUTION 640x480`.
+Run it from its folder: its settings and saved games are kept in the `heretic` folder there. It takes a few seconds to start. It needs `OPTION RESOLUTION 640x480`.
 
 ### The Game Data
 
