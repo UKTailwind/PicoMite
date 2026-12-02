@@ -1572,8 +1572,8 @@ static char *StartOptions(char *p, int *n, int *size, int *slots, int *nest, int
     }
 }
 
-// The PicoMite's makeargs makes no empty argument before a leading separator (THREAD SIZE , 48 gives "," then "48"),
-// where the CMM2's does: it is put back, so that the CMM2's tests of argc and of *argv[0] hold (argv has room: max)
+// makeargs makes no empty argument before a leading separator (THREAD SIZE , 48 gives "," then "48"), on the
+// PicoMite and the CMM2 alike: it is put back, so that the tests of argc and of *argv[0] hold (argv has room: max)
 static void LeadingEmpty(unsigned char **argv, int *n, int max) {
     int i;
     if(*n == 0 || *n >= max || argv[0][0] != ',' || argv[0][1] != 0) return;
