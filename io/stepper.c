@@ -1958,8 +1958,12 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
     // Also limit by configured axis velocity - on a circle, tangential velocity
     // projects onto each axis as v_axis = v_tangential * sin(angle), so at worst
     // case (axis aligned with tangent), v_tangential = v_axis_max.
-    // But we also need margin for the varying step density, so use 70%.
-    float v_axis_cap = 0.7f * min_axis_velocity;
+    // It was 70% of that, a margin for the arc's varying step density; its segments count
+    // virtual steps now, so the path's speed is the planned one everywhere (#161). The
+    // segments' own limits below keep each axis to its maximum on average; this one also
+    // keeps the virtual step rate, at which the ISR's Bresenham can give an axis two steps
+    // in a row, within the slowest axis's maximum.
+    float v_axis_cap = min_axis_velocity;
 
     // Speed cap: minimum of requested feed, curvature limit, and axis velocity limit
     float v_cap = feedrate;
