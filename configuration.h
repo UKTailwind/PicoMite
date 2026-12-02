@@ -165,7 +165,9 @@ extern "C"
       (tinyusb-patches/hcd_rp2040.patch) went 696 bytes over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1600 * 1024)
+   /* +16 KB (2026-12-02): Gerad's network fixes left 164 bytes, and 127-character paths on every RP2350
+      build (the manual's; it had 63) went 92 over (Peter: move it when a change needs the room). */
+#define FLASH_TARGET_OFFSET (1616 * 1024)
    /* 136 KB MMBasic program/variable heap (arrays, strings, max program size) —
       kept large deliberately. This is NOT the framebuffer (the 96 KB cut-down HDMI
       pool is added separately in AllMemory[]). NOTE the TLS tension: a handshake

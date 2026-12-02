@@ -91,10 +91,14 @@
 */
 
 #define FF_USE_LFN 1
-#if defined(rp2350) && !defined(PICOMITEWEB)
-#define FF_MAX_LFN 127
+/* MMBasic's path buffers are char[FF_MAX_LFN], and the path checks allow FF_MAX_LFN - 1 characters: the manual's
+   127 on every RP2350 build (the WiFi ones had 63) and 63 on the RP2040. FF_MAX_LFN was 127 and 63, so the buffers
+   held one character fewer than the manual says, and checks of "> FF_MAX_LFN" let one more in than they held
+   (Peter, 2 Dec 2026). */
+#if defined(rp2350)
+#define FF_MAX_LFN 128
 #else
-#define FF_MAX_LFN 63
+#define FF_MAX_LFN 64
 #endif
 /* The FF_USE_LFN switches the support for LFN (long file name).
 /

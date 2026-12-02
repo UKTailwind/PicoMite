@@ -192,6 +192,7 @@ int resolve_path(char *path, char *result, char *pos);
 void getfullpath(char *p, char *q);
 void getfullfilepath(char *p, char *q);
 void fullpath(char *q);
+static int splitfilepath(char *p, char *q, char *pp);
 
 static char *filesystem_drive_prefix(int filesystem)
 {
@@ -2942,7 +2943,7 @@ void MIPS16 cmd_rmdir(void)
 void chdir(char *p)
 {
     int i;
-    char rp[STRINGSIZE], oldfilepath[STRINGSIZE];
+    char rp[STRINGSIZE], oldfilepath[FF_MAX_LFN], path[STRINGSIZE];
     if (drivecheck(p, &i) != FatFSFileSystem + 1)
         error("Only valid on current drive");
     if (strcmp(p, ".") == 0)
@@ -2960,6 +2961,13 @@ void chdir(char *p)
             p++;
         }
     }
+    /* (Reported by Gerad, 7.00.00 review C3.) The new path is built in rp (STRINGSIZE), resolved (".." and ".") on
+       a copy, and only then stored in filepath[], an FF_MAX_LFN entry: it was stored unresolved and unchecked, so a
+       long CHDIR ran into the next drive's path and the globals after it, and the current path and the argument
+       together could overrun rp itself. */
+    int lead = (*p == '/') ? strlen(filesystem_drive_prefix(FatFSFileSystem)) : strlen(filepath[FatFSFileSystem]) + 1;
+    if (lead + strlen(p) >= STRINGSIZE)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     if (*p == '/')
     { // absolute path specified
         strcpy(rp, filesystem_drive_prefix(FatFSFileSystem));
@@ -2972,10 +2980,12 @@ void chdir(char *p)
             strcat(rp, "/"); // make sure the previous pathname ends in slash, will only be the case at root
         strcat(rp, p);       // append the new pathname
     }
-    strcpy(filepath[FatFSFileSystem], rp);           // set the new pathname
-    resolve_path(filepath[FatFSFileSystem], rp, rp); // resolve to single absolute path
+    strcpy(path, rp);           // (resolve_path takes its argument apart)
+    resolve_path(path, rp, rp); // resolve to single absolute path
     if (is_root_filesystem_path(rp))
-        strcat(rp, "/");                   // if root append the slash
+        strcat(rp, "/"); // if root append the slash
+    if (strlen(rp) >= FF_MAX_LFN)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     strcpy(filepath[FatFSFileSystem], rp); // store this back to the filepath variable
     if (!InitSDCard())
     { // If no disk restore the old path and return
@@ -3040,26 +3050,7 @@ void MIPS16 cmd_kill(void)
         memset((void *)&djd, 0, sizeof(DIR));
         memset((void *)&fnod, 0, sizeof(FILINFO));
         char *p = (char *)getFstring(argv[0]);
-        i = strlen(p) - 1;
-        while (i > 0 && !(p[i] == '/'))
-            i--;
-        if (i > 0)
-        {
-            memcpy(q, p, i);
-            if (q[1] == ':')
-                q[0] = '0' + (mytoupper(q[0]) - 'B');
-            i++;
-        }
-        strcpy(pp, &p[i]);
-        if ((pp[0] == '/') && i == 0)
-        {
-            strcpy(q, &pp[1]);
-            strcpy(pp, q);
-            q[0] = '0' + (FatFSFileSystem - 1);
-            q[1] = ':';
-            q[2] = '/';
-            q[3] = '\0';
-        }
+        i = splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (pp[0] == 0)
             strcpy(pp, "*");
         if (CurrentLinePtr)
@@ -3769,7 +3760,7 @@ void importfile(char *pp, char *tp, char **p, uint32_t buf, int convertdebug, bo
 {
     int fnbr;
     char buff[256];
-    char qq[FF_MAX_LFN] = {0};
+    char qq[STRINGSIZE] = {0}; // (the #INCLUDE name, beside the program: BasicFileOpen tests the path's length)
     int importlines = 0;
     int ignore = 0;
     char *fname, *sbuff, *op, *ip;
@@ -3794,11 +3785,13 @@ void importfile(char *pp, char *tp, char **p, uint32_t buf, int convertdebug, bo
     if (!(fname[1] == ':' && (fname[0] == 'A' || fname[0] == 'a' || fname[0] == 'B' || fname[0] == 'b' || fname[0] == 'C' || fname[0] == 'c')) &&
         fname[0] != '/' && fname[0] != '\\')
     {
+        if (strlen(pp) + strlen(fname) >= sizeof(qq)) // (qq was FF_MAX_LFN, and copied unchecked: Gerad's review C2)
+            error("Pathname > % characters", FF_MAX_LFN - 1);
         strcpy(qq, pp);
         strcat(qq, fname);
     }
     else
-        strcpy(qq, fname);
+        strcpy(qq, fname); // (a C string from getFstring: under STRINGSIZE)
     if (message)
     {
         MMPrintString("Importing ");
@@ -3992,7 +3985,7 @@ int FileLoadCMM2Program(char *fname, bool message)
 {
     int fnbr;
     char *p, *op, *ip, *buf, *sbuff, buff[STRINGSIZE];
-    char pp[FF_MAX_LFN] = {0};
+    char pp[FF_MAX_LFN + 4] = {0}; // the drive, the program's directory (up to FF_MAX_LFN - 1) and "/": 2 bytes over
     int c;
     int convertdebug = 1;
     int ignore = 0;
@@ -6137,37 +6130,17 @@ void getfullfilename(char *fname, char *q)
     FatFSFileSystem = t - 1;
     char pp[STRINGSIZE] = {0};
     char *p = fname;
-    int i;
-    i = strlen(p) - 1;
-    while (i > 0 && !(p[i] == '/'))
-        i--;
-    if (i > 0)
-    {
-        memcpy(q, p, i);
-        if (q[1] == ':')
-            q[0] = '0' + (mytoupper(q[0]) - 'B');
-        i++;
-    }
-    strcpy(pp, &p[i]);
-    if ((pp[0] == '/') && i == 0)
-    {
-        strcpy(q, &pp[1]);
-        strcpy(pp, q);
-        q[0] = '0' + (FatFSFileSystem - 1);
-        q[1] = ':';
-        q[2] = '/';
-        q[3] = '\0';
-    }
+    splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
     fullpath(q);
     //       	MMPrintString("Was: ");MMPrintString(fname);PRet();
     //      	MMPrintString("Path: ");MMPrintString(filepath[FatFSFileSystem]);PRet();
     //       	MMPrintString("File: ");MMPrintString(pp);PRet();
+    if (strlen(fullpathname[FatFSFileSystem]) + 1 + strlen(pp) >= FF_MAX_LFN) // (checked before the copy into q, not
+        error("Pathname > % characters", FF_MAX_LFN - 1);                     // after it, and only the name's length)
     strcpy(q, fullpathname[FatFSFileSystem]);
     if (fullpathname[FatFSFileSystem][strlen(fullpathname[FatFSFileSystem]) - 1] != '/')
         strcat(q, "/");
     strcat(q, pp);
-    if (strlen(pp) > FF_MAX_LFN)
-        error("Filename > % characters", FF_MAX_LFN);
     //       	MMPrintString("Full: ");MMPrintString(q);PRet();
 }
 // this performs the basic duties of opening a file, all file opens in MMBasic should use this
@@ -6652,7 +6625,6 @@ void MIPS16 cmd_copy(void)
         argv[0] += waste;
         *argv[0] = '"';
         FatFSFileSystem = t - 1;
-        int i;
         //        uint32_t currentdate;
         char *p;
         //        char ts[FF_MAX_LFN] = {0};
@@ -6663,26 +6635,7 @@ void MIPS16 cmd_copy(void)
         memset(&djd, 0, sizeof(DIR));
         memset(&fnod, 0, sizeof(FILINFO));
         p = (char *)getFstring(argv[0]);
-        i = strlen(p) - 1;
-        while (i > 0 && !(p[i] == '/'))
-            i--;
-        if (i > 0)
-        {
-            memcpy(q, p, i);
-            if (q[1] == ':')
-                q[0] = '0' + (mytoupper(q[0]) - 'B');
-            i++;
-        }
-        strcpy(pp, &p[i]);
-        if ((pp[0] == '/') && i == 0)
-        {
-            strcpy(q, &pp[1]);
-            strcpy(pp, q);
-            q[0] = '0' + (FatFSFileSystem - 1);
-            q[1] = ':';
-            q[2] = '/';
-            q[3] = '\0';
-        }
+        splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (pp[0] == 0)
             strcpy(pp, "*");
         if (CurrentLinePtr)
@@ -6970,6 +6923,18 @@ void fullpath(char *q)
             p++;
         }
     }
+    /* (Reported by Gerad, 7.00.00 review C11, and found in reviewing it.) rp is STRINGSIZE: the current path and the
+       argument, up to 255 characters, overran it. The path is resolved (".." and ".") before its length is tested:
+       it was tested first, so a long path with ".." in it was refused, and the unresolved path was stored in
+       fullpathname. And the test let FF_MAX_LFN characters and their zero into the FF_MAX_LFN entry: one byte over.
+       fp and frp are freed before an error, which lost them. */
+    int lead = (*p == '/') ? strlen(filesystem_drive_prefix(FatFSFileSystem)) : strlen(fullpathname[FatFSFileSystem]) + 1;
+    if (lead + strlen(p) >= STRINGSIZE)
+    {
+        FreeMemory((unsigned char *)fp);
+        FreeMemory((unsigned char *)frp);
+        error("Pathname > % characters", FF_MAX_LFN - 1);
+    }
     if (*p == '/')
     { // absolute path specified
         strcpy(rp, filesystem_drive_prefix(FatFSFileSystem));
@@ -6982,15 +6947,16 @@ void fullpath(char *q)
             strcat(rp, "/"); // make sure the previous pathname ends in slash, will only be the case at root
         strcat(rp, p);       // append the new pathname
     }
-    if (strlen(rp) > FF_MAX_LFN)
-        error("Pathname > % characters", FF_MAX_LFN);
-
-    strcpy(fullpathname[FatFSFileSystem], rp);           // set the new pathname
-    resolve_path(fullpathname[FatFSFileSystem], rp, rp); // resolve to single absolute path
+    strcpy(fp, rp);          // (fp's own path is done with: it is the scratch copy resolve_path takes apart)
+    resolve_path(fp, rp, rp); // resolve to single absolute path
     if (is_root_volume_path(rp))
         strcat(rp, "/"); // if root append the slash
-    if (strlen(rp) > FF_MAX_LFN)
-        error("Pathname > % characters", FF_MAX_LFN);
+    if (strlen(rp) >= FF_MAX_LFN)
+    {
+        FreeMemory((unsigned char *)fp);
+        FreeMemory((unsigned char *)frp);
+        error("Pathname > % characters", FF_MAX_LFN - 1);
+    }
     strcpy(fullpathname[FatFSFileSystem], rp); // store this back to the filepath variable
     memmove(fullpathname[FatFSFileSystem], &fullpathname[FatFSFileSystem][2], strlen(fullpathname[FatFSFileSystem]));
     //    MMPrintString("Now: ");MMPrintString(fullpathname[FatFSFileSystem]);PRet();
@@ -7000,26 +6966,38 @@ void fullpath(char *q)
 void getfullpath(char *p, char *q)
 {
     //	int j;
+    if (strlen(p) >= FF_MAX_LFN) // q is an FF_MAX_LFN buffer (MKDIR, RMDIR): it was copied unchecked (Gerad, C2)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     strcpy(q, p);
     if (q[1] == ':')
         q[0] = '0' + (mytoupper(q[0]) - 'B');
     fullpath(q);
     strcpy(q, fullpathname[FatFSFileSystem]);
 }
-void getfullfilepath(char *p, char *q)
+/* The path p split into its directory, into q (a drive letter made its number: "B:" -> "1:"), and its name, into
+   pp; returns where the name starts in p. q and pp are FF_MAX_LFN buffers (63 bytes on the RP2040 and WebMite
+   builds) while p can hold 255 characters, so the lengths are checked before anything is copied: this was the
+   same unchecked code in getfullfilename, getfullfilepath, KILL, COPY and FILES, and a directory and name of
+   more than 62 characters ran over the stack without a word (reported by Gerad, 7.00.00 review C1 and C2). */
+static int splitfilepath(char *p, char *q, char *pp)
 {
-    int i;
-    char pp[FF_MAX_LFN] = {0};
-    i = strlen(p) - 1;
+    int i = strlen(p) - 1;
+    if (i < 0)
+        i = 0; // (an empty name: it read the byte before the string)
     while (i > 0 && !(p[i] == '/'))
         i--;
     if (i > 0)
     {
+        if (i >= FF_MAX_LFN)
+            error("Pathname > % characters", FF_MAX_LFN - 1);
         memcpy(q, p, i);
+        q[i] = 0;
         if (q[1] == ':')
             q[0] = '0' + (mytoupper(q[0]) - 'B');
         i++;
     }
+    if (strlen(&p[i]) >= FF_MAX_LFN)
+        error("Filename > % characters", FF_MAX_LFN - 1);
     strcpy(pp, &p[i]);
     if ((pp[0] == '/') && i == 0)
     {
@@ -7030,7 +7008,15 @@ void getfullfilepath(char *p, char *q)
         q[2] = '/';
         q[3] = '\0';
     }
+    return i;
+}
+void getfullfilepath(char *p, char *q)
+{
+    char pp[FF_MAX_LFN] = {0};
+    splitfilepath(p, q, pp);
     fullpath(q);
+    if (strlen(fullpathname[FatFSFileSystem]) + 1 + strlen(pp) >= FF_MAX_LFN) // q is an FF_MAX_LFN buffer (RENAME)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     strcpy(q, fullpathname[FatFSFileSystem]);
     if (q[strlen(q) - 1] != '/')
         strcat(q, "/");
@@ -7134,26 +7120,7 @@ void MIPS16 cmd_files(void)
             SyntaxError();
         ;
         p = (char *)getFstring(argv[0]);
-        i = strlen(p) - 1;
-        while (i > 0 && !(p[i] == '/'))
-            i--;
-        if (i > 0)
-        {
-            memcpy(q, p, i);
-            if (q[1] == ':')
-                q[0] = '0' + (mytoupper(q[0]) - 'B');
-            i++;
-        }
-        strcpy(pp, &p[i]);
-        if ((pp[0] == '/') && i == 0)
-        {
-            strcpy(q, &pp[1]);
-            strcpy(pp, q);
-            q[0] = '0' + (FatFSFileSystem - 1);
-            q[1] = ':';
-            q[2] = '/';
-            q[3] = '\0';
-        }
+        i = splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (argc == 3)
         {
             if (stream)
