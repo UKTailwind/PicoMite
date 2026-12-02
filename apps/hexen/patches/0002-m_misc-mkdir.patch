@@ -1,0 +1,21 @@
+diff --git a/src/common/m_misc.c b/src/common/m_misc.c
+index cbef386..0389754 100644
+--- a/src/common/m_misc.c
++++ b/src/common/m_misc.c
+@@ -34,6 +34,7 @@
+ #include <direct.h>
+ #else
+ #include <sys/types.h>
++#include <sys/stat.h>
+ #endif
+ 
+ #include "doomtype.h"
+@@ -320,7 +321,7 @@ void M_MakeDirectory(const char *path)
+ 
+     free(wdir);
+ #else
+-    // mkdir(path, 0755);
++    mkdir(path, 0755);
+ #endif
+ }
+ 

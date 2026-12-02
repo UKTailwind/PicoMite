@@ -342,7 +342,12 @@ int ftruncate(int fd, off_t len) {
 }
 
 void sync(void) {}                                                  // (each file is written out as it is closed)
-int rmdir(const char *name) { int r = cmm2->file_remove(name); return r < 0 ? fail(fr_errno(r)) : 0; }   // (FatFs: an empty one)
+static const char *untrail(const char *name, char *buf, size_t n);
+int rmdir(const char *name) {                                       // (FatFs: an empty one; "dir/" as mkdir takes it)
+    char b[256];
+    int r = cmm2->file_remove(untrail(name, b, sizeof(b)));
+    return r < 0 ? fail(fr_errno(r)) : 0;
+}
 int statvfs(const char *path, struct statvfs *buf) { (void)path; (void)buf; return fail(ENOSYS); }
 int _unlink(const char *name) { int r = cmm2->file_remove(name); return r < 0 ? fail(fr_errno(r)) : 0; }
 /* a drive's root ("A:", "A:/", "/") is there already, as POSIX's mkdir("/") says: FatFs calls it an invalid name, and
@@ -354,11 +359,23 @@ static int is_root(const char *name) {
     return *name == 0;
 }
 
+/* and a directory's name may end in a slash, as POSIX has it (Chocolate Doom makes "./.savegame/"): the firmware takes
+   a name as a file's, the part after the last slash its name, so FatFs was given "dir/" and refused it. The slash is
+   taken off (a name too long for the copy is passed on as it is) */
+static const char *untrail(const char *name, char *buf, size_t n) {
+    size_t l = strlen(name);
+    if(l < 2 || (name[l - 1] != '/' && name[l - 1] != '\\') || l >= n) return name;
+    memcpy(buf, name, l + 1);
+    while(l > 1 && (buf[l - 1] == '/' || buf[l - 1] == '\\') && buf[l - 2] != ':') buf[--l] = 0;
+    return buf;
+}
+
 int mkdir(const char *name, mode_t mode) {
+    char b[256];
     int r;
     (void)mode;
     if(is_root(name)) return fail(EEXIST);
-    return (r = cmm2->dir_make(name)) < 0 ? fail(fr_errno(r)) : 0;
+    return (r = cmm2->dir_make(untrail(name, b, sizeof(b)))) < 0 ? fail(fr_errno(r)) : 0;
 }
 /* rename itself (newlib's would link and unlink): FatFs renames, and a file already called 'to' is replaced, as POSIX
    has it (FR_EXIST, 8, then the file removed and the rename tried again) */
