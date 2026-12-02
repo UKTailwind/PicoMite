@@ -108,3 +108,4 @@ Bas/bench/results/
 # Peter's articles: kept beside the source, not part of it
 Articles/
 .vscode/
+merge-v8/

@@ -91,13 +91,13 @@ extern "C"
    /* +272 KB (2026-10-30): TinyCC (RUN "file.c", TCC, C CSUBs, <picomite/...>,
       ~250 KB of flash).  Not linked here: estimated from the builds that were
       (243-254 KB over their old offsets), so the link check may ask for more. */
-#define FLASH_TARGET_OFFSET (2048 * 1024)
+#define FLASH_TARGET_OFFSET (2128 * 1024)
    /* 108 KB: the SRAM heap the review's budget gives with the full 153600-byte
       pool (4.2 KB of RAM margin left for the stack); the boot-time resize for
       800x600, 848x480 and 800x480 takes its pool from this, as on HDMIUSB. */
 #define HEAP_MEMORY_SIZE (104 * 1024)
-#define MAX_PROG_SIZE (248 * 1024) // Four 248 KiB regions keep the system flash below 3 MiB
-#define MagicKey 0x7C3A11E3
+#define MAX_PROG_SIZE (228 * 1024) // Four 228 KiB regions keep the system flash below 3 MiB
+#define MagicKey 0x7C3B11E3
 #elif defined(PICOMITEHDMIBTH)
    /* HDMIBTH: HDMIUSB-style display stack + CYW43 wireless + BLE HID
       host. The CYW43 firmware blob (~220 KB linked via the IS_BTH
@@ -128,7 +128,7 @@ extern "C"
       (243-254 KB over their old offsets), so the link check may ask for more. */
    /* +48 KiB (2026-11-02): image ends at 0x101BF57C (1789.37 KiB),
       leaving 35,460 bytes before 1824 KiB flash storage. */
-#define FLASH_TARGET_OFFSET (1824 * 1024)
+#define FLASH_TARGET_OFFSET (1856 * 1024)
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~5.2 KB of RAM margin left for the stack. */
    /* -12 KB (2026-10-06, bt-audio): dual-mode btstack for Bluetooth speaker
       output added ~12.6 KB of BSS (less what dropping VS1053 and PWM/SPI
@@ -141,7 +141,7 @@ extern "C"
       to 2.4 KB. MAX_PROG_SIZE is pinned, so nothing in flash moves. */
 #define HEAP_MEMORY_SIZE (220 * 1024)
 #define MAX_PROG_SIZE (180 * 1024)
-#define MagicKey 0x8DECA3E9
+#define MagicKey 0x8DEDA3E9
 #elif defined(PICOMITEHDMIWEB)
    /* HDMIWEB: HDMIUSB-style display stack + USB host + WebMite WiFi /
       lwIP / mbedtls TLS (no Bluetooth). The cyw43 WiFi firmware blob plus
@@ -162,7 +162,7 @@ extern "C"
       ~250 KB of flash); the firmware ends at 1821.1 KB. */
    /* +48 KiB (2026-11-02): the firmware ends at 0x101CF91C (1854.28 KiB);
       reserve 1888 KiB, leaving 34532 bytes before flash storage. */
-#define FLASH_TARGET_OFFSET (1888 * 1024)
+#define FLASH_TARGET_OFFSET (1920 * 1024)
    /* The BASIC heap is separate from the 96 KiB HDMI framebuffer pool.
       TLS uses CallocMemory/FreeMemory: allocations go to PSRAM when present,
       otherwise to the BASIC heap (core/Memory.c, net/mbedtls_config.h). */
@@ -177,7 +177,7 @@ extern "C"
    /* Bumped 0x57EB1A44 -> 0x57EB1A45 when the factory default resolution
       changed from 1024x600 to 640x480@315000 so existing devices pick up
       the new default via ResetOptions on first boot. */
-#define MagicKey 0x59213D2B
+#define MagicKey 0x59203D2B
 #else
    /* HDMIUSB: full 153600-byte framebuffer pool (unlike HDMIBTH/HDMIWEB,
       which use the shrunk 96000-byte one) plus the TinyUSB host stack's
@@ -209,7 +209,7 @@ extern "C"
 #if defined(MURMULATOR_M2P2) && defined(USBKEYBOARD)
 #define FLASH_TARGET_OFFSET (1600 * 1024)
 #else
-#define FLASH_TARGET_OFFSET (1440 * 1024)
+#define FLASH_TARGET_OFFSET (1504 * 1024)
 #endif
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 872 bytes past the end of RAM. */
@@ -222,14 +222,14 @@ extern "C"
 #if defined(MURMULATOR_M2P2) && defined(USBKEYBOARD)
 #define MagicKey 0x4D324838
 #else
-#define MagicKey 0xDD897EB9
+#define MagicKey 0xDD887EB9
 #endif
 #endif
 #else
 #if defined(MURMULATOR_M2P2)
 #define MagicKey 0x4D324837
 #else
-#define MagicKey 0xDDE229A1
+#define MagicKey 0xDDE329A1
 #endif
    /* +48 KB (2026-09-29): Route B (P1-P5) went 29.4 KB over. */
    /* +16 KB (2026-10-25): SAVE PNG (PngEncoder.c) went 164 bytes over. */
@@ -245,7 +245,7 @@ extern "C"
 #if defined(MURMULATOR_M2P2)
 #define FLASH_TARGET_OFFSET (1600 * 1024)
 #else
-#define FLASH_TARGET_OFFSET (1392 * 1024)
+#define FLASH_TARGET_OFFSET (1440 * 1024)
 #endif
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 1144 bytes past the end of RAM. */
@@ -269,7 +269,7 @@ extern "C"
       (243-254 KB over their old offsets), so the link check may ask for more. */
    /* +48 KiB (2026-11-02): VGAUSBRP2350 firmware ends at 1389.1 KiB
       (GCC 13.3.1); 1424 KiB leaves 34.9 KiB before flash storage. */
-#define FLASH_TARGET_OFFSET (1424 * 1024)
+#define FLASH_TARGET_OFFSET (1456 * 1024)
    /* -4 KB (2026-09-07): the newlib C heap is the gap between __end__ (top of
       BSS) and __StackLimit, and TinyUSB 0.21 + CFG_TUH_TASK_QUEUE_SZ 64 pushed
       __end__ up until that gap fell well under 4096 bytes - below which
@@ -286,7 +286,7 @@ extern "C"
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.8 KB of RAM margin left for the stack. */
 #define HEAP_MEMORY_SIZE (220 * 1024)
 #define MAX_PROG_SIZE (160 * 1024) // (pinned: it was the heap size, and moving it moves the flash layout and A:)
-#define MagicKey 0xAD01562B
+#define MagicKey 0xAD00562B
 #else
    /* +48 KB (2026-09-29): Route B (P1-P5) went 30.7 KB over. */
    /* +16 KB (2026-10-25): SAVE PNG (PngEncoder.c) went 1.1 KB over. */
@@ -294,25 +294,29 @@ extern "C"
       ~250 KB of flash); the firmware ends at 1315.4 KB. */
    /* +16 KB (2026-10-30): the C API to FRAMEBUFFER and BLIT left 4.7 KB; the
       firmware ends at 1339.3 KB. */
-#define FLASH_TARGET_OFFSET (1360 * 1024)
+#if defined(MURMULATOR_M2P2_VGA121) || defined(MURMULATOR_M2P2_VGA222) || defined(MURMULATOR_M1P2)
+#define FLASH_TARGET_OFFSET (1392 * 1024)
+#else
+#define FLASH_TARGET_OFFSET (1408 * 1024)
+#endif
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~5.5 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.5 KB of RAM margin left for the stack. */
 #define HEAP_MEMORY_SIZE (228 * 1024)
 #define MAX_PROG_SIZE (168 * 1024) // (pinned: it was the heap size, and moving it moves the flash layout and A:)
-#define MagicKey 0x5B915FE2
+#define MagicKey 0x5B905FE2
 #if defined(MURMULATOR_M2P2_VGA121)
 /* M2P2 with direct 4-bit RGB121 output. */
 #undef MagicKey
-#define MagicKey 0x4D325641
+#define MagicKey 0x4D335641
 #elif defined(MURMULATOR_M2P2_VGA222)
 /* Different video family and flash layout from the original PicoMite build. */
 #undef MagicKey
-#define MagicKey 0x4D325637
+#define MagicKey 0x4D335637
 #elif defined(MURMULATOR_M1P2)
 /* Murmulator 1.x: same layout as M2P2VGA, other factory pins. */
 #undef MagicKey
-#define MagicKey 0x4D315637
+#define MagicKey 0x4D305637
 #endif
 #endif
 #endif
@@ -349,8 +353,8 @@ extern "C"
    /* +16 KB (2026-10-10, Peter): ZMODEM (misc/ZModem.c, 5.4 KB) went 2.2 KB over 864 KB. */
    /* +96 KB (2026-11-02): VGAUSB image ends at 0x100ECBD4 (946.96 KB),
       leaving 29,740 bytes before the relocated flash storage at 976 KB. */
-#define FLASH_TARGET_OFFSET (976 * 1024)
-#define MagicKey 0x561D3FB7
+#define FLASH_TARGET_OFFSET (1008 * 1024)
+#define MagicKey 0x561C3FB7
    /* -4 KB (2026-09-07): same C-heap headroom fix as the three variants
       above - see the note there. VGAUSB's newlib C heap (__StackLimit -
       __end__) was 4732 bytes, only ~640 bytes clear of the 4096 page
@@ -375,11 +379,11 @@ extern "C"
    /* +96 KiB (2026-11-02): the native C/ELF runtime expands the RP2040 VGA
       image to 909.1 KiB. 944 KiB leaves 34.9 KiB of flash headroom.
       This changes the locations of options, LIBRARY and the A: filesystem. */
-#define FLASH_TARGET_OFFSET (944 * 1024)
+#define FLASH_TARGET_OFFSET (960 * 1024)
    /* +20 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
 #define HEAP_MEMORY_SIZE (120 * 1024)
 #define MAX_PROG_SIZE (100 * 1024) // (pinned: it was the heap size, and moving it moves the flash layout and A:)
-#define MagicKey 0x7E8B7646
+#define MagicKey 0x7E8A7646
 #endif
 
 #endif
@@ -410,7 +414,7 @@ extern "C"
 #define MIN_CPU 126000
 
 #ifdef rp2350
-#define MagicKey 0x0D2D7BC0
+#define MagicKey 0x0D2C7BC0
 #define MAXSUBFUN 512
 #define MAXGLOBALVARS 576 // Configurable split (the total as before 192 locals: see above)
 #define MAXLOCALVARS 192
@@ -440,9 +444,9 @@ extern "C"
    /* +48 KB (2026-09-29): Route B (P1-P6) went 37.4 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
       BLIT went 6.0 KB over. */
-#define FLASH_TARGET_OFFSET (1856 * 1024)
+#define FLASH_TARGET_OFFSET (1872 * 1024)
 #else
-#define MagicKey 0x060B6882
+#define MagicKey 0x060A6882
 #define MAXSUBFUN 256
 #define MAXGLOBALVARS 240 // Configurable split
 #define MAXLOCALVARS 192 // (not RC2's 240: this variant's RAM is 1.4 KB short of it)
@@ -454,7 +458,7 @@ extern "C"
    /* +16 KB (2026-10-10, Peter): ZMODEM (misc/ZModem.c, 5.4 KB) went 3.9 KB over 1312 KB. */
    /* +96 KB (2026-11-02): WEB native-C build ends at 0x1015C744
       (1393.82 KiB); reserve 1424 KiB, leaving 30,908 bytes of margin. */
-#define FLASH_TARGET_OFFSET (1424 * 1024)
+#define FLASH_TARGET_OFFSET (1440 * 1024)
 #endif
 #endif /* !PICOMITEHDMIWEB */
 
@@ -482,12 +486,12 @@ extern "C"
 #define MAXSUBFUN 512
 
 #ifdef USBKEYBOARD
-#define MagicKey 0x3F42F5D6
+#define MagicKey 0x3F43F5D6
    /* +48 KB (2026-09-29): Route B (P1-P5) went 30.7 KB over. */
    /* +272 KB (2026-10-30): TinyCC (RUN "file.c", TCC, C CSUBs, <picomite/...>).
       +48 KB (2026-11-02): the full PICOUSBRP2350 link ends at 0x1016E478
       (1465.12 KiB), leaving 39816 bytes before the option sector. */
-#define FLASH_TARGET_OFFSET (1504 * 1024)
+#define FLASH_TARGET_OFFSET (1520 * 1024)
    /* Was 304 KB. Reduced by 4 KB to make headroom for the BSS growth
       from the cursor module (~650 bytes for user_cursor.pixels +
       state) and the click/cursor ownership tracking. Heap and BSS
@@ -527,13 +531,13 @@ extern "C"
 #define MIN_CPU 200000
 #undef MAX_CPU
 #define MAX_CPU 444000
-#define MagicKey 0xEA895E8C
+#define MagicKey 0xEA885E8C
    /* +32 KB (2026-09-29): Route B (P1-P5) went 17.9 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
       BLIT went 2.6 KB over. */
    /* +320 KiB (2026-11-02): TinyCC/native C/ELF grows the image to
       0x101B1754 (1733.83 KiB). 1776 KiB leaves 43180 bytes of margin. */
-#define FLASH_TARGET_OFFSET (1776 * 1024)
+#define FLASH_TARGET_OFFSET (1792 * 1024)
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~4.1 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4.9 KB of RAM margin left for the stack. */
@@ -548,7 +552,7 @@ extern "C"
 #define MIN_CPU 200000
 #undef MAX_CPU
 #define MAX_CPU 444000
-#define MagicKey 0x8D8186E7
+#define MagicKey 0x8D8086E7
    /* +32 KB (2026-09-29): Route B (P1-P5) went 15.7 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
       BLIT went 0.8 KB over.
@@ -561,7 +565,7 @@ extern "C"
       SPEAKER | SERIAL | KEYBOARD adds 0.4 KB. */
    /* +320 KiB (2026-11-02): C/ELF runtime and TinyCC grow this image to
       0x101C5C30 (1815.05 KiB). 1856 KiB leaves 41936 bytes of headroom. */
-#define FLASH_TARGET_OFFSET (1856 * 1024)
+#define FLASH_TARGET_OFFSET (1872 * 1024)
    /* +56 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~3.9 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4.6 KB of RAM margin left for the stack. */
@@ -583,14 +587,14 @@ extern "C"
       ~250 KB of flash); the firmware ends at 1401.4 KB. */
    /* +16 KB (2026-10-30): the C API to FRAMEBUFFER and BLIT went 1.4 KB over;
       the firmware ends at 1425.4 KB. */
-#define FLASH_TARGET_OFFSET (1440 * 1024)
+#define FLASH_TARGET_OFFSET (1488 * 1024)
    /* See note above PICOUSBRP2350 HEAP_MEMORY_SIZE. */
    /* +44 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~6.0 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~7.0 KB of RAM margin left for the stack. */
 #define HEAP_MEMORY_SIZE (364 * 1024)
 #define MAX_PROG_SIZE (208 * 1024) // (see RB_STREAM_SLOTS)
-#define MagicKey 0x196DA0F9
+#define MagicKey 0x196CA0F9
 #endif
 
 #else                     // RP2040
@@ -601,7 +605,7 @@ extern "C"
 #define MAXSUBFUN 256
 
 #ifdef USBKEYBOARD
-#define MagicKey 0xFEBA6748
+#define MagicKey 0xFEBB6748
    /* -16 KB (2026-09-16): compiling misc/FileIO.c at -Os freed ~4.5 KB, so
       912 KB fits again and the 16 KB goes back to the A: drive. */
    /* +16 KB (2026-09-17): the hex-stripping reader for LIBRARY LOAD (FileIO.c)
@@ -614,7 +618,7 @@ extern "C"
       flash image to 0x10101474 (1029.1 KB). Move the program/storage boundary
       to 1056 KB, leaving 27532 bytes for further firmware growth.
       This intentionally relocates options, LIBRARY and the A: filesystem. */
-#define FLASH_TARGET_OFFSET (1056 * 1024)
+#define FLASH_TARGET_OFFSET (1072 * 1024)
    /* -4 KB (2026-09-07): the newlib C heap is the gap between __end__ (top of
       BSS) and __StackLimit, and TinyUSB 0.21 + CFG_TUH_TASK_QUEUE_SZ 64 pushed
       __end__ up until that gap fell well under 4096 bytes - below which
@@ -645,8 +649,8 @@ extern "C"
       Reserve 816 KiB, leaving 34264 bytes before the flash storage.
       The new layout intentionally invalidates existing options, LIBRARY
       and A: contents; BASIC program capacity and heap are unchanged. */
-#define FLASH_TARGET_OFFSET (816 * 1024)
-#define MagicKey 0xAA13BB71
+#define FLASH_TARGET_OFFSET (832 * 1024)
+#define MagicKey 0xAA12BB71
    /* +24 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.0 KB of RAM margin left for the stack. */
 #define HEAP_MEMORY_SIZE (156 * 1024)
@@ -678,8 +682,8 @@ extern "C"
       for the firmware, leaving 26.9 KB before the flash storage boundary.
       This deliberately relocates options, LIBRARY and A:; old contents are
       not compatible with this flash layout. */
-#define FLASH_TARGET_OFFSET (1024 * 1024)
-#define MagicKey 0x956AD03E
+#define FLASH_TARGET_OFFSET (1040 * 1024)
+#define MagicKey 0x956BD03E
 #endif
 #endif
 #endif
