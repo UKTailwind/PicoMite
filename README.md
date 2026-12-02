@@ -109,6 +109,11 @@ See [M2 VGA RGB222 design and pinout](docs/M2_VGA_RGB222.md).
 
 ## Documentation
 
+The **PicoMite V8 native C/TCC/ELF RC7** release notes
+are in [`docs/PicoMite-V8.00.00-tcc-elf-RC7.md`](docs/PicoMite-V8.00.00-tcc-elf-RC7.md).
+The complete 24-variant Flash measurement and storage migration notes are in
+[`docs/PicoMite-V8-merge-build-and-flash.md`](docs/PicoMite-V8-merge-build-and-flash.md).
+
 The fork's **V7.00.00 native C / TCC / ELF RC6** notes (tag
 `PicoMite-V7.00.00-tcc-elf-RC6`) are in
 [`docs/PicoMite-V7.00.00-tcc-elf-RC6.md`](docs/PicoMite-V7.00.00-tcc-elf-RC6.md).
