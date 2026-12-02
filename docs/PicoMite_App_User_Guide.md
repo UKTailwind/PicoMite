@@ -13,7 +13,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 |---|---|---|
 | MicroPython | Python, with the screen, sound, files, I/O pins and the network | B:/ |
 | Doom | The classic game, with the free Freedoom game data | B:/Doom |
-| Heretic | Raven's dark fantasy game on the Doom engine (bring its game data: the free shareware episode, or the full game) | B:/Heretic |
+| Heretic | Raven's dark fantasy game on the Doom engine, with its free shareware episode | B:/Heretic |
 | Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
@@ -258,12 +258,9 @@ Run it from its folder, so that its settings and saved games are kept there. It 
 
 ### The Game Data
 
-The game data is not in the programs zip: copy it into `B:/Heretic` yourself. Either is found by its name:
+The programs zip's `Heretic` folder has the shareware episode's game data, `heretic1.wad` (*City of the Damned*), from Raven's shareware release, `idstuff/heretic/htic_v12.zip` in the idgames archive (www.doomworld.com/idgames).
 
-- `heretic1.wad`, the shareware episode, *City of the Damned*, which is free to pass on. It is in Raven's shareware release, `idstuff/heretic/htic_v12.zip` in the idgames archive (www.doomworld.com/idgames), in its DOS installer.
-- `heretic.wad`, the full game, *Heretic: Shadow of the Serpent Riders*, from Steam or GOG.
-
-Or name a WAD when you start the game:
+For the full game, *Heretic: Shadow of the Serpent Riders* (from Steam or GOG), copy its `heretic.wad` into `B:/Heretic`: it is taken before `heretic1.wad`. Or name a WAD when you start the game:
 
 ```
 RUN "heretic.app", "-iwad x.wad"
@@ -315,7 +312,7 @@ Run it from its folder: its settings and saved games are kept in the `idtech1` f
 
 The game data is not in the programs zip: copy `hexen.wad` into `B:/Hexen` yourself. It can be either:
 
-- The 4-level demo's, which is free to pass on: `idstuff/hexen/hexndemo.zip` in the idgames archive (www.doomworld.com/idgames).
+- The 4-level demo's, a free download: `idstuff/hexen/hexndemo.zip` in the idgames archive (www.doomworld.com/idgames). It has no licence to pass it on, which is why it is not in the programs zip.
 - The full game's, *Hexen: Beyond Heretic*, from Steam or GOG.
 
 Or name a WAD when you start the game:
@@ -675,13 +672,13 @@ MicroPython (MIT), ulab (MIT), usqlite (MIT), SQLite (public domain), micropytho
 
 `heretic.app`: the GNU GPL version 2 (`GPL-2.0.txt`). Its source is frank-heretic, copyright (c) 2024-2025 Mikhail Matveev (github.com/rh1tech/frank-heretic), at the commit named in `apps/heretic/make.py` of the firmware's repository, with the patches and the files in `apps/heretic`. It is Chocolate Heretic, on doomgeneric, from Raven Software's source, which is under the GPL.
 
-The game data is not part of it: `heretic1.wad` and `heretic.wad` are copyright Raven Software and id Software. The shareware episode may be passed on as its own licence says.
+`heretic1.wad`, the shareware episode: copyright Raven Software and id Software. Its licence (`Heretic-LICENSE.txt`, the shareware release's LICENSE.DOC) lets it be passed on electronically, compressed and free of charge, and not sold or changed. The full game's `heretic.wad` is not in the zip.
 
 ### Hexen
 
 `hexen.app`: the GNU GPL version 2 or later (`GPL-2.0.txt`). Its source is frank-idtech1, copyright (c) 2024-2025 Mikhail Matveev (github.com/rh1tech/frank-idtech1), at the commit named in `apps/hexen/make.py` of the firmware's repository, with the patches and the files in `apps/hexen`. It is Chocolate Hexen, on doomgeneric, from Raven Software's source, which is under the GPL.
 
-The game data is not part of it: `hexen.wad` is copyright Raven Software and id Software. The 4-level demo may be passed on as its own licence says.
+The game data is not part of it: `hexen.wad` is copyright Raven Software and id Software, and the 4-level demo has no licence to pass it on.
 
 ### The NES Emulator and Its Games
 
