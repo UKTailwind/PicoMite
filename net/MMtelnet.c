@@ -28,6 +28,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #define DEBUG_printf
 static char Telnetbuff[256] = {0};
 static int Telnetpos = 0;
+static int telnet_iac = 0; // in a telnet command: 1 after IAC, 2 before its option, 3 in a subnegotiation, 4 IAC in one
 static const uint8_t telnet_init_options[] =
     {
         //    TELNET_CHAR_IAC, TELNET_CHAR_WILL, TELNET_OPT_SUPPRESS_GO_AHEAD,
@@ -115,19 +116,39 @@ err_t tcp_telnet_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
         if (p->tot_len > 0)
         {
                 tcp_recved(tpcb, p->tot_len);
-                if (((char *)p->payload)[0] == 255)
-                {
-                        //                        for(int i=0;i<p->tot_len;i++)DEBUG_printf("%d,",((char *)p->payload)[i]);
-                        //                        DEBUG_printf("\r\n");
-                }
-                else
                 {
                         for (int j = 0; j < p->tot_len; j++)
                         {
-                                ConsoleRxBuf[ConsoleRxBufHead] = ((char *)p->payload)[j];
-                                if ((lastchar == 13 && ConsoleRxBuf[ConsoleRxBufHead] == 0) ||
-                                    (lastchar == 255 && ConsoleRxBuf[ConsoleRxBufHead] == 255))
+                                /* pbuf_get_at: the data can come as a chain of pbufs (segments lwIP joined after a lost
+                                   packet), and p->payload is only the first, so bytes from other memory were read as
+                                   keys; and telnet commands are skipped wherever they are, where data that started
+                                   with one (255) was dropped whole, text after it included (Gerad, 7.00.00 review H7) */
+                                int c = pbuf_get_at(p, j);
+                                if (telnet_iac)
                                 {
+                                        if (telnet_iac == 1 && c == 255)
+                                                telnet_iac = 0; // IAC IAC: a data byte 255
+                                        else
+                                        {
+                                                if (telnet_iac == 1)
+                                                        telnet_iac = (c >= 251 && c <= 254) ? 2 : (c == 250 ? 3 : 0);
+                                                else if (telnet_iac == 2)
+                                                        telnet_iac = 0; // the option of WILL, WONT, DO or DONT
+                                                else if (telnet_iac == 3)
+                                                        telnet_iac = (c == 255) ? 4 : 3; // in a subnegotiation
+                                                else
+                                                        telnet_iac = (c == 240) ? 0 : 3; // IAC SE ends it
+                                                continue;
+                                        }
+                                }
+                                else if (c == 255)
+                                {
+                                        telnet_iac = 1;
+                                        continue;
+                                }
+                                ConsoleRxBuf[ConsoleRxBufHead] = c;
+                                if (lastchar == 13 && c == 0)
+                                { // CR NUL: the NUL is padding
                                         lastchar = -1;
                                         continue;
                                 }
@@ -197,6 +218,7 @@ void starttelnet(struct tcp_pcb *client_pcb, int pcb, void *arg)
         tcp_err(client_pcb, tcp_telnet_err);
         state->telnet_pcb_no = pcb;
         state->keepalive[pcb] = 1;
+        telnet_iac = 0;
         err_t err = tcp_write(client_pcb, telnet_init_options, sizeof(telnet_init_options), 0);
         if (err != ERR_OK)
         {

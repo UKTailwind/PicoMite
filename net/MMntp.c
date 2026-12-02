@@ -24,7 +24,12 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 ************************************************************************************************************************/
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
-NTP_T *NTPstate = NULL;
+/* The WEB NTP in progress. It was calloc'd for each WEB NTP: an error before the wait (an invalid time offset or
+   timeout, a name that was not found) lost it, and a DNS answer that came after the wait had given up wrote into
+   it or freed it again (reported by Gerad, 7.00.00 review M8 and H8). Its UDP pcb, left by an error that ended
+   the command, is removed by the next WEB NTP. */
+static NTP_T ntp_state;
+static volatile bool ntp_bad = false; // an invalid answer came (ntp_recv): reported by WEB NTP itself
 #define NTP_SERVER "pool.ntp.org"
 #define NTP_MSG_LEN 48
 #define NTP_PORT 123
@@ -79,6 +84,8 @@ static void ntp_request(NTP_T *state)
     // these calls are a no-op and can be omitted, but it is a good practice to use them in
     // case you switch the cyw43_arch type later.
     struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, NTP_MSG_LEN, PBUF_RAM);
+    if (p == NULL)
+        return; // no pbuf to spare: the wait for the answer ends in "NTP timeout" (Gerad, extra safeguards)
     uint8_t *req = (uint8_t *)p->payload;
     memset(req, 0, NTP_MSG_LEN);
     req[0] = 0x1b;
@@ -95,21 +102,23 @@ static void ntp_request(NTP_T *state)
     return 0;
 }*/
 
-// Call back with a DNS result
+/* The lookup WEB NTP is waiting for (0: none) and its answer (1 found, -1 not): each lookup passes its own number,
+   so a late answer, after WEB NTP gave up waiting, changes nothing (H8) */
+static uint32_t ntp_dns_wait = 0;
+static int ntp_dns_result = 0;
+static ip_addr_t ntp_dns_addr;
 static void ntp_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
 {
-    NTP_T *state = (NTP_T *)arg;
+    if ((uint32_t)(uintptr_t)arg != ntp_dns_wait)
+        return; // the late answer to a WEB NTP that has stopped waiting
+    ntp_dns_wait = 0;
     if (ipaddr)
     {
-        state->ntp_server_address = *ipaddr;
-        state->complete = 1;
+        ntp_dns_addr = *ipaddr;
+        ntp_dns_result = 1;
     }
     else
-    {
-        NTPstate = NULL;
-        free(state);
-        web_async_set_error("ntp dns request failed");
-    }
+        ntp_dns_result = -1;
 }
 
 // NTP data received
@@ -129,37 +138,26 @@ static void ntp_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_ad
         state->complete = 1;
     }
     else
-    {
-        pbuf_free(p);
-        udp_remove(state->ntp_pcb);
-        NTPstate = NULL;
-        free(state);
-        web_async_set_error("invalid ntp response");
-        return;
-    }
+        ntp_bad = true; // (WEB NTP removes the pcb and reports it: not here, inside lwIP's callback)
     pbuf_free(p);
 }
 
-// Perform initialisation
-static NTP_T *ntp_init(void)
+// the pcb of the WEB NTP in progress, or of one an error ended, removed
+static void ntp_close(void)
 {
-    NTPstate = (NTP_T *)calloc(1, sizeof(NTP_T));
-    NTP_T *state = NTPstate;
-    if (!state)
-    {
-        error("failed to allocate state\n");
-        return NULL;
-    }
-    return state;
+    if (ntp_state.ntp_pcb)
+        udp_remove(ntp_state.ntp_pcb);
+    ntp_state.ntp_pcb = NULL;
 }
 
 void cmd_ntp(unsigned char *tp)
 {
     getcsargs(&tp, 5);
-    NTP_T *state = ntp_init();
+    ntp_close(); // (one left by an error that ended a WEB NTP)
+    memset(&ntp_state, 0, sizeof(ntp_state));
+    ntp_bad = false;
+    NTP_T *state = &ntp_state;
     int timeout = 5000;
-    if (!state)
-        error("Can't create NTP structure");
     ip4_addr_t remote_addr;
     char *IP = GetTempStrMemory();
     if (argc >= 1)
@@ -185,22 +183,36 @@ void cmd_ntp(unsigned char *tp)
     }
     else
     {
-        int err = dns_gethostbyname(IP, &remote_addr, ntp_dns_found, state);
+        static uint32_t count = 0;
+        if (++count == 0)
+            count = 1; // (0 means no lookup)
+        ntp_dns_wait = count;
+        ntp_dns_result = 0;
+        int err = dns_gethostbyname(IP, &remote_addr, ntp_dns_found, (void *)(uintptr_t)count);
         if (err == ERR_OK)
+        { // answered from the cache: no callback comes
+            ntp_dns_wait = 0;
             state->ntp_server_address = remote_addr;
+        }
         else if (err == ERR_INPROGRESS)
         {
             Timer4 = timeout;
-            while (!state->complete && Timer4 && !(err == ERR_OK))
+            while (ntp_dns_wait && Timer4) // (the answer, found or not, clears ntp_dns_wait)
                 if (startupcomplete)
                     { cyw43_arch_poll(); NetYield(); }
+            ntp_dns_wait = 0; // from here on an answer is late
             web_async_check_error();
-            if (!Timer4)
+            if (ntp_dns_result < 0)
+                error("ntp dns request failed");
+            if (ntp_dns_result == 0)
                 error("Failed to convert web address");
-            state->complete = 0;
+            state->ntp_server_address = ntp_dns_addr;
         }
         else
+        {
+            ntp_dns_wait = 0;
             error("Failed to find NTP address");
+        }
     }
     char buff[STRINGSIZE] = {0};
     sprintf(buff, "ntp address %s\r\n", ip4addr_ntoa(&state->ntp_server_address));
@@ -209,28 +221,25 @@ void cmd_ntp(unsigned char *tp)
     memset((void *)ntp_stamps, 0, sizeof(ntp_stamps));
     state->ntp_pcb = udp_new_ip_type(IPADDR_TYPE_ANY);
     if (!state->ntp_pcb)
-    {
-        NTPstate = NULL;
-        free((void *)state);
         error("failed to create pcb\n");
-    }
-    else
-        udp_recv(state->ntp_pcb, ntp_recv, state);
+    udp_recv(state->ntp_pcb, ntp_recv, state);
     ntp_request(state);
     Timer4 = timeout;
     while (!state->complete)
     {
         if (startupcomplete)
             { cyw43_arch_poll(); NetYield(); }
-        web_async_check_error();
+        if (ntp_bad)
+        {
+            ntp_close();
+            error("invalid ntp response");
+        }
         if (!Timer4)
         {
-            udp_remove(NTPstate->ntp_pcb);
-            NTP_T *to_free = NTPstate;
-            NTPstate = NULL;
-            free(to_free);
+            ntp_close();
             error("NTP timeout");
         }
+        web_async_check_error();
     }
     const int64_t server_rx = ntp_stamp_us(ntp_stamps), server_tx = ntp_stamp_us(ntp_stamps + 8);
     if (server_tx)
@@ -243,8 +252,5 @@ void cmd_ntp(unsigned char *tp)
         const int64_t epoch_us = server_tx - (int64_t)NTP_DELTA * 1000000 + back + (int64_t)(time_us_64() - ntp_recv_us);
         ntp_result(state, 0, epoch_us);
     }
-    udp_remove(NTPstate->ntp_pcb);
-    NTP_T *to_free = NTPstate;
-    NTPstate = NULL;
-    free(to_free);
+    ntp_close();
 }

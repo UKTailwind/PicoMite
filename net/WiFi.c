@@ -245,7 +245,7 @@
             {
                 cyw43_arch_enable_sta_mode();
                 dhcp_stop(cyw43_state.netif);
-                ip4_addr_t ipaddr, gateway, mask;
+                ip4_addr_t ipaddr = {0}, gateway = {0}, mask = {0}; // (ip4addr_aton leaves a bad one unset)
                 ip4addr_aton(Option.ipaddress, &ipaddr);
                 ip4addr_aton(Option.gateway, &gateway);
                 ip4addr_aton(Option.mask, &mask);
@@ -474,19 +474,24 @@ void setwifi(unsigned char *tp)
         strcpy(ipaddress, (char *)getCstring(argv[6]));
         strcpy(mask, (char *)getCstring(argv[8]));
         strcpy(gateway, (char *)getCstring(argv[10]));
+        /* The options hold 15 characters each, and ip4addr_aton() accepts anything after a space
+           ("192.168.1.10 x"): a longer string ran into the options after it, which were then saved
+           (reported by Gerad, 7.00.00 review H5). */
         ip4_addr_t ipaddr;
-        if (!ip4addr_aton(ipaddress, &ipaddr))
+        if (strlen(ipaddress) >= sizeof(Option.ipaddress) || !ip4addr_aton(ipaddress, &ipaddr))
             error("Invalid IP address");
-        if (!ip4addr_aton(mask, &ipaddr))
+        if (strlen(mask) >= sizeof(Option.mask) || !ip4addr_aton(mask, &ipaddr))
             error("Invalid mask address");
-        if (!ip4addr_aton(gateway, &ipaddr))
+        if (strlen(gateway) >= sizeof(Option.gateway) || !ip4addr_aton(gateway, &ipaddr))
             error("Invalid gateway address");
     }
     if (argc >= 5 && *argv[4])
     {
         strcpy(hostname, (char *)getCstring(argv[4]));
-        if (strlen(hostname) > 31)
-            error("Hostname too long, max 31 chars");
+        /* Option.hostname is 28 bytes, and Option.ipaddress follows it: 28 to 31 characters, which this
+           allowed, wiped or broke the static address, and that was saved (Gerad, 7.00.00 review H4) */
+        if (strlen(hostname) >= sizeof(Option.hostname))
+            error("Hostname too long, max % chars", (int)sizeof(Option.hostname) - 1);
     }
     else
     {

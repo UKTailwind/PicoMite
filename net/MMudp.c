@@ -62,6 +62,8 @@ udp_recv_func(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *
 }
 void udp_server_init(void)
 {
+    if (udppcb)
+        return; // open already: WEB CONNECT made a second one, whose bind failed, and lost a pcb (Gerad, M2)
     udppcb = udp_new();
     if (!udppcb)
     {
@@ -79,7 +81,13 @@ void udp_server_init(void)
         PRet();
     }
 
-    udp_bind(udppcb, IP_ADDR_ANY, Option.UDP_PORT);
+    if (udp_bind(udppcb, IP_ADDR_ANY, Option.UDP_PORT) != ERR_OK)
+    { // (removed, so that a later WEB CONNECT tries again: the test above would keep an unbound one)
+        MMPrintString("Failed to bind the UDP server port\r\n");
+        udp_remove(udppcb);
+        udppcb = NULL;
+        return;
+    }
 
     udp_recv(udppcb, udp_recv_func, udppcb);
 }
@@ -89,19 +97,25 @@ void open_udp_server(void)
     udp_server_init();
     return;
 }
+/* The lookup WEB UDP SEND is waiting for (0: none). Each lookup passes its own number to udp_dns_found, so
+   an answer that comes after its WEB UDP SEND gave up (timeout or Ctrl-C) can neither change the address a
+   later WEB UDP SEND sends to nor end some later command with "udp dns request failed": a failed lookup is
+   reported by its own WEB UDP SEND, at once (reported by Gerad, 7.00.00 review L5). */
+static uint32_t udp_dns_wait = 0;
+static bool udp_dns_failed = false;
 static void udp_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
 {
-    UDP_T *state = (UDP_T *)arg;
+    UDP_T *state = &UDPstate; // (global, never free() it)
+    if ((uint32_t)(uintptr_t)arg != udp_dns_wait)
+        return; // the late answer to a WEB UDP SEND that has stopped waiting
+    udp_dns_wait = 0;
     if (ipaddr)
     {
         state->udp_server_address = *ipaddr;
         state->complete = 1;
     }
     else
-    {
-        /* state is &UDPstate (global), never free() it */
-        web_async_set_error("udp dns request failed");
-    }
+        udp_dns_failed = true;
 }
 
 void cmd_udp(unsigned char *p)
@@ -145,29 +159,43 @@ void cmd_udp(unsigned char *p)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, udp_dns_found, state);
+            static uint32_t udp_dns_count = 0;
+            if (++udp_dns_count == 0)
+                udp_dns_count = 1; // (0 means no lookup)
+            udp_dns_wait = udp_dns_count;
+            udp_dns_failed = false;
+            int err = dns_gethostbyname(IP, &remote_addr, udp_dns_found, (void *)(uintptr_t)udp_dns_count);
             if (err == ERR_OK)
+            {
+                udp_dns_wait = 0; // answered from the cache: no callback comes
                 state->udp_server_address = remote_addr;
+            }
             else if (err == ERR_INPROGRESS)
             {
                 Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
+                while (udp_dns_wait && Timer4) // (the answer, found or not, clears udp_dns_wait)
                     if (startupcomplete)
                         { cyw43_arch_poll(); NetYield(); }
+                udp_dns_wait = 0; // from here on an answer is late
                 web_async_check_error();
-                if (!Timer4)
+                if (udp_dns_failed)
+                    error("Failed to find UDP address");
+                if (!state->complete)
                     error("Failed to convert web address");
             }
             else
+            {
+                udp_dns_wait = 0;
                 error("Failed to find UDP address");
+            }
         }
         unsigned char *data = getstring(argv[4]);
+        int port = getint(argv[2], 1, 65535); // (before the pbuf: an error here left it allocated - Gerad, L2)
         struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, (uint16_t)data[0], PBUF_RAM);
         if (!p)
             error("Failed to allocate UDP pbuf");
         char *req = (char *)p->payload;
         memset(req, 0, data[0]);
-        int port = getint(argv[2], 1, 65535);
         memcpy(req, &data[1], data[0]);
         sendudppcb = udp_new();
         if (!sendudppcb)

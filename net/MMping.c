@@ -180,6 +180,7 @@ void cmd_ping(unsigned char *tp)
             if (startupcomplete)
                 { cyw43_arch_poll(); NetYield(); }
             web_async_check_error();
+            CheckAbort(); // Ctrl-C: up to 100 pings of 10 s each (Gerad, 7.00.00 review L1). The pcb goes at the next WEB PING
         }
         if (state->gotreply)
         {
@@ -196,8 +197,11 @@ void cmd_ping(unsigned char *tp)
         {
             Timer4 = 250;
             while (Timer4)
+            {
                 if (startupcomplete)
                     { cyw43_arch_poll(); NetYield(); }
+                CheckAbort();
+            }
         }
     }
     raw_remove(ping_pcb);
