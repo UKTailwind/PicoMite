@@ -883,8 +883,8 @@ static void try_apply_junction_blend(gcode_block_t *next_block)
     }
 
     // Direction of travel and steps per mm of travel where the two blocks meet. A line is
-    // uniform; an arc's step rate is shared by segments of differing step density, so its
-    // end segments decide the step rate that corresponds to a given speed at the junction.
+    // uniform, and so is an arc: its segments count virtual steps at its virtual_steps_per_mm
+    // (#161), which its entry/exit_steps_per_mm hold.
     const bool prev_arc = block_is_arc(&prev);
     const bool next_arc = block_is_arc(next_block);
     float prev_ux = prev_arc ? prev.exit_unit_x : prev.unit_x;
@@ -2072,6 +2072,9 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
     float last_step_density = 0.0f;        // which set the step rates at the arc's junctions
 
     arc_segment_runtime_t *runtime_segments = (arc_segment_runtime_t *)GetMemory((size_t)segments * sizeof(arc_segment_runtime_t));
+    // the path length up to the end of each executed segment, for its virtual steps below (#161)
+    float *runtime_path = (float *)GetMemory((size_t)segments * sizeof(float));
+    float path_so_far = 0.0f;
     uint16_t runtime_count = 0;
     int32_t total_major_steps = 0;
     int32_t total_x_steps = 0;
@@ -2164,9 +2167,11 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
         if (z_steps > major)
             major = z_steps;
 
+        path_so_far += segs[i].ds; // (a segment too short for a step passes its length on to the next)
         if (major <= 0)
             continue;
 
+        runtime_path[runtime_count] = path_so_far;
         arc_segment_runtime_t *seg_runtime = &runtime_segments[runtime_count++];
         seg_runtime->x_steps = x_steps;
         seg_runtime->y_steps = y_steps;
@@ -2211,6 +2216,7 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
 
     if (runtime_count == 0 || total_major_steps <= 0)
     {
+        FreeMemorySafe((void **)&runtime_path);
         FreeMemorySafe((void **)&runtime_segments);
         planner_x = target_x;
         planner_y = target_y;
@@ -2226,6 +2232,31 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
     float virtual_steps_per_mm = max_segment_step_density;
     if (virtual_steps_per_mm <= 0.0f)
         virtual_steps_per_mm = (float)total_major_steps / executed_distance;
+
+    // Each segment's steps are counted in virtual steps, virtual_steps_per_mm for each mm of the
+    // segment's path, and the axes' real steps are spread over them by the ISR's Bresenham (the
+    // segment's major axis among them, on fewer than every one). The arc's major-axis steps all
+    // went at the step rate planned for the densest segment, an axis-aligned one: where the
+    // path is not along an axis its major axis covers less than a mm of path a mm, so the path
+    // went faster than the feed rate, by up to 1.41x at 45 degrees and about 1.11x on average
+    // round a circle (PicoMite issue #161). Counted this way the speed along the path is the
+    // planned speed everywhere, the profile's length is the path's, and a junction's rate is
+    // virtual_steps_per_mm's at either end.
+    // The lengths are the programmed path's (each segment's ds, as the planner's distance), and the
+    // running total is rounded, not each segment alone: an arc of one-step segments (a small radius)
+    // lost up to half a step a segment, and a diagonal step then went as fast as a straight one.
+    total_major_steps = 0;
+    for (uint16_t k = 0; k < runtime_count; k++)
+    {
+        arc_segment_runtime_t *s = &runtime_segments[k];
+        int32_t v = (int32_t)(runtime_path[k] * virtual_steps_per_mm + 0.5f) - total_major_steps;
+        if (v < s->major_steps) // (a step count is never below the major axis's)
+            v = s->major_steps;
+        s->major_steps = v;
+        total_major_steps += v;
+    }
+    FreeMemorySafe((void **)&runtime_path);
+    first_step_density = last_step_density = virtual_steps_per_mm;
 
     gcode_block_t block = (gcode_block_t){0};
     block.type = is_clockwise ? GCODE_CW_ARC : GCODE_CCW_ARC;

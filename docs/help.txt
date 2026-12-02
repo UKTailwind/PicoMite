@@ -14391,6 +14391,12 @@ G2/G3 arcs.
 Feedrate semantics: combined XYZ+A moves use mm/min over the XYZ Euclidean
 distance with A as a slave axis. A-only moves (no XYZ change) treat F as
 deg/min over |dA|.
+A G2 or G3 arc runs at its feed rate along the arc, as a line does along the
+line. An arc is also held to 70% of sqrt(a x r), where a is the lowest
+acceleration of the X and Y axes (and of Z if the arc moves it) and r is the
+arc's radius, so that the axes can turn it, and to 70% of the lowest of those
+axes' maximum speeds: at 200 mm/s^2 an arc of radius 50 mm runs at up to 70
+mm/s (F4200), whatever F asks for.
 Example: STEPPER GC G1 X10 Y5 F500
 Example: STEPPER GC G1 A90 F360
 
@@ -14466,8 +14472,9 @@ through a junction follows Grbl's junction-deviation formula (deviation 0.05
 mm, which takes cos of half the turn: a gentle corner is taken fast and a
 sharp one slowly), and is also held to what the previous move can reach and
 what the next move can stop from.
-For example, a circle drawn as 36 short G2 arcs runs at 73-98% of the feed
-with G64, and drawn as 36 G1 chords at 80-97%.
+For example, at 500 mm/s^2 a 20 mm circle drawn as 36 short G2 arcs runs at
+97% of the feed at F1200 and 72% at F3000 with G64, and drawn as 36 G1 chords
+at 97% and 80%.
 Each move's step counts are the difference between the rounded absolute
 positions of its start and end (to the nearest step), for lines as for arcs,
 so a series of moves - absolute (G90) or relative (G91) - never drifts: ten

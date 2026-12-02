@@ -566,7 +566,8 @@ typedef struct
     // Geometry for junction speed estimation (unit direction vector + scaling)
     // Note: A axis is excluded from the unit vector (treated as a slave for junction math).
     // For a bundled arc, unit_x/y/z is the start tangent and exit_unit_x/y/z the end tangent;
-    // entry/exit_steps_per_mm are the step densities of its first and last segments.
+    // entry/exit_steps_per_mm are its virtual_steps_per_mm: its segments count virtual steps, one
+    // for each 1/virtual_steps_per_mm mm of path (#161), so a rate is the same speed anywhere on it.
     // Lines leave the exit_ and entry_ fields unused (both ends match unit_x/y/z).
     float unit_x;
     float unit_y;
