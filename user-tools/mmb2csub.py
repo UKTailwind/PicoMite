@@ -134,11 +134,23 @@ def convert_program(mmb2c, path):
     # while checks_on() - which gates the "evaluate to a temporary, store only
     # if nothing raised" form and the checked mm_fdiv - reads onerror_global
     # and err_window instead.
+    #
+    # uses_interrupts the same way, for the same reason. A program that arms
+    # an interrupt anywhere - SETTICK, ON KEY, a pin's, and since MMBasic V8
+    # any THREAD statement - makes mmb2c poll for it after EVERY statement of
+    # every routine, as the interpreter does between statements:
+    # "if (__mm_int_armed) mm_int_poll();". A CSUB runs whole within its
+    # statement and the firmware runs the interrupts after it returns, so
+    # there is nothing to poll, mmcsub.h has neither name, and the poll made
+    # every routine of such a program "not convertible" - THREAD YIELD, which
+    # is itself a THREAD statement, could never be converted at all. (The
+    # flag's other effect, PAUSE as the serviced mm_wait rather than
+    # mm_pause, does not matter: a CSUB has neither.)
     _off = property(lambda s: False, lambda s, v: None)
     _zero = property(lambda s: 0, lambda s, v: None)
-    conv.__class__ = type("ConvNoOnError", (conv.__class__,),
+    conv.__class__ = type("ConvForCsub", (conv.__class__,),
                           {"uses_onerror": _off, "onerror_global": _off,
-                           "err_window": _zero})
+                           "err_window": _zero, "uses_interrupts": _off})
     conv.tmpn = 0
     conv.out_main = []
     conv.out_body = []
