@@ -1,0 +1,28 @@
+; Six data GPIOs (three differential pairs), two clock GPIOs via side-set.
+; One PIO cycle per TMDS bit; 5 bits of each lane per 32-bit FIFO word.
+; Layout follows the PIO serializer in murm386/drivers/hdmi/hdmi.c.
+.program pm_hdmi_pio_serial
+.side_set 2
+.wrap_target
+    out pins, 6 side 2
+    out pins, 6 side 2
+    out pins, 6 side 2
+    out pins, 6 side 2
+    out pins, 6 side 2
+    out pins, 6 side 1
+    out pins, 6 side 1
+    out pins, 6 side 1
+    out pins, 6 side 1
+    out pins, 6 side 1
+.wrap
+
+; A 9-bit source index selects a 16-byte entry (two pixels, four words).
+; X holds the upper 19 bits of an 8192-byte aligned lookup table address.
+; Right-shifting IN: the low four bits of the address stay zero.
+.program pm_hdmi_pio_address
+.wrap_target
+    pull block
+    in osr, 9
+    in x, 19
+    push block
+.wrap
