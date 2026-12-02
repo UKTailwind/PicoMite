@@ -953,8 +953,10 @@ upng_error upng_header(upng_t *upng)
 		HEADER_FAIL(UPNG_EUNFORMAT);
 	}
 
-	/* a size, compression method 0 and filter method 0 (the only ones in the spec) */
-	if (upng->width == 0 || upng->height == 0 || h[26] != 0 || h[27] != 0)
+	/* a size, compression method 0 and filter method 0 (the only ones in the spec). The width is limited: a row's
+	   width * bits and width * 4 are 32-bit sums, and a huge width made those buffers tiny while each row still
+	   wrote width * 4 bytes (Gerad, 7.00.00 review C8); 16384 is more than any display here shows */
+	if (upng->width == 0 || upng->height == 0 || upng->width > 16384 || h[26] != 0 || h[27] != 0)
 	{
 		HEADER_FAIL(UPNG_EMALFORMED);
 	}

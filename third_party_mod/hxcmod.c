@@ -1205,9 +1205,17 @@ int hxcmod_load(modcontext *modctx, void *mod_data, int mod_data_size)
 			if (modmemory >= endmodmemory)
 				return 0; // End passed ? - Probably a bad file !
 
+			/* A bad file (reported by Gerad, 7.00.00 review C10, and found in reviewing it): patterndata[] has 128
+			   entries, filled up to the highest number in the pattern table, which can be 255; and a song length of
+			   more than 128 lets the position (tablepos) run past the table while it plays */
+			if (modctx->song.length == 0 || modctx->song.length > 128)
+				return 0;
+
 			// Patterns loading
 			for (i = max = 0; i < 128; i++)
 			{
+				if (modctx->song.patterntable[i] >= 128)
+					return 0; // (patterndata[] has 128 entries: a bad file)
 				while (max <= modctx->song.patterntable[i])
 				{
 					modctx->patterndata[max] = (note *)modmemory;

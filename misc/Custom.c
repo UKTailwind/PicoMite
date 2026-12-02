@@ -923,7 +923,16 @@ void MIPS16 cmd_pio(void)
                 int sm = getint(argv[2], 0, 3);
                 dma_rx_pio = pior;
                 dma_rx_sm = sm;
-                int nbr = getint(argv[4], 0, 0xFFFFFFFF);
+                /* Unsigned (Gerad, 7.00.00 review C7): as an int, a count of &H20000000 or more shifted by the
+                   transfer size passed the array test below as negative or 0, and the DMA wrote past the array. Any
+                   count stays allowed - a ring, or a transfer size of 1, never leaves the array, whatever the count
+                   (the logic analyser's long captures) - except that on the RP2350 the top 4 bits are the count's
+                   mode: &HFFFFFFFF is endless, and the others above &H0FFFFFFF are reserved or self-triggering. */
+                uint32_t nbr = getint(argv[4], 0, 0xFFFFFFFF);
+#ifdef rp2350
+                if (nbr > 0x0FFFFFFF && nbr != 0xFFFFFFFF)
+                        error("Count must be up to @H\\, or @H\\", '&', (int64_t)0x0FFFFFFF, '&', (int64_t)0xFFFFFFFF); // (& is a float in error())
+#endif
                 uint32_t s_nbr = nbr;
                 static uint32_t *a1int = NULL;
                 int64_t *aint = NULL;
@@ -996,7 +1005,7 @@ void MIPS16 cmd_pio(void)
                 }
                 else
                 {
-                        if ((nbr << dmasize) > (toarraysize * 8))
+                        if (((uint64_t)nbr << dmasize) > (uint64_t)toarraysize * 8) // (64 bits: C7)
                                 StandardError(17);
                         channel_config_set_write_increment(&c, true);
                 }
@@ -1056,6 +1065,10 @@ void MIPS16 cmd_pio(void)
                 dma_tx_pio = pior;
                 dma_tx_sm = sm;
                 uint32_t nbr = getint(argv[4], 0, 0xFFFFFFFF);
+#ifdef rp2350
+                if (nbr > 0x0FFFFFFF && nbr != 0xFFFFFFFF) // (the top 4 bits are the RP2350's count mode: see DMA RX)
+                        error("Count must be up to @H\\, or @H\\", '&', (int64_t)0x0FFFFFFF, '&', (int64_t)0xFFFFFFFF); // (& is a float in error())
+#endif
 
                 static uint32_t *a1int = NULL;
                 int64_t *aint = NULL;
@@ -1141,7 +1154,7 @@ void MIPS16 cmd_pio(void)
                                 error("Data alignment error");
 
                         // Validate buffer is large enough
-                        if ((nbr << dmasize) > (toarraysize * 8))
+                        if (((uint64_t)nbr << dmasize) > (uint64_t)toarraysize * 8) // (64 bits: a count from &H40000000 wrapped - Gerad, C13)
                                 StandardError(17);
                 }
                 else if (ring_mode)
@@ -1158,7 +1171,7 @@ void MIPS16 cmd_pio(void)
                 else
                 {
                         // Single transfer - validate buffer is large enough
-                        if ((nbr << dmasize) > (toarraysize * 8))
+                        if (((uint64_t)nbr << dmasize) > (uint64_t)toarraysize * 8) // (64 bits: a count from &H40000000 wrapped - Gerad, C13)
                                 StandardError(17);
                 }
 

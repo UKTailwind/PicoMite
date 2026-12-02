@@ -920,6 +920,23 @@ void playimmediatevs1053(int play)
 	error("VS1053 audio not enabled");
 }
 #endif
+/* A WAV or FLAC file PLAY cannot play: its decoder freed and its file closed before the error, which left both
+   (reported by Gerad, 7.00.00 review C5 and C6, and found in reviewing them) */
+static void audio_refuse(bool flac, const char *msg, int n)
+{
+	if (flac)
+	{ // (only the decoder just opened: the other's pointer may be left from an earlier play)
+		if (myflac)
+			drflac_close(myflac);
+		myflac = NULL;
+	}
+	else
+		FreeMemorySafe((void **)&mywav);
+	if (WAV_fnbr)
+		FileClose(WAV_fnbr);
+	WAV_fnbr = 0;
+	error((char *)msg, n);
+}
 void wavcallback(char *p)
 {
 	int actualrate;
@@ -944,9 +961,14 @@ void wavcallback(char *p)
 	allocationCallbacks.onRealloc = NULL;
 	allocationCallbacks.onFree = my_free;
 	mywav = GetMemory(sizeof(drwav));
-	drwav_init(mywav, (drwav_read_proc)onRead, (drwav_seek_proc)onSeek, NULL, &allocationCallbacks);
+	/* drwav_init's result was not checked: for a file it refuses the rate stayed 0, and the PWM loop below,
+	   actualrate += 0, never ended (Ctrl-C included). And the buffers hold mono or stereo: 2048 frames of a
+	   5.1 file were 24 KB into 8 KB. */
+	if (!drwav_init(mywav, (drwav_read_proc)onRead, (drwav_seek_proc)onSeek, NULL, &allocationCallbacks) ||
+	    mywav->sampleRate == 0 || mywav->channels == 0 || mywav->channels > 2)
+		audio_refuse(false, "Not a mono or stereo WAV file", 0);
 	if (mywav->sampleRate > 44100 * ((int)(Option.CPU_Speed / 126000)))
-		error("Max %KHz sample rate", 44100 * ((int)(Option.CPU_Speed / 126000)));
+		audio_refuse(false, "Max %KHz sample rate", 44100 * ((int)(Option.CPU_Speed / 126000)));
 	//        PInt(mywav.channels);MMPrintString(" Channels\r\n");
 	//        PInt(mywav.bitsPerSample);MMPrintString(" Bits per sample\r\n");
 	//        PInt(mywav.sampleRate);MMPrintString(" Sample rate\r\n");
@@ -1000,7 +1022,8 @@ void PlayMemWav(const unsigned char *data, unsigned int len)
 	drwav_allocation_callbacks allocationCallbacks = {NULL, my_malloc, NULL, my_free};
 	mywav = GetMemory(sizeof(drwav));
 	WAV_fnbr = 0; // no file: at the end audio_checks must not close the last WAV file's number (now maybe the user's)
-	if (!drwav_init_memory(mywav, data, len, &allocationCallbacks))
+	if (!drwav_init_memory(mywav, data, len, &allocationCallbacks) || mywav->sampleRate == 0 ||
+	    mywav->channels == 0 || mywav->channels > 2) // (the buffers hold mono or stereo: C5)
 	{
 		FreeMemorySafe((void **)&mywav);
 		return;
@@ -1151,12 +1174,15 @@ void flaccallback(char *p)
 	allocationCallbacks.onRealloc = NULL;
 	allocationCallbacks.onFree = my_free;
 	myflac = drflac_open((drflac_read_proc)onRead, (drflac_seek_proc)onSeek, NULL, &allocationCallbacks);
+	/* NULL for a file dr_flac refuses (it was read at once), and the buffers hold mono or stereo (C5, C6) */
+	if (myflac == NULL || myflac->sampleRate == 0 || myflac->channels == 0 || myflac->channels > 2)
+		audio_refuse(true, "Not a mono or stereo FLAC file", 0);
 #ifdef rp2350
 	if (myflac->sampleRate > 48000 * ((int)((float)Option.CPU_Speed / 126000.0f)))
-		error("Max %KHz sample rate", 48000 * ((int)((float)Option.CPU_Speed / 126000.0f)));
+		audio_refuse(true, "Max %KHz sample rate", 48000 * ((int)((float)Option.CPU_Speed / 126000.0f)));
 #else
 	if (myflac->sampleRate > 44100 * ((int)((float)Option.CPU_Speed / 126000.0f)))
-		error("Max %KHz sample rate", 44100 * ((int)((float)Option.CPU_Speed / 126000.0f)));
+		audio_refuse(true, "Max %KHz sample rate", 44100 * ((int)((float)Option.CPU_Speed / 126000.0f)));
 #endif
 	//	PInt(myflac->channels);MMPrintString(" Channels\r\n");
 	//	PInt(myflac->bitsPerSample);MMPrintString(" Bits per sample\r\n");
