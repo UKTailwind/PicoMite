@@ -2567,6 +2567,23 @@ int FreeSpaceOnHeap(void)
     return nbr * PAGESIZE;
 }
 
+/* The largest block the SRAM heap could give now, in bytes (MM.INFO(THREAD FREE)): its longest run of free pages, the
+   most that TopDownFind (GetSRAMMemoryNull) finds in one piece. A thread's stack is one such block, and its record
+   another: never the PSRAM, which FreeSpaceOnHeap counts too. */
+int LargestFreeSRAMBlock(void)
+{
+    unsigned int run = 0, best = 0;
+    unsigned char *addr;
+    for (addr = MMHeap; addr < MMHeap + heap_memory_size; addr += PAGESIZE)
+    {
+        if (MBitsGet(addr) & PUSED)
+            run = 0;
+        else if (++run > best)
+            best = run;
+    }
+    return best * PAGESIZE;
+}
+
 int LargestContiguousHeap(void)
 {
     unsigned int nbr;

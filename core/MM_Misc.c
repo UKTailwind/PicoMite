@@ -9677,6 +9677,19 @@ void MIPS16 fun_info(void)
             targ = T_INT;
             return;
         }
+        else if (checkstring(ep, (unsigned char *)"STACK FREE")) // (before STACK, which would take it)
+        { // the bytes of stack left before "Stack overflow": the running thread's stack pointer less its floor (the
+          // main program's is the heap's end, a thread's its own stack's, above its guard)
+            uint32_t sp;
+#ifdef USE_THREADS
+            READ_STACK_POINTER(sp);
+#else
+            sp = (uint32_t)__get_MSP();
+#endif
+            iret = (int64_t)sp - (int64_t)StackFloor;
+            targ = T_INT;
+            return;
+        }
         else if (checkstring(ep, (unsigned char *)"STACK"))
         {
 #ifdef USE_THREADS
@@ -9760,6 +9773,13 @@ void MIPS16 fun_info(void)
     { // the thread running: 0 the main program (Thread.c)
         unsigned char *lp = checkstring(tp, (unsigned char *)"LOCK"); // THREAD LOCK k: the thread that has lock k, -1 none
         unsigned char *ap = checkstring(tp, (unsigned char *)"ARG");  // THREAD ARG n: a thread's call asks for its arguments
+        if (checkstring(tp, (unsigned char *)"FREE"))
+        { // THREAD FREE: the largest block of the SRAM heap free, in bytes. A thread's stack (its SIZE) is one block of
+          // it and its record another: the PSRAM is never used for either
+            iret = LargestFreeSRAMBlock();
+            targ = T_INT;
+            return;
+        }
         if (ap)
         {
             targ = ThreadArg(getinteger(ap), &iret, &fret, (char *)sret);

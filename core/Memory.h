@@ -217,6 +217,7 @@ void MemoryShareStop(void);
  * Function declarations - Memory information
  * ============================================================================ */
 int FreeSpaceOnHeap(void);
+int LargestFreeSRAMBlock(void);
 int LargestContiguousHeap(void);
 int MemSize(void *addr);
 int MemRemaining(void *addr);
