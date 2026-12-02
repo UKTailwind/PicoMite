@@ -5386,8 +5386,8 @@ MM.INFO(STACK FREE)
 
 Returns the number of bytes of stack left before the error "Stack overflow":
 the stack pointer less the stack's floor, for the main program or the thread
-that runs it. A thread starts with its SIZE less 3 Kbytes, and has less as its
-calls go deeper.
+that runs it. Each level of FUNCTIONs calling one another takes about 650
+bytes; a SUB's call takes none.
 
 ~MM.INFO(STACK)
 MM.INFO(STACK)
