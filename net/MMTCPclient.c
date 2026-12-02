@@ -45,26 +45,65 @@ TCP_CLIENT_T *tcp_client_init(void)
     //  ip4addr_aton(TEST_TCP_SERVER_IP, &state->remote_addr);
     return state;
 }
-// Call back with a DNS result
+/* The lookup a TCP or TLS client command is waiting for (0: none) and its answer (1 found, -1 not). Each lookup
+   passes its own number to tcp_dns_found, not the client's state: lwIP can answer up to about 7 s for each DNS
+   server later, after the command has given up (its timeout, Ctrl-C) and its state has been freed (by the error's
+   do_end, or WEB CLOSE TCP CLIENT), and the answer was written into that memory or, a failure, freed it again.
+   The answer is now taken by the command that is waiting for it, if it still is (reported by Gerad, 7.00.00
+   review H8). */
+static uint32_t tcp_dns_wait = 0;
+static int tcp_dns_result = 0;
+static ip_addr_t tcp_dns_addr;
 void tcp_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
 {
-    TCP_CLIENT_T *state = (TCP_CLIENT_T *)arg;
+    if ((uint32_t)(uintptr_t)arg != tcp_dns_wait)
+        return; // the late answer to a command that has stopped waiting
+    tcp_dns_wait = 0;
     if (ipaddr)
     {
-        state->remote_addr = *ipaddr;
-        char buff[STRINGSIZE] = {0};
-        sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(ipaddr));
-        if (!optionsuppressstatus)
-            MMPrintString(buff);
-        state->complete = 1;
-        //        ntp_request(state);
+        tcp_dns_addr = *ipaddr;
+        tcp_dns_result = 1;
     }
     else
+        tcp_dns_result = -1;
+}
+// The address of the TCP or TLS server called name, into *addr, waiting up to timeout ms for the DNS (tcp_dns_found)
+static void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfound)
+{
+    static uint32_t count = 0;
+    ip_addr_t found;
+    if (++count == 0)
+        count = 1; // (0 means no lookup)
+    tcp_dns_wait = count;
+    tcp_dns_result = 0;
+    int err = dns_gethostbyname(name, &found, tcp_dns_found, (void *)(uintptr_t)count);
+    if (err == ERR_OK)
+    { // answered from the cache: no callback comes
+        tcp_dns_wait = 0;
+        *addr = found;
+        return;
+    }
+    if (err != ERR_INPROGRESS)
     {
-        if (TCP_CLIENT == state)
-            TCP_CLIENT = NULL;
-        free(state);
-        web_async_set_error("tcp dns request failed");
+        tcp_dns_wait = 0;
+        error(notfound);
+    }
+    Timer4 = timeout;
+    while (tcp_dns_wait && Timer4) // (the answer, found or not, clears tcp_dns_wait)
+        if (startupcomplete)
+            cyw43_arch_poll();
+    tcp_dns_wait = 0; // from here on an answer is late
+    web_async_check_error();
+    if (tcp_dns_result < 0)
+        error("tcp dns request failed");
+    if (tcp_dns_result == 0)
+        error("Failed to convert web address");
+    *addr = tcp_dns_addr;
+    if (!optionsuppressstatus)
+    {
+        char buff[STRINGSIZE] = {0};
+        sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(addr));
+        MMPrintString(buff);
     }
 }
 static err_t tcp_client_close(void *arg)
@@ -364,22 +403,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    if (startupcomplete)
-                        cyw43_arch_poll();
-                web_async_check_error();
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TCP address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
         }
         if (!tcp_client_open(state, NULL))
         {
@@ -431,20 +455,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    ProcessWeb(0);
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TCP address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
         }
         if (!tcp_client_open(state, NULL))
         {
@@ -508,22 +519,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    if (startupcomplete)
-                        cyw43_arch_poll();
-                web_async_check_error();
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TLS address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
         }
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
@@ -584,20 +580,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    ProcessWeb(0);
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TLS address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
         }
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {

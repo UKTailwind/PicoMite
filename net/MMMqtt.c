@@ -66,6 +66,7 @@ typedef struct mqtt_subs_t_
 {
   char topic[STRINGSIZE];
   int complete;
+  err_t err; // the broker's answer: ERR_OK, or ERR_ABRT for a refused subscription
 } mqtt_subs_t;
 mqtt_subs_t mqtt_subs = {
     "",
@@ -102,17 +103,25 @@ struct mqtt_connect_client_info_t mqtt_client_info =
 #endif
 };
 
+/* lwIP hands a message's payload over in pieces of up to MQTT_VAR_HEADER_BUFFER_LEN (128) bytes, the
+   header included: they are put together, up to 255 characters, and the message is complete with the
+   last one. Each piece used to replace the one before and raise the interrupt, so a message of more than
+   about 100 characters arrived as its last piece (reported by Gerad, 7.00.00 review M6). */
+static int mqtt_msglen = 0;
 static void
 mqtt_incoming_data_cb(void *arg, const u8_t *data, u16_t len, u8_t flags)
 {
   int mylen = len;
-  if (mylen > 255)
-    mylen = 255;
-  memset(messagebuff, 0, sizeof(messagebuff));
-  memcpy(&messagebuff[1], data, mylen);
-  messagebuff[0] = mylen;
-  MQTTComplete = 1;
-  if (MQTTInterrupt != NULL) IntSignal();
+  if (mylen > 255 - mqtt_msglen)
+    mylen = 255 - mqtt_msglen;
+  memcpy(&messagebuff[1 + mqtt_msglen], data, mylen);
+  mqtt_msglen += mylen;
+  messagebuff[0] = mqtt_msglen;
+  if (flags & MQTT_DATA_FLAG_LAST)
+  {
+    MQTTComplete = 1;
+    if (MQTTInterrupt != NULL) IntSignal();
+  }
 }
 
 static void
@@ -124,12 +133,15 @@ mqtt_incoming_publish_cb(void *arg, const char *topic, u32_t tot_len)
   memset(topicbuff, 0, sizeof(topicbuff));
   memcpy(&topicbuff[1], topic, mylen);
   topicbuff[0] = mylen;
+  memset(messagebuff, 0, sizeof(messagebuff)); // a new message starts (its pieces follow: above)
+  mqtt_msglen = 0;
 }
 
 static void
 mqtt_submessage_cb(void *arg, err_t err)
 {
   mqtt_subs_t *state = (mqtt_subs_t *)arg;
+  state->err = err; // (a refused subscription used to be reported as done)
   state->complete = 1;
 }
 static void
@@ -247,6 +259,38 @@ void closeMQTT(void)
     mqtt_client = NULL;
   }
 }
+/* MQTT PUBLISH, SUBSCRIBE and UNSUBSCRIBE (reported by Gerad, 7.00.00 review H3 and M7):
+   - with no connection mqtt_client is NULL, and lwIP's assert on it ended in panic(): a restart;
+   - ERR_MEM means lwIP's output buffer (MQTT_OUTPUT_RINGBUF_SIZE) or its MQTT_REQ_MAX_IN_FLIGHT requests
+     are full until the broker answers: it is waited out for up to 2 seconds instead of the message being
+     lost without a word;
+   - ERR_CONN means the broker has closed the connection: the client is closed, so that MQTT CONNECT can
+     open a new one ("Already connected" otherwise). */
+static void mqtt_need_client(void)
+{
+  if (!mqtt_client)
+    error("MQTT not connected");
+}
+static void mqtt_result(err_t err)
+{
+  if (err == ERR_OK)
+    return;
+  if (err == ERR_CONN || !mqtt_client)
+  {
+    closeMQTT();
+    error("MQTT not connected");
+  }
+  if (err == ERR_MEM)
+    error("MQTT busy: no answer from the broker");
+  error("MQTT error %", (int)err);
+}
+static void mqtt_poll(void)
+{
+  if (startupcomplete)
+  {
+    cyw43_arch_poll();
+  }
+}
 #if LWIP_ALTCP && LWIP_ALTCP_TLS
 /* True while an MQTT connection made over TLS (port 8883) is open: it uses
    the shared client TLS config, which WEB TLS CA and WEB TLS NOVERIFY free. */
@@ -345,7 +389,17 @@ int cmd_mqtt(void)
       qos = getint(argv[4], 0, 2);
     if (argc == 7)
       retain = getint(argv[6], 0, 1);
-    mqtt_publish(mqtt_client, topic, msg, strlen(msg), qos, retain, mqtt_request_cb, (void *)&mqtt_client_info);
+    mqtt_need_client();
+    /* The whole PUBLISH packet must fit lwIP's output buffer: type, remaining length (1 or 2 bytes), then
+       the topic with its length, the packet id for QoS 1 and 2, and the message. A longer one never fits. */
+    int len = strlen(msg), remaining = 2 + strlen(topic) + len + (qos ? 2 : 0);
+    if (1 + (remaining < 128 ? 1 : 2) + remaining > MQTT_OUTPUT_RINGBUF_SIZE)
+      error("MQTT topic and message too long");
+    err_t err = ERR_CONN;
+    Timer4 = 2000;
+    while (mqtt_client && (err = mqtt_publish(mqtt_client, topic, msg, len, qos, retain, mqtt_request_cb, (void *)&mqtt_client_info)) == ERR_MEM && Timer4)
+      mqtt_poll();
+    mqtt_result(err);
     return 1;
   }
   tp = checkstring(cmdline, (unsigned char *)"MQTT SUBSCRIBE");
@@ -359,13 +413,18 @@ int cmd_mqtt(void)
     int qos = 0;
     if (argc == 3)
       qos = getint(argv[2], 0, 2);
+    mqtt_need_client();
     mqtt_subs.complete = 0;
+    mqtt_subs.err = ERR_OK;
+    err_t err = ERR_CONN;
+    Timer4 = 2000;
+    while (mqtt_client && (err = mqtt_sub_unsub(mqtt_client, mqtt_subs.topic, qos, mqtt_submessage_cb, &mqtt_subs, 1)) == ERR_MEM && Timer4)
+      mqtt_poll();
+    mqtt_result(err);
     Timer4 = 4000;
-    mqtt_sub_unsub(mqtt_client, mqtt_subs.topic, qos, mqtt_submessage_cb, &mqtt_subs, 1);
     while (Timer4 && !mqtt_subs.complete)
-      if (startupcomplete)
-        cyw43_arch_poll();
-    if (Timer4 == 0)
+      mqtt_poll();
+    if (Timer4 == 0 || mqtt_subs.err != ERR_OK)
       error("Failed to subscribe to $", mqtt_subs.topic);
     return 1;
   }
@@ -373,12 +432,17 @@ int cmd_mqtt(void)
   if (tp)
   {
     strcpy(mqtt_subs.topic, (char *)getCstring(tp));
+    mqtt_need_client();
     mqtt_subs.complete = 0;
+    mqtt_subs.err = ERR_OK;
+    err_t err = ERR_CONN;
+    Timer4 = 2000;
+    while (mqtt_client && (err = mqtt_sub_unsub(mqtt_client, mqtt_subs.topic, 0, mqtt_unsubmessage_cb, &mqtt_subs, 0)) == ERR_MEM && Timer4)
+      mqtt_poll();
+    mqtt_result(err);
     Timer4 = 4000;
-    mqtt_sub_unsub(mqtt_client, mqtt_subs.topic, 0, mqtt_unsubmessage_cb, &mqtt_subs, 0);
     while (Timer4 && !mqtt_subs.complete)
-      if (startupcomplete)
-        cyw43_arch_poll();
+      mqtt_poll();
     if (Timer4 == 0)
       error("Failed to unsubscribe to $", mqtt_subs.topic);
     return 1;

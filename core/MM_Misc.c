@@ -8920,7 +8920,7 @@ void MIPS16 fun_info(void)
     else if ((tp = checkstring(ep, (unsigned char *)"TCP REQUEST")))
     {
         int i = getint(tp, 1, MaxPcb) - 1;
-        iret = TCPstate->inttrig[i];
+        iret = TCPstate ? TCPstate->inttrig[i] : 0; // (no server state: its calloc failed at the start)
         targ = T_INT;
         return;
     }
