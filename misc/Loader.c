@@ -47,7 +47,9 @@ extern void SBitsSet(unsigned char *addr, int bits);
 extern uint_fast64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second);
 extern void CloseAudio(int all);
 extern void chdir(char *p);                                         // CHDIR's (FileIO.c)
+#ifdef USBKEYBOARD
 extern int KeyDown[7];                                              // KEYDOWN's (KeyboardMap.c)
+#endif
 extern void setmode(int mode, bool clear);                          // MODE's (Draw.c)
 extern void cmd_setpin(void), cmd_pwm(void), cmd_spi(void), cmd_spi2(void);   // SETPIN's, PWM's, SPI's (I/O services)
 #ifndef USBKEYBOARD
@@ -788,6 +790,7 @@ static void ld_screenbody(void *a)
 // the keyboard and the gamepads
 static int ld_keysheld(int keys[7])
 {
+#ifdef USBKEYBOARD
     int n = 0;
     for (int i = 0; i < 7; i++)
     {
@@ -796,6 +799,11 @@ static int ld_keysheld(int keys[7])
             n++;
     }
     return n;
+#else
+    // No USB/Bluetooth HID key-state table in the PS/2 keyboard build.
+    memset(keys, 0, 7 * sizeof(keys[0]));
+    return 0;
+#endif
 }
 static int ld_keysraw(uint8_t report[8])
 {
@@ -811,6 +819,7 @@ static int ld_keysraw(uint8_t report[8])
 // be a stick held up and left, so its sticks read 128 and its triggers 0 (as on the CMM2)
 static int ld_padaxes(int n, int v[6])
 {
+#ifdef USBKEYBOARD
     int t;
     if (n < 1 || n > 4 || !HID[n - 1].active)
         return -1;
@@ -824,6 +833,11 @@ static int ld_padaxes(int n, int v[6])
     v[4] = t == 130 ? 0 : nunstruct[n].L;
     v[5] = t == 130 ? 0 : nunstruct[n].R;
     return nunstruct[n].x0;
+#else
+    (void)n;
+    (void)v;
+    return -1; // No USB gamepad controller on this build.
+#endif
 }
 static int ld_gamepad(int n, int *lx, int *ly)
 {

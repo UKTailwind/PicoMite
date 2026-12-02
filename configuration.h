@@ -226,7 +226,11 @@ extern "C"
 #endif
 #endif
 #else
+#if defined(MURMULATOR_M2P2)
+#define MagicKey 0x4D324837
+#else
 #define MagicKey 0xDDE229A1
+#endif
    /* +48 KB (2026-09-29): Route B (P1-P5) went 29.4 KB over. */
    /* +16 KB (2026-10-25): SAVE PNG (PngEncoder.c) went 164 bytes over. */
    /* +176 KB (2026-10-30): TinyCC (RUN "file.c", core/tcc) is ~180 KB of
@@ -238,7 +242,11 @@ extern "C"
       went 2.7 KB over; the firmware ends at 1346.7 KB. */
    /* +16 KB (2026-10-30): the C API to FRAMEBUFFER and BLIT left 5.5 KB; the
       firmware ends at 1370.5 KB. */
+#if defined(MURMULATOR_M2P2)
+#define FLASH_TARGET_OFFSET (1600 * 1024)
+#else
 #define FLASH_TARGET_OFFSET (1392 * 1024)
+#endif
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 1144 bytes past the end of RAM. */
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
