@@ -4693,6 +4693,11 @@ void MIPS16 do_chain(unsigned char *cmdline)
 	int font = gui_font, fcolour = gui_fcolour, bcolour = gui_bcolour;
 #endif
 	do_end(false);
+	/* The program's threads end here, before the snapshot. They ended in FileLoadProgram's ClearRuntime, after the
+	   heap had been emptied, and RestoreContext then put their stacks and records back with nothing pointing at
+	   them: the chained program lost all of it (two threads of the defaults, 27.9 KB on a PC3). None can carry on in
+	   any case: their program is the one being replaced (CHAIN is the main program's only) */
+	THREADS_END();
 	SaveContext();
 	ClearVars(0, false);
 	InitHeap(false);
