@@ -981,6 +981,13 @@ void MIPS16 cmd_pio(void)
                                 i += dmasize;
                                 if ((1 << i) > (toarraysize * 8))
                                         StandardError(17);
+                                /* With a count the DMA's own ring is used (below), and it wraps on a boundary of its
+                                   size in bytes: an array not aligned to that was written from the boundary below it,
+                                   in whatever was there. Arrays are on 256-byte heap pages, so a ring over 256 bytes
+                                   needs PIO MAKE RING BUFFER, as the manual says. (A count of 0 restarts the DMA at
+                                   the array each time instead.) */
+                                if (s_nbr != 0 && ((uint32_t)a1int & ((1u << i) - 1)))
+                                        error("Data alignment error");
                                 if (nbr == 0)
                                 {
                                         nbr = size;
