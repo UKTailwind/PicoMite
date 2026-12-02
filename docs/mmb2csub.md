@@ -747,8 +747,8 @@ differences.
 - **The CMM2 has no `/* */` block comment yet,** so the original routine is
   kept with an apostrophe on each line instead.
 - **Firmware:** the CMM2's PicoMite-layout CallTable (MMBasic 6.00.00b7, from
-  16 October 2026). `THREAD YIELD` needs the CMM2's 8.00.00b6 or later, which
-  has `CSubYield` at the same offset, 0x1C0.
+  16 October 2026). `THREAD YIELD` needs the CMM2's 8.00.00b7 or later, which
+  has `CSubYield` at the same offset, 0x1C0 (there was no CMM2 8.00.00b6).
 
 `solar_eclipse.bas` converts the same way as in §9: `sefunc` and the 18 routines
 it carries make a 26 KB blob, 37 KB for the M0+. With the five DIMs of §9 and

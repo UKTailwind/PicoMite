@@ -369,7 +369,7 @@ static void mmg_box(MMINTEGER bx, MMINTEGER by, MMINTEGER bw, MMINTEGER bh,
 /* THREAD YIELD, the one THREAD statement a compiled routine can make (mmb2c emits mm_thr_yield).  A CSUB runs
    whole within its statement, so a long one held the program's other threads until it returned; CSubYield
    (CallTable 0x1C0) lets them have their turns and returns when this thread's comes round, at once if none is
-   ready or the program has no threads.  The slot is there from PicoMite V8.00.00b5 and CMM2 V8.00.00b6; on older
+   ready or the program has no threads.  The slot is there from PicoMite V8.00.00b5 and CMM2 V8.00.00b7; on older
    firmware it is past the table's end, so a CSUB with a THREAD YIELD in it needs one of those. */
 #define mm_thr_yield() CSubYield()
 
