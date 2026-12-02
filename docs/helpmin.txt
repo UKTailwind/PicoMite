@@ -5386,8 +5386,8 @@ MM.INFO(STACK FREE)
 
 Returns the number of bytes of stack left before the error "Stack overflow":
 the stack pointer less the stack's floor, for the main program or the thread
-that runs it. Each level of FUNCTIONs calling one another takes about 650
-bytes; a SUB's call takes none.
+that runs it. A FUNCTION calling another takes about 650 bytes a level with
+OPTION COMPILE ON, up to about 1.3 Kbytes without it; a SUB's call takes none.
 
 ~MM.INFO(STACK)
 MM.INFO(STACK)
@@ -5448,9 +5448,10 @@ MM.INFO(THREAD FREE)
 
 MM.INFO(THREAD FREE) is the largest block of memory, in bytes, that a new
 thread's stack could have now. THREAD START takes its SIZE (in Kbytes) as one
-block of the SRAM part of the heap, and the thread's other data (about 3.5
-Kbytes with the defaults on a PicoComputer 3, more with more LOCALS or NEST)
-as another; it never uses PSRAM, which MM.INFO(HEAP) also counts.
+block, and the thread's other data (about 3.5 Kbytes with the defaults on a
+PicoComputer 3, more with more LOCALS or NEST) as another, from the SRAM part
+of the heap while it has room for them and from the PSRAM, where there is one,
+when it has not.
 
 ~MM.INFO(THREAD LOCK)
 MM.INFO(THREAD LOCK k)
@@ -7335,7 +7336,7 @@ RAM FILE LOAD n,
 fname$ [,O[VERWRITE]]
 
 Loads the MMBasic file fname$ into the ram slot specified. If the optional
-parameter OVERWRITE (or O) is specified the content of the flash slot will be
+parameter OVERWRITE (or O) is specified the content of the RAM slot will be
 overwritten without an error being raised.
 
 ~RAM LIST
