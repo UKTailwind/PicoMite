@@ -5300,9 +5300,9 @@ Returns the actual speed of the SYSTEM SPI or an error if not set
 ~MM.INFO(STACK)
 MM.INFO(STACK)
 
-Returns the C stack pointer. Complex or recursive Basic code may result in the
-error "Stack overflow, expression too complex at depth %" This will occur when
-the stack is below &H 2003f800.
+Returns the C stack pointer. Code that nests too deeply (a complex expression,
+or FUNCTIONs calling one another: a SUB's call does not) stops with the error
+"Stack overflow" when the stack reaches the end of the heap.
 
 ~MM.INFO(SYSTEM HEAP)
 MM.INFO(SYSTEM HEAP)
@@ -7195,7 +7195,7 @@ RAM FILE LOAD n,
 fname$ [,O[VERWRITE]]
 
 Loads the MMBasic file fname$ into the ram slot specified. If the optional
-parameter OVERWRITE (or O) is specified the content of the flash slot will be
+parameter OVERWRITE (or O) is specified the content of the RAM slot will be
 overwritten without an error being raised.
 
 ~RAM LIST
