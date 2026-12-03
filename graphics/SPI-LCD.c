@@ -3631,6 +3631,19 @@ void __not_in_flash_func(copybuffertoscreen)(int low_x, int low_y, int high_x, i
 		else
 			init_RGB332_to_RGB565_LUT();
 	}
+	/* Only within the screen: the panel's window is clipped to it, so a rectangle reaching past it (ShowCursor's
+	   at the right edge did) would be sent at its full width into a narrower window, every row after the first
+	   further along than the last. Nothing to send for an empty one (cmd_refresh's silly_low/silly_high). */
+	if (low_x < 0)
+		low_x = 0;
+	if (high_x > HRes - 1)
+		high_x = HRes - 1;
+	if (low_y < 0)
+		low_y = 0;
+	if (high_y > VRes - 1)
+		high_y = VRes - 1;
+	if (low_x > high_x || low_y > high_y)
+		return;
 	int t = high_y - low_y; // get the distance between the top and bottom
 	if (Option.DISPLAY_ORIENTATION == RLANDSCAPE)
 		low_y = (low_y + (VRes - scrollStart)) % VRes;
