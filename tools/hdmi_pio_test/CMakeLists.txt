@@ -38,3 +38,17 @@ pico_enable_stdio_uart(pm_hdmi_pio_test 0)
 pico_enable_stdio_usb(pm_hdmi_pio_test 0)
 set_target_properties(pm_hdmi_pio_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-test")
 pico_add_extra_outputs(pm_hdmi_pio_test)
+
+# Stage 2 keeps the proven pair-transport test and builds a second image for
+# full-range RGB121 and live line rendering with running disparity.
+add_executable(pm_hdmi_pio_exact_test exact_main.c
+    ${transport}/hdmi_pio_transport.c ${transport}/hdmi_pio_rgb121.c)
+target_include_directories(pm_hdmi_pio_exact_test PRIVATE ${transport})
+target_compile_definitions(pm_hdmi_pio_exact_test PRIVATE
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO})
+target_link_libraries(pm_hdmi_pio_exact_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg hardware_sync)
+pico_generate_pio_header(pm_hdmi_pio_exact_test ${transport}/hdmi_pio_transport.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/exact-pio)
+pico_enable_stdio_uart(pm_hdmi_pio_exact_test 0)
+pico_enable_stdio_usb(pm_hdmi_pio_exact_test 0)
+set_target_properties(pm_hdmi_pio_exact_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-rgb121-test")
+pico_add_extra_outputs(pm_hdmi_pio_exact_test)

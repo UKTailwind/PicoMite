@@ -26,3 +26,12 @@
     in x, 19
     push block
 .wrap
+
+; 8-bit pixel index -> 8-byte entry in a 2048-byte aligned table.
+.program pm_hdmi_pio_pixel_address
+.wrap_target
+    pull block
+    in osr, 8
+    in x, 21
+    push block
+.wrap

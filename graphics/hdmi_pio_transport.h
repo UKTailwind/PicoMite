@@ -17,12 +17,18 @@ enum {
     PM_HDMI_PIO_ACTIVE_PAIR = 72,
     PM_HDMI_PIO_TABLE_COUNT = 512,
     PM_HDMI_PIO_CTRL_FIRST = 256,
-    PM_HDMI_PIO_TABLE_ALIGN = 8192
+    PM_HDMI_PIO_TABLE_ALIGN = 8192,
+    PM_HDMI_PIO_PIXEL_TABLE_COUNT = 256,
+    PM_HDMI_PIO_PIXEL_TABLE_ALIGN = 2048
 };
 
 typedef struct {
     uint32_t word[4];
 } pm_hdmi_pio_pair;
+
+typedef struct {
+    uint32_t word[2];
+} pm_hdmi_pio_pixel;
 
 typedef struct {
     unsigned data_gpio; /* first of six consecutive data GPIOs */
@@ -42,5 +48,35 @@ typedef const uint16_t *(*pm_hdmi_pio_line_fn)(unsigned line);
  * Standalone diagnostic only: no stop/restart or PicoMite resource arbitration yet. */
 void pm_hdmi_pio_start(unsigned pio_index, pm_hdmi_pio_pins pins,
                        const pm_hdmi_pio_pair *table, pm_hdmi_pio_line_fn line);
+
+/* Optional explicit peripheral assignments for a future firmware caller.
+ * Claims must be available; the caller must first coordinate all fixed users.
+ * NULL retains the standalone dynamic allocation strategy. */
+typedef struct {
+    unsigned serial_sm, address_sm;
+    unsigned line_dma, control_dma, symbols_dma, lookup_dma;
+} pm_hdmi_pio_resources;
+
+typedef const uint8_t *(*pm_hdmi_pio_pixel_line_fn)(unsigned line);
+
+/* 800 byte indices per line, two serializer words per table entry. */
+void pm_hdmi_pio_start_pixels(unsigned pio_index, pm_hdmi_pio_pins pins,
+                              const pm_hdmi_pio_pixel *table,
+                              pm_hdmi_pio_pixel_line_fn line,
+                              const pm_hdmi_pio_resources *resources);
+
+/* Direct serializer feed: 1600 words per complete 800-pixel line.
+ * No address SM or palette DMA. Caller supplies immutable DMA-ready words.
+ * Claims one SM and two DMA channels; callback has the same IRQ contract. */
+enum { PM_HDMI_PIO_RAW_WORDS = 2 * 800 };
+typedef const uint32_t *(*pm_hdmi_pio_raw_line_fn)(unsigned line);
+void pm_hdmi_pio_start_raw(unsigned pio_index, pm_hdmi_pio_pins pins,
+                           pm_hdmi_pio_raw_line_fn line,
+                           unsigned serial_sm, unsigned line_dma,
+                           unsigned control_dma);
+
+/* Number of scanline IRQs which observed a sticky serializer TXSTALL flag.
+ * This is a lower bound on stall events, not a count of lost pixels. */
+unsigned pm_hdmi_pio_stall_lines(void);
 
 #endif
