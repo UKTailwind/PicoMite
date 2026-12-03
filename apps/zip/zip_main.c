@@ -37,12 +37,12 @@ static char arcfull[ARC_PATH], tmpfull[ARC_PATH + 8];
 
 static void usage(void) {
     printf("zip.app: makes and changes .zip archives (miniz %s)\n"
-           "  RUN \"zip.app\", \"[-options] archive[.zip] files... [-x names...]\"\n"
+           "  zip [-options] archive[.zip] files... [-x names...]\n"
            "  -r  go into folders           -j  names only, not their folders   -D  no folder entries\n"
            "  -0  store only                -1 .. -9  faster .. smaller (6)\n"
            "  -u  only new or newer files   -d  delete the names given           -x  leave out these names\n"
            "  -q  quiet                     -h  this help\n"
-           "  Files may have * and ? in their last part: zip -r B:/backup A:/*\n", MINIZ_RELEASE);
+           "  Files may have * and ? in their last part: zip -r backup.zip progs/*\n", MINIZ_RELEASE);
 }
 
 /* path made whole, as the services take it ("B:/dir/x.zip"), for comparing two names of one file */

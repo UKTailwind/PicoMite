@@ -34,7 +34,7 @@ static char arcfull[ARC_PATH];
 
 static void usage(void) {
     printf("tar.app: makes, lists and extracts .tar and .tar.gz archives (miniz %s)\n"
-           "  RUN \"tar.app\", \"-c|-t|-x [-zvk] -f archive [-C folder] [names...]\"   (or \"czvf archive names\")\n"
+           "  tar -c|-t|-x [-zvk] -f archive [-C folder] [names...]     (or: tar czvf archive names)\n"
            "  -c  create    -t  list    -x  extract    -f archive  the .tar, .tar.gz or .tgz\n"
            "  -z  compress (gzip)       -C folder  work in that folder\n"
            "  -v  verbose   -k  keep files that are there   -h  this help\n", MINIZ_RELEASE);

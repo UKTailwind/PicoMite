@@ -25,7 +25,7 @@ static int nincl, nexcl, *matched;
 
 static void usage(void) {
     printf("unzip.app: lists, tests and extracts .zip archives (miniz %s)\n"
-           "  RUN \"unzip.app\", \"[-options] archive[.zip] [names...] [-x names...] [-d folder]\"\n"
+           "  unzip [-options] archive[.zip] [names...] [-x names...] [-d folder]\n"
            "  -l  list          -v  list in detail      -t  test the CRCs        -p  show on the console\n"
            "  -d folder  extract there                  -o  overwrite without asking\n"
            "  -n  never overwrite   -j  no folders      -x  leave out these names   -q  quiet   -h  this help\n",

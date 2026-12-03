@@ -28,7 +28,7 @@ static int errors, warns;
 
 static void usage(void) {
     printf("gzip.app: compresses files to .gz and back (miniz %s)\n"
-           "  RUN \"gzip.app\", \"[-options] files...\"\n"
+           "  gzip [-options] files...\n"
            "  -d  decompress    -k  keep the files given    -c  to the console    -f  force\n"
            "  -t  test          -l  list                    -1 .. -9  faster .. smaller (6)\n"
            "  -v  verbose       -q  quiet                   -h  this help\n", MINIZ_RELEASE);
