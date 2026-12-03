@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -23,7 +23,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 firmware, the one build with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro run there. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
 <!-- widths: 50,50 -->
 | Program | Needs firmware |
@@ -32,7 +32,8 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | Heretic, Hexen | V8.00.00b1 or later, from the programs zip after V8.00.00b5 |
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
-| curl | V8.00.00b5 or later, PicoMitePC3 only |
+| curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
+| All but the BBC Micro, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -82,7 +83,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 ### What the Programs Use
 
-**The keyboard and mouse.** All the programs use a USB keyboard. ScummVM and MicroPython use a USB mouse.
+**The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM and MicroPython use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
 
 **USB gamepads.** The NES and BBC Micro emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
@@ -96,7 +97,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | ScummVM | `OPTION RESOLUTION 640x480` (it shows its games in MODE 5, 320x240) |
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 
-`OPTION RESOLUTION` restarts the board, and its setting is kept.
+`OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
 **Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does.
 
@@ -110,7 +111,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Message | What it means |
 |---|---|
 | Loadable programs need PSRAM, enabled with OPTION PSRAM PIN | A PicoMiteHDMIUSB without its PSRAM enabled. Enable it with `OPTION PSRAM PIN`. |
-| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3 or PicoMiteHDMIUSB firmware. |
+| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB or PicoMitePicoCalc firmware. |
 | Needs a newer firmware | The program needs a later version of the firmware than you have. Update it. |
 | Not a loadable program | The file is not a program, or is not the one you meant. |
 | Not a program this firmware can load | The file is a program, but not one built for this firmware. Use the copy from the PicoMite's programs zip. |
@@ -121,11 +122,76 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
+## The PicoCalc
+
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+
+### The Firmware
+
+It is for a PicoCalc fitted with a Pimoroni Pico Plus 2 W or a Waveshare RP2350B-Plus-W, RP2350B modules with 16 MB of flash and 8 MB of PSRAM, and it tells the two apart by itself. On a module without Wi-Fi it finds no radio, sets `OPTION RADIO NONE` and goes on: everything then runs but curl and MicroPython's network.
+
+The firmware sets the PicoCalc up by itself, and these settings are fixed: the CPU at 436 MHz, the screen, the PSRAM, the keyboard, the SD card and the system I2C. `OPTION CPUSPEED`, `CPU SPEED` and the options for the others refuse, with *Fixed on the PicoMitePicoCalc*. `OPTION LCDPANEL CONSOLE` and `NOCONSOLE` still work.
+
+So there is nothing to set before running the programs: copy them to the SD card (B:) and start them as the Introduction says.
+
+### What Runs
+
+<!-- widths: 25,75 -->
+| Program | On the PicoCalc |
+|---|---|
+| MicroPython | Yes, with a display mode for the 320x320 screen, RGB320S_8 (see *MicroPython*) |
+| Doom, Heretic, Hexen | Yes, their 320x200 picture in the middle of the screen |
+| NES | Yes, its 256x240 picture in the middle of the screen. Its menu needs F12, which the keyboard has not (see *The NES Emulator*) |
+| BBC Micro | No: it needs a screen 640 pixels across |
+| ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
+| curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
+| SQL | Yes |
+
+### The Screen
+
+A program has one display mode here, MODE 5: the whole 320x320 screen in 256 colours. A smaller picture is shown in the middle, with black above and below. There is no `OPTION RESOLUTION` to set.
+
+### The Keyboard
+
+The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mouse or gamepad: the programs use the PicoCalc's own keyboard. Its letters, F1 to F5, the arrows, Esc, Tab, Del, Ctrl, Alt and Shift are as on a PC's keyboard. The other keys a program may ask for are typed like this:
+
+<!-- widths: 35,65 -->
+| Key | On the PicoCalc |
+|---|---|
+| F6 to F10 | Shift with F1 to F5 |
+| Home | Shift+Tab |
+| End | Shift+Del |
+| Insert | Alt+I |
+| Page Up, Page Down | Shift+Up, Shift+Down |
+| F11, F12, Pause, Print Screen | Not on the keyboard |
+
+To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
+
+Ctrl-C leaves a program, as on the other boards.
+
+### Sound
+
+The programs' sound comes from the PicoCalc's speakers.
+
+### The Clock
+
+The PicoCalc has no real-time clock, and HTTPS needs the right date (see *curl*). So once its Wi-Fi has joined your network as it starts, the PicoMitePicoCalc sets its clock by NTP, unless a real-time clock is configured or `OPTION TIMEZONE` is `OFF`. `OPTION TIMEZONE` gives the hours from UTC that the clock is set to: from -12 to 14, in whole quarters of an hour, such as 1, -3.5 or 5.75. It is kept, and is 0 (UTC) until you set it:
+
+```
+OPTION TIMEZONE 1
+```
+
+If the NTP fails, the PicoCalc says *NTP at boot:* and why, and goes on starting.
+
+### Speed
+
+At 436 MHz Doom runs at 30 frames a second in its timedemo, against the PicoComputer 3's 28 at 315 MHz. MicroPython is a little slower than on a PicoComputer 3: the solar eclipse benchmark takes 13.4 seconds, against 12.1. Its interpreter and its memory are in the PSRAM, which runs at the same speed on both, so the faster CPU gains it little.
+
 ## MicroPython
 
 MicroPython is the Python language for small computers. This is MicroPython 1.29 of the Pico Computer 3, with the same modules as its own MicroPython firmware, so programs written for that run here too.
 
-The book *Programming the Pico Computer 3*, a course in Python from the first keystroke to games, graphics and real applications, works here: every one of its example programs runs, except those for the RGB512 and RGB1024 display modes, which the PicoMite cannot show at 640x480. The book, its examples and their source are in the pico-computer-3 branch of github.com/UKTailwind/micropython (ports/rp2/boards/PICO_COMPUTER_3/book).
+The book *Programming the Pico Computer 3*, a course in Python from the first keystroke to games, graphics and real applications, works here: every one of its example programs runs, except those for the RGB512 and RGB1024 display modes, which the PicoMite cannot show at 640x480. On the PicoCalc the examples for the 640x480 modes do not run either (see *The Display*). The book, its examples and their source are in the pico-computer-3 branch of github.com/UKTailwind/micropython (ports/rp2/boards/PICO_COMPUTER_3/book).
 
 ### Starting It
 
@@ -199,6 +265,12 @@ The A: drive is at `/`, the SD card at `/sd`, and a USB flash drive at `/usb` wh
 
 The display modes of 640x480 and 320x240 need `OPTION RESOLUTION 640x480`. RGB640 (640x480 in 256 colours) is shown with 16 colours chosen from the picture: exactly, when it has 16 colours or fewer, as most of the book's programs do. A mode that the PicoMite cannot show at its resolution gives an OSError.
 
+On the PicoCalc the screen is 320x320, and MicroPython has a mode for it: `hdmi.RGB320S_8`, 320x320 in 256 colours, with a layer and an F buffer as RGB320_8 has. The first time MicroPython starts there, it finds that its saved mode (RGB640 at first) cannot be shown, so it starts in RGB320S_8 and saves that: from then on the console is 40 characters by 26 lines. RGB320_8 and RGB320 are shown in the middle of the screen, RGB320 in 256 colours. The 640x480 and 1024x600 modes give an OSError. `screen()` changes the mode and saves it:
+
+```
+>>> screen(hdmi.RGB320_8)
+```
+
 ## Doom
 
 The original game, through doomgeneric, playing Freedoom Phase 1, a free replacement for Doom's game data. It runs at 28 frames a second in its timedemo.
@@ -210,7 +282,7 @@ DRIVE "B:" : CHDIR "/Doom"
 RUN "doom.app"
 ```
 
-Run it from its folder, so that its settings and saved games are kept there. It takes about 30 seconds to start. It needs `OPTION RESOLUTION 640x480`.
+Run it from its folder, so that its settings and saved games are kept there. It takes about 30 seconds to start. It needs `OPTION RESOLUTION 640x480`, except on the PicoCalc.
 
 ### The Keys
 
@@ -254,7 +326,7 @@ DRIVE "B:" : CHDIR "/Heretic"
 RUN "heretic.app"
 ```
 
-Run it from its folder: its settings and saved games are kept in the `heretic` folder there. It takes a few seconds to start. It needs `OPTION RESOLUTION 640x480`.
+Run it from its folder: its settings and saved games are kept in the `heretic` folder there. It takes a few seconds to start. It needs `OPTION RESOLUTION 640x480`, except on the PicoCalc.
 
 ### The Game Data
 
@@ -285,6 +357,8 @@ RUN "heretic.app", "-iwad x.wad"
 | Esc | The menu |
 | Ctrl-C | Back to MMBasic |
 
+On the PicoCalc, Page Up and Page Down cannot be pressed in the game (see *The PicoCalc*).
+
 ### Sound
 
 It has the game's sound effects, through `OPTION AUDIO`'s output, but no music: the PicoMite has no FM synthesiser.
@@ -306,7 +380,7 @@ DRIVE "B:" : CHDIR "/Hexen"
 RUN "hexen.app"
 ```
 
-Run it from its folder: its settings and saved games are kept in the `idtech1` folder there. It takes about 15 seconds to start. It needs `OPTION RESOLUTION 640x480`.
+Run it from its folder: its settings and saved games are kept in the `idtech1` folder there. It takes about 15 seconds to start. It needs `OPTION RESOLUTION 640x480`, except on the PicoCalc.
 
 ### The Game Data
 
@@ -360,7 +434,7 @@ The welcome screen moves on by itself after 10 seconds, whether or not a button 
 
 ### The Controls
 
-It uses USB gamepads and the USB keyboard.
+It uses USB gamepads and the USB keyboard, or the PicoCalc's keyboard.
 
 <!-- widths: 34,33,33 -->
 | Pad | Keyboard | NES |
@@ -380,6 +454,8 @@ These work at any time:
 | F11 | Back to the cartridges |
 | Ctrl+Alt+End, or Ctrl-C | Back to MMBasic |
 
+The PicoCalc's keyboard has no F11 or F12, and the PicoCalc takes no gamepad, so there the menu cannot be opened in a game: Ctrl-C goes back to MMBasic, and `RUN "nes.app"` to the cartridges.
+
 ### If a Gamepad Does Nothing
 
 A generic pad is usually a low speed device. If it gives no response after a restart, unplug it and plug it in again.
@@ -387,6 +463,8 @@ A generic pad is usually a low speed device. If it gives no response after a res
 ## The BBC Micro
 
 This is frank-micro, rh1tech's port of Tom Walker's B-em by way of Graham Sanderson's B-em for the Pico: the BBC Micro Model B and the BBC Master 128, at the BBC's own 50 frames a second, with its sound, disc images and sideways ROMs. The BBC's ROMs are built in.
+
+It does not run on the PicoCalc, whose screen is too small for it: it needs MODE 3, 640 pixels across, and stops with *bbc: cannot set MODE 3 at 640 across*.
 
 ### Starting It
 
@@ -433,7 +511,7 @@ The interpreter for the LucasArts adventures, from FRANK Quest, rh1tech's port o
 
 ### Starting It
 
-It shows the games in MODE 5, 320x240 in 256 colours, so it needs `OPTION RESOLUTION 640x480`.
+It shows the games in MODE 5, 320x240 in 256 colours, so it needs `OPTION RESOLUTION 640x480`. On the PicoCalc it needs nothing: the picture is in the middle of the 320x320 screen.
 
 ```
 DRIVE "B:" : CHDIR "/quest"
@@ -445,6 +523,10 @@ It lists the games it finds in folders of `/quest` on the current drive: choose 
 ```
 DRIVE "B:" : CHDIR "/quest" : RUN "scummvm.app", "dott"
 ```
+
+### Without a Mouse
+
+With no mouse (the PicoCalc has none), the arrow keys move the pointer, faster the longer they are held, Ctrl is the left button and Alt the right. The arrows still choose in the list of games and in the menus. As Ctrl and Alt are the buttons, Alt-1 to Alt-9 and Ctrl-1 to Ctrl-9 (see *Saving*) also press a button where the pointer is.
 
 ### Your Games
 
@@ -463,7 +545,7 @@ Games you own go in folders of `/quest`. The folder's name tells ScummVM which g
 | samnmax, sam | Sam & Max Hit the Road | its data files |
 | ft, fulltp | Full Throttle | ft.la0 |
 
-Day of the Tentacle (CD) has been played on a PicoComputer 3 with its speech, music and the mouse. The Dig (SCUMM v7, which FRANK Quest does not build in) and The Curse of Monkey Island (SCUMM v8) are not supported, nor are the other engines of the Colour Maximite 2's ScummVM (Sierra's, Gobliiins and Kyrandia), which are left out to leave the PSRAM to the games.
+Day of the Tentacle (CD) has been played on a PicoComputer 3 with its speech, music and the mouse, and on a PicoCalc with the keys. The Dig (SCUMM v7, which FRANK Quest does not build in) and The Curse of Monkey Island (SCUMM v8) are not supported, nor are the other engines of the Colour Maximite 2's ScummVM (Sierra's, Gobliiins and Kyrandia), which are left out to leave the PSRAM to the games.
 
 ### Saving
 
@@ -482,7 +564,7 @@ Saved games are kept in `/quest/saves`. You cannot save during a cutscene.
 
 curl fetches files and pages from the internet over HTTP and HTTPS, and sends forms and data to web servers. It is the same curl that is on almost every other computer, version 8.23.0, with the same options, so the examples you find on the web work here too.
 
-It runs on the PicoMitePC3 with firmware V8.00.00b5 or later. It needs the PSRAM enabled (OPTION PSRAM PIN), the Wi-Fi of the Pico 2 W or RM2 module, and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. curl is a loadable program, and the PicoMitePC3 is the build that has both loadable programs and Wi-Fi: on a build without Wi-Fi curl says so and stops.
+It runs on the PicoMitePC3 with firmware V8.00.00b5 or later, and on the PicoMitePicoCalc. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3), the module's Wi-Fi (a Pico 2 W or RM2 on the PicoComputer 3), and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. curl is a loadable program, and the PicoMitePC3 and PicoMitePicoCalc are the builds that have both loadable programs and Wi-Fi: on a build without Wi-Fi curl says so and stops.
 
 ### Installing It
 
@@ -576,7 +658,7 @@ For an HTTPS address curl checks that the site's certificate was signed by one o
 The clock says 2020-01-01, and certificates are checked against it: WEB NTP sets it.
 ```
 
-Without a real-time clock the PicoMite's date is wrong until something sets it. WEB NTP sets it from the internet, and a real-time clock keeps it (OPTION RTC AUTO ENABLE sets the clock from it when the PicoMite starts).
+Without a real-time clock the PicoMite's date is wrong until something sets it. WEB NTP sets it from the internet, and a real-time clock keeps it (OPTION RTC AUTO ENABLE sets the clock from it when the PicoMite starts). The PicoMitePicoCalc sets its clock by NTP itself as it starts (see *The PicoCalc*).
 
 cacert.pem goes out of date as authorities come and go. curl can fetch a new one itself, from the people who make curl:
 
