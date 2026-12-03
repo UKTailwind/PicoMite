@@ -107,6 +107,11 @@ VSYNC GP13, PS/2 keyboard GP0 (clock) / GP1 (data), SD card GP2 (CLK), GP3
 CS on GP19 (RP2350A) or GP47 (RP2350B).
 See [M2 VGA RGB222 design and pinout](docs/M2_VGA_RGB222.md).
 
+`M1P2HDMI` is the PIO-HDMI build for Murmulator 1.x on RP2350. It uses
+640x480 output with a 252 MHz factory CPU clock. See the
+[PIO HDMI user guide](docs/HDMI_PIO_User_Manual.md) for fixed HDMI pins,
+clock settings, I2S setup and the PIO/DMA resource assignments.
+
 ## Documentation
 
 The **PicoMite V8 native C/TCC/ELF RC7** release notes

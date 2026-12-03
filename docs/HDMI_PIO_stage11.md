@@ -113,3 +113,26 @@ SIO read order, ABI preservation and the existing instruction count.
 The old Stage 10 instruction model layout also still passes. Existing
 line-cache and composition host tests pass. These checks do not simulate
 physical PIO/DMA contention, full firmware linking, or real SIO latency.
+
+## Integrated M1P2HDMI UAT at 252 MHz
+
+User-reported results: MODE 1, MODE 2 and MODE 3 work; file manager and
+sound work with the existing PWM audio configuration. HDMI pin reservation
+was confirmed in Stage 9. OPTION LIST shows GP6..13 and the old
+MM.INFO(HDMI SIO) command is no longer accepted. One MODE 3 text-screen
+frame reported:
+
+```
+mode=32 jobs=480 reuse=311 pack=8/10us tmds=18/19us miss=0 overwritten=0 stall=0
+```
+
+169 lines were encoded and 311 reused. This is not the all-distinct-row
+stress test. I2S on PIO2 SM1, the integrated 378/504 MHz configurations and
+the remaining board profiles have not been confirmed in this UAT.
+
+Follow-up: set PM_PIO_HDMI_DEFAULT_SPEED to 252000 kHz. Factory options
+(ResetOptions and BuildDefaultOptions) and OPTION RESOLUTION 640 without
+an explicit speed use this value. The allowed speeds remain 252/378/504
+MHz; existing saved settings are not forcibly changed. The user-facing
+[I2S and clock setup guide](HDMI_PIO_User_Manual.md) documents the new
+PIO allocation and the unchanged BASIC commands.

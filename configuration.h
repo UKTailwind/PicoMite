@@ -1042,7 +1042,7 @@ extern "C"
 /* kHz, shared by boot, OPTION RESOLUTION/CPUSPEED and MM.INFO. */
 #ifdef rp2350
 #define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000 || (khz) == 504000)
-#define PM_PIO_HDMI_DEFAULT_SPEED 504000
+#define PM_PIO_HDMI_DEFAULT_SPEED 252000
 #else
 #define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000)
 #define PM_PIO_HDMI_DEFAULT_SPEED 252000
