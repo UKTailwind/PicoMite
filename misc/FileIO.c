@@ -8704,14 +8704,37 @@ void ResetOptions(bool startup)
     Option.ColourCode = 1;
     Option.NoHeartbeat = 1;
 #endif
-#if defined(MURMULATOR_M1P1) || defined(MURMULATOR_M1P2)
+#if defined(PM_PIO_HDMI_Z0)
+    /* Waveshare RP2350-PiZero: on-board DVI and microSD (SPI1-capable pins).
+       PS/2 and PWM are external connections, following the Z0 convention. */
+    strcpy((char *)Option.platform, "RP2350-PiZero");
+    Option.VGA_HSYNC = PINMAP[PM_PIO_HDMI_CLOCK_GPIO];
+    Option.VGA_BLUE = PINMAP[PM_PIO_HDMI_DATA_GPIO]; /* lowest data pair, red here */
+    Option.Resolution = R640x480f252;
+    Option.CPU_Speed = PM_PIO_HDMI_DEFAULT_SPEED;
+    Option.KEYBOARD_CLOCK = PINMAP[2];
+    Option.KEYBOARD_DATA = PINMAP[3];
+    Option.KeyboardConfig = CONFIG_US;
+    Option.MOUSE_CLOCK = 0;
+    Option.MOUSE_DATA = 0;
+    Option.SD_CS = PINMAP[43];
+    Option.SD_CLK_PIN = PINMAP[30];
+    Option.SD_MOSI_PIN = PINMAP[31];
+    Option.SD_MISO_PIN = PINMAP[40];
+    Option.AUDIO_L = PINMAP[10];
+    Option.AUDIO_R = PINMAP[11];
+    Option.AUDIO_SLICE = 5;
+    Option.PSRAM_CS_PIN = PINMAP[47];
+    Option.ColourCode = 1;
+    Option.NoHeartbeat = 1;
+#elif defined(MURMULATOR_M1P1) || defined(MURMULATOR_M1P2)
     /* Murmulator 1.x factory wiring: RGB222 on GP6..11, HSYNC GP12, VSYNC
        GP13, PS/2 keyboard GP0 (clock) / GP1 (data), SD card on SPI0 GP2..5,
        PWM audio GP26 / GP27; the M1 has no PS/2 mouse port. */
     strcpy((char *)Option.platform, "Murmulator 1");
 #ifdef PM_PIO_HDMI
-    Option.VGA_HSYNC = PINMAP[6]; /* TMDS clock pair GP6/7 */
-    Option.VGA_BLUE = PINMAP[8];  /* TMDS B/G/R pairs GP8..13 */
+    Option.VGA_HSYNC = PINMAP[PM_PIO_HDMI_CLOCK_GPIO];
+    Option.VGA_BLUE = PINMAP[PM_PIO_HDMI_DATA_GPIO];
     Option.Resolution = R640x480f252;
     Option.CPU_Speed = PM_PIO_HDMI_DEFAULT_SPEED;
 #else

@@ -28,6 +28,7 @@ set(VALID_COMPILE_VARIANTS
 	M1P1VGA
 	M1P2VGA
 	M1P2HDMI
+	Z0P2HDMI
 	VGAUSB
 	WEB
 	PICORP2350
@@ -50,7 +51,7 @@ set(VALID_COMPILE_VARIANTS
 # Guard restored: without it, this set() shadows the -DCOMPILE=X passed
 # by buildpicomite.bat and every variant silently builds as the default.
 if(NOT DEFINED COMPILE)
-	set(COMPILE M1P2HDMI)
+	set(COMPILE Z0P2HDMI)
 endif()
 
 # The 4-bit tiled VGA driver and the 6-bit framebuffer VGA222 driver
@@ -227,6 +228,7 @@ set(RP2350_VARIANTS
 	M2P2VGA
 	M1P2VGA
 	M1P2HDMI
+	Z0P2HDMI
 	WEBRP2350
 	HDMIUSB
 	VGARP2350
@@ -458,7 +460,7 @@ if(COMPILE STREQUAL "M2P2VGA" OR COMPILE STREQUAL "M1P2VGA")
 	list(APPEND VGA_PIO_VARIANTS ${COMPILE})
 endif()
 
-if(COMPILE STREQUAL "M1P2HDMI")
+if(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
 	list(APPEND VGA_VARIANTS ${COMPILE})
 	list(APPEND PICO_MULTICORE_VARIANTS ${COMPILE})
 	list(APPEND UPNG_VARIANTS ${COMPILE})
@@ -1083,13 +1085,18 @@ endif()
 
 if(IS_VGA)
 	# PIO HDMI uses the VGA framebuffer ABI, not the HSTX graphics pipeline.
-	if(COMPILE STREQUAL "M1P2HDMI")
+	if(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
 		target_sources(PicoMite PRIVATE graphics/hdmi_pio_picomite.c
 			graphics/hdmi_pio_mode1_transport.c graphics/hdmi_pio_sio.c
 			graphics/hdmi_pio_sio_m33.S)
 		pico_generate_pio_header(PicoMite ${CMAKE_CURRENT_LIST_DIR}/graphics/hdmi_pio_mode1.pio OUTPUT_DIR ${PM_PIO_HEADER_DIR})
 		target_compile_definitions(PicoMite PRIVATE PM_PIO_HDMI VGA_NEXTGEN
-			MURMULATOR_M1P2 MURMULATOR_M2_VGA222 MURMULATOR_RP2350_VGA222)
+			MURMULATOR_M2_VGA222 MURMULATOR_RP2350_VGA222)
+		if(COMPILE STREQUAL "Z0P2HDMI")
+			target_compile_definitions(PicoMite PRIVATE PM_PIO_HDMI_Z0)
+		else()
+			target_compile_definitions(PicoMite PRIVATE MURMULATOR_M1P2)
+		endif()
 	elseif(COMPILE STREQUAL "M2P1VGA" OR COMPILE STREQUAL "M1P1VGA" OR COMPILE STREQUAL "M1P2VGA" OR
 	   (COMPILE STREQUAL "M2P2VGA" AND M2P2_VGA_BITS STREQUAL "6"))
 		target_sources(PicoMite PRIVATE graphics/vga_nextgen.c)

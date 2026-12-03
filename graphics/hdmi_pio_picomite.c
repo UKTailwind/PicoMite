@@ -268,7 +268,7 @@ static void scanout_init(void)
     X_TILE = 80; Y_TILE = 40; ytileheight = 12;
     const pm_hdmi_pio_pins pins = {
         .data_gpio = PM_PIO_HDMI_DATA_GPIO, .clock_gpio = PM_PIO_HDMI_CLOCK_GPIO,
-        .red_first = false, .invert_data_pairs = true
+        .red_first = PM_PIO_HDMI_RED_FIRST, .invert_data_pairs = PM_PIO_HDMI_INVERT_DATA
     };
     pm_hdmi_sio_tables_init(&sio_tables);
     pm_hdmi_sio_blank(&blank, false);

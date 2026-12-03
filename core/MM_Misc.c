@@ -164,8 +164,8 @@ void VGArecovery(int pin)
 {
 #ifdef PM_PIO_HDMI
     /* The HDMI pins are hardware-fixed, not a configurable VGA group. */
-    for (unsigned gp = PM_PIO_HDMI_CLOCK_GPIO;
-         gp < PM_PIO_HDMI_CLOCK_GPIO + PM_PIO_HDMI_PIN_COUNT; ++gp)
+    for (unsigned gp = PM_PIO_HDMI_PIN_BASE;
+         gp < PM_PIO_HDMI_PIN_BASE + PM_PIO_HDMI_PIN_COUNT; ++gp)
         ExtCurrentConfig[PINMAP[gp]] = EXT_BOOT_RESERVED;
 #else
     ExtCurrentConfig[Option.VGA_BLUE] = EXT_BOOT_RESERVED;
@@ -185,7 +185,7 @@ void VGArecovery(int pin)
 #ifdef rp2350
 #ifdef PM_PIO_HDMI
     piomap[QVGA_PIO_NUM] |= ((UINT64_C(1) << PM_PIO_HDMI_PIN_COUNT) - 1u)
-                           << PM_PIO_HDMI_CLOCK_GPIO;
+                           << PM_PIO_HDMI_PIN_BASE;
 #else
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.VGA_BLUE].GPno);
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 1));
@@ -3501,7 +3501,7 @@ void MIPS16 printoptions(void)
     for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
     {
         if (i) MMputchar(',', 1);
-        MMPrintString((char *)PinDef[PINMAP[PM_PIO_HDMI_CLOCK_GPIO + i]].pinname);
+        MMPrintString((char *)PinDef[PINMAP[PM_PIO_HDMI_PIN_BASE + i]].pinname);
     }
     PRet();
 #elif !defined(HDMI)
@@ -7255,7 +7255,7 @@ void MIPS16 cmd_option(void)
         if (argc != 2 * PM_PIO_HDMI_PIN_COUNT - 1)
             error("PIO HDMI pins are fixed");
         for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
-            if (getpinarg(argv[2 * i]) != PINMAP[PM_PIO_HDMI_CLOCK_GPIO + i])
+            if (getpinarg(argv[2 * i]) != PINMAP[PM_PIO_HDMI_PIN_BASE + i])
                 error("PIO HDMI pins are fixed");
         return;
     }

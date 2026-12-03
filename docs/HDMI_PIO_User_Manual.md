@@ -4,6 +4,11 @@ This guide describes the integrated PIO HDMI firmware, starting with the
 Stage 11 SIO/M33 renderer and the subsequent factory-clock change. It does
 not describe the HSTX-based HDMI firmware or the RP2040 test images.
 
+For `Z0P2HDMI` (Waveshare RP2350-PiZero), see the separate
+[board pinout and setup guide](HDMI_PIO_stage12.md). The clock, modes,
+PIO/DMA allocations and I2S command syntax below are shared; the factory
+GPIO assignments in this guide apply only to M1P2HDMI.
+
 ## CPU clock and video modes
 
 The factory CPU clock is **252 MHz**. The supported CPU clocks are 252,

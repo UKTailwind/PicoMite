@@ -299,7 +299,7 @@ extern "C"
       ~250 KB of flash); the firmware ends at 1315.4 KB. */
    /* +16 KB (2026-10-30): the C API to FRAMEBUFFER and BLIT left 4.7 KB; the
       firmware ends at 1339.3 KB. */
-#if defined(MURMULATOR_M2P2_VGA121) || defined(MURMULATOR_M2P2_VGA222) || defined(MURMULATOR_M1P2)
+#if defined(MURMULATOR_M2P2_VGA121) || defined(MURMULATOR_M2P2_VGA222) || defined(MURMULATOR_M1P2) || defined(PM_PIO_HDMI)
 #define FLASH_TARGET_OFFSET (1392 * 1024)
 #else
 #define FLASH_TARGET_OFFSET (1408 * 1024)
@@ -325,7 +325,11 @@ extern "C"
 #define MagicKey 0x4D335637
 #elif defined(PM_PIO_HDMI)
 #undef MagicKey
+#ifdef PM_PIO_HDMI_Z0
+#define MagicKey 0x5A325048 /* Z0P2 PIO HDMI: distinct factory options */
+#else
 #define MagicKey 0x4D314832 /* M1P2 PIO HDMI: distinct factory options */
+#endif
 #elif defined(MURMULATOR_M1P2)
 /* Murmulator 1.x: same layout as M2P2VGA, other factory pins. */
 #undef MagicKey
@@ -1028,9 +1032,20 @@ extern "C"
  * QVGA PIO and state machine configuration
  * ============================================================================ */
 #ifdef PM_PIO_HDMI
-/* Fixed M1 HDMI pairs: clock first, then B/G/R. All eight are boot-reserved. */
+/* Contiguous eight-pin groups, but clock and RGB order differ by board. */
+#ifdef PM_PIO_HDMI_Z0
+#define PM_PIO_HDMI_PIN_BASE 32
+#define PM_PIO_HDMI_DATA_GPIO 32
+#define PM_PIO_HDMI_CLOCK_GPIO 38
+#define PM_PIO_HDMI_RED_FIRST 1
+#define PM_PIO_HDMI_INVERT_DATA 0
+#else
+#define PM_PIO_HDMI_PIN_BASE 6
 #define PM_PIO_HDMI_CLOCK_GPIO 6
 #define PM_PIO_HDMI_DATA_GPIO 8
+#define PM_PIO_HDMI_RED_FIRST 0
+#define PM_PIO_HDMI_INVERT_DATA 1
+#endif
 #define PM_PIO_HDMI_PIN_COUNT 8
 /* PIO0 is entirely video; I2S uses PIO2 only when enabled. */
 #define PM_PIO_HDMI_I2S_PIO 2

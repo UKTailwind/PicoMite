@@ -3358,12 +3358,17 @@ char *pinsearch(int pin)
 	char *buff = GetTempStrMemory();
 #ifdef PM_PIO_HDMI
 	static const char *const hdmi_names[PM_PIO_HDMI_PIN_COUNT] = {
+#if PM_PIO_HDMI_RED_FIRST
+		"HDMI RED 0", "HDMI RED 1", "HDMI GREEN 0", "HDMI GREEN 1",
+		"HDMI BLUE 0", "HDMI BLUE 1", "HDMI CLK 0", "HDMI CLK 1"
+#else
 		"HDMI CLK 0", "HDMI CLK 1", "HDMI BLUE 0", "HDMI BLUE 1",
 		"HDMI GREEN 0", "HDMI GREEN 1", "HDMI RED 0", "HDMI RED 1"
+#endif
 	};
 	for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
 	{
-		if (pin == PINMAP[PM_PIO_HDMI_CLOCK_GPIO + i])
+		if (pin == PINMAP[PM_PIO_HDMI_PIN_BASE + i])
 		{
 			strcpy(buff, hdmi_names[i]);
 			return buff;
