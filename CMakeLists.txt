@@ -277,6 +277,7 @@ set(RAYCASTER_VARIANTS
 set(LOADER_VARIANTS
 	PC3
 	HDMIUSB
+	PICOCALC
 )
 
 # BASIC threads, THREAD START and the rest (docs/Threads_PicoMite_Review.md): every

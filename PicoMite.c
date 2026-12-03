@@ -3228,6 +3228,8 @@ void __not_in_flash_func(UpdateCore)()
                 copybuffertoscreen(x_low, y_low, x_high, y_high, scrollStart);
                 mutex_exit(&frameBufferMutex);
             }
+            else if (command == 8)
+                BufferCopyMark = multicore_fifo_pop_blocking(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
             {
                 int t = (int)multicore_fifo_pop_blocking();

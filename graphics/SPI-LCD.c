@@ -3134,6 +3134,10 @@ static const uint8_t __not_in_flash("rgb332_tables") SCALE2_LUT_RAM[4] = {0, 85,
 #endif
 static uint32_t RGB332_LUT[256] = {0};
 static uint32_t remap_LUT[256] = {0};
+/* RGB332_LUT made (by copybuffertoscreen's first copy, or RGB332Table): the test was RGB332_LUT[255] == 0, white
+   in the default table, so a palette with black at 255 (an app's, or MAP 255 = 0 : MAP SET) had the table remade,
+   and the palette lost, at every copy */
+static volatile bool RGB332_LUT_made = false;
 static uint8_t tlen = 2;
 #if PICOMITERP2350
 void __not_in_flash_func(init_RGB332_to_RGB565_LUT)(void)
@@ -3302,6 +3306,36 @@ void cmd_map(void)
 			remap_LUT[cl] = RGB565(c.rgb);
 		}
 	}
+}
+/* The loader's palette (misc/Loader.c): colour i of the buffered panels' table as rgb (&HRRGGBB), in the panel's own
+   format as MAP gives it, shown from the next copy; and the table itself, made if no copy has made it yet, for the
+   loader to save and put back. */
+void RGB332SetColour(int i, uint32_t rgb)
+{
+	union
+	{
+		char rgbbytes[4];
+		unsigned int rgb;
+	} c;
+	c.rgb = rgb;
+	if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+		RGB332_LUT[i] = (c.rgbbytes[0] << 16) | (c.rgbbytes[1] << 8) | c.rgbbytes[2];
+	else
+		RGB332_LUT[i] = RGB565(c.rgb);
+}
+uint32_t *RGB332Table(void)
+{
+	if (!RGB332_LUT_made)
+	{ // as copybuffertoscreen makes it
+		RGB332_LUT_made = true;
+		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
+			init_RGB332_to_RGB888_LUT();
+		else if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+			init_RGB332_to_RGB888_LUT_SSD();
+		else
+			init_RGB332_to_RGB565_LUT();
+	}
+	return RGB332_LUT;
 }
 // RGB332 to RGB565 Display Scaling Algorithm
 // Scales 320x240 RGB332 framebuffer to 480x320 RGB565 display
@@ -3622,8 +3656,9 @@ void UpdateDisplayScaledDMA(int low_x, int low_y, int high_x, int high_y)
  */
 void __not_in_flash_func(copybuffertoscreen)(int low_x, int low_y, int high_x, int high_y, int scrollStart)
 {
-	if (RGB332_LUT[255] == 0)
+	if (!RGB332_LUT_made)
 	{
+		RGB332_LUT_made = true;
 		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
 			init_RGB332_to_RGB888_LUT();
 		else if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)

@@ -215,6 +215,7 @@ extern int InvokingCtrl;
 /* Non-VGA branch (was previously the #else of the outer PICOMITEVGA
    wrapper at the top of this section). */
 volatile int ScrollStart;
+volatile uint32_t BufferCopyMark; // (Draw.h)
 int SSD1963data = 0;
 int map[16] = {0};
 #if (defined(PICOMITEWEB) && !defined(PICOMITEPICOCALC)) || defined(PICOMITEMIN) // (the PicoMitePicoCalc: the PicoMite's, below)

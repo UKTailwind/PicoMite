@@ -219,7 +219,7 @@ RAM is free. The sign-on and `MM.DEVICE$` say PicoMitePicoCalc.
 **The first boot.** With no platform set (a new install, or after
 `OPTION RESET`), the build configures itself as a PicoCalc. There is no battery
 test: this build only runs in a PicoCalc. It applies the PicoCalc preset plus
-the build's own choices: the buffered ST7365P, 378 MHz and PSRAM on GP47.
+the build's fixed settings (see "Locked down" below).
 
 The PSRAM is set, not probed, because the build is for modules that have it. A
 module whose flash and PSRAM do not work together will not boot this build at
@@ -268,9 +268,104 @@ radio again at the next boot. With NONE, the WEB commands give "WiFi is off
 **Not yet:**
 
 - the Waveshare's first boot with the audio move;
-- the panel's real copy rate;
 - a reset loop seen once on COM29 after `OPTION WIFI` with the Pico's USB
   connected. It stopped on battery power and did not happen again when the
   same steps were repeated.
 
-**Next:** a `buildpicomite.bat` target, then phase 2, the loader.
+`buildpicomite.bat` has the PICOCALC target (9a1a8d7).
+
+## Phase 2: the loader
+
+The build is in `LOADER_VARIANTS`. The loader's screen services keep their
+HDMI code under `#ifdef HDMI`, and have a second version for a buffered panel:
+
+- **`video_mode(5, 8)`** gives the frame buffer itself: 320×320, one RGB332
+  byte a pixel, with ScrollStart at 0 so the lines are in order.
+- **The palette** is the panel's 256-colour table, which core 1 applies during
+  the copy (`RGB332SetColour`). BASIC's table is saved, and put back when the
+  app ends.
+- **Getting the picture to the glass.** The app draws into the buffer, and
+  that marks nothing as changed. So while an app has the screen, the poll
+  service sends the whole screen each time core 1 has finished the last copy:
+  a copy (command 6), then command 8 with the loader's next mark, which core 1
+  records once it gets there. `video_wait` waits for that mark, so wait, draw,
+  poll gives frames without tearing. A frame not done in 200 ms counts as
+  lost, so the screen can't stop. (Counting every push against every copy was
+  tried first and failed: a push made before core 1 starts is swallowed by
+  the boot ROM, and the counts never matched again.)
+- **Keys.** `keys_held` reads the PicoCalc keyboard's table. `keys_raw` builds
+  a USB report from it with a fixed table of MMBasic codes and HID usages. The
+  PicoCalc's BIOS sends Shift+Up as Page Up and Shift+Down as Page Down, and
+  those two codes come from nothing else on that keyboard, so with Shift held
+  they reach apps as the arrows.
+
+**Found on the way:** `copybuffertoscreen` rebuilt the colour table whenever
+entry 255 was 0. That's white in the default table, but an app palette (or
+`MAP 255 = 0 : MAP SET`) with black at 255 had its colours thrown away at every
+copy. A flag now records that the table has been made.
+
+**The keyboard poll.** Every 20 ms, `routinechecks` wrote the keyboard
+controller's FIFO register, waited 2 ms (`sleep_ms(2)`), then read it: about
+12% of core 0 standing still, under any BASIC program and any app. It's now two
+steps at least 2 ms apart, and nothing waits. Between the two steps the poll
+holds a lock on the controller (Peter's idea). Everything else that talks to
+the controller takes the lock first, which makes the poll's pending read there
+and then: the battery and BIOS reads, the backlight setters and syncs, the
+blocking poll used at start-up, and BASIC's system-bus I2C commands. Peter:
+"keyboard works fine, seems better than it has ever been". This is shared by
+every PicoCalc-capable build.
+
+**The apps on COM29 (the Pimoroni):** Doom, Heretic and Hexen run. Hexen
+needs its WAD; the demo was copied to `B:/Hexen` for the test.
+`joyb_speed 31` in each game's config makes the player always run, which suits
+the PicoCalc's keyboard. The configs are `B:/Doom/.default.cfg` (Doom's
+config folder is "." with no slash), `B:/Heretic/heretic/heretic.cfg` and
+`B:/Hexen/idtech1/hexen.cfg`. That needs a line in the programs zip's README.
+
+A Doom death looked like a hang: two frames alternating, and no response.
+A debug build that printed the game state showed it was vanilla Doom. The
+killer goes back to its two-frame idle animation, and Space (not Ctrl) starts
+the level again. The CMM2 and the PC3 do the same.
+
+## Speed
+
+The panel's SPI clock is the peripheral clock (the CPU's) ÷ (2 × n), worked
+out again at every copy (`SetCS`). A test firmware that let BASIC choose the
+requested rate showed this panel is fine at 90 MHz and fails at 100 MHz. Once
+it fails, its settings stay wrong until it's initialised again at boot. The
+PSRAM's divider is ceil(CPU ÷ 109 MHz) for the AP Memory part.
+
+| CPU | Panel SPI | PSRAM | Doom timedemo (full demo1) |
+|---|---|---|---|
+| 315 MHz (old keyboard poll) | 39.4 MHz | 105 MHz | 24.9 fps |
+| 378 MHz | 47.25 MHz | 94.5 MHz | 26.1 fps |
+| 420 MHz | 70 MHz | 105 MHz | 28.9 fps |
+| **436 MHz** | **72.7 MHz** | **109 MHz** | **30.0 fps** |
+| 440 MHz | 73.3 MHz | 88 MHz (divider 5) | 25.4 fps |
+
+The PC3 manages 28 fps at 315 MHz. Most rows send the whole 320×320 screen,
+although Doom only draws the middle 200 lines. Sending just the app's lines
+would need a small new service.
+
+## Locked down
+
+Peter's decision: 436 MHz, and the PicoCalc's settings fixed.
+`PicoCalcFixed()` (core/MM_Misc.c) sets them in the PICOCALC preset and at
+every boot, after the options are loaded. That's in RAM, so an option set
+loaded from elsewhere can't bring other values back. The settings:
+
+- 436 MHz;
+- the buffered ST7365P, portrait, on its own SPI (GP10-12), DC GP14, RESET
+  GP15, CS GP13, asked for 75 MHz in this build only (72.7 MHz at 436);
+- PSRAM on GP47;
+- KEYBOARD PICOCALC on the system I2C (GP6, GP7) at 400 kHz;
+- the SD card on GP17, GP18, GP19 and GP16.
+
+`OPTION CPUSPEED`, `CPU SPEED`, `OPTION LCDPANEL` (but not CONSOLE and
+NOCONSOLE), `OPTION LCD SPI`, `OPTION PSRAM PIN`, `OPTION KEYBOARD`,
+`OPTION SYSTEM I2C` and `OPTION SDCARD` refuse: "Fixed on the PicoMitePicoCalc".
+Tested on COM29 after a full flash wipe (`Clear_flash.uf2`). The build's
+MagicKey, 0x51CA1C30, is unique in main and in V7.
+
+**Next:** the NES (raw keys), MicroPython (a 320×320 display mode), ScummVM
+(an arrow-key cursor, and its 320×240 check), curl and SQL.
