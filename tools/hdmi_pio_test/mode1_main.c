@@ -18,10 +18,14 @@
 #define CONTENT_END (LAST - 30u)
 #define RENDER_AHEAD 2u
 static pm_hdmi_mode1_encoder encoder;
-static uint8_t mask[PATTERNS][80], layer[PATTERNS][80], attr[PATTERNS][80];
+static _Alignas(4) uint8_t mask[PATTERNS][80], layer[PATTERNS][80];
+static uint8_t attr[PATTERNS][80];
+static uint8_t tile_row[PM_HDMI_PIO_HEIGHT];
+static pm_hdmi_mode1_attrs live_attrs;
+static unsigned cached_row = PATTERNS;
 static pm_hdmi_mode1_line static_rows[PATTERNS], live[RING];
 static pm_hdmi_mode1_line blank, vsync, green, red, magenta, yellow;
-static volatile unsigned frame, seq, missed, request, request_row, request_slot;
+static volatile unsigned frame, seq, missed, request, request_row, request_mask_row, request_slot;
 static volatile unsigned ready[RING];
 static volatile bool dynamic, metrics_pending;
 static volatile unsigned frame_missed, render_count, render_sum_us, render_max_us;
@@ -45,9 +49,12 @@ static const pm_hdmi_mode1_line *__not_in_flash_func(source)(unsigned line)
     if (dynamic && future >= FIRST && future < CONTENT_END) {
         unsigned slot = future & (RING - 1u);
         ready[slot] = 0;
-        unsigned row = ((future - FIRST) >> 5) & 15u;
+        unsigned row = tile_row[future - FIRST];
         if (row) row = 1u + ((row - 1u + (frame >> 5)) & 7u);
         request_row = row;
+        /* Bitmap and layer are independent of the tile colours, as in
+         * real MODE 1. Exercise different masks inside each tile row. */
+        request_mask_row = (row + (future - FIRST)) & (PATTERNS - 1u);
         request_slot = slot;
         __dmb();
         request = now + RENDER_AHEAD;
@@ -73,12 +80,18 @@ static const pm_hdmi_mode1_line *__not_in_flash_func(source)(unsigned line)
 static void __not_in_flash_func(render_pending)(void)
 {
     uint32_t irq = save_and_disable_interrupts();
-    unsigned job = request, row = request_row, slot = request_slot;
+    unsigned job = request, row = request_row, mask_row = request_mask_row, slot = request_slot;
     request = 0;
     restore_interrupts(irq);
     if (!job) return;
     unsigned start = time_us_32();
-    pm_hdmi_mode1_encode(&encoder, mask[row], layer[row], attr[row], &live[slot]);
+    /* The simulated tile attributes change every 12 physical rows.
+     * Include cache refresh in measured time, not just steady-state encoding. */
+    if (cached_row != row) {
+        pm_hdmi_mode1_prepare_attrs(&encoder, attr[row], &live_attrs);
+        cached_row = row;
+    }
+    pm_hdmi_mode1_encode_cached(&encoder, mask[mask_row], layer[mask_row], &live_attrs, &live[slot]);
     unsigned elapsed = time_us_32() - start;
     ++render_count;
     render_sum_us += elapsed;
@@ -217,6 +230,8 @@ int main(void)
         pm_hdmi_mode1_blank(&static_rows[row], false);
         pm_hdmi_mode1_encode(&encoder, mask[row], layer[row], attr[row], &static_rows[row]);
     }
+    for (unsigned y = 0; y < PM_HDMI_PIO_HEIGHT; ++y)
+        tile_row[y] = (uint8_t)(y / 12u);
     for (unsigned i = 0; i < RING; ++i) pm_hdmi_mode1_blank(&live[i], false);
     for (unsigned x = 0; x < 80; ++x) metrics_colours[x] = 0xf0;
     pm_hdmi_mode1_start(0, pins, source);

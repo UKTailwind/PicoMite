@@ -139,3 +139,44 @@ remain necessary on the SDK/GCC build.
 Repeat the same M1P1HDMI-252 UAT, reporting AVG/MAX/MISS/N and the two
 bands. A clean result remains MISS=0, N=450, both bands green. The new
 lookup table changes neither the DVI symbols nor the DMA/PIO transport.
+
+## M1P1 direct lookup UAT and tile-attribute reuse
+
+At 252 MHz the direct-lookup follow-up produced a visible dynamic image
+with occasional magenta lines: AVG=31 us, MAX=33 us, MISS=12, N=444.
+FIFO remained green, and the deadline indicator was magenta. Compared
+with the previous 34/36 us and 88 misses, this is an improvement but
+not yet enough for sustained full-resolution scanout. AVG is truncated
+and excludes job dispatch/publication; do not infer spare cycles from
+31 us alone.
+
+In the real PicoMite MODE 1 renderer, the foreground/background colours
+are indexed by tile row (see graphics/vga_nextgen.c), whereas the two
+1bpp layer masks vary on every physical scanline. Reuse the 80 resolved
+pair-table addresses for each of the three lanes across a tile row.
+The new pm_hdmi_mode1_attrs cache costs 960 bytes on the target, and
+contains only addresses, never encoded pixels. Call prepare_attrs again
+when the tile row changes OR its attributes are modified. The future
+firmware integration must arrange that invalidation for live BASIC
+colour changes; it is not implemented by this standalone test.
+
+The cached encoder prepares only the two nibble offsets for each cell.
+On aligned layer rows the Thumb-1 loop reads four bytes from each layer
+at once, ORs the words, and emits four mask-offset words. Unaligned rows
+retain a byte-load path. The lane loop walks the cached addresses and
+mask offsets using register postincrement; the upper offset needs no
+extra byte extraction. Between attribute refreshes this removes 480
+lane instructions and 340 preparation instructions per physical line
+(excluding function setup/return, and not counting cycles). Both paths
+remain in SRAM and use the same exact TMDS tables and transport.
+
+The dynamic UAT now changes attributes every 12 physical lines (the
+usual 80x40 tile geometry at 640x480) and varies bitmap/layer masks on
+every line. Attribute refresh runs inside the existing measured timing
+window, so AVG/MAX include its cost. It is not a preencoded-image test.
+The static phase and status bands are unchanged. Host tests compare the
+cached and uncached paths against the reference, with both per-line
+attribute changes and reuse across 12 rows. Re-run M1P1HDMI-252 and
+report AVG/MAX/MISS/N and both indicators; clean output remains
+MISS=0, N=450, both bands green. The linked GCC/SDK image and on-device
+timing are not verified by the host checks.

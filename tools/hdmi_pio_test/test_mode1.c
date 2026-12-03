@@ -58,13 +58,24 @@ int main(void)
                     assert((p->first >> 27) == (unsigned)(rd + 8) / 2u);
                 }
     static const unsigned ctl[4] = {0x354, 0x0ab, 0x154, 0x2ab};
-    pm_hdmi_mode1_line out;
+    pm_hdmi_mode1_line out, cached;
+    pm_hdmi_mode1_attrs cache;
     uint8_t m[80], l[80], a[80];
     for (unsigned row = 0; row < 4096; ++row) {
-        for (unsigned x = 0; x < 80; ++x) { m[x] = rnd(); l[x] = rnd(); a[x] = rnd(); }
+        bool refresh = row < 2048u || !(row % 12u);
+        for (unsigned x = 0; x < 80; ++x) {
+            m[x] = rnd(); l[x] = rnd();
+            if (refresh) a[x] = rnd();
+        }
+        if (refresh) pm_hdmi_mode1_prepare_attrs(&e, a, &cache);
         bool vs = row & 1u;
         pm_hdmi_mode1_blank(&out, vs);
         pm_hdmi_mode1_encode(&e, m, l, a, &out);
+        pm_hdmi_mode1_blank(&cached, vs);
+        pm_hdmi_mode1_encode_cached(&e, m, l, &cache, &cached);
+        for (unsigned c = 0; c < 3; ++c)
+            for (unsigned x = 0; x < PM_HDMI_MODE1_WORDS; ++x)
+                assert(out.lane[c][x] == cached.lane[c][x]);
         for (unsigned c = 0; c < 3; ++c) {
             int rd = 0;
             for (unsigned x = 0; x < 800; ++x) {

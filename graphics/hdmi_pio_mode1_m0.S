@@ -1,5 +1,5 @@
 /* Cortex-M0+ MODE 1 hot loop. No calls, no stack traffic in the loop.
- * r0 = attribute -> direct pair table; r1 = 80 prepacked cells; r2 = output.
+ * r0 = 80 cached pair pointers; r1 = 80 mask offsets; r2 = output.
  * r3 carries a byte offset (128 * disparity state). r8 is the end pointer.
  * Each step contains two 20-bit lane words; bits 30:27 of the first word
  * carry the next state. Shifting by 20 yields the next byte offset. */
@@ -22,17 +22,15 @@ pm_hdmi_mode1_lane_m0:
     movs r3, #4                  /* state 4: disparity zero */
     lsls r3, r3, #7
 .macro encode_cell
+    ldmia r0!, {r5}
     ldmia r1!, {r4}
-    lsrs r5, r4, #22            /* attribute * sizeof(pointer) */
-    ldr r5, [r0, r5]
     uxtb r6, r4                 /* low mask * sizeof(step) */
     adds r6, r5, r6
     adds r6, r6, r3
     ldmia r6!, {r3, r7}
     stmia r2!, {r3, r7}
     lsrs r3, r3, #20
-    lsrs r6, r4, #8
-    uxtb r6, r6                 /* high mask * sizeof(step) */
+    lsrs r6, r4, #8             /* upper byte is already the offset */                 /* high mask * sizeof(step) */
     adds r6, r5, r6
     adds r6, r6, r3
     ldmia r6!, {r3, r7}
@@ -51,37 +49,59 @@ pm_hdmi_mode1_lane_m0:
     pop {r4-r7, pc}
 .size pm_hdmi_mode1_lane_m0, .-pm_hdmi_mode1_lane_m0
 
-/* Prepare four cells per iteration. Byte loads deliberately allow unaligned
- * layer and attribute rows. No compiler-generated spills or table in flash. */
+/* Merge four mask bytes at once when both layer rows are word aligned.
+ * The unaligned path preserves the byte-array API. Both paths emit exactly
+ * 80 words with two pre-scaled nibble offsets, no colour attributes. */
 .align 2
 .global pm_hdmi_mode1_prepare_m0
 .type pm_hdmi_mode1_prepare_m0,%function
 .thumb_func
 pm_hdmi_mode1_prepare_m0:
-    push {r4-r7, lr}
-    ldr r6, [sp, #20]           /* fifth argument: SRAM mask-offset table */
-    movs r7, #20
-.macro prepare_cell off
+    push {r4-r6, lr}
+    mov r4, r0
+    orrs r4, r1
+    lsls r4, r4, #30
+    bne 4f
+    movs r6, #20
+.macro packed_cell shift
+    uxtb r5, r4
+    lsls r5, r5, #1
+    ldrh r5, [r3, r5]
+    stmia r2!, {r5}
+    .if \shift
+    lsrs r4, r4, #8
+    .endif
+.endm
+2:
+    ldmia r0!, {r4}
+    ldmia r1!, {r5}
+    orrs r4, r5
+    packed_cell 1
+    packed_cell 1
+    packed_cell 1
+    packed_cell 0
+    subs r6, #1
+    bne 2b
+    pop {r4-r6, pc}
+4:
+    movs r6, #20
+.macro byte_cell off
     ldrb r4, [r0, #\off]
     ldrb r5, [r1, #\off]
     orrs r4, r5
     lsls r4, r4, #1
-    ldrh r4, [r6, r4]
-    ldrb r5, [r2, #\off]
-    lsls r5, r5, #24
-    orrs r4, r5
-    stmia r3!, {r4}
+    ldrh r4, [r3, r4]
+    stmia r2!, {r4}
 .endm
-2:
-    prepare_cell 0
-    prepare_cell 1
-    prepare_cell 2
-    prepare_cell 3
+5:
+    byte_cell 0
+    byte_cell 1
+    byte_cell 2
+    byte_cell 3
     adds r0, #4
     adds r1, #4
-    adds r2, #4
-    subs r7, #1
-    bne 2b
-    pop {r4-r7, pc}
+    subs r6, #1
+    bne 5b
+    pop {r4-r6, pc}
 .size pm_hdmi_mode1_prepare_m0, .-pm_hdmi_mode1_prepare_m0
 #endif

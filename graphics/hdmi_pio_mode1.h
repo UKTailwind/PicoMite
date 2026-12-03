@@ -27,6 +27,17 @@ typedef struct {
     uint16_t mask_offset[256];
 } pm_hdmi_mode1_encoder;
 
+/* One tile row of decoded colour attributes. Rebuild whenever any colour
+ * in that row changes; pixel/layer masks remain live on every scanline. */
+typedef struct {
+    const pm_hdmi_mode1_pair_table *lane[3][PM_HDMI_MODE1_CELLS];
+} pm_hdmi_mode1_attrs;
+void pm_hdmi_mode1_prepare_attrs(const pm_hdmi_mode1_encoder *encoder,
+                                const uint8_t *attr, pm_hdmi_mode1_attrs *cache);
+void pm_hdmi_mode1_encode_cached(const pm_hdmi_mode1_encoder *encoder,
+                                 const uint8_t *mask, const uint8_t *layer,
+                                 const pm_hdmi_mode1_attrs *cache, pm_hdmi_mode1_line *out);
+
 /* Encoder owns pointers into itself: keep it in place in SRAM after init.
  * Returns the number of distinct four-component patterns (88). */
 unsigned pm_hdmi_mode1_init(pm_hdmi_mode1_encoder *encoder);
