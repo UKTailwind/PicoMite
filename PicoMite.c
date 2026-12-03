@@ -3896,6 +3896,9 @@ uint32_t testPSRAM(void)
             while (1)
                 ;
         }
+#ifdef PICOMITEPICOCALC
+        PicoCalcFixed(); // (core/MM_Misc.c) the build's fixed settings, whatever the options loaded say
+#endif
         /* The flash's real size, and from it where the MOD buffer and the A:
            drive are (SetFlashMap), before anything uses either.  Measured on
            every boot, so the map never rests on a size saved by older firmware. */

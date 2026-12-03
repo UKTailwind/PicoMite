@@ -4041,6 +4041,41 @@ void doreset(int format)
         format = 1;
     SoftReset(format == 2 ? RESET_PICOCALCINIT : (format ? RESET_FLASHSTORAGE : SOFT_RESET));
 }
+#ifdef PICOMITEPICOCALC
+/* The PicoMitePicoCalc's fixed settings (Peter, 3 December 2026: "lock it down"), set by the PICOCALC preset and at
+   every boot after the options are loaded (PicoMite.c: in RAM, so an option set loaded from elsewhere cannot bring
+   others back); the OPTION commands that would change them, and CPU SPEED, refuse ("Fixed on the PicoMitePicoCalc").
+   - 436 MHz: the PSRAM at 109 MHz (divider 4: the AP part's limit) and the panel's SPI at 72.7 MHz (75 asked for in
+     this build: the panel passed 90 MHz and failed at 100). Doom's timedemo: 30.0 fps (420 MHz 28.9, 378 MHz 26.1,
+     440 MHz 25.4, its PSRAM divider 5).
+   - The buffered ST7365P, portrait, on its own SPI (GP10-12), DC GP14, RESET GP15, CS GP13.
+   - The module's PSRAM (GP47); the keyboard on the system I2C (GP6, GP7) at 400 kHz; the SD card on GP16-19.
+   OPTION LCDPANEL CONSOLE and NOCONSOLE still work. */
+void PicoCalcFixed(void)
+{
+    Option.CPU_Speed = 436000;
+    Option.LCD_CLK = 14;
+    Option.LCD_MOSI = 15;
+    Option.LCD_MISO = 16;
+    Option.DISPLAY_TYPE = ST7365PBUFF;
+    Option.DISPLAY_ORIENTATION = PORTRAIT;
+    Option.LCD_CD = 19;
+    Option.LCD_Reset = 20;
+    Option.LCD_CS = 17;
+    Option.Refresh = 1;
+    Option.PSRAM_CS_PIN = PINMAP[47];
+    Option.KeyboardConfig = CONFIG_PICOCALC;
+    Option.KEYBOARD_CLOCK = 0;
+    Option.KEYBOARD_DATA = 0;
+    Option.SYSTEM_I2C_SDA = 9;
+    Option.SYSTEM_I2C_SCL = 10;
+    Option.SYSTEM_I2C_SLOW = 0;
+    Option.SD_CS = 22;
+    Option.SD_CLK_PIN = 24;
+    Option.SD_MOSI_PIN = 25;
+    Option.SD_MISO_PIN = 21;
+}
+#endif
 void MIPS16 configure(unsigned char *p, bool noask)
 {
     bool format = false;
@@ -4653,14 +4688,9 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.BACKLIGHT_KBD = 0;  // Keyboard backlight           // *EB*
             Option.BACKLIGHT_LCD = 30; // LCD backlight                // *EB*
 #ifdef PICOMITEPICOCALC
-            /* The PicoMitePicoCalc's own (Peter, 3 December 2026): the buffered panel, copied by core 1 (with its
-               automatic refresh, as OPTION LCDPANEL sets it), 378 MHz and the module's PSRAM (16 MB + PSRAM modules
-               only). The radio's pins are found at boot, and with the Waveshare's its audio pins
-               (PicoCalcRadioMissing, misc/Custom.c). */
-            Option.DISPLAY_TYPE = ST7365PBUFF;
-            Option.Refresh = 1;
-            Option.CPU_Speed = 378000;
-            Option.PSRAM_CS_PIN = PINMAP[47];
+            /* The PicoMitePicoCalc's fixed settings over the preset's own above (PicoCalcFixed). The radio's pins are
+               found at boot, and with the Waveshare's its audio pins (PicoCalcRadioMissing, misc/Custom.c). */
+            PicoCalcFixed();
 #endif
             strcpy((char *)Option.platform, "PicoCalc");
             SaveOptions();
@@ -5948,6 +5978,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"PSRAM PIN");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             Option.PSRAM_CS_PIN = 0;
@@ -6075,6 +6108,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"KEYBOARD");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (CurrentLinePtr)
             StandardError(10);
 /* PICOMITEBTH takes the same code path as USBKEYBOARD here: the BLE
@@ -7328,6 +7364,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"CPUSPEED");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         uint32_t speed = 0;
         if (CurrentLinePtr)
             StandardError(10);
@@ -7364,6 +7403,10 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"LCDPANEL");
     if (tp)
     {
+        /* (LCDPANEL CONSOLE and NOCONSOLE are taken above, and still work on the PicoMitePicoCalc) */
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             if (CurrentLinePtr)
@@ -8024,6 +8067,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"SYSTEM I2C");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         int pin1, pin2, channel = -1;
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
@@ -8208,6 +8254,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"LCD SPI");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         int pin1, pin2, pin3;
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
@@ -8259,6 +8308,9 @@ void MIPS16 cmd_option(void)
         StandardError(10);
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             FatFSFileSystem = 0;
@@ -10023,6 +10075,9 @@ void MIPS16 cmd_cpu(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SPEED")))
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
 #ifdef PICOMITEVGA
         /* VGA/HDMI builds drive the pixel clock from clk_sys, so the CPU
            speed cannot be set independently of the display - it is tied to
