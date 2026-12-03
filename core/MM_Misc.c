@@ -3479,7 +3479,7 @@ void MIPS16 printoptions(void)
         }
         MMPrintString("\r\n");
     }
-#ifndef HDMI
+#if !defined(HDMI) && !defined(PM_PIO_HDMI)
     if (Option.VGA_BLUE != 24 || Option.VGA_HSYNC != 21)
     {
         PO("VGA PINS");
@@ -7029,7 +7029,39 @@ void MIPS16 cmd_option(void)
 #endif
 
 #ifdef PICOMITEVGA
-#ifdef HDMICUTDOWN
+#ifdef PM_PIO_HDMI
+    tp = checkstring(cmdline, (unsigned char *)"CPUSPEED");
+    if (tp)
+    {
+        if (ProgramRunning()) StandardError(10);
+        int speed = getint(tp, MIN_CPU, MAX_CPU);
+        if (!PM_PIO_HDMI_VALID_SPEED(speed)) error("Invalid clock speed");
+        Option.CPU_Speed = speed;
+        SaveOptions();
+        SoftReset(SOFT_RESET);
+        return;
+    }
+    tp = checkstring(cmdline, (unsigned char *)"RESOLUTION");
+    if (tp)
+    {
+        getcsargs(&tp, 3);
+        if (ProgramRunning()) StandardError(10);
+        if (argc != 1 && argc != 3) SyntaxError();
+        if (!checkstring(argv[0], (unsigned char *)"640") &&
+            !checkstring(argv[0], (unsigned char *)"640x480"))
+            error("PIO HDMI supports 640x480 only");
+        int speed = argc == 3 ? getint(argv[2], MIN_CPU, MAX_CPU) : PM_PIO_HDMI_DEFAULT_SPEED;
+        if (!PM_PIO_HDMI_VALID_SPEED(speed)) error("Invalid clock speed");
+        Option.Resolution = R640x480f252;
+        Option.CPU_Speed = speed;
+        Option.DefaultFont = 1;
+        Option.DISPLAY_TYPE = SCREENMODE1;
+        Option.X_TILE = 80; Option.Y_TILE = 40;
+        SaveOptions();
+        SoftReset(SOFT_RESET);
+        return;
+    }
+#elif defined(HDMICUTDOWN)
     /* HDMIBTH/HDMIWEB: set the default (boot) resolution. Three 8-bit
        resolutions are available: 640x480 (takes the same optional
        252000/315000/378000 CPU speed as the full HDMI build; bare 640
@@ -7187,8 +7219,11 @@ void MIPS16 cmd_option(void)
         SoftReset(SOFT_RESET);
         return;
     }
-#endif /* HDMICUTDOWN / full OPTION RESOLUTION variants */
-#ifndef HDMI
+#endif /* PIO HDMI / HDMICUTDOWN / full OPTION RESOLUTION variants */
+#if defined(PM_PIO_HDMI)
+    if (checkstring(cmdline, (unsigned char *)"VGA PINS"))
+        error("PIO HDMI pins are fixed");
+#elif !defined(HDMI)
     tp = checkstring(cmdline, (unsigned char *)"VGA PINS");
     if (tp)
     {
@@ -9905,6 +9940,9 @@ void MIPS16 fun_info(void)
             uint vco, postdiv1, postdiv2;
             if (!check_sys_clock_khz(speed, &vco, &postdiv1, &postdiv2))
                 iret = 0;
+#ifdef PM_PIO_HDMI
+            if (!PM_PIO_HDMI_VALID_SPEED(speed)) iret = 0;
+#endif
             targ = T_INT;
             return;
         }

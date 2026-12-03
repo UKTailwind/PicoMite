@@ -8709,8 +8709,15 @@ void ResetOptions(bool startup)
        GP13, PS/2 keyboard GP0 (clock) / GP1 (data), SD card on SPI0 GP2..5,
        PWM audio GP26 / GP27; the M1 has no PS/2 mouse port. */
     strcpy((char *)Option.platform, "Murmulator 1");
+#ifdef PM_PIO_HDMI
+    Option.VGA_HSYNC = PINMAP[6]; /* TMDS clock pair GP6/7 */
+    Option.VGA_BLUE = PINMAP[8];  /* TMDS B/G/R pairs GP8..13 */
+    Option.Resolution = R640x480f252;
+    Option.CPU_Speed = PM_PIO_HDMI_DEFAULT_SPEED;
+#else
     Option.VGA_HSYNC = PINMAP[12]; /* VSYNC uses GP13 */
     Option.VGA_BLUE = PINMAP[6];   /* RGB222 PIO output uses GP6..11 */
+#endif
     Option.KEYBOARD_CLOCK = PINMAP[0];
     Option.KEYBOARD_DATA = PINMAP[1];
     Option.KeyboardConfig = CONFIG_US;

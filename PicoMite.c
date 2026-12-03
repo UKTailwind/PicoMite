@@ -3562,6 +3562,14 @@ uint32_t testPSRAM(void)
        SCK period. */
     uint32_t flash_m0_timing(uint32_t khz, bool both)
     {
+#ifdef PM_PIO_HDMI
+        /* Conservative flash timing used for the standalone 504 MHz test. */
+        uint32_t hdmi_div = (khz + 83999u) / 84000u;
+        if (hdmi_div < 2u) hdmi_div = 2u;
+        (void)both;
+        return 0x60007000u | (hdmi_div << QMI_M0_TIMING_RXDELAY_LSB) |
+               (hdmi_div << QMI_M0_TIMING_CLKDIV_LSB);
+#else
         uint32_t div = (khz + 132999) / 133000;
         uint32_t rx = (khz * 12 + 500000) / 1000000;
         if (div < 2)
@@ -3572,6 +3580,7 @@ uint32_t testPSRAM(void)
             rx = 7;
         return (1u << QMI_M0_TIMING_COOLDOWN_LSB) | (6u << QMI_M0_TIMING_MIN_DESELECT_LSB) |
                (rx << QMI_M0_TIMING_RXDELAY_LSB) | (div << QMI_M0_TIMING_CLKDIV_LSB);
+#endif
     }
 #endif
 
@@ -3905,6 +3914,9 @@ uint32_t testPSRAM(void)
             !(Option.Tab == 2 || Option.Tab == 3 || Option.Tab == 4 || Option.Tab == 8) ||
             !(Option.Autorun >= 0 && Option.Autorun <= MAXFLASHSLOTS + 1) ||
             Option.CPU_Speed < MIN_CPU || Option.CPU_Speed > MAX_CPU ||
+#ifdef PM_PIO_HDMI
+            !PM_PIO_HDMI_VALID_SPEED(Option.CPU_Speed) ||
+#endif
             Option.PROG_FLASH_SIZE != MAX_PROG_SIZE ||
             /* the library flag is either "none" or "the whole slot"; anything
                else is corruption, and it decides whether the image below is
@@ -3946,7 +3958,17 @@ uint32_t testPSRAM(void)
             }
             SetFlashMap();
         }
-#ifndef HDMI
+#if defined(PM_PIO_HDMI)
+        /* Fixed differential pin pairs and one physical video timing. */
+        if (Option.Resolution != R640x480f252 || Option.VGA_BLUE != PINMAP[8] ||
+            Option.VGA_HSYNC != PINMAP[6] || Option.X_TILE != 80 || Option.Y_TILE != 40)
+        {
+            Option.Resolution = R640x480f252;
+            Option.VGA_BLUE = PINMAP[8]; Option.VGA_HSYNC = PINMAP[6];
+            Option.X_TILE = 80; Option.Y_TILE = 40;
+            SaveOptions();
+        }
+#elif !defined(HDMI)
 #ifdef MURMULATOR_M2P1
         /* Migrate the two old M2P1 VGA default pin layouts to RGB222
            output without erasing the options or the flash filesystem. */
@@ -4018,7 +4040,7 @@ uint32_t testPSRAM(void)
             _excep_code = RESET_CLOCKSPEED;
             watchdog_enable(1000, 1);
         }
-#ifdef MURMULATOR_RP2350_VGA222
+#if defined(MURMULATOR_RP2350_VGA222) && !defined(PM_PIO_HDMI)
         /* Temporary M2P2VGA / M1P2VGA scanout test at 378 MHz. Keep saved options
            unchanged, and keep the live speed across options reloads.
            The RP2350 boot voltage policy below already selects 1.60 V

@@ -258,7 +258,12 @@ extern "C"
 #endif
 #else // rp2350 VGA
 #define MAXMODES 3
+#ifdef PM_PIO_HDMI
+#define MAX_CPU 504000
+#else
 #define MAX_CPU 404000 // the nearest to 405 MHz the PLL makes, for 576p (graphics/Screens.h's Freq576)
+#endif
+#define MIN_CPU 252000
 #define MIN_CPU 252000
 #ifdef USBKEYBOARD
    /* +32 KB (2026-09-29): Route B (P1-P5) went 19.5 KB over. */
@@ -302,7 +307,12 @@ extern "C"
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~5.5 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.5 KB of RAM margin left for the stack. */
+#ifdef PM_PIO_HDMI
+/* Seven raw TMDS lines plus the encoder replace the VGA scanout buffers. */
+#define HEAP_MEMORY_SIZE (180 * 1024)
+#else
 #define HEAP_MEMORY_SIZE (228 * 1024)
+#endif
 #define MAX_PROG_SIZE (168 * 1024) // (pinned: it was the heap size, and moving it moves the flash layout and A:)
 #define MagicKey 0x5B905FE2
 #if defined(MURMULATOR_M2P2_VGA121)
@@ -313,6 +323,9 @@ extern "C"
 /* Different video family and flash layout from the original PicoMite build. */
 #undef MagicKey
 #define MagicKey 0x4D335637
+#elif defined(PM_PIO_HDMI)
+#undef MagicKey
+#define MagicKey 0x4D314832 /* M1P2 PIO HDMI: distinct factory options */
 #elif defined(MURMULATOR_M1P2)
 /* Murmulator 1.x: same layout as M2P2VGA, other factory pins. */
 #undef MagicKey
@@ -1014,6 +1027,16 @@ extern "C"
 /* ============================================================================
  * QVGA PIO and state machine configuration
  * ============================================================================ */
+#ifdef PM_PIO_HDMI
+/* kHz, shared by boot, OPTION RESOLUTION/CPUSPEED and MM.INFO. */
+#ifdef rp2350
+#define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000 || (khz) == 504000)
+#define PM_PIO_HDMI_DEFAULT_SPEED 504000
+#else
+#define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000)
+#define PM_PIO_HDMI_DEFAULT_SPEED 252000
+#endif
+#endif
 #define QVGA_PIO_NUM 0
 
 #ifdef rp2350
