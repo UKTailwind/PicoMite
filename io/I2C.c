@@ -4271,8 +4271,7 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
     case 0x90:
       realc = F10;
       break; // SHIFT + F5
-    // F11 not on PicoCalc
-    // F12 not on PicoCalc
+    // F11 and F12 are not on the PicoCalc: Ctrl+Shift+F1 and F2 give them (below)
     // PrtScr/SysRq not on PicoCalc
     case 0xd0:
       realc = BreakKey;
@@ -4307,6 +4306,11 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
     }
     c = realc;
 
+    /* F11 and F12, which the keyboard has not: Ctrl+Shift+F1 and F2, as Shift+F1 to F5 are F6 to F10 (Peter,
+       3 December 2026; the NES emulator's menu is on F12). The BIOS sends Shift+F1 and F2 as F6 and F7 while Ctrl is
+       held, measured on a PicoCalc. */
+    if (ctrlheld && (c == F6 || c == F7))
+      c = c == F6 ? F11 : F12;
     if (c >= 'a' && c <= 'z' && ctrlheld)
       c = c - 'a' + 1;
     else if (c == '\\' && ctrlheld)
