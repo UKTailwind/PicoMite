@@ -4,6 +4,10 @@
 #include "hardware/clocks.h"
 #include "hardware/sync.h"
 #include "hardware/vreg.h"
+#if PICO_RP2350
+#include "hardware/structs/qmi.h"
+#include "hardware/regs/qmi.h"
+#endif
 #include "hdmi_pio_rgb121.h"
 #include <stdalign.h>
 
@@ -88,13 +92,30 @@ static void __not_in_flash_func(render_pending)(void)
     ready[dst] = seq;
 }
 
+#if PICO_RP2350 && PM_HDMI_TEST_CPU_KHZ == 504000
+/* Same QMI timing scheme as murm386 set_flash_timings(). Run from SRAM
+ * and slow flash BEFORE raising clk_sys: 504/6 = 84 MHz, RXDELAY=6.
+ * The serializer still runs at 252 MHz (PIO divider 2). */
+static void __no_inline_not_in_flash_func(exact_flash_timing)(void)
+{
+    qmi_hw->m[0].timing = 0x60007000u |
+                         (6u << QMI_M0_TIMING_RXDELAY_LSB) |
+                         (6u << QMI_M0_TIMING_CLKDIV_LSB);
+}
+#endif
+
 int main(void)
 {
 #if PICO_RP2040
     vreg_set_voltage(VREG_VOLTAGE_1_20);
     sleep_ms(10);
+#elif PICO_RP2350 && PM_HDMI_TEST_CPU_KHZ == 504000
+    vreg_disable_voltage_limit();
+    vreg_set_voltage(VREG_VOLTAGE_1_60);
+    sleep_ms(100);
+    exact_flash_timing();
 #endif
-    set_sys_clock_khz(252000, true);
+    set_sys_clock_khz(PM_HDMI_TEST_CPU_KHZ, true);
     const pm_hdmi_pio_pins pins = {
         .data_gpio = PM_TEST_DATA_GPIO, .clock_gpio = PM_TEST_CLOCK_GPIO,
         .red_first = PM_TEST_ZERO, .invert_data_pairs = !PM_TEST_ZERO

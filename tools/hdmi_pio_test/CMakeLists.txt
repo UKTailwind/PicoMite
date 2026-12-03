@@ -41,11 +41,30 @@ pico_add_extra_outputs(pm_hdmi_pio_test)
 
 # Stage 2 keeps the proven pair-transport test and builds a second image for
 # full-range RGB121 and live line rendering with running disparity.
+# Keep the bit clock at 252 MHz; RP2350 gets twice the CPU cycles per line.
+# 0 selects the board default; 252000 is the baseline for an A/B test.
+set(PM_HDMI_TEST_CPU_KHZ 0 CACHE STRING "Exact test CPU kHz (0=board default)")
+if(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
+    set(exact_cpu_khz 504000)
+    if(NOT PM_HDMI_TEST_CPU_KHZ STREQUAL "0")
+        set(exact_cpu_khz ${PM_HDMI_TEST_CPU_KHZ})
+    endif()
+    if(NOT (exact_cpu_khz STREQUAL "252000" OR exact_cpu_khz STREQUAL "504000"))
+        message(FATAL_ERROR "RP2350 exact test supports 252000 or 504000 kHz")
+    endif()
+else()
+    set(exact_cpu_khz 252000)
+    if(NOT (PM_HDMI_TEST_CPU_KHZ STREQUAL "0" OR PM_HDMI_TEST_CPU_KHZ STREQUAL "252000"))
+        message(FATAL_ERROR "RP2040 exact test supports 252000 kHz only")
+    endif()
+endif()
+message(STATUS "${COMPILE}: exact HDMI test CPU ${exact_cpu_khz} kHz; PIO 252000 kHz")
 add_executable(pm_hdmi_pio_exact_test exact_main.c
     ${transport}/hdmi_pio_transport.c ${transport}/hdmi_pio_rgb121.c)
 target_include_directories(pm_hdmi_pio_exact_test PRIVATE ${transport})
 target_compile_definitions(pm_hdmi_pio_exact_test PRIVATE
-    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO})
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO}
+    PM_HDMI_TEST_CPU_KHZ=${exact_cpu_khz})
 target_link_libraries(pm_hdmi_pio_exact_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg hardware_sync)
 pico_generate_pio_header(pm_hdmi_pio_exact_test ${transport}/hdmi_pio_transport.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/exact-pio)
 pico_enable_stdio_uart(pm_hdmi_pio_exact_test 0)
