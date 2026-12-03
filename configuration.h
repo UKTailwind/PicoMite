@@ -308,8 +308,8 @@ extern "C"
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~5.5 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.5 KB of RAM margin left for the stack. */
 #ifdef PM_PIO_HDMI
-/* Seven raw TMDS lines, encoder and 13,748-byte exact pair lookup. */
-#define HEAP_MEMORY_SIZE (164 * 1024)
+/* Raw TMDS lines, combined transition records and composition LUTs. */
+#define HEAP_MEMORY_SIZE (156 * 1024)
 #else
 #define HEAP_MEMORY_SIZE (228 * 1024)
 #endif

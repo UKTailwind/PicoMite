@@ -8760,6 +8760,16 @@ void MIPS16 fun_info(void)
         return;
 #endif
     }
+#ifdef PM_PIO_HDMI
+    else if (checkstring(ep, (unsigned char *)"HDMI STATS"))
+    {
+        extern void pm_hdmi_pio_info(char *out);
+        pm_hdmi_pio_info((char *)sret);
+        CtoM(sret);
+        targ = T_STR;
+        return;
+    }
+#endif
     else if ((tp = checkstring(ep, (unsigned char *)"ADC DMA")))
     {
         targ = T_INT;

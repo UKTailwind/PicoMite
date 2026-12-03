@@ -58,4 +58,54 @@ pm_hdmi_rgb121_raw_encode_pairs_m33:
     strd r10, r11, [r4], #8
     b 3b
 .size pm_hdmi_rgb121_raw_encode_pairs_m33, .-pm_hdmi_rgb121_raw_encode_pairs_m33
+
+/* Stage 7: pointers select combined delta/word records. Unroll four
+ * packed bytes so loop control is paid once per eight physical pixels. */
+.align 2
+.global pm_hdmi_rgb121_steps_encode_m33
+.type pm_hdmi_rgb121_steps_encode_m33,%function
+.thumb_func
+pm_hdmi_rgb121_steps_encode_m33:
+    push.w {r4-r11, lr}
+    add.w r4, r3, #1152
+    movw r5, #364
+    add.w r6, r0, #2048
+    movw r7, #3508
+    add r7, r0
+    add.w r8, r2, #320
+.macro step_pair
+    ldrb r9, [r2], #1
+    and r10, r9, #15
+    cmp.w r10, r9, lsr #4
+    bne 1f
+    ldrh.w r11, [r6, r5, lsl #1]
+    orr r10, r11
+    ldr.w r11, [r7, r10, lsl #2]
+    ldmia.w r11, {r9-r12, lr}
+    add r5, r9
+    stmia.w r4!, {r10-r12, lr}
+    b 2f
+1:
+    ldrb.w r11, [r1, r5]
+    orr r10, r11
+    add.w r10, r0, r10, lsl #4
+    ldmia.w r10, {r10-r12}
+    add r5, r10
+    stmia.w r4!, {r11-r12}
+    ldrb.w r10, [r1, r5]
+    orr.w r10, r10, r9, lsr #4
+    add.w r10, r0, r10, lsl #4
+    ldmia.w r10, {r10-r12}
+    add r5, r10
+    stmia.w r4!, {r11-r12}
+2:
+.endm
+3:
+    .rept 4
+    step_pair
+    .endr
+    cmp r2, r8
+    bne 3b
+    pop.w {r4-r11, pc}
+.size pm_hdmi_rgb121_steps_encode_m33, .-pm_hdmi_rgb121_steps_encode_m33
 #endif
