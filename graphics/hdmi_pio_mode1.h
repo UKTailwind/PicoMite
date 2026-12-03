@@ -51,10 +51,13 @@ void pm_hdmi_mode1_encode(const pm_hdmi_mode1_encoder *encoder,
 
 /* Experimental independent-lane transport. Four SMs on one dedicated PIO,
  * six DMA channels, DMA_IRQ_0, no palette DMA. Requires program address 0.
- * Caller supplies immutable complete lines and owns their lifetime. This
- * is a standalone feasibility test, not yet PicoMite resource arbitration. */
+ * Caller supplies immutable complete lines and owns their lifetime. */
 typedef const pm_hdmi_mode1_line *(*pm_hdmi_mode1_source)(unsigned line);
 void pm_hdmi_mode1_start(unsigned pio_index, pm_hdmi_pio_pins pins,
                          pm_hdmi_mode1_source source);
+/* Firmware supplies six distinct, unclaimed DMA channels; standalone tests
+ * continue to use dynamic allocation through pm_hdmi_mode1_start(). */
+void pm_hdmi_mode1_start_fixed(unsigned pio_index, pm_hdmi_pio_pins pins,
+    pm_hdmi_mode1_source source, const unsigned data[3], const unsigned control[3]);
 unsigned pm_hdmi_mode1_stall_lines(void);
 #endif

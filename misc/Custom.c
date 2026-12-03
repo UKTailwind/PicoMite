@@ -582,7 +582,12 @@ void start_i2s(int pior, int sm)
         if (!pio_sm_is_claimed(pioi2s, sm))
                 pio_sm_claim(pioi2s, sm);
 #endif
-#if !defined(PICOMITEVGA) || defined(HDMI)
+#if defined(PM_PIO_HDMI)
+        /* Video owns every SM on PIO0. Reserve the audio SM only when I2S
+           is actually configured; the existing code hides PIO2 from BASIC. */
+        pio_sm_claim(pioi2s, sm);
+#endif
+#if !defined(PICOMITEVGA) || defined(HDMI) || defined(PM_PIO_HDMI)
 #ifdef rp2350
         if (PinDef[Option.audio_i2s_bclk].GPno + 1 > 31 || PinDef[Option.audio_i2s_data].GPno > 31)
                 pio_set_gpio_base(pioi2s, 16);

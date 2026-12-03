@@ -1085,9 +1085,9 @@ if(IS_VGA)
 	# PIO HDMI uses the VGA framebuffer ABI, not the HSTX graphics pipeline.
 	if(COMPILE STREQUAL "M1P2HDMI")
 		target_sources(PicoMite PRIVATE graphics/hdmi_pio_picomite.c
-			graphics/hdmi_pio_transport.c graphics/hdmi_pio_rgb121.c
-			graphics/hdmi_pio_rgb121_fast_m33.S)
-		pico_generate_pio_header(PicoMite ${CMAKE_CURRENT_LIST_DIR}/graphics/hdmi_pio_transport.pio OUTPUT_DIR ${PM_PIO_HEADER_DIR})
+			graphics/hdmi_pio_mode1_transport.c graphics/hdmi_pio_sio.c
+			graphics/hdmi_pio_sio_m33.S)
+		pico_generate_pio_header(PicoMite ${CMAKE_CURRENT_LIST_DIR}/graphics/hdmi_pio_mode1.pio OUTPUT_DIR ${PM_PIO_HEADER_DIR})
 		target_compile_definitions(PicoMite PRIVATE PM_PIO_HDMI VGA_NEXTGEN
 			MURMULATOR_M1P2 MURMULATOR_M2_VGA222 MURMULATOR_RP2350_VGA222)
 	elseif(COMPILE STREQUAL "M2P1VGA" OR COMPILE STREQUAL "M1P1VGA" OR COMPILE STREQUAL "M1P2VGA" OR

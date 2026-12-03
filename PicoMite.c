@@ -3138,7 +3138,11 @@ int __not_in_flash_func(MMInkey)(void)
 #ifndef HDMI
     /* PIO VGA (QVGA) core1 scanout (QVgaCore + QVgaLine1/PioInit/BufInit/
        DmaInit/Init) moved to graphics/VGA.c; launched from the core0 code below. */
+#ifdef PM_PIO_HDMI
+    uint32_t core1stack[512]; // planar transport startup and core1 IRQ stack
+#else
     uint32_t core1stack[128];
+#endif
 /* HDMI/DVI core1 scanout (HDMICore + loops + DMA + resolution dispatch)
    moved to graphics/HDMI.c; launched from the core0 code below. */
 #endif
@@ -4447,16 +4451,21 @@ uint32_t testPSRAM(void)
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_HSYNC].GPno + 1));
         if (Option.audio_i2s_bclk)
         {
-            piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
-            piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_bclk].GPno);
-            piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.audio_i2s_bclk].GPno + 1));
+#ifdef PM_PIO_HDMI
+            const unsigned audio_pio = PM_PIO_HDMI_I2S_PIO;
+#else
+            const unsigned audio_pio = QVGA_PIO_NUM;
+#endif
+            piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
+            piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_bclk].GPno);
+            piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.audio_i2s_bclk].GPno + 1));
         }
 #endif
         X_TILE = Option.X_TILE;
         Y_TILE = Option.Y_TILE;
         ytileheight = (X_TILE == 80 || X_TILE == 106) ? 12 : 16;
         bus_ctrl_hw->priority = 0x100;
-        multicore_launch_core1_with_stack(QVgaCore, core1stack, 512);
+        multicore_launch_core1_with_stack(QVgaCore, core1stack, sizeof core1stack);
         core1stack[0] = 0x12345678;
         // QVgaInit on core1 sets MODE1SIZE etc, which ResetDisplay() below needs to place the
         // tile colours; the first frame means it has finished (bounded in case core1 never starts)
@@ -4664,7 +4673,9 @@ uint32_t testPSRAM(void)
         }
         CYW43Report(); // the BT builds start the radio before this
 #endif
-#if defined(PICOMITEVGA) && !defined(HDMI)
+#if defined(PM_PIO_HDMI)
+        start_i2s(PM_PIO_HDMI_I2S_PIO, 1);
+#elif defined(PICOMITEVGA) && !defined(HDMI)
         start_i2s(QVGA_PIO_NUM, 1);
 #else
         // On the CYW43 builds this shares PIO2 with the radio, which has its

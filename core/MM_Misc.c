@@ -200,9 +200,14 @@ void VGArecovery(int pin)
 #endif
     if (Option.audio_i2s_bclk)
     {
-        piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
-        piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_bclk].GPno);
-        piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.audio_i2s_bclk].GPno + 1));
+#ifdef PM_PIO_HDMI
+        const unsigned audio_pio = PM_PIO_HDMI_I2S_PIO;
+#else
+        const unsigned audio_pio = QVGA_PIO_NUM;
+#endif
+        piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
+        piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_bclk].GPno);
+        piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.audio_i2s_bclk].GPno + 1));
     }
 #endif
 }
@@ -7997,7 +8002,9 @@ void MIPS16 cmd_option(void)
 
 //
 #ifdef rp2350
-#if defined(PICOMITEVGA) && !defined(HDMI)
+#if defined(PM_PIO_HDMI)
+            int pio = PM_PIO_HDMI_I2S_PIO;
+#elif defined(PICOMITEVGA) && !defined(HDMI)
             int pio = QVGA_PIO_NUM;
 #else
             int pio = 2;
@@ -8794,16 +8801,6 @@ void MIPS16 fun_info(void)
 #endif
     }
 #ifdef PM_PIO_HDMI
-#if PICO_RP2350
-    else if (checkstring(ep, (unsigned char *)"HDMI SIO"))
-    {
-        extern void pm_hdmi_pio_sio_info(char *out);
-        pm_hdmi_pio_sio_info((char *)sret);
-        CtoM(sret);
-        targ = T_STR;
-        return;
-    }
-#endif
     else if (checkstring(ep, (unsigned char *)"HDMI STATS"))
     {
         extern void pm_hdmi_pio_info(char *out);

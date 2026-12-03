@@ -55,8 +55,8 @@ static void configure_pair(PIO pio, unsigned sm, unsigned pin, bool invert)
         panic("HDMI MODE1: pin directions");
 }
 
-void pm_hdmi_mode1_start(unsigned pio_index, pm_hdmi_pio_pins pins,
-                         pm_hdmi_mode1_source source)
+static void start(unsigned pio_index, pm_hdmi_pio_pins pins,
+                  pm_hdmi_mode1_source source, const unsigned *data, const unsigned *control)
 {
     if (!source || clock_get_hz(clk_sys) < 252000000u)
         panic("HDMI MODE1: invalid clock or callback");
@@ -90,8 +90,15 @@ void pm_hdmi_mode1_start(unsigned pio_index, pm_hdmi_pio_pins pins,
         if (pio_sm_init(pio, sm[c], 0, &cfg) != 0) panic("HDMI MODE1: lane init");
         configure_pair(pio, sm[c], pin, pins.invert_data_pairs);
         stall_mask |= 1u << (PIO_FDEBUG_TXSTALL_LSB + sm[c]);
-        data_dma[c] = dma_claim_unused_channel(true);
-        ctrl_dma[c] = dma_claim_unused_channel(true);
+        if (data) {
+            data_dma[c] = data[c];
+            ctrl_dma[c] = control[c];
+            dma_channel_claim(data_dma[c]);
+            dma_channel_claim(ctrl_dma[c]);
+        } else {
+            data_dma[c] = dma_claim_unused_channel(true);
+            ctrl_dma[c] = dma_claim_unused_channel(true);
+        }
         ctrl_mask |= 1u << ctrl_dma[c];
         dma_channel_config d = dma_channel_get_default_config(data_dma[c]);
         channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
@@ -125,4 +132,16 @@ void pm_hdmi_mode1_start(unsigned pio_index, pm_hdmi_pio_pins pins,
         while (!pio_sm_is_tx_fifo_full(pio, sm[c])) tight_loop_contents();
     pio->fdebug = stall_mask;
     pio_enable_sm_mask_in_sync(pio, sm_mask);
+}
+
+void pm_hdmi_mode1_start(unsigned pio_index, pm_hdmi_pio_pins pins,
+                         pm_hdmi_mode1_source source)
+{
+    start(pio_index, pins, source, NULL, NULL);
+}
+
+void pm_hdmi_mode1_start_fixed(unsigned pio_index, pm_hdmi_pio_pins pins,
+    pm_hdmi_mode1_source source, const unsigned data[3], const unsigned control[3])
+{
+    start(pio_index, pins, source, data, control);
 }

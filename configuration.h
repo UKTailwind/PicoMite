@@ -308,8 +308,8 @@ extern "C"
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~5.5 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.5 KB of RAM margin left for the stack. */
 #ifdef PM_PIO_HDMI
-/* Raw TMDS lines, combined transition records and composition LUTs. */
-#define HEAP_MEMORY_SIZE (156 * 1024)
+/* Seven planar lines and SIO tables; leave margin for the larger core1 stack. */
+#define HEAP_MEMORY_SIZE (176 * 1024)
 #else
 #define HEAP_MEMORY_SIZE (228 * 1024)
 #endif
@@ -1032,6 +1032,13 @@ extern "C"
 #define PM_PIO_HDMI_CLOCK_GPIO 6
 #define PM_PIO_HDMI_DATA_GPIO 8
 #define PM_PIO_HDMI_PIN_COUNT 8
+/* PIO0 is entirely video; I2S uses PIO2 only when enabled. */
+#define PM_PIO_HDMI_I2S_PIO 2
+/* RP2350 M1P2: 4..11 and 12 remain BASIC PIO/shared DMA/ADC. */
+#define PM_PIO_HDMI_DMA_G_DATA 3
+#define PM_PIO_HDMI_DMA_G_CTRL 2
+#define PM_PIO_HDMI_DMA_R_DATA 14
+#define PM_PIO_HDMI_DMA_R_CTRL 13
 /* kHz, shared by boot, OPTION RESOLUTION/CPUSPEED and MM.INFO. */
 #ifdef rp2350
 #define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000 || (khz) == 504000)
