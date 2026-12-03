@@ -74,7 +74,8 @@ static int pump(gzw *g, const uint8_t *in, size_t n, tdefl_flush flush) {
 }
 
 int gzw_write(gzw *g, const void *p, size_t n) {
-    if(g->err) return -1;
+    if(g->err || arc_stopped()) return g->err = 1, -1;   /* (Ctrl-C each block read: put() sees it only when output
+                                                            comes, seldom for text: found by the CMM2's session) */
     g->crc = (uint32_t)mz_crc32(g->crc, p, n);
     g->isize += (uint32_t)n;
     return pump(g, p, n, TDEFL_NO_FLUSH) < 0 ? (g->err = 1, -1) : 0;
