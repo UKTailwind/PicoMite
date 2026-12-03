@@ -144,3 +144,93 @@ void PM_RGB121_RAM(pm_hdmi_rgb121_raw_encode_line)(const pm_hdmi_rgb121_encoder 
         *out++ = q->word[1];
     }
 }
+
+/* For RGB121, a channel's two consecutive standard TMDS symbols for the
+ * SAME component depend only on these four classes of initial disparity.
+ * Unlike alternating inversion, this preserves exact running disparity. */
+static unsigned double_class(unsigned digit)
+{
+    return digit == 0 ? 0 : digit < 4 ? 1 : digit < 8 ? 2 : 3;
+}
+
+unsigned pm_hdmi_rgb121_double_init(pm_hdmi_rgb121_double_encoder *encoder,
+                                    pm_hdmi_pio_pair table[PM_HDMI_PIO_TABLE_COUNT],
+                                    pm_hdmi_pio_pins pins)
+{
+    static const int representative[4] = {-8, -6, 0, 8};
+    unsigned count = 0;
+    for (unsigned state = 0; state < 729; ++state) {
+        unsigned b = double_class(state % 9);
+        unsigned g = double_class((state / 9) % 9);
+        unsigned r = double_class(state / 81);
+        encoder->select[state] = (uint16_t)((b | (g << 2) | (r << 4)) << 4);
+    }
+    for (unsigned cls = 0; cls < 64; ++cls) {
+        for (unsigned c = 0; c < 16; ++c) {
+            unsigned bgr[3] = {(c & 1u) * 255u, ((c >> 1) & 3u) * 85u,
+                               ((c >> 3) & 1u) * 255u};
+            unsigned first[3], second[3];
+            int delta = 0, weight = 1;
+            for (unsigned ch = 0; ch < 3; ++ch) {
+                int initial = representative[(cls >> (2 * ch)) & 3u];
+                first[ch] = encode(bgr[ch], initial);
+                int rd = initial + 2 * (int)popcount(first[ch]) - 10;
+                second[ch] = encode(bgr[ch], rd);
+                rd += 2 * (int)popcount(second[ch]) - 10;
+                delta += ((rd - initial) / 2) * weight;
+                weight *= 9;
+            }
+            pm_hdmi_pio_pixel a, b;
+            pack(&a, first, pins);
+            pack(&b, second, pins);
+            unsigned idx;
+            for (idx = 0; idx < count; ++idx) {
+                if (idx == PM_HDMI_PIO_CTRL_FIRST) idx += 4;
+                if (idx >= count) break;
+                const pm_hdmi_pio_pair *p = &table[idx];
+                if (p->word[0] == a.word[0] && p->word[1] == a.word[1] &&
+                    p->word[2] == b.word[0] && p->word[3] == b.word[1]) break;
+            }
+            if (idx == PM_HDMI_PIO_CTRL_FIRST) idx += 4;
+            if (idx >= count) {
+                if (idx >= PM_HDMI_PIO_TABLE_COUNT) return 0;
+                table[idx] = (pm_hdmi_pio_pair){{a.word[0], a.word[1], b.word[0], b.word[1]}};
+                count = idx + 1;
+            }
+            encoder->step[cls * 16 + c] = ((uint32_t)(uint16_t)delta << 16) | idx;
+        }
+    }
+    static const unsigned ctl[4] = {0x354, 0x0ab, 0x154, 0x2ab};
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned s[3] = {ctl[i], ctl[0], ctl[0]};
+        pm_hdmi_pio_pixel p;
+        pack(&p, s, pins);
+        table[PM_HDMI_PIO_CTRL_FIRST + i] = (pm_hdmi_pio_pair){{p.word[0], p.word[1], p.word[0], p.word[1]}};
+    }
+    return count > PM_HDMI_PIO_CTRL_FIRST ? count - 4 : count;
+}
+
+void pm_hdmi_rgb121_double_blank(uint16_t line[PM_HDMI_PIO_LINE_PAIRS], bool vsync)
+{
+    unsigned base = PM_HDMI_PIO_CTRL_FIRST + (vsync ? 0 : 2);
+    for (unsigned x = 0; x < PM_HDMI_PIO_LINE_PAIRS; ++x)
+        line[x] = (uint16_t)(base + (x >= 48));
+}
+
+void PM_RGB121_RAM(pm_hdmi_rgb121_double_encode_line)(const pm_hdmi_rgb121_double_encoder *encoder,
+                                                      const uint8_t packed[PM_HDMI_RGB121_DOUBLE_BYTES],
+                                                      uint16_t line[PM_HDMI_PIO_LINE_PAIRS])
+{
+    const uint16_t *state = encoder->select + 364;
+    uint16_t *out = line + PM_HDMI_PIO_ACTIVE_PAIR;
+    #pragma GCC unroll 1
+    for (unsigned i = 0; i < PM_HDMI_RGB121_DOUBLE_BYTES; ++i) {
+        unsigned c = packed[i];
+        uint32_t a = encoder->step[*state | (c & 15u)];
+        state += (int32_t)a >> 16;
+        uint32_t b = encoder->step[*state | (c >> 4)];
+        state += (int32_t)b >> 16;
+        *out++ = (uint16_t)a;
+        *out++ = (uint16_t)b;
+    }
+}

@@ -39,4 +39,23 @@ void pm_hdmi_rgb121_raw_encode_line(const pm_hdmi_rgb121_encoder *encoder,
                                     const uint8_t packed[PM_HDMI_RGB121_PACKED_BYTES],
                                     uint32_t line[PM_HDMI_PIO_RAW_WORDS]);
 
+/* Exact horizontally doubled RGB121 (320 source pixels -> 640 physical).
+ * Step contains a 9-bit pair index and a signed base-9 state delta.
+ * The 64 classes distinguish -8, -6..-2, 0..6, +8 on each lane. */
+enum { PM_HDMI_RGB121_DOUBLE_BYTES = 160 };
+typedef struct {
+    uint32_t step[64 * 16];
+    uint16_t select[729];
+} pm_hdmi_rgb121_double_encoder;
+
+/* Returns the number of distinct colour pairs (441 for RGB121), or zero
+ * if the dictionary cannot fit. The table must be aligned to 8192 bytes. */
+unsigned pm_hdmi_rgb121_double_init(pm_hdmi_rgb121_double_encoder *encoder,
+                                    pm_hdmi_pio_pair table[PM_HDMI_PIO_TABLE_COUNT],
+                                    pm_hdmi_pio_pins pins);
+void pm_hdmi_rgb121_double_blank(uint16_t line[PM_HDMI_PIO_LINE_PAIRS], bool vsync);
+void pm_hdmi_rgb121_double_encode_line(const pm_hdmi_rgb121_double_encoder *encoder,
+                                      const uint8_t packed[PM_HDMI_RGB121_DOUBLE_BYTES],
+                                      uint16_t line[PM_HDMI_PIO_LINE_PAIRS]);
+
 #endif

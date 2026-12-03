@@ -6,6 +6,8 @@
 
 static alignas(PM_HDMI_PIO_PIXEL_TABLE_ALIGN) pm_hdmi_pio_pixel table[PM_HDMI_PIO_PIXEL_TABLE_COUNT];
 static pm_hdmi_rgb121_encoder encoder;
+static alignas(PM_HDMI_PIO_TABLE_ALIGN) pm_hdmi_pio_pair double_table[PM_HDMI_PIO_TABLE_COUNT];
+static pm_hdmi_rgb121_double_encoder double_encoder;
 
 static unsigned ones(unsigned x)
 {
@@ -84,6 +86,56 @@ static void check_line(const uint8_t *packed, pm_hdmi_pio_pins pins)
     }
 }
 
+/* Check all actual states, not merely the class representatives. */
+static void check_double_states(pm_hdmi_pio_pins pins)
+{
+    assert(pm_hdmi_rgb121_double_init(&double_encoder, double_table, pins) == 441);
+    for (int state = 0; state < 729; ++state) {
+        for (unsigned c = 0; c < 16; ++c) {
+            uint32_t step = double_encoder.step[double_encoder.select[state] | c];
+            unsigned idx = step & 0xffffu;
+            assert(idx < 512 && (idx < 256 || idx >= 260));
+            int rd[3] = {2 * (state % 9 - 4), 2 * ((state / 9) % 9 - 4), 2 * (state / 81 - 4)};
+            const unsigned colour[3] = {(c & 1) * 255, ((c >> 1) & 3) * 85, (c >> 3) * 255};
+            for (unsigned px = 0; px < 2; ++px) {
+                pm_hdmi_pio_pixel p = {{double_table[idx].word[2*px], double_table[idx].word[2*px+1]}};
+                for (unsigned ch = 0; ch < 3; ++ch) {
+                    unsigned sym = unpack(p, ch, pins);
+                    assert(sym == reference(colour[ch], rd[ch]));
+                    rd[ch] += 2 * (int)ones(sym) - 10;
+                    assert(rd[ch] >= -8 && rd[ch] <= 8);
+                }
+            }
+            int next = state + ((int32_t)step >> 16);
+            assert(next == (rd[0]/2 + 4) + 9*(rd[1]/2 + 4) + 81*(rd[2]/2 + 4));
+        }
+    }
+}
+
+static void check_double_line(const uint8_t *packed)
+{
+    uint8_t expanded[320];
+    for (unsigned i = 0; i < 160; ++i) {
+        expanded[2*i] = (packed[i] & 15u) * 17u;
+        expanded[2*i+1] = (packed[i] >> 4) * 17u;
+    }
+    uint32_t raw[PM_HDMI_PIO_RAW_WORDS];
+    uint16_t pairs[PM_HDMI_PIO_LINE_PAIRS];
+    for (unsigned v = 0; v < 2; ++v) {
+        pm_hdmi_rgb121_raw_blank(table, raw, v != 0);
+        pm_hdmi_rgb121_double_blank(pairs, v != 0);
+        if (!v) {
+            pm_hdmi_rgb121_raw_encode_line(&encoder, table, expanded, raw);
+            pm_hdmi_rgb121_double_encode_line(&double_encoder, packed, pairs);
+        }
+        for (unsigned x = 0; x < 400; ++x) {
+            assert(pairs[x] < PM_HDMI_PIO_TABLE_COUNT);
+            for (unsigned w = 0; w < 4; ++w)
+                assert(double_table[pairs[x]].word[w] == raw[4*x+w]);
+        }
+    }
+}
+
 static void check(pm_hdmi_pio_pins pins)
 {
     pm_hdmi_rgb121_init(&encoder, table, pins);
@@ -108,10 +160,12 @@ static void check(pm_hdmi_pio_pins pins)
                         next /= 9;
                     }
                 }
+    check_double_states(pins);
     uint8_t packed[320];
     for (unsigned pair = 0; pair < 256; ++pair) {
         for (unsigned x = 0; x < 320; ++x) packed[x] = (uint8_t)pair;
         check_line(packed, pins);
+        check_double_line(packed);
     }
     uint32_t rng = 1;
     for (unsigned y = 0; y < 1024; ++y) {
@@ -120,7 +174,9 @@ static void check(pm_hdmi_pio_pins pins)
             packed[x] = (uint8_t)rng;
         }
         check_line(packed, pins);
+        check_double_line(packed);
     }
+    printf("PASS doubled exact pairs: 441 unique pairs, 11664 transitions, 1280 active and 1280 blank lines\n");
     printf("PASS GPIO data=%u clock=%u: 11664 transitions, 1280 lines, 1024000 positions\n", pins.data_gpio, pins.clock_gpio);
 }
 

@@ -107,8 +107,13 @@ static void __no_inline_not_in_flash_func(exact_flash_timing)(void)
 int main(void)
 {
 #if PICO_RP2040
+#if PM_HDMI_TEST_CPU_KHZ == 378000
+    vreg_set_voltage(VREG_VOLTAGE_1_30);
+    sleep_ms(100);
+#else
     vreg_set_voltage(VREG_VOLTAGE_1_20);
     sleep_ms(10);
+#endif
 #elif PICO_RP2350 && PM_HDMI_TEST_CPU_KHZ == 504000
     vreg_disable_voltage_limit();
     vreg_set_voltage(VREG_VOLTAGE_1_60);
