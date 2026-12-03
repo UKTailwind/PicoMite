@@ -8761,6 +8761,16 @@ void MIPS16 fun_info(void)
 #endif
     }
 #ifdef PM_PIO_HDMI
+#if PICO_RP2350
+    else if (checkstring(ep, (unsigned char *)"HDMI SIO"))
+    {
+        extern void pm_hdmi_pio_sio_info(char *out);
+        pm_hdmi_pio_sio_info((char *)sret);
+        CtoM(sret);
+        targ = T_STR;
+        return;
+    }
+#endif
     else if (checkstring(ep, (unsigned char *)"HDMI STATS"))
     {
         extern void pm_hdmi_pio_info(char *out);

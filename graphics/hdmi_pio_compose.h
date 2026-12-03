@@ -8,7 +8,7 @@
  * the full mapped byte, exactly as in the Stage 5 scalar composition. */
 typedef struct {
     uint8_t map[16], transparent;
-    bool valid;
+    bool valid, identity;
     uint8_t base[256];
     uint16_t overlay[256];
 } pm_hdmi_compose3;
@@ -24,6 +24,8 @@ static inline __attribute__((always_inline)) void pm_hdmi_compose3_update(pm_hdm
     if (!changed) return;
     e->transparent = (uint8_t)transparent;
     e->valid = true;
+    e->identity = true;
+    for (unsigned i = 0; i < 16; ++i) e->identity &= e->map[i] == i;
     for (unsigned i = 0; i < 256; ++i) {
         unsigned a = e->map[i & 15u], b = e->map[i >> 4];
         unsigned mask = (a == transparent ? 15u : 0u) | (b == transparent ? 240u : 0u);
@@ -36,6 +38,18 @@ static inline __attribute__((always_inline)) uint8_t pm_hdmi_compose3_byte(const
 {
     unsigned ov = e->overlay[l];
     return (uint8_t)((e->base[d] & (ov >> 8)) | ov);
+}
+
+/* Eight RGB121 pixels in a word. One bit per nibble says that the
+ * overlay differs from the transparent colour; expand to four bits.
+ * Only applicable to the identity map (checked by the caller). */
+static inline __attribute__((always_inline)) uint32_t pm_hdmi_compose3_identity_word(
+    uint32_t base, uint32_t overlay, uint32_t transparent_word)
+{
+    uint32_t x = overlay ^ transparent_word;
+    uint32_t nonzero = (x | (x >> 1) | (x >> 2) | (x >> 3)) & 0x11111111u;
+    uint32_t mask = nonzero * 15u;
+    return (base & ~mask) | (overlay & mask);
 }
 
 /* MODE 1: combine both four-pixel masks into one eight-pixel operation.
