@@ -25,12 +25,15 @@ typedef struct {
     pm_hdmi_mode1_pair_table pair[16];
     const pm_hdmi_mode1_pair_table *attr[3][256];
     uint16_t mask_offset[256];
+    uint32_t zero[4][9][4]; /* eight identical pixels; metadata as in two steps */
 } pm_hdmi_mode1_encoder;
 
 /* One tile row of decoded colour attributes. Rebuild whenever any colour
  * in that row changes; pixel/layer masks remain live on every scanline. */
 typedef struct {
     const pm_hdmi_mode1_pair_table *lane[3][PM_HDMI_MODE1_CELLS];
+    const uint32_t (*zero[3][PM_HDMI_MODE1_CELLS])[4];
+    unsigned same_lanes; /* bit 0: B=G, bit 1: B=R, bit 2: G=R */
 } pm_hdmi_mode1_attrs;
 void pm_hdmi_mode1_prepare_attrs(const pm_hdmi_mode1_encoder *encoder,
                                 const uint8_t *attr, pm_hdmi_mode1_attrs *cache);

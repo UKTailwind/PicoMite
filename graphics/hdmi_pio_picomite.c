@@ -172,9 +172,29 @@ static bool __no_inline_not_in_flash_func(pack_row)(unsigned y, unsigned mode)
         const volatile uint8_t *p = &DisplayBuf[y * 80u];
         const volatile uint8_t *q = &LayerBuf[y * 80u];
         const volatile uint16_t *fg = tilefcols + pos, *bg = tilebcols + pos;
-        for (unsigned x = 0; x < 80u; ++x) {
-            dst[x] = p[x] | q[x];
-            dst[80u+x] = (uint8_t)(((fg[x] & 15u) << 4) | (bg[x] & 15u));
+        /* The RP2040 is little endian. Process four cells per iteration;
+         * each tile halfword contributes only its low RGB121 nibble. */
+        if (!(((uintptr_t)p | (uintptr_t)q | (uintptr_t)fg | (uintptr_t)bg) & 3u)) {
+            typedef uint32_t alias_word __attribute__((may_alias));
+            const volatile alias_word *pw = (const volatile alias_word *)p;
+            const volatile alias_word *qw = (const volatile alias_word *)q;
+            const volatile alias_word *fw = (const volatile alias_word *)fg;
+            const volatile alias_word *bw = (const volatile alias_word *)bg;
+            const uint32_t mask = 0x000f000fu;
+            for (unsigned x = 0; x < 20u; ++x) {
+                packed[x] = pw[x] | qw[x];
+                uint32_t a = ((fw[2*x] & mask) << 4) | (bw[2*x] & mask);
+                uint32_t b = ((fw[2*x+1] & mask) << 4) | (bw[2*x+1] & mask);
+                /* Each word holds attributes in bits 7:0 and 23:16. */
+                a = (a | (a >> 8)) & 0xffffu;
+                b = (b | (b >> 8)) & 0xffffu;
+                packed[20u+x] = a | (b << 16);
+            }
+        } else {
+            for (unsigned x = 0; x < 80u; ++x) {
+                dst[x] = p[x] | q[x];
+                dst[80u+x] = (uint8_t)(((fg[x] & 15u) << 4) | (bg[x] & 15u));
+            }
         }
     } else if (mode == SCREENMODE2) {
         unsigned row = y >> 1;

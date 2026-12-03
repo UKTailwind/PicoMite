@@ -14,7 +14,14 @@ static inline __attribute__((always_inline)) unsigned pm_hdmi_cache_choose(
     unsigned available = (~used) & ((1u << PM_HDMI_CACHE_BUFFERS) - 1u);
     if (!available) return PM_HDMI_CACHE_NONE;
     unsigned other = available & ~(1u << cache);
+#if defined(PICO_RP2040) && PICO_RP2040
+    /* Thumb-1 has no CTZ instruction. Keep this four-bit selection inline
+     * instead of risking a compiler helper in XIP on the video core. */
+    unsigned bits = other ? other : available;
+    return (bits & 1u) ? 0u : (bits & 2u) ? 1u : (bits & 4u) ? 2u : 3u;
+#else
     return (unsigned)__builtin_ctz(other ? other : available);
+#endif
 }
 static inline __attribute__((always_inline)) bool pm_hdmi_cache_equal(
     const uint32_t *a, const uint32_t *b)

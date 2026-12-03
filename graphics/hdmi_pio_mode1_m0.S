@@ -7,7 +7,14 @@
 .syntax unified
 .cpu cortex-m0plus
 .thumb
+#ifdef PM_PIO_HDMI
+/* The integrated RP2040 image has an unused 4 KiB SCRATCH_X bank.
+ * Separate instruction fetch from the striped main SRAM data/DMA bus.
+ * Standalone tests keep their existing placement. */
+.section .scratch_x.pm_hdmi_mode1_lane_m0,"ax",%progbits
+#else
 .section .time_critical.pm_hdmi_mode1_lane_m0,"ax",%progbits
+#endif
 .align 2
 .global pm_hdmi_mode1_lane_m0
 .type pm_hdmi_mode1_lane_m0,%function
@@ -49,20 +56,122 @@ pm_hdmi_mode1_lane_m0:
     pop {r4-r7, pc}
 .size pm_hdmi_mode1_lane_m0, .-pm_hdmi_mode1_lane_m0
 
+/* Four consecutive empty bitmap cells: 32 background pixels, possibly
+ * with DIFFERENT background colours per cell. Use one 16-byte lookup
+ * per cell instead of two dependent 8-byte lookups. Nonempty groups use
+ * the original unrolled cell macro. r9 tracks background table pointers;
+ * r10 temporarily saves the normal table stream while emitting a group. */
+.align 2
+.global pm_hdmi_mode1_sparse_m0
+.type pm_hdmi_mode1_sparse_m0,%function
+.thumb_func
+pm_hdmi_mode1_sparse_m0:
+    push {r4-r7, lr}
+    mov r4, r8
+    mov r5, r9
+    mov r6, r10
+    push {r4-r6}
+    mov r9, r3
+    movs r3, #80
+    lsls r3, r3, #2
+    adds r3, r1, r3
+    mov r8, r3
+    movs r3, #4
+    lsls r3, r3, #7
+.Lgroup:
+    ldmia r1!, {r4-r7}
+    orrs r4, r5
+    orrs r4, r6
+    orrs r4, r7
+    bne .Lmixed
+    mov r10, r0
+    mov r0, r9
+    .rept 4
+    ldmia r0!, {r6}
+    lsrs r3, r3, #3              /* 128*state -> 16*state */
+    adds r6, r6, r3
+    ldmia r6!, {r3-r5, r7}
+    stmia r2!, {r3-r5, r7}
+    lsrs r3, r5, #20             /* third word contains final state */
+    .endr
+    mov r9, r0
+    mov r0, r10
+    adds r0, #16
+    b .Lgroup_done
+.Lmixed:
+    subs r1, #16
+    mov r4, r9
+    adds r4, #16
+    mov r9, r4
+    .rept 4
+    encode_cell
+    .endr
+.Lgroup_done:
+    cmp r1, r8
+    beq .Lsparse_done
+    b .Lgroup
+.Lsparse_done:
+    pop {r4-r6}
+    mov r8, r4
+    mov r9, r5
+    mov r10, r6
+    pop {r4-r7, pc}
+.size pm_hdmi_mode1_sparse_m0, .-pm_hdmi_mode1_sparse_m0
+
+/* Copy exactly 320 active words to one or two independent colour lanes.
+ * r2 == 0 selects one destination. The two-destination loop loads each
+ * word only once. Sync/blanking and high disparity metadata are preserved.
+ * Four groups of five words per iteration; no stack traffic in the loop. */
+.align 2
+.global pm_hdmi_mode1_copy_m0
+.type pm_hdmi_mode1_copy_m0,%function
+.thumb_func
+pm_hdmi_mode1_copy_m0:
+    push {r4-r7, lr}
+    movs r3, #160
+    lsls r3, r3, #3
+    adds r3, r0, r3
+    mov r12, r3
+    cmp r2, #0
+    beq .Lcopy_one
+.Lcopy_two:
+    .rept 4
+    ldmia r0!, {r3-r7}
+    stmia r1!, {r3-r7}
+    stmia r2!, {r3-r7}
+    .endr
+    cmp r0, r12
+    bne .Lcopy_two
+    pop {r4-r7, pc}
+.Lcopy_one:
+    .rept 4
+    ldmia r0!, {r3-r7}
+    stmia r1!, {r3-r7}
+    .endr
+    cmp r0, r12
+    bne .Lcopy_one
+    pop {r4-r7, pc}
+.size pm_hdmi_mode1_copy_m0, .-pm_hdmi_mode1_copy_m0
+
 /* Merge four mask bytes at once when both layer rows are word aligned.
  * The unaligned path preserves the byte-array API. Both paths emit exactly
- * 80 words with two pre-scaled nibble offsets, no colour attributes. */
+ * 80 words with two pre-scaled nibble offsets, no colour attributes.
+ * Return number of fully zero four-cell groups on aligned paths; zero
+ * on the unaligned path conservatively selects the dense encoder. */
 .align 2
 .global pm_hdmi_mode1_prepare_m0
 .type pm_hdmi_mode1_prepare_m0,%function
 .thumb_func
 pm_hdmi_mode1_prepare_m0:
-    push {r4-r6, lr}
+    push {r4-r7, lr}
+    movs r7, #0
     mov r4, r0
     orrs r4, r1
     lsls r4, r4, #30
     bne 4f
     movs r6, #20
+    cmp r0, r1
+    beq 6f                       /* already merged by the firmware */
 .macro packed_cell shift
     uxtb r5, r4
     lsls r5, r5, #1
@@ -76,13 +185,41 @@ pm_hdmi_mode1_prepare_m0:
     ldmia r0!, {r4}
     ldmia r1!, {r5}
     orrs r4, r5
+    bne 7f
+    adds r7, #1
+    movs r5, #0
+    stmia r2!, {r4,r5}
+    stmia r2!, {r4,r5}
+    b 9f
+7:
     packed_cell 1
     packed_cell 1
     packed_cell 1
     packed_cell 0
+9:
     subs r6, #1
     bne 2b
-    pop {r4-r6, pc}
+    mov r0, r7
+    pop {r4-r7, pc}
+6:
+    ldmia r0!, {r4}
+    cmp r4, #0
+    bne 8f
+    adds r7, #1
+    movs r5, #0
+    stmia r2!, {r4,r5}
+    stmia r2!, {r4,r5}
+    b 10f
+8:
+    packed_cell 1
+    packed_cell 1
+    packed_cell 1
+    packed_cell 0
+10:
+    subs r6, #1
+    bne 6b
+    mov r0, r7
+    pop {r4-r7, pc}
 4:
     movs r6, #20
 .macro byte_cell off
@@ -102,6 +239,7 @@ pm_hdmi_mode1_prepare_m0:
     adds r1, #4
     subs r6, #1
     bne 5b
-    pop {r4-r6, pc}
+    mov r0, r7
+    pop {r4-r7, pc}
 .size pm_hdmi_mode1_prepare_m0, .-pm_hdmi_mode1_prepare_m0
 #endif
