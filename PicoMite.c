@@ -1217,8 +1217,8 @@ uint8_t PSRAMpin;
         //@@ Improved keyboard handling                          // *EB*
         if (Option.KeyboardConfig == CONFIG_PICOCALC && KeyCheck == 0 && !SystemI2CBusHeld()) // *EB*
         {                                                                                     // *EB*
-            CheckPicoCalcKeyboard(0, keyread);                                                //            CheckPicoCalcKeyboard(1, 0);                                                      // *EB*
-            KeyCheck = KEYCHECKTIME;                                                          // *EB*
+            int next = PicoCalcKeyboardPoll(); // (io/I2C.c: it never waits; 0 when this pass is over)
+            KeyCheck = next ? next : KEYCHECKTIME;
         } // *EB*
         //@@ LCD backlight sync                                  // *EB*
         if (Option.KeyboardConfig == CONFIG_PICOCALC && LcdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
