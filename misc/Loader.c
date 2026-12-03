@@ -305,20 +305,41 @@ static int ld_lfserr(int e)
 }
 
 // name's drive made current (the trap puts the BASIC program's back) and mounted, its full path in q: the drive (0 A:,
-// 1 B:, 2 C:), or -1 if it would not mount (FSerror says why)
+// 1 B:, 2 C:), -1 if it would not mount (FSerror says why), or -2 if the name, or the path it makes with the current
+// folder, is longer than BASIC allows ("Pathname > 127 characters"): refused, where it was cut short to fit, and the
+// file opened, made, removed or renamed was one of a shorter name (tar.app made "...yyy.t" of "...yyy.txt" from a
+// 130-character path; found by the Colour Maximite 2's session, 3 December 2026)
 static int ld_resolve(const char *name, char *q)
 {
     unsigned char *line = cmdline;
     char n[FF_MAX_LFN];
-    snprintf(n, sizeof(n), "%s", name);
+    jmp_buf save;
+    volatile int bad = 0;
+    if (strlen(name) >= sizeof(n))
+        return -2;
+    strcpy(n, name);
     memset(q, 0, FF_MAX_LFN);                                       // (getfullfilename copies the directory unterminated)
     cmdline = (unsigned char *)" ";                                 // (getfullfilename takes a drive only with a cmdline)
-    getfullfilename(n, q);
+    memcpy(save, ErrNext, sizeof(jmp_buf));                         // (its error, the path too long, is the name's: ld_try's
+    if (setjmp(ErrNext) == 0)                                       // trap would make it -4, no such file)
+        getfullfilename(n, q);
+    else
+        bad = 1;
+    memcpy(ErrNext, save, sizeof(jmp_buf));
     cmdline = line;
+    if (bad)
+        return -2;
     FatFSFileSystemSave = FatFSFileSystem;                          // (InitSDCard's ErrorThrow sets FatFSFileSystem to it)
     if (FatFSFileSystem && !InitSDCard())
         return -1;
     return FatFSFileSystem;
+}
+
+// ld_resolve's failure as a service's status: a name too long is FR_INVALID_NAME (errno EINVAL in the SDK, as on the
+// Colour Maximite 2), else why the drive would not mount
+static int ld_rerr(int fs)
+{
+    return fs == -2 ? -FR_INVALID_NAME : -(FSerror > 0 ? FSerror : FR_NOT_READY);
 }
 
 // a FatFs file opened as it is (read, or read and written in place) is given a map of its clusters (FatFs's fast seek),
@@ -362,7 +383,7 @@ static void ld_filebody(void *a)
     ldfile_t *f = (o->h >= 0 && o->h < LD_FILES) ? ld->file[o->h] : NULL;
     lddir_t *d = (o->h >= 0 && o->h < LD_DIRS) ? ld->dir[o->h] : NULL;
     char q[FF_MAX_LFN], q2[FF_MAX_LFN];
-    int fs;
+    int fs, fs2;
     UINT got;
     switch (o->op)
     {
@@ -377,7 +398,7 @@ static void ld_filebody(void *a)
         }
         if ((fs = ld_resolve(o->s, q)) < 0)
         {
-            o->r = -(FSerror > 0 ? FSerror : FR_NOT_READY);
+            o->r = ld_rerr(fs);
             return;
         }
         if ((f = GetMemoryNull(sizeof(ldfile_t))) == NULL)
@@ -418,7 +439,7 @@ static void ld_filebody(void *a)
         }
         if ((fs = ld_resolve(o->s, q)) < 0)
         {
-            o->r = -(FSerror > 0 ? FSerror : FR_NOT_READY);
+            o->r = ld_rerr(fs);
             return;
         }
         if ((d = GetMemoryNull(sizeof(lddir_t))) == NULL)
@@ -438,7 +459,7 @@ static void ld_filebody(void *a)
     case LF_STAT:
         if ((fs = ld_resolve(o->s, q)) < 0)
         {
-            o->r = -(FSerror > 0 ? FSerror : FR_NOT_READY);
+            o->r = ld_rerr(fs);
             return;
         }
         if (o->op == LF_REMOVE)
@@ -478,9 +499,9 @@ static void ld_filebody(void *a)
         }
         return;
     case LF_RENAME:
-        if ((fs = ld_resolve(o->s2, q2)) < 0 || ld_resolve(o->s, q) != fs)
+        if ((fs = ld_resolve(o->s2, q2)) < 0 || (fs2 = ld_resolve(o->s, q)) != fs)
         {
-            o->r = fs < 0 ? -(FSerror > 0 ? FSerror : FR_NOT_READY) : -FR_INVALID_DRIVE;
+            o->r = fs < 0 ? ld_rerr(fs) : fs2 < 0 ? ld_rerr(fs2) : -FR_INVALID_DRIVE;
             return;
         }
         o->r = fs ? -(int)f_rename(q, q2) : ld_lfserr(lfs_rename(&lfs, q, q2));
