@@ -1,11 +1,15 @@
-/* PicoMiteVGA framebuffer ABI, PIO/DMA DVI scanout on RP2350.
+/* PicoMiteVGA framebuffer ABI, PIO/DMA DVI scanout on RP2040/RP2350.
  * No HSTX dependency. All three framebuffer modes share the same transport;
  * MODE 2 repeats each encoded logical row twice, without changing DMA setup. */
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
 #include "VGA.h"
+#ifdef rp2350
 #include "hdmi_pio_sio.h"
 #include "hdmi_pio_compose.h"
+#else
+#include "hdmi_pio_mode2_planar.h"
+#endif
 #include "hdmi_pio_line_cache.h"
 #include "hardware/timer.h"
 #include <stdio.h>
@@ -24,20 +28,41 @@ _Static_assert(RING == PM_HDMI_CACHE_BUFFERS, "planar buffer count");
     PM_HDMI_DMA_BIT(PM_PIO_HDMI_DMA_G_DATA) | PM_HDMI_DMA_BIT(PM_PIO_HDMI_DMA_G_CTRL) | \
     PM_HDMI_DMA_BIT(PM_PIO_HDMI_DMA_R_DATA) | PM_HDMI_DMA_BIT(PM_PIO_HDMI_DMA_R_CTRL))
 #define PM_HDMI_BASIC_DMA_MASK (PM_HDMI_DMA_BIT(ADC_DMA) | PM_HDMI_DMA_BIT(ADC_DMA2) | \
-    PM_HDMI_DMA_BIT(PIO_TX_DMA) | PM_HDMI_DMA_BIT(PIO_TX_DMA2) | PM_HDMI_DMA_BIT(PIO_TX_DMA3) | \
-    PM_HDMI_DMA_BIT(PIO_RX_DMA) | PM_HDMI_DMA_BIT(PIO_RX_DMA2) | \
-    PM_HDMI_DMA_BIT(SHARE_DMA_DATA) | PM_HDMI_DMA_BIT(SHARE_DMA_CTRL))
-_Static_assert(PM_HDMI_VIDEO_DMA_MASK == 0x600fu, "M1P2 HDMI six-channel DMA map");
+    PM_HDMI_DMA_BIT(PIO_TX_DMA) | PM_HDMI_DMA_BIT(PIO_TX_DMA2) | \
+    PM_HDMI_DMA_BIT(PIO_RX_DMA) | PM_HDMI_DMA_BIT(PIO_RX_DMA2))
+#ifdef rp2350
+_Static_assert(PM_HDMI_VIDEO_DMA_MASK == 0x600fu, "RP2350 HDMI six-channel DMA map");
+_Static_assert((PM_HDMI_VIDEO_DMA_MASK & (PM_HDMI_DMA_BIT(PIO_TX_DMA3) |
+    PM_HDMI_DMA_BIT(SHARE_DMA_DATA) | PM_HDMI_DMA_BIT(SHARE_DMA_CTRL))) == 0,
+    "HDMI/extra BASIC DMA conflict");
+#else
+_Static_assert(PM_HDMI_VIDEO_DMA_MASK == 0xc4bu, "RP2040 HDMI six-channel DMA map");
+_Static_assert((PM_HDMI_VIDEO_DMA_MASK | PM_HDMI_BASIC_DMA_MASK) == 0xfffu,
+    "RP2040 DMA allocation must cover all twelve channels");
+#endif
 _Static_assert((PM_HDMI_VIDEO_DMA_MASK & PM_HDMI_BASIC_DMA_MASK) == 0, "HDMI/BASIC DMA conflict");
 #undef PM_HDMI_BASIC_DMA_MASK
 #undef PM_HDMI_VIDEO_DMA_MASK
 #undef PM_HDMI_DMA_BIT
+#ifdef rp2350
 static pm_hdmi_sio_tables sio_tables;
 static pm_hdmi_compose1 compose1;
 static pm_hdmi_compose3 compose3;
-static pm_hdmi_mode1_line live[RING], blank, vsync, miss;
 static uint32_t packed_rows[2][PM_HDMI_CACHE_WORDS];
 _Static_assert(sizeof packed_rows[0] == PM_HDMI_RGB121_PACKED_BYTES, "packed row size");
+#else
+/* Same table for MODE 1 and doubled MODE 2; no SIO code on RP2040. */
+static pm_hdmi_mode1_encoder m0_encoder;
+static pm_hdmi_mode1_attrs m0_attrs;
+static uint32_t m0_prev_attrs[20];
+static bool m0_attrs_valid;
+static unsigned cached_mode;
+/* MODE 1: 80 merged bitmap bytes + 80 packed colour attributes.
+ * MODE 2: 160 packed pixels-pair bytes. Distinguish by cached_mode. */
+static uint32_t packed_rows[2][40];
+_Static_assert(sizeof packed_rows[0] == 160, "RP2040 input row size");
+#endif
+static pm_hdmi_mode1_line live[RING], blank, vsync, miss;
 static uint32_t *packed = packed_rows[0];
 static uint32_t *cached_packed = packed_rows[1];
 /* ready[] describes logical requests, ready_buffer[] describes physical
@@ -68,6 +93,7 @@ volatile int X_TILE = 80, Y_TILE = 40;
 uint QVGAOff;
 void (*volatile Core1Fnc)() = NULL;
 
+#ifdef rp2350
 /* Keep the exact RGB121 packing and layer semantics of vga_nextgen.c.
  * Planar SIO encoder consumes the low nibble first. No temporary RGB222
  * scanline, no allocation and no library copies in the render loop. */
@@ -130,6 +156,70 @@ static bool __no_inline_not_in_flash_func(pack_row)(unsigned y, unsigned mode)
     } else return false;
     return mode == (unsigned)DISPLAY_TYPE;
 }
+#else
+/* PicoMite's RP2040 tile colours are RGB121pack(): one nibble repeated
+ * four times. Preserve the MODE 1 OR-layer semantics and inspect live
+ * attributes on every job (not just when crossing a tile-row boundary). */
+static bool __no_inline_not_in_flash_func(pack_row)(unsigned y, unsigned mode)
+{
+    uint8_t *dst = (uint8_t *)packed;
+    if (!DisplayBuf || !LayerBuf || mode != (unsigned)DISPLAY_TYPE) return false;
+    if (mode == SCREENMODE1) {
+        /* Fixed 80x40 geometry. Multiplication avoids a software divide
+         * on the M0+: floor(y/12) for every 0 <= y < 480. */
+        if (ytileheight != 12 || X_TILE != 80 || Y_TILE != 40) return false;
+        unsigned pos = ((y * 5462u) >> 16) * 80u;
+        const volatile uint8_t *p = &DisplayBuf[y * 80u];
+        const volatile uint8_t *q = &LayerBuf[y * 80u];
+        const volatile uint16_t *fg = tilefcols + pos, *bg = tilebcols + pos;
+        for (unsigned x = 0; x < 80u; ++x) {
+            dst[x] = p[x] | q[x];
+            dst[80u+x] = (uint8_t)(((fg[x] & 15u) << 4) | (bg[x] & 15u));
+        }
+    } else if (mode == SCREENMODE2) {
+        unsigned row = y >> 1;
+        const volatile uint8_t *p = &DisplayBuf[row * 160u];
+        const volatile uint8_t *q = &LayerBuf[row * 160u];
+        unsigned tr = (uint8_t)transparent;
+        for (unsigned x = 0; x < 160u; ++x) {
+            unsigned d = p[x], l = q[x];
+            unsigned a = map16[d & 15u], b = map16[d >> 4];
+            unsigned oa = map16[l & 15u], ob = map16[l >> 4];
+            if (oa != tr) a = oa;
+            if (ob != tr) b = ob;
+            dst[x] = (uint8_t)((a & 15u) | ((b & 15u) << 4));
+        }
+    } else return false;
+    return mode == (unsigned)DISPLAY_TYPE;
+}
+
+static inline __attribute__((always_inline)) bool m0_words_equal(
+    const uint32_t *a, const uint32_t *b, unsigned words)
+{
+    for (unsigned i = 0; i < words; i += 4)
+        if ((a[i]^b[i]) | (a[i+1]^b[i+1]) | (a[i+2]^b[i+2]) | (a[i+3]^b[i+3]))
+            return false;
+    return true;
+}
+
+static void __no_inline_not_in_flash_func(m0_encode)(unsigned mode,
+    const uint32_t *row, pm_hdmi_mode1_line *out)
+{
+    const uint8_t *bytes = (const uint8_t *)row;
+    if (mode == SCREENMODE1) {
+        const uint32_t *attrs = row + 20;
+        if (!m0_attrs_valid || !m0_words_equal(attrs, m0_prev_attrs, 20)) {
+            pm_hdmi_mode1_prepare_attrs(&m0_encoder, bytes+80, &m0_attrs);
+            for (unsigned i = 0; i < 20; ++i) m0_prev_attrs[i] = attrs[i];
+            m0_attrs_valid = true;
+        }
+        /* Bitmap has already been OR-composed; OR with itself is exact. */
+        pm_hdmi_mode1_encode_cached(&m0_encoder, bytes, bytes, &m0_attrs, out);
+    } else {
+        pm_hdmi_mode2_encode_planar(&m0_encoder, bytes, out);
+    }
+}
+#endif
 
 static const pm_hdmi_mode1_line *__not_in_flash_func(source)(unsigned line)
 {
@@ -211,8 +301,13 @@ static void __no_inline_not_in_flash_func(render_pending)(void)
     if (!pack_row(y, mode)) return;
     /* Compare the final composed pixels, not source addresses, attribute
      * versions or a hash. Every scanline starts with zero TMDS disparity. */
+#ifdef rp2350
     bool reused = cached_buffer != PM_HDMI_CACHE_NONE &&
                   pm_hdmi_cache_equal(packed, cached_packed);
+#else
+    bool reused = cached_buffer != PM_HDMI_CACHE_NONE && cached_mode == mode &&
+                  m0_words_equal(packed, cached_packed, 40);
+#endif
     uint32_t t1 = time_us_32();
     unsigned buffer = cached_buffer;
     if (!reused) {
@@ -226,7 +321,12 @@ static void __no_inline_not_in_flash_func(render_pending)(void)
         /* Never modify a published or in-flight buffer, even if the
          * renderer is already late. Only this worker creates references. */
         if (buffer == PM_HDMI_CACHE_NONE) return;
+#ifdef rp2350
         pm_hdmi_sio_encode_line(&sio_tables, (const uint8_t *)packed, &live[buffer]);
+#else
+        m0_encode(mode, packed, &live[buffer]);
+        cached_mode = mode;
+#endif
         uint32_t *tmp = cached_packed;
         cached_packed = packed;
         packed = tmp;
@@ -270,6 +370,7 @@ static void scanout_init(void)
         .data_gpio = PM_PIO_HDMI_DATA_GPIO, .clock_gpio = PM_PIO_HDMI_CLOCK_GPIO,
         .red_first = PM_PIO_HDMI_RED_FIRST, .invert_data_pairs = PM_PIO_HDMI_INVERT_DATA
     };
+#ifdef rp2350
     pm_hdmi_sio_tables_init(&sio_tables);
     pm_hdmi_sio_blank(&blank, false);
     pm_hdmi_sio_blank(&vsync, true);
@@ -277,6 +378,16 @@ static void scanout_init(void)
     for (unsigned x = 0; x < PM_HDMI_RGB121_PACKED_BYTES / 4u; ++x) packed[x] = 0x99999999u;
     pm_hdmi_sio_encode_line(&sio_tables, (const uint8_t *)packed, &miss);
     for (unsigned s = 0; s < RING; ++s) pm_hdmi_sio_blank(&live[s], false);
+#else
+    if (pm_hdmi_mode1_init(&m0_encoder) != PM_HDMI_MODE1_PATTERNS)
+        panic("HDMI M0: table init");
+    pm_hdmi_mode1_blank(&blank, false);
+    pm_hdmi_mode1_blank(&vsync, true);
+    pm_hdmi_mode1_blank(&miss, false);
+    for (unsigned x = 0; x < 40u; ++x) packed[x] = 0x99999999u;
+    pm_hdmi_mode2_encode_planar(&m0_encoder, (const uint8_t *)packed, &miss);
+    for (unsigned s = 0; s < RING; ++s) pm_hdmi_mode1_blank(&live[s], false);
+#endif
     repeat_line = &miss;
     /* Six explicitly reserved DMA channels; no dynamic claims of BASIC
      * ADC/PIO/shared channels. All four SMs on the already hidden PIO0. */

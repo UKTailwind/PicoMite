@@ -356,7 +356,14 @@ extern "C"
 #define MAXMODES 2
 #define MAX_CPU 378000
 #define MIN_CPU 252000
-#if defined(MURMULATOR_M2P1) || defined(MURMULATOR_M1P1)
+#if defined(PM_PIO_HDMI)
+/* RP2040: seven planar lines, Stage 4 tables and a larger video stack.
+   Keep the M1P1 program slot and flash layout; verify RAM margin in MAP. */
+#define FLASH_TARGET_OFFSET (960 * 1024)
+#define MagicKey 0x4D314831 /* M1P1 PIO HDMI */
+#define HEAP_MEMORY_SIZE (56 * 1024)
+#define MAX_PROG_SIZE (100 * 1024)
+#elif defined(MURMULATOR_M2P1) || defined(MURMULATOR_M1P1)
    /* ELF-enabled RP2040 Murmulator 2 / 1.x VGA build. Separate flash map
       from standard VGA; 16 KB-aligned, with space for the ELF loader. */
 #define FLASH_TARGET_OFFSET (960 * 1024)
@@ -1059,13 +1066,24 @@ extern "C"
 #define PM_PIO_HDMI_INVERT_DATA 1
 #endif
 #define PM_PIO_HDMI_PIN_COUNT 8
+#ifdef rp2350
 /* PIO0 is entirely video; I2S uses PIO2 only when enabled. */
 #define PM_PIO_HDMI_I2S_PIO 2
-/* RP2350 M1P2: 4..11 and 12 remain BASIC PIO/shared DMA/ADC. */
+/* RP2350: 4..11 and 12 remain BASIC PIO/shared DMA/ADC. */
 #define PM_PIO_HDMI_DMA_G_DATA 3
 #define PM_PIO_HDMI_DMA_G_CTRL 2
 #define PM_PIO_HDMI_DMA_R_DATA 14
 #define PM_PIO_HDMI_DMA_R_CTRL 13
+#else
+/* RP2040: retain both ADC channels and both PIO TX/RX pairs.
+   MEMORY SHARE and the unused third TX channel cannot be allocated. */
+#define PM_PIO_HDMI_I2S_PIO 1
+#define PM_PIO_HDMI_DMA_G_DATA 6
+#define PM_PIO_HDMI_DMA_G_CTRL 3
+#define PM_PIO_HDMI_DMA_R_DATA 11
+#define PM_PIO_HDMI_DMA_R_CTRL 10
+#define PM_PIO_HDMI_NO_MEMORY_SHARE 1
+#endif
 /* kHz, shared by boot, OPTION RESOLUTION/CPUSPEED and MM.INFO. */
 #ifdef rp2350
 #define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000 || (khz) == 504000)
@@ -1108,12 +1126,16 @@ extern "C"
 #endif
 #define PIO_TX_DMA 4
 #define PIO_TX_DMA2 5
+#ifndef PM_PIO_HDMI_NO_MEMORY_SHARE
 #define PIO_TX_DMA3 6
+#endif
 #define ADC_DMA2 7
 #define PIO_RX_DMA 8
 #define PIO_RX_DMA2 9
+#ifndef PM_PIO_HDMI_NO_MEMORY_SHARE
 #define SHARE_DMA_DATA 10
 #define SHARE_DMA_CTRL 11
+#endif
 
 /* ============================================================================
  * Timing and frequency configuration

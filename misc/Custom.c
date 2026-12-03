@@ -108,7 +108,9 @@ uint32_t dma_rx_chan = PIO_RX_DMA;
 uint32_t dma_tx_chan = PIO_TX_DMA;
 uint32_t dma_rx_chan2 = PIO_RX_DMA2;
 uint32_t dma_tx_chan2 = PIO_TX_DMA2;
+#ifndef PM_PIO_HDMI_NO_MEMORY_SHARE
 uint32_t dma_tx_chan3 = PIO_TX_DMA3;
+#endif
 int dma_tx_pio;
 int dma_tx_sm;
 int dma_rx_pio;

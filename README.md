@@ -89,7 +89,7 @@ Each variant is selected with `-DCOMPILE=<variant>`, which forces the matching
 
 Valid `<variant>` names:
 
-- **RP2040:** `PICO` &nbsp; `PICOMIN` &nbsp; `PICOUSB` &nbsp; `VGA` &nbsp; `M2P1VGA` &nbsp; `M1P1VGA` &nbsp; `VGAUSB` &nbsp; `WEB`
+- **RP2040:** `PICO` &nbsp; `PICOMIN` &nbsp; `PICOUSB` &nbsp; `VGA` &nbsp; `M2P1VGA` &nbsp; `M1P1VGA` &nbsp; `M1P1HDMI` &nbsp; `VGAUSB` &nbsp; `WEB`
 - **RP2350:** `PICORP2350` &nbsp; `PICOUSBRP2350` &nbsp; `VGARP2350` &nbsp; `VGAUSBRP2350` &nbsp; `WEBRP2350` &nbsp; `PICOBTRP2350` &nbsp; `PICOBTHRP2350` &nbsp; `HDMI` &nbsp; `M2P2HDMI` &nbsp; `M2P2VGA` &nbsp; `M1P2VGA` &nbsp; `HDMIUSB` &nbsp; `HDMIWEB` &nbsp; `HDMIBTH` &nbsp; `PC3`
 
 (Variant names are case-insensitive on the command line.)
@@ -106,6 +106,11 @@ VSYNC GP13, PS/2 keyboard GP0 (clock) / GP1 (data), SD card GP2 (CLK), GP3
 (MOSI), GP4 (MISO), GP5 (CS), PWM audio GP26 / GP27 and, on `M1P2VGA`, PSRAM
 CS on GP19 (RP2350A) or GP47 (RP2350B).
 See [M2 VGA RGB222 design and pinout](docs/M2_VGA_RGB222.md).
+
+`M1P1HDMI` is the RP2040 PIO-HDMI build for Murmulator 1.x. It supports
+MODE 1/2, defaults to 252 MHz, and retains the M1 PS/2, SD and PWM wiring.
+See [RP2040 PIO HDMI setup and UAT](docs/HDMI_PIO_stage13.md) for the
+I2S/PIO/DMA restrictions and preliminary SRAM budget.
 
 `M1P2HDMI` (Murmulator 1.x) and `Z0P2HDMI` (Waveshare RP2350-PiZero)
 are RP2350 PIO-HDMI builds. Both use 640x480 output with a 252 MHz factory

@@ -4683,7 +4683,9 @@ uint32_t testPSRAM(void)
         start_i2s(2, 1);
 #endif
 #else
-#ifdef PICOMITEWEB
+#if defined(PM_PIO_HDMI)
+    start_i2s(PM_PIO_HDMI_I2S_PIO, 1);
+#elif defined(PICOMITEWEB)
     start_i2s(1, 1); // shares PIO1 with the CYW43 radio, which has its own SM
 #else
     start_i2s(QVGA_PIO_NUM, 1);
