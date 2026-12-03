@@ -830,6 +830,7 @@ With -t and -x, names after the archive's choose the members, and a folder's nam
 - **Dates.** Extracted files have the date and time they were written, not the archive's, and files on A: go into an archive with the current time: the firmware cannot yet set a file's date, nor give an A: file's to a program.
 - No passwords or encryption; no bzip2, xz, LZMA or zstd; no .7z or .rar.
 - A name with a character FAT cannot hold (such as : * ? " < > |) cannot be extracted.
+- A path, its folders and name together, can have at most 127 characters, as in BASIC: extract an archive with very long names into a folder near the root.
 
 ### When They End
 
