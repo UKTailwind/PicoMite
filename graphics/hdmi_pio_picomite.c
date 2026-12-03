@@ -5,7 +5,9 @@
 #include "Hardware_Includes.h"
 #include "VGA.h"
 #include "hdmi_pio_rgb121.h"
+#include "hdmi_pio_rgb121_fast.h"
 #include "hardware/pio.h"
+#include "hardware/clocks.h"
 #include "hardware/sync.h"
 #include "pico/multicore.h"
 #include "PicoMiteI2S.pio.h"
@@ -15,6 +17,8 @@
 #define RING 4u
 #define AHEAD 2u
 static pm_hdmi_rgb121_encoder encoder;
+static pm_hdmi_rgb121_raw_pairs raw_pairs;
+static bool use_raw_pairs;
 static pm_hdmi_pio_pixel palette[PM_HDMI_PIO_PIXEL_TABLE_COUNT];
 static uint32_t live[RING][PM_HDMI_PIO_RAW_WORDS];
 static uint32_t blank[PM_HDMI_PIO_RAW_WORDS], vsync[PM_HDMI_PIO_RAW_WORDS];
@@ -127,7 +131,10 @@ static void __no_inline_not_in_flash_func(render_pending)(void)
     request = 0;
     restore_interrupts(irq);
     if (!job || !pack_row(y, mode)) return;
-    pm_hdmi_rgb121_raw_encode_line(&encoder, palette, (const uint8_t *)packed, live[slot]);
+    if (use_raw_pairs && mode == SCREENMODE1)
+        pm_hdmi_rgb121_raw_encode_pairs(&encoder, palette, &raw_pairs, (const uint8_t *)packed, live[slot]);
+    else
+        pm_hdmi_rgb121_raw_encode_line(&encoder, palette, (const uint8_t *)packed, live[slot]);
     __dmb();
     ready[slot] = job;
 }
@@ -145,6 +152,10 @@ static void scanout_init(void)
         .data_gpio = 8, .clock_gpio = 6, .red_first = false, .invert_data_pairs = true
     };
     pm_hdmi_rgb121_init(&encoder, palette, pins);
+    use_raw_pairs = clock_get_hz(clk_sys) == 252000000u;
+    if (use_raw_pairs &&
+        pm_hdmi_rgb121_double_init(&raw_pairs.encoder, raw_pairs.table, pins) != 441u)
+        panic("PIO HDMI: RGB121 pair table");
     pm_hdmi_rgb121_raw_blank(palette, blank, false);
     pm_hdmi_rgb121_raw_blank(palette, vsync, true);
     pm_hdmi_rgb121_raw_blank(palette, miss, false);
