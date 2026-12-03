@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -19,6 +19,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
+| Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 
 ### Which Boards Run Them
@@ -33,6 +34,7 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
+| zip, unzip, gzip, tar | V8.00.00b6 or later |
 | All but the BBC Micro, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -78,6 +80,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
 | sql.app | It ends when it has run its statements |
+| zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 
 When a program ends, MMBasic tidies up after it: its files and directories are closed, its sound is stopped, its I/O pins, PWM, buses and serial ports are released, its network connections are closed, its memory is freed, and BASIC's display mode, colours and font are put back.
 
@@ -146,6 +149,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
 | SQL | Yes |
+| zip, unzip, gzip, tar | Yes |
 
 ### The Screen
 
@@ -709,6 +713,140 @@ On a PicoComputer 3, saving to the SD card, curl downloads at about 400 to 500KB
 
 While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) and up to 470KB of memory for its work. It gives it all back when it ends.
 
+## Archives: zip, unzip, gzip and tar
+
+Four programs for archives and compressed files, named after the tools they copy and taking the commonest of those tools' options: zip and unzip for .zip files, gzip for .gz, and tar for .tar and .tar.gz (or .tgz). With them you can unpack a .zip or .tar.gz you have downloaded (with curl, say), put a whole drive into one file as a backup, or squeeze a big log file.
+
+### Installing Them
+
+Copy the zip folder from the programs zip to the root of the SD card (B:/zip), or to A:. It holds zip.app, unzip.app, gzip.app and tar.app.
+
+### Starting Them
+
+As with curl, the options and the names come after the program's name, in one string:
+
+```
+RUN "B:/zip/unzip.app", "-l B:/games.zip"
+```
+
+A name may have * and ? in its last part, as FILES takes them: `B:/progs/*.bas`. A name with a space in it goes in double quotes, which in BASIC is Chr$(34). The programs work in the current folder, as MMBasic's own commands do: CHDIR first, or give whole names. `-h` lists a program's options.
+
+### zip
+
+```
+RUN "B:/zip/zip.app", "-r B:/backup.zip A:/*"
+```
+
+makes B:/backup.zip of everything on A:, folders and all. If the archive is there already, the files are added to it, and any with the same name replaced.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -r | Goes into folders, and everything in them |
+| -j | Keeps only the files' names, not their folders |
+| -0 | Stores the files without compressing them |
+| -1 to -9 | Compresses faster, or smaller (-6 if none is given) |
+| -u | Updates: only files that are new, or newer than the archive's copies |
+| -d | Deletes the names given (with * and ?) from the archive |
+| -x | Leaves out the files that match the names after it |
+| -D | Makes no entries for folders |
+| -q | Quiet |
+
+The names are kept without their drive: A:/progs/x.bas is progs/x.bas in the archive. The new archive is written as backup.zip.tmp and put in place of the old one only when it is complete, so an error or Ctrl-C leaves the old one as it was. A small file that compressing would make bigger, such as a short BASIC program, is stored as it is.
+
+### unzip
+
+```
+RUN "B:/zip/unzip.app", "B:/games.zip -d B:/games"
+```
+
+extracts everything in B:/games.zip into B:/games, making the folders it needs.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -l | Lists the archive |
+| -v | Lists it in detail: each file's method, compressed size and CRC |
+| -t | Tests it: checks every file's CRC |
+| -p | Shows the files on the screen, writing nothing: for a text file |
+| -d folder | Extracts into that folder |
+| -o | Overwrites files without asking |
+| -n | Never overwrites a file |
+| -j | Puts every file in the one folder, without the archive's folders |
+| -x | Leaves out the names after it |
+| -q | Quiet |
+
+Names after the archive's choose what is extracted, or listed: `RUN "B:/zip/unzip.app", "games.zip *.bas"`. Here * matches across folders, as in unzip elsewhere, so *.bas is every .bas file in the archive.
+
+Before it overwrites a file unzip asks: y (yes), n (no), A (all of them) or N (none of them). A name in the archive that would go outside the folder, such as ../x or /x, is skipped, as a protection against a harmful archive. Encrypted archives, and files compressed other than by deflate (bzip2, LZMA and the like) are not supported: those files are skipped, with a message.
+
+### gzip
+
+```
+RUN "B:/zip/gzip.app", "B:/log.txt"
+RUN "B:/zip/gzip.app", "-d B:/log.txt.gz"
+```
+
+The first makes B:/log.txt.gz, the second B:/log.txt again. As gzip does elsewhere, it deletes the file it has compressed or decompressed, unless -k is given. A .tgz becomes a .tar.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -d | Decompresses |
+| -k | Keeps the files given |
+| -c | Decompresses to the screen (with -d), keeping the file |
+| -f | Overwrites without asking, and compresses a .gz again |
+| -t | Tests each file's CRC |
+| -l | Lists each .gz's sizes and how much it saves |
+| -1 to -9 | Compresses faster, or smaller (-6) |
+| -v | Says how much each file saves |
+| -q | Quiet |
+
+### tar
+
+```
+RUN "B:/zip/tar.app", "-xzvf B:/project.tar.gz -C B:/project"
+RUN "B:/zip/tar.app", "-czf B:/progs.tgz -C B:/ progs"
+```
+
+The first extracts a .tar.gz into B:/project; the second puts the folder B:/progs, and everything in it, into B:/progs.tgz. The letters may also be given without the dash, as `czvf`.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -c | Creates an archive from the names given: folders and everything in them |
+| -t | Lists an archive |
+| -x | Extracts an archive |
+| -f archive | The archive: always needed |
+| -z | Compresses what -c writes with gzip. A name ending .tgz or .gz is compressed anyway, and -t and -x find out for themselves |
+| -C folder | -c: the names are in that folder, and are kept without it. -x: extracts into it |
+| -v | Each name as it goes; with -t, in detail |
+| -k | Keeps the files that are there already, when extracting |
+
+With -t and -x, names after the archive's choose the members, and a folder's name chooses all in it. tar writes the POSIX ustar format, with GNU's record for a long name, as GNU tar does, and reads those and the pax format of GitHub's downloads. Symbolic links and devices in an archive are skipped, as FAT has neither; a hard link is extracted as a copy of its file.
+
+### What They Do Not Do
+
+- **Dates.** Extracted files have the date and time they were written, not the archive's, and files on A: go into an archive with the current time: the firmware cannot yet set a file's date, nor give an A: file's to a program.
+- No passwords or encryption; no bzip2, xz, LZMA or zstd; no .7z or .rar.
+- A name with a character FAT cannot hold (such as : * ? " < > |) cannot be extracted.
+
+### When They End
+
+Each ends by itself. Ctrl-C stops it, and nothing half written is left: zip leaves the old archive as it was, and unzip, gzip and tar remove the file they were writing. A non-zero code is reported by MMBasic, as `B:/zip/unzip.app ended with code 1`:
+
+<!-- widths: 15,85 -->
+| Code | What it means |
+|---|---|
+| 0 | All was done |
+| 1 | Done, with warnings: a name that matched nothing, a file skipped |
+| 2 | An error: what was asked for was not done |
+| 130 | Ctrl-C was pressed |
+
+### Speed
+
+On a PicoComputer 3, 1.3 MB of files of all kinds took 4.4 seconds to zip and 3.1 to unzip, 4.4 to put into a .tar.gz and 3.0 to take out. gzip -9 compresses a 1 MB text file in 2.8 seconds, and decompresses it in 1.5.
+
 ## SQL Databases
 
 `sql.mod` is SQLite 3.47.0, the database engine of MMBasic's `SQL` command and `SQL(` function, which give BASIC programs SQL databases on the SD card (B:) or a USB flash drive (C:); a database on A: is refused. It is not a program to `RUN`: `SQL OPEN` loads it from `A:/sql`, or else from `B:/sql`, and `SQL CLOSE` unloads it. So the `sql` folder must be on A: or B: for SQL to work. While a database is open SQLite takes about 2.6 MB of the heap in the PSRAM, and a stack of its own of 16 KB.
@@ -784,6 +922,10 @@ The BBC's ROMs built into `bbc.app` are not under the GPL. The Model B's OS 1.20
 ### curl
 
 `curl.app`: curl 8.23.0, under the curl licence, an MIT-style licence (`curl-COPYING.txt`); Mbed TLS 3.6.8, under the Apache 2.0 licence or the GNU GPL version 2 or later (`MbedTLS-LICENSE.txt`); and zlib 1.3.1, under the zlib licence (`zlib-LICENSE.txt`). `cacert.pem`, from Mozilla's list of certificate authorities: the Mozilla Public License 2.0 (`MPL-2.0.txt`). Its source is `apps/curl` in the firmware's repository, which fetches curl, Mbed TLS and zlib from their own sites and `cacert.pem` from curl.se.
+
+### zip, unzip, gzip and tar
+
+`zip.app`, `unzip.app`, `gzip.app` and `tar.app`: the MIT licence; with miniz 3.1.2, copyright Rich Geldreich, Tenacious Software, RAD Game Tools and Valve Software, also under the MIT licence (`miniz-LICENSE.txt`). Their source is `apps/zip` in the firmware's repository, which fetches miniz from its release on GitHub (github.com/richgel999/miniz).
 
 ### SQL
 

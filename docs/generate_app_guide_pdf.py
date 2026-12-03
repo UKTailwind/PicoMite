@@ -27,7 +27,8 @@ FRONT = [
     ('About This Guide',
      'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB and '
      'PicoMitePicoCalc firmware: '
-     'MicroPython, Doom, Heretic, Hexen, the NES and BBC Micro emulators, ScummVM, curl, and the SQLite engine of '
+     'MicroPython, Doom, Heretic, Hexen, the NES and BBC Micro emulators, ScummVM, curl, zip, unzip, gzip, tar, and the '
+     'SQLite engine of '
      'MMBasic\'s SQL '
      'command. '
      'It covers installing each one, starting it, its keys and leaving it. It assumes you can use the MMBasic '
