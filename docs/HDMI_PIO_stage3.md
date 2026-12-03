@@ -9,9 +9,8 @@ Hardware results reported after Stage 2 direct-DMA and clock fixes:
 
 This stage tests a second exact encoder for the future 320x240 MODE 2 path.
 It consumes a packed 320-pixel source row (160 bytes), horizontally doubles
-it to 640 physical pixels and keeps the established 800x525 timing. It
-encodes EVERY active physical row in the diagnostic, without relying on
-vertical line reuse. It does not implement the full-width MODE 1 renderer.
+it to 640 physical pixels and keeps the established 800x525 timing. The original diagnostic encoded every active physical row without vertical
+line reuse; the follow-up below supersedes that scheduling policy. It does not implement the full-width MODE 1 renderer.
 
 Each channel's initial running disparity has nine possible even values
 (-8..8). For TWO copies of the same RGB121 component, its two exact TMDS
@@ -84,3 +83,28 @@ eight lines magenta on a missed logical-row deadline, otherwise green.
 Both are yellow during the initial static phase. No change to TMDS encoding,
 transport or the full-width exact test. This isolates vertical reuse before
 adding framebuffer composition and resolving DMA reservations in MMBasic.
+
+
+## Hardware UAT: vertically doubled test (2026-12-03)
+
+Image: `M1P1HDMI-pio-rgb121-double-test.uf2`, target
+`pm_hdmi_pio_double_test`.
+
+| CPU / VREG | PIO divider | Static phase | Live phase |
+| --- | --- | --- | --- |
+| 378 MHz / 1.30 V | 1.5 | Image, yellow status | Normal image, green status |
+| 252 MHz / 1.20 V | 1 | Image, yellow status | Image, green status |
+
+The 252 MHz run used the separate `build-hdmi-test/M1P1HDMI-252` directory
+and `PM_HDMI_TEST_CPU_KHZ=252000`. Both runs are user-reported hardware UAT;
+no quantitative spare CPU budget was measured. The live status covers the
+sticky FIFO/deadline indicators in the diagnostic, not a stress test of
+concurrent BASIC execution.
+
+Decision: use 252 MHz as the RP2040 MODE 2 baseline. No fractional PIO
+clock divider is needed for the tested standalone scanout. Retain 378 MHz
+as an optional experiment, not a requirement. The full-width MODE 1 path
+still needs a different optimization; neither reducing its resolution nor
+changing existing HSTX variants is implied by this result. Full MMBasic
+integration, DMA resource arbitration, framebuffer composition under load,
+and both PiZero boards remain to be validated.

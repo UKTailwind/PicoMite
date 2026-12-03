@@ -85,3 +85,28 @@ For each of the three distinct pin layouts this checks 9^3 * 16 = 11664
 state transitions, 256 uniform colour-pair rows plus 1024 pseudorandom rows,
 1,024,000 total pixel positions, exact TMDS symbol selection and control
 symbols. It is not an ARM firmware build or a PIO/DMA throughput test.
+
+## Follow-up: direct DMA and clock tests (2026-12-03)
+
+The single-pixel indexed DMA experiment did not produce an image on M1P1.
+The subsequent direct DMA transport bypasses the lookup SM and its two DMA
+channels; it sends 1600 pre-encoded 32-bit words per physical scanline to the
+same serializer. It uses two DMA channels and one PIO SM, with 6400-byte
+line buffers. The static test now lasts 600 frames. The indexed pair
+transport from stage 1 remains available. The exact test defaults to
+252 MHz on RP2040 and 504 MHz on RP2350; the latter uses 1.60 V and QMI
+flash divisor 6. RP2040 also permits an experimental 378 MHz / 1.30 V
+configuration with flash divisor 6 and PIO divider 1.5.
+
+Reported hardware UAT of the direct DMA test:
+
+| Board / CPU clock | Static phase | Live phase |
+| --- | --- | --- |
+| M1P1 / 252 MHz | Image | Magenta fallback |
+| M1P1 / 378 MHz | Not separately reported | Magenta fallback |
+| M1P2 / 252 MHz | Image | Magenta fallback |
+| M1P2 / 504 MHz | Image | Image, green status |
+
+No PiZero hardware result has been reported. This tests the standalone
+encoder, not the complete BASIC framebuffer/tile/layer renderer. See
+[stage 3](HDMI_PIO_stage3.md) for the successful RP2040 doubled-pixel path.
