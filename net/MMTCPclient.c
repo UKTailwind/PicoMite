@@ -30,6 +30,14 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "lwip/altcp_tls.h"
 #include "mbedtls/ssl.h"
 #endif
+/* WEB TCP CLIENT WRITE's most in one write: one TLS record or less (#168). lwIP's altcp_mbedtls_write hands a write to
+   mbedtls_ssl_write whole, and that takes one record of it (MBEDTLS_SSL_OUT_CONTENT_LEN): a longer write sent its
+   first record and then reported nothing sent (so a retry sent it twice), from lwIP's assert there, which is panic()
+   on the Pico SDK. REQUEST's writes (a string, 255 bytes) and MQTT's (its 256-byte ring) are within it too. */
+#define TCP_CLIENT_WRITE_MAX 1024
+#if defined(PICOMITEWEB_TLS) && defined(MBEDTLS_SSL_OUT_CONTENT_LEN) && TCP_CLIENT_WRITE_MAX > MBEDTLS_SSL_OUT_CONTENT_LEN
+#error "WEB TCP CLIENT WRITE's writes must stay within one TLS record (#168)"
+#endif
 #define DEBUG_printf
 TCP_CLIENT_T *TCP_CLIENT = NULL;
 int streampointer = 0;
@@ -323,6 +331,10 @@ static bool tcp_client_open(void *arg, const char *hostname_for_sni)
     else
         altcp_recv(pcb, tcp_client_recv_stream);
     altcp_err(pcb, tcp_client_err);
+    /* (#168, as FUZIX #52) a TLS connection's own poll, which sends a record that mbedTLS still holds, runs only when
+       the application asks for a poll: every second, then (a plain connection's does nothing). tcp_client_close
+       takes it off again */
+    altcp_poll(pcb, NULL, 2);
 
     state->buffer_len = 0;
 
@@ -768,8 +780,8 @@ int cmd_tcpclient(void)
             uint32_t n = len - sent;
             if (n > space)
                 n = space;
-            if (n > 1024) /* one record at a time (< OUT_CONTENT_LEN) */
-                n = 1024;
+            if (n > TCP_CLIENT_WRITE_MAX) /* one record at a time (#168) */
+                n = TCP_CLIENT_WRITE_MAX;
             err_t err = altcp_write((struct altcp_pcb *)state->tcp_pcb, data + sent, (uint16_t)n, TCP_WRITE_FLAG_COPY);
             if (err == ERR_OK)
             {

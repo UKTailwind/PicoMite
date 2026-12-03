@@ -77,7 +77,7 @@ static uint32_t m1_rfmt;
 static uint32_t m1_timing;
 static uint32_t m0_rfmt;
 static uint32_t m0_timing;
-int MemLoadProgram(unsigned char *fname, unsigned char *ram);
+static void RamFileLoad(unsigned char *fname, unsigned char *ram);
 #endif
 /* A file name argument, evaluated now and kept in buf (STRINGSIZE + 2 bytes) as a string literal, for a
    loader that clears the variables, and the temporary memory the name was evaluated into, before it reads
@@ -963,43 +963,13 @@ void MIPS16 cmd_psram(void)
         if (i == MAXRAMSLOTS && RamLibMemory)
             error("RAM slot % holds the library", MAXRAMSLOTS);
         uint8_t *c = (uint8_t *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
+        if (c == ProgMemory)
+            error("RAM slot % holds the running program", i); // (RAM RUN n, then a load into n)
         if (*(uint32_t *)c != 0 && overwrite == 0)
             error("Already programmed");
         unsigned char fname[STRINGSIZE + 2];
-        FileNameLiteral(argv[2], fname); // (before ClearTempMemory and MemLoadProgram's ClearRuntime)
-        ClearTempMemory();
-        unsigned char *running = ProgMemory; // the program that goes on after this (RAM RUN / FLASH RUN: a slot)
-        SaveContext();
-        /* (SaveProgramToRAM empties the slot once the file has been read.  It was emptied here as well,
-           first, so a name that was wrong left the slot full of 0xFF: in use, and "Already programmed".) */
-        MemLoadProgram(fname, c);
-        RestoreContext(false);
-        /* MemLoadProgram's m_alloc(M_LIMITED) points ProgMemory at program memory.  A program run from a
-           RAM or flash slot then carried on with its tables, symbols and line numbers rebuilt below from
-           whatever program memory held: its names looked up in that program's symbol table (MM.INFO$(LINE)
-           listed as MM.Info(?), "Invalid syntax") and its lines reported as the library's. */
-        ProgMemory = running;
-        SymSetProgram(ProgMemory);
-        /* RAM FILE LOAD is meant to be used from inside a running program -
-           that is how a launcher loads the overlays it is about to CHAIN to -
-           but MemLoadProgram() calls ClearRuntime(), which NULLs the whole of
-           subfun[], and SaveContext()/RestoreContext() carry the variables and
-           the heap but not the subroutine, function and label tables.  So the
-           program we are about to hand control back to is left with no idea
-           where its own SUBs are, and its next call to one of them finds a null
-           definition pointer and dies with "Inconsistent type suffix" - an
-           error that names a type suffix, points at the call site, and is
-           neither.  Rebuild the tables from the program we are returning to; at
-           the command prompt there is nothing to return to and the next RUN
-           prepares them anyway. */
-        if (CurrentLinePtr)
-        {
-            if (PrepareProgram(true))
-            {
-                PrintPreprogramError();
-                return;
-            }
-        }
+        FileNameLiteral(argv[2], fname);
+        RamFileLoad(fname, c); // (the running program goes on as it was: RamFileLoad)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SAVE")))
     {
@@ -4798,7 +4768,7 @@ void MIPS16 SaveProgramToRAM(unsigned char *pm, int msg, uint8_t *ram)
     multi = false;
     tokenise_insub = false;
     uint32_t storedupdates[MAXCFUNCTION], updatecount = 0, realmemsave;
-    initFonts();
+    // (no initFonts: the fonts are the running program's, which goes on - RamFileLoad)
     clearrepeat();
     memcpy(buf, tknbuf, STRINGSIZE); // save the token buffer because we are going to use it
     memset(ram, 0xFF, MAX_PROG_SIZE);
@@ -5192,23 +5162,22 @@ exiterror:
         error("Line is too long");
     StandardError(29);
 }
-int MemLoadProgram(unsigned char *fname, unsigned char *ram)
+/* RAM FILE LOAD: the BASIC file fname tokenised into the RAM slot at ram, the running program left exactly as it was,
+   so that a program can load the next one while it runs (a launcher, overlays). The loader used to clear the runtime
+   first, as LOAD does, inside SAVE CONTEXT's snapshot, which put back only the variables, the heap and the loops: the
+   returns of the SUBs, FUNCTIONs, GOSUBs and interrupt routine running, the DATA pointer, ON ERROR, the OPTIONs, the
+   RAM library, the interrupts (SETTICK, ON KEY, the web's), the open files and what else owned memory in the heap were
+   lost (Gerad's C14-C17), and its saved variables (VAR SAVE) were erased. Now nothing
+   of the program is touched: the text is read into temporary memory, SaveProgramToRAM collects its symbols in
+   temporary memory of its own and writes only the slot, and the line being run is put back after its scan for CSUBs
+   and fonts, which steps CurrentLinePtr through the slot. */
+static void RamFileLoad(unsigned char *fname, unsigned char *ram)
 {
-    int fnbr;
+    int fnbr, c, size;
     char *p, *buf;
-    int c, oldfont = gui_font;
+    unsigned char *line = CurrentLinePtr;
     if (!InitSDCard())
-        return false;
-    initFonts();
-    m_alloc(M_LIMITED); // init the variables for program memory
-    ClearRuntime(false);
-    PSize = 0;
-    StartEditPoint = NULL;
-    StartEditChar = 0;
-    ProgramChanged = false;
-    TraceOn = false;
-    RestoreFontAfterLoad(oldfont);
-    fnbr = FindFreeFileNbr();
+        return;
     p = (char *)getFstring(fname);
     AppendDefaultExtension((char *)p, ".bas");
     char q[FF_MAX_LFN] = {0};
@@ -5216,16 +5185,16 @@ int MemLoadProgram(unsigned char *fname, unsigned char *ram)
     getfullfilename(p, q);
     int CurrentFileSystem = FatFSFileSystem;
     FatFSFileSystem = FatFSFileSystemSave;
-    /* Release the records' chunks before the file is opened.  ClearRuntime
-       seeded them at the top of the emptied heap, so a file opened first puts
-       its descriptor and sector buffer below them, and freeing them afterwards
-       leaves those blocks in the middle of the heap: the free run below them
-       is then one page short of the buffer on an RP2350 with no PSRAM and no
-       display (WebMite, LOAD from B:: 16 pages of records + 5 of FAT file). */
-    HeapReleaseForBuffer(); // (after ClearRuntime: the variables are cleared and the interrupts stopped)
+    fnbr = FindFreeFileNbr();
     if (!BasicFileOpen(p, fnbr, FA_READ))
-        return false;
-    p = buf = GetTempMemory(EDIT_BUFFER_SIZE - 2048); // get all the memory while leaving space for the couple of buffers defined and the file handle
+        return;
+    size = FileSize(p) + strlen(q) + 16; // the text, after its first line: '#, the drive, the path and CR LF
+    if (size > EDIT_BUFFER_SIZE - 2048 - 512)
+    {
+        FileClose(fnbr);
+        StandardError(29);
+    }
+    p = buf = GetTempMemory(size);
     *p++ = '\'';
     *p++ = '#';
     strcpy(p, filesystem_drive_prefix(CurrentFileSystem));
@@ -5235,22 +5204,22 @@ int MemLoadProgram(unsigned char *fname, unsigned char *ram)
     *p++ = '\r';
     *p++ = '\n';
     while (!FileEOF(fnbr))
-    { // while waiting for the end of file
-        if ((p - buf) >= EDIT_BUFFER_SIZE - 2048 - 512)
-            StandardError(29);
+    {
+        if ((p - buf) >= size - 1)
+            break; // (the file has grown since its size was read)
         c = FileGetChar(fnbr) & 0x7f;
         if (isprint(c) || c == '\r' || c == '\n' || c == TAB)
         {
             if (c == TAB)
                 c = ' ';
-            *p++ = c; // get the input into RAM
+            *p++ = c;
         }
     }
-    *p = 0; // terminate the string in RAM
+    *p = 0;
     FileClose(fnbr);
-    ClearSavedVars(); // clear any saved variables
     SaveProgramToRAM((unsigned char *)buf, false, ram);
-    return true;
+    CurrentLinePtr = line;
+    ClearSpecificTempMemory(buf);
 }
 
 void MIPS16 loadCMM2(unsigned char *p, bool autorun, bool message)
