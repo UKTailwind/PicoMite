@@ -3,6 +3,13 @@
 
 #include "hdmi_pio_transport.h"
 
+/* Optional RP2040 MODE 1 encoder: preserve RGB121, but toggle the least
+ * significant bit of alternate red/blue samples to balance each pair.
+ * Keep exact expanded RGB888 as an explicit build-time alternative. */
+#ifndef PM_HDMI_MODE1_FAST_RB
+#define PM_HDMI_MODE1_FAST_RB 0
+#endif
+
 /* MODE 1: 80 eight-pixel cells, one bit per pixel, RGB121 foreground
  * and background per cell. The low bit is the leftmost pixel; attributes
  * contain foreground in the high nibble and background in the low nibble.
@@ -26,15 +33,31 @@ typedef struct {
     const pm_hdmi_mode1_pair_table *attr[3][256];
     uint16_t mask_offset[256];
     uint32_t zero[4][9][4]; /* eight identical pixels; metadata as in two steps */
+#if PM_HDMI_MODE1_FAST_RB
+    uint32_t rb8[256][4]; /* all eight-bit component patterns, four TMDS words */
+#endif
 } pm_hdmi_mode1_encoder;
 
 /* One tile row of decoded colour attributes. Rebuild whenever any colour
  * in that row changes; pixel/layer masks remain live on every scanline. */
+#if PM_HDMI_MODE1_FAST_RB
+typedef struct {
+    int32_t stride; /* bytes per bitmap increment: -16, 0 or +16 */
+    const uint32_t (*base)[4];
+} pm_hdmi_mode1_rb_attr;
+typedef struct {
+    pm_hdmi_mode1_rb_attr rb[2][PM_HDMI_MODE1_CELLS]; /* B, R */
+    const pm_hdmi_mode1_pair_table *green[PM_HDMI_MODE1_CELLS];
+    const uint32_t (*green_zero[PM_HDMI_MODE1_CELLS])[4];
+    unsigned same_lanes; /* bit 1: B=R; green is always exact RGB888 */
+} pm_hdmi_mode1_attrs;
+#else
 typedef struct {
     const pm_hdmi_mode1_pair_table *lane[3][PM_HDMI_MODE1_CELLS];
     const uint32_t (*zero[3][PM_HDMI_MODE1_CELLS])[4];
     unsigned same_lanes; /* bit 0: B=G, bit 1: B=R, bit 2: G=R */
 } pm_hdmi_mode1_attrs;
+#endif
 void pm_hdmi_mode1_prepare_attrs(const pm_hdmi_mode1_encoder *encoder,
                                 const uint8_t *attr, pm_hdmi_mode1_attrs *cache);
 void pm_hdmi_mode1_encode_cached(const pm_hdmi_mode1_encoder *encoder,

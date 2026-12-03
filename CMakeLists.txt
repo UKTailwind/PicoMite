@@ -1099,8 +1099,12 @@ if(IS_VGA)
 			graphics/hdmi_pio_mode1_m0.S graphics/hdmi_pio_mode2_planar.c
 			graphics/hdmi_pio_mode2_m0.S)
 		pico_generate_pio_header(PicoMite ${CMAKE_CURRENT_LIST_DIR}/graphics/hdmi_pio_mode1.pio OUTPUT_DIR ${PM_PIO_HEADER_DIR})
+		# Fast red/blue TMDS for all MODE 1 patterns; preserves RGB121,
+		# but alternates the insignificant bit of expanded 8-bit samples.
+		option(PM_HDMI_MODE1_FAST_RB "RP2040 MODE 1: balanced red/blue pairs" ON)
 		target_compile_definitions(PicoMite PRIVATE PM_PIO_HDMI VGA_NEXTGEN
-			MURMULATOR_M1P1 MURMULATOR_M2_VGA222)
+			MURMULATOR_M1P1 MURMULATOR_M2_VGA222
+			PM_HDMI_MODE1_FAST_RB=$<BOOL:${PM_HDMI_MODE1_FAST_RB}>)
 	elseif(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
 		target_sources(PicoMite PRIVATE graphics/hdmi_pio_picomite.c
 			graphics/hdmi_pio_mode1_transport.c graphics/hdmi_pio_sio.c

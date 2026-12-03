@@ -30,19 +30,18 @@ pm_hdmi_mode1_lane_m0:
     lsls r3, r3, #7
 .macro encode_cell
     ldmia r0!, {r5}
-    ldmia r1!, {r4}
-    uxtb r6, r4                 /* low mask * sizeof(step) */
-    adds r6, r5, r6
-    adds r6, r6, r3
-    ldmia r6!, {r3, r7}
-    stmia r2!, {r3, r7}
-    lsrs r3, r3, #20
-    lsrs r6, r4, #8             /* upper byte is already the offset */                 /* high mask * sizeof(step) */
-    adds r6, r5, r6
-    adds r6, r6, r3
-    ldmia r6!, {r3, r7}
-    stmia r2!, {r3, r7}
-    lsrs r3, r3, #20
+    ldmia r1!, {r7}
+    uxtb r4, r7                 /* low mask * sizeof(step) */
+    lsrs r7, r7, #8             /* high mask * sizeof(step) */
+    adds r4, r4, r5
+    adds r7, r7, r5             /* second address before state dependence */
+    adds r4, r4, r3
+    ldmia r4, {r3, r4}          /* base in list: no writeback */
+    lsrs r5, r3, #20
+    adds r7, r7, r5
+    ldmia r7!, {r5, r6}
+    stmia r2!, {r3-r6}          /* one four-word burst, correct wire order */
+    lsrs r3, r5, #20
 .endm
 1:
     .rept 10
@@ -55,6 +54,42 @@ pm_hdmi_mode1_lane_m0:
     mov r8, r12
     pop {r4-r7, pc}
 .size pm_hdmi_mode1_lane_m0, .-pm_hdmi_mode1_lane_m0
+
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+/* Fixed-cost eight-pixel red/blue encoder. No running disparity, mask
+ * branches, or palette-dependent timing. Descriptor: signed byte stride,
+ * base address. MULS is single-cycle on RP2040's Cortex-M0+. Each cell
+ * performs a 16-byte LUT read followed by a 16-byte output burst. */
+.align 2
+.global pm_hdmi_mode1_rb_m0
+.type pm_hdmi_mode1_rb_m0,%function
+.thumb_func
+pm_hdmi_mode1_rb_m0:
+    push {r4-r7, lr}
+    movs r3, #10
+.macro rb_cell off
+    ldmia r0!, {r5, r6}
+    ldrb r4, [r1, #\off]
+    muls r4, r5, r4
+    adds r4, r4, r6
+    ldmia r4, {r4-r7}
+    stmia r2!, {r4-r7}
+.endm
+.Lrb_loop:
+    rb_cell 0
+    rb_cell 1
+    rb_cell 2
+    rb_cell 3
+    rb_cell 4
+    rb_cell 5
+    rb_cell 6
+    rb_cell 7
+    adds r1, #8
+    subs r3, #1
+    bne .Lrb_loop
+    pop {r4-r7, pc}
+.size pm_hdmi_mode1_rb_m0, .-pm_hdmi_mode1_rb_m0
+#endif
 
 /* Four consecutive empty bitmap cells: 32 background pixels, possibly
  * with DIFFERENT background colours per cell. Use one 16-byte lookup
