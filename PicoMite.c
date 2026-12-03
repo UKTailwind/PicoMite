@@ -3228,6 +3228,13 @@ void __not_in_flash_func(UpdateCore)()
                 copybuffertoscreen(x_low, y_low, x_high, y_high, scrollStart);
                 mutex_exit(&frameBufferMutex);
             }
+            else if (command == 9)
+            { // display on: a buffered panel's first picture is sent (BufferedPanelShow)
+                if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+                    WriteComand(0x29);
+                else
+                    spi_write_command(0x29);
+            }
             else if (command == 8)
                 BufferCopyMark = multicore_fifo_pop_blocking(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
@@ -4399,6 +4406,13 @@ uint32_t testPSRAM(void)
         bus_ctrl_hw->priority = 0x100;
         multicore_launch_core1_with_stack(UpdateCore, core1stack, 2048);
         core1stack[0] = 0x12345678;
+#if PICOMITERP2350
+        UpdateCoreRunning = true;
+        if (Option.DISPLAY_TYPE >= NEXTGEN)
+            BufferedPanelShow(); /* (SPI-LCD.c) the clear InitDisplaySPI sent before core 1 ran was lost (the boot
+                                    ROM's wait for the launch takes the FIFO's words): after a soft restart the
+                                    panel showed its old picture under the new text (Peter, 3 December 2026) */
+#endif
     }
 #ifdef rp2350
     else

@@ -534,7 +534,9 @@ extern "C"
       SPEAKER | SERIAL | KEYBOARD adds 0.4 KB. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1552 * 1024)
+   /* +16 KB (2026-12-03, Peter): the buffered panels' clean restart (BufferedPanelShow) went
+      8 bytes over. */
+#define FLASH_TARGET_OFFSET (1568 * 1024)
    /* +56 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~3.9 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4.6 KB of RAM margin left for the stack. */

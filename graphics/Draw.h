@@ -306,6 +306,8 @@ extern volatile short low_y, high_y, low_x, high_x;
 /* The buffered panels (PICOMITERP2350): core 1's command 8 n sets BufferCopyMark to n. The FIFO is in order, so a
    copy (command 6) pushed before it is done when the mark is n: the loader's frame hand-off (misc/Loader.c). */
 extern volatile uint32_t BufferCopyMark;
+extern volatile bool UpdateCoreRunning; // core 1's UpdateCore launched: a push to it is not lost (PicoMite.c)
+void BufferedPanelShow(void);           // a buffered panel's picture sent whole, then switched on (SPI-LCD.c)
 
 /* The clipping that every display's DrawRectangle does, in one place (V8): the corners put in order, nothing drawn
    for a rectangle wholly off the screen, the rest clamped to the screen. Each version used to clamp the two ends of a
