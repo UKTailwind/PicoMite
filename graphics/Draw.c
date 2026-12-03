@@ -6818,14 +6818,24 @@ void ShowCursor(int show)
     int x1 = CurrentX;
     int x2 = CurrentX + gui_font_width - 1;
     DrawLine(x1, y1, x2, y1, (gui_font_height <= 12 ? 1 : 2), visible ? gui_fcolour : (DISPLAY_TYPE == SCREENMODE1 ? 0 : gui_bcolour));
-    if (y1 < low_y)
-        low_y = y1;
-    if (y2 > high_y)
-        high_y = y2;
-    if (x1 < low_x)
-        low_x = x1;
-    if (x2 > high_x)
-        high_x = x2;
+    /* The dirty rectangle takes only the part of the cursor on the screen (DrawLine clips the cursor itself): at
+       the right edge, CurrentX == HRes (the column after the last, before a typed line wraps), it is all off
+       it, and a rectangle reaching past HRes - 1 sheared what the buffered panels' copy sent (copybuffertoscreen). */
+    if (x2 > HRes - 1)
+        x2 = HRes - 1;
+    if (y2 > VRes - 1)
+        y2 = VRes - 1;
+    if (x1 <= x2 && y1 <= y2)
+    {
+        if (y1 < low_y)
+            low_y = y1;
+        if (y2 > high_y)
+            high_y = y2;
+        if (x1 < low_x)
+            low_x = x1;
+        if (x2 > high_x)
+            high_x = x2;
+    }
     routinechecks();
 }
 
