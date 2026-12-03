@@ -40,7 +40,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "hardware/spi.h"
 #include "Memory.h"
 #include "DrawInternal.h"
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -217,7 +217,7 @@ extern int InvokingCtrl;
 volatile int ScrollStart;
 int SSD1963data = 0;
 int map[16] = {0};
-#if defined(PICOMITEWEB) || defined(PICOMITEMIN)
+#if (defined(PICOMITEWEB) && !defined(PICOMITEPICOCALC)) || defined(PICOMITEMIN) // (the PicoMitePicoCalc: the PicoMite's, below)
 #ifndef rp2350
 short gui_font_width, gui_font_height;
 int last_bcolour, last_fcolour;

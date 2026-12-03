@@ -154,7 +154,7 @@ struct s_ctrl *Ctrl = NULL; // Allocated from heap top when Option.MaxCtrls > 0
    WriteBuf/LayerBuf/FrameBuf are the real framebuffer pointers defined in the
    PICOMITEVGA block above. Only the framebuffer-less SPI-LCD WebMite needs the
    NULL definitions here. */
-#if defined(PICOMITEWEB) && !defined(PICOMITEVGA)
+#if defined(PICOMITEWEB) && !defined(PICOMITEVGA) && !defined(PICOMITE) // (the PicoMitePicoCalc: the PICOMITE ones above)
 unsigned char *WriteBuf = NULL;
 unsigned char *LayerBuf = NULL;
 unsigned char *FrameBuf = NULL;

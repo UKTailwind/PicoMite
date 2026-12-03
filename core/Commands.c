@@ -47,7 +47,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #ifdef PICOMITE
 #include "pico/multicore.h"
 #endif
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "Turtle.h"
 #endif
 #define overlap (VRes % (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) ? 0 : 1)

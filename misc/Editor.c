@@ -5856,7 +5856,7 @@ int find_longest_line_length(const char *text, int *linein)
 /* HDMIWEB has a local display + USB mouse, so it needs the editor mouse-state
    globals the same as the other VGA/HDMI builds (it defines PICOMITEWEB only
    for its WiFi stack). */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
 static short lastx1 = 9999, lasty1 = 9999;
 static uint16_t lastfc, lastbc;
 static bool leftpushed = false, rightpushed = false, middlepushed = false;
@@ -6667,7 +6667,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
 /* HDMIWEB defines PICOMITEWEB but, unlike the mouseless SPI-LCD WebMite, it
    has a local HDMI display + USB mouse — so include the editor mouse-cursor
    handling for it, the same as HDMIUSB/HDMIBTH. */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
             c = -1;
 #ifdef USBKEYBOARD
             if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
@@ -7851,7 +7851,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
 #ifndef PICOMITE
 /* HDMIWEB: local HDMI display + USB mouse, so include mouse handling (see
    FullScreenEditor for the rationale). */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
 #ifdef USBKEYBOARD
         if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
         {
@@ -8307,7 +8307,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
                 cury = ln - edy;
                 PositionCursor(txtp);
 #ifndef PICOMITE
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
 #ifdef USBKEYBOARD
                 if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
                 {
@@ -8362,7 +8362,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
             }
             PositionCursor(txtp);
 #ifndef PICOMITE
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
 #ifdef USBKEYBOARD
             if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
             {

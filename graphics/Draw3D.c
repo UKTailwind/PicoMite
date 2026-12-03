@@ -43,7 +43,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 
 // Hidden-line helpers are only compiled for rp2350 builds (and HDMIWEB, which
 // carries the full 3D feature like HDMIBTH).
-#if defined(rp2350) && (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB))
+#if defined(rp2350) && (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC))
 
 static bool is_hiddenline_target(void)
 {
@@ -202,14 +202,14 @@ static void hiddenline_release_zbuf(void)
 
 /* 3D graphics globals — compiled for all non-web builds plus HDMIWEB, which
    carries the full 3D feature like its sibling HDMIBTH. */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
 struct D3D *struct3d[MAX3D + 1] = {NULL};
 s_camera camera[MAXCAM + 1];
 #endif
 
 /* 3D graphics implementation (DrawPolygon … cmd_3D/fun_3D). Compiled for all
    non-web builds plus HDMIWEB, matching HDMIBTH. */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
 
 void DrawPolygon(int n, short *xcoord, short *ycoord, int face)
 {

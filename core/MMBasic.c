@@ -40,7 +40,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Hardware_Includes.h"
 #include "Turtle.h"
 #include "hardware/flash.h"
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 #endif
 
@@ -2880,7 +2880,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
                 }
                 if (g_TempMemoryIsChanged)
                     ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
                 if (core1stack[0] != 0x12345678)
                     error("CPU2 Stack overflow");
 #endif
@@ -8078,7 +8078,7 @@ void MIPS16 ClearRuntime(bool all)
         ChainedProgram = false; // a new program, not a chained one (see Commands.c)
     }
     ClearVars(0, true);
-#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN))
+#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN)) || defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc has Turtle)
     turtle_free(); // Free turtle state before heap is wiped
 #endif
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)

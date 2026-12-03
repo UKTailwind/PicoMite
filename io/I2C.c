@@ -4604,6 +4604,12 @@ void MIPS16 TestPicoCalc(void) // *EB*
   // Only run if platform is not already set to PicoCalc or something else
   if (*Option.platform)
     return;
+#ifdef PICOMITEPICOCALC
+  /* The PicoMitePicoCalc runs only in a PicoCalc (Peter, 3 December 2026: its settings hardcoded, the radio's
+     pins apart): configured without the battery test, which did not configure COM29's on its first boot. */
+  configure((unsigned char *)"PICOCALC", true);
+  return;
+#endif
   // Set the PicoCalc-specific I2C pins (9 for SDA, 10 for SCL)
   int sda_pin = PinDef[9].GPno;
   int scl_pin = PinDef[10].GPno;

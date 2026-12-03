@@ -383,6 +383,14 @@ extern "C"
 #else
                 unsigned char extensions[57]; // (58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
 #endif
+#elif defined(PICOMITEPICOCALC)
+                /* The PicoMitePicoCalc defines both PICOMITE and PICOMITEWEB, so two slots at 60 that overlay each
+                   other elsewhere coexist: LCD_CLK..dummy (PICOMITERP2350) and TCP_PORT/ServerResponceTime
+                   (PICOMITEWEB), 4 bytes more, taken back from extensions[] so the struct stays 896 bytes. */
+                /* OPTION RADIO WEB | NONE, in the PC3's encoding (0 WEB, RADIO_WIFI_OFF | RADIO_BT_OFF NONE): NONE
+                   is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
+                uint8_t Radio;
+        unsigned char extensions[60];
 #else
         unsigned char extensions[65]; // 896 bytes == 7 XMODEM blocks (66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif

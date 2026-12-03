@@ -239,7 +239,7 @@ uint8_t PSRAMpin;
 
 #endif
 #ifdef PICOMITEWEB
-#ifndef PICOMITEHDMIWEB
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
 /* HDMIWEB also defines PICOMITEWEB but is an HDMI build — its MES_SIGNON
    was already set in the HDMI block above ("PicoMiteHDMIWEB"). Only the
    WiFi globals below are shared; don't redefine the WebMite banner. */
@@ -275,13 +275,17 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMiteBTH MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITEMIN)
 #define MES_SIGNON "\rPicoMiteMin MMBasic " CHIP " V" VERSION "\r\n"
+#elif defined(PICOMITEPICOCALC)
+#define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
 #include "pico/multicore.h"
     mutex_t frameBufferMutex; // mutex to lock frame buffer
 #endif
+#ifndef PICOMITEPICOCALC // (the PicoMitePicoCalc has it from the PICOMITEWEB block above)
     char LCDAttrib = 0;
+#endif
 #endif
 #define KEYCHECKTIME 20
 #define BUFFER_REFRESH_INTERVAL_MS 20
@@ -2802,7 +2806,7 @@ int __not_in_flash_func(MMInkey)(void)
             if (ExtCurrentConfig[PinDef[HEARTBEATpin].pin] == EXT_HEARTBEAT)
                 gpio_xor_mask64((uint64_t)1 << PinDef[HEARTBEATpin].GPno);
 #endif
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
             /* OPTION RADIO NONE: the heartbeat on GP25 (set up at boot, PC3_HEARTBEAT_GP) */
             if (ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] == EXT_HEARTBEAT)
                 gpio_xor_mask64((uint64_t)1 << PC3_HEARTBEAT_GP);
@@ -4195,7 +4199,7 @@ uint32_t testPSRAM(void)
         adc_set_temp_sensor_enabled(true);
         mSecTimer = time_us_64() / 1000;
         add_repeating_timer_us(-1000, timer_callback, NULL, &timer);
-#ifdef rp2350
+#if defined(rp2350) && !defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc runs only in a PicoCalc)
         TestPicoComputer3(); // Test if firmware is running on PicoComputer3
 #endif
 #if PICOCALC
@@ -4431,7 +4435,10 @@ uint32_t testPSRAM(void)
 #ifdef USBKEYBOARD
         banner[28] = (rp2350a ? 'A' : 'B');
 #else
-#ifdef PICOMITEWEB
+#if defined(PICOMITEPICOCALC)
+        /* "PicoMitePicoCalc" is 8 chars longer than "PicoMite": banner[32] is the space after "RP2350". */
+        banner[32] = (rp2350a ? 'A' : 'B');
+#elif defined(PICOMITEWEB)
         banner[23] = (rp2350a ? 'A' : 'B');
 #elif defined(PICOMITEBT)
         /* "PicoMiteBT" is 2 chars longer than "PicoMite", so the
@@ -4655,7 +4662,7 @@ uint32_t testPSRAM(void)
             dma_channel_claim(DMACH_PING);
             dma_channel_claim(DMACH_PONG);
 #endif
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
             if (!PC3_RADIO_USED)
             {
                 /* OPTION RADIO NONE: the chip is never powered or initialised and its
@@ -4714,6 +4721,9 @@ uint32_t testPSRAM(void)
 #if CYW43_PIN_WL_DYNAMIC
             else
                 CYW43Failed();
+#ifdef PICOMITEPICOCALC
+            PicoCalcRadioMissing(); /* (Custom.c) no radio answered: the Waveshare's pins next, or OPTION RADIO NONE */
+#endif
             CYW43Report();
 #endif
 #endif

@@ -107,7 +107,8 @@ int dma_tx_pio;
 int dma_tx_sm;
 int dma_rx_pio;
 int dma_rx_sm;
-#ifdef PICOMITE
+/* The PicoMitePicoCalc defines PICOMITE too, but its PIO flags are the WebMite's (below): the CYW43 radio is on PIO2. */
+#if defined(PICOMITE) && !defined(PICOMITEPICOCALC)
 #ifdef rp2350
 bool PIO0 = true;
 bool PIO1 = true;
@@ -694,7 +695,7 @@ void ReserveCYW43Pins(void)
                         for (int i = 0; i < 4; i++)
                                 cyw43_gp[i] = gp[i];
         }
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
         if (!PC3_RADIO_USED) /* OPTION RADIO NONE: the chip is never started and its pins are ordinary I/O */
                 return;
 #endif
@@ -715,7 +716,7 @@ void InitCYW43PIO(void)
 {
         uint pins[CYW43_PIN_INDEX_WL_COUNT];
         piomap[2] = 0;
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
         if (PC3_RADIO_USED) /* OPTION RADIO NONE: no radio on PIO2, so I2S alone chooses its window */
 #endif
         {
@@ -777,6 +778,61 @@ void CYW43Report(void)
                 MMPrintString(buff);
         }
 }
+#ifdef PICOMITEPICOCALC
+/* PicoMitePicoCalc (Peter, 3 December 2026): the module in the PicoCalc is told by where its radio answers, and
+   a module without one gets OPTION RADIO NONE (as the PC3 build gives the PC2): its four pins are then ordinary
+   I/O and the heartbeat is GP25. The Pimoroni Pico Plus 2 W has the radio on the SDK's pins (GP23, GP24, GP25,
+   GP29: OPTION CYW43 PINS DEFAULT, saved as 0s), the Waveshare RP2350B-Plus-W on GP36-GP39. Called at boot
+   after the radio was tried; nothing to do unless it failed. On the default pins: the Waveshare's are saved and
+   the board restarts to try them (the audio moves to GP40/GP41 with them, below). On any other pins: OPTION RADIO NONE is saved (with the default pins back if
+   they were the Waveshare's, so that OPTION RADIO WEB starts again from the first), the pins this boot
+   reserved for the radio are freed and the boot goes on as with NONE. So at most one restart. */
+void PicoCalcRadioMissing(void)
+{
+        char buff[96];
+        if (!cyw43_failed)
+                return;
+        if (!Option.CYW43_ON)
+        {
+                Option.CYW43_ON = PINMAP[36];
+                Option.CYW43_D = PINMAP[37];
+                Option.CYW43_CS = PINMAP[38];
+                Option.CYW43_CLK = PINMAP[39];
+                /* and the PicoCalc's audio with them: the Waveshare's header has GP40/GP41 where a Pico's has
+                   GP26/GP27 (the PICOCALC preset's) */
+                if (Option.AUDIO_L == PINMAP[26] && Option.AUDIO_R == PINMAP[27])
+                {
+                        Option.AUDIO_L = PINMAP[40];
+                        Option.AUDIO_R = PINMAP[41];
+                        Option.AUDIO_SLICE = PinDef[PINMAP[40]].slice & 0xf; /* (as checkslice: GP40/GP41 are 8A/8B) */
+                }
+                SaveOptions();
+                sprintf(buff, "No radio on GP%d,GP%d,GP%d,GP%d: trying GP36,GP37,GP38,GP39\r\n", cyw43_gp[0], cyw43_gp[1],
+                        cyw43_gp[2], cyw43_gp[3]);
+                MMPrintString(buff);
+                uSec(100000);
+                SoftReset(SOFT_RESET);
+        }
+        if (Option.CYW43_ON == PINMAP[36] && Option.CYW43_D == PINMAP[37] && Option.CYW43_CS == PINMAP[38] &&
+            Option.CYW43_CLK == PINMAP[39])
+                Option.CYW43_ON = Option.CYW43_D = Option.CYW43_CS = Option.CYW43_CLK = 0;
+        Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF;
+        SaveOptions();
+        sprintf(buff, "No radio on GP%d,GP%d,GP%d,GP%d: OPTION RADIO NONE\r\n", cyw43_gp[0], cyw43_gp[1], cyw43_gp[2],
+                cyw43_gp[3]);
+        MMPrintString(buff);
+        cyw43_failed = false; /* (said here, not by CYW43Report) */
+        for (int i = 0; i < 4; i++)
+                if (ExtCurrentConfig[PINMAP[cyw43_gp[i]]] == EXT_BOOT_RESERVED)
+                        ExtCurrentConfig[PINMAP[cyw43_gp[i]]] = EXT_NOT_CONFIG;
+        if (!Option.NoHeartbeat && ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] == EXT_NOT_CONFIG)
+        { /* the heartbeat on GP25, as the boot does with NONE (PicoMite.c) */
+                gpio_init(PC3_HEARTBEAT_GP);
+                gpio_set_dir(PC3_HEARTBEAT_GP, GPIO_OUT);
+                ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] = EXT_HEARTBEAT;
+        }
+}
+#endif
 #endif
 int getGPpin(unsigned char *pinarg, int pio, int base)
 {

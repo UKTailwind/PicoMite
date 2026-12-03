@@ -615,7 +615,7 @@ void cmd_web(void)
         unsigned char *tp;
         if (!startupcomplete) // the radio didn't start at boot: nothing here can reach it
         {
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
                 if (!PC3_WIFI_ON)
                         error("WiFi is off (OPTION RADIO)");
 #endif

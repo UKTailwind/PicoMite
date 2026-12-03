@@ -3383,8 +3383,8 @@ void MIPS16 printoptions(void)
         }
         PRet();
     }
-#ifdef PICOMITEPC3
-    if (Option.Radio) /* BOTH is the default and is not listed */
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+    if (Option.Radio) /* BOTH (the PicoCalc's WEB) is the default and is not listed */
         PO2Str("RADIO", Option.Radio == RADIO_BT_OFF ? "WEB" : Option.Radio == RADIO_WIFI_OFF ? "BLUETOOTH" : "NONE");
 #endif
     if (Option.TCP_PORT && Option.ServerResponceTime != 5000)
@@ -4652,6 +4652,16 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.ColourCode = 1;
             Option.BACKLIGHT_KBD = 0;  // Keyboard backlight           // *EB*
             Option.BACKLIGHT_LCD = 30; // LCD backlight                // *EB*
+#ifdef PICOMITEPICOCALC
+            /* The PicoMitePicoCalc's own (Peter, 3 December 2026): the buffered panel, copied by core 1 (with its
+               automatic refresh, as OPTION LCDPANEL sets it), 378 MHz and the module's PSRAM (16 MB + PSRAM modules
+               only). The radio's pins are found at boot, and with the Waveshare's its audio pins
+               (PicoCalcRadioMissing, misc/Custom.c). */
+            Option.DISPLAY_TYPE = ST7365PBUFF;
+            Option.Refresh = 1;
+            Option.CPU_Speed = 378000;
+            Option.PSRAM_CS_PIN = PINMAP[47];
+#endif
             strcpy((char *)Option.platform, "PicoCalc");
             SaveOptions();
             if (!noask)
@@ -6602,7 +6612,7 @@ void MIPS16 cmd_option(void)
                option is lost on reboot. No GPIO heartbeat on these
                builds, so keep heartbeatpin clear. */
             Option.heartbeatpin = 0;
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
             if (!PC3_RADIO_USED) /* OPTION RADIO NONE: the LED is GP25 */
                 ExtCfg(PINMAP[PC3_HEARTBEAT_GP], EXT_NOT_CONFIG, 0);
 #endif
@@ -6624,7 +6634,7 @@ void MIPS16 cmd_option(void)
             {
                 Option.NoHeartbeat = 0;
                 Option.heartbeatpin = 0;
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
                 if (!PC3_RADIO_USED) /* OPTION RADIO NONE: the LED is GP25 */
                 {
                     if (ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] != EXT_NOT_CONFIG)
@@ -6922,6 +6932,26 @@ void MIPS16 cmd_option(void)
         if ((radio & RADIO_BT_OFF) && AUDIO_BLUETOOTH)
             error("Audio is on Bluetooth (OPTION AUDIO)");
         Option.Radio = radio;
+        SaveOptions();
+        SoftReset(SOFT_RESET);
+        return;
+    }
+#elif defined(PICOMITEPICOCALC)
+    /* OPTION RADIO WEB | NONE: the PicoMitePicoCalc's radio is the WiFi alone. NONE (which the boot sets itself
+       when no radio answers: PicoCalcRadioMissing) leaves the chip unpowered, its four pins ordinary I/O and the
+       heartbeat on GP25; WEB tries the radio again at the next boot. The stored WiFi network is kept. Saved,
+       then a restart. */
+    tp = checkstring(cmdline, (unsigned char *)"RADIO");
+    if (tp)
+    {
+        if (CurrentLinePtr)
+            StandardError(10);
+        if (checkstring(tp, (unsigned char *)"WEB"))
+            Option.Radio = 0;
+        else if (checkstring(tp, (unsigned char *)"NONE"))
+            Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF;
+        else
+            error("Syntax: OPTION RADIO WEB @ NONE", '|'); // (issue #111, as the PC3's)
         SaveOptions();
         SoftReset(SOFT_RESET);
         return;
@@ -7967,7 +7997,13 @@ void MIPS16 cmd_option(void)
         {
             pin[i] = PINMAP[gp[i]];
             if (ExtCurrentConfig[pin[i]] != EXT_NOT_CONFIG && gp[i] != cyw43_gp[0] && gp[i] != cyw43_gp[1] &&
-                gp[i] != cyw43_gp[2] && gp[i] != cyw43_gp[3])
+                gp[i] != cyw43_gp[2] && gp[i] != cyw43_gp[3]
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+                /* nor OPTION RADIO NONE's heartbeat on GP25 (the SDK's WL_CS): it is there only while the radio is
+                   unused, so OPTION CYW43 PINS DEFAULT can be set before OPTION RADIO turns the radio back on */
+                && !(!PC3_RADIO_USED && gp[i] == PC3_HEARTBEAT_GP && ExtCurrentConfig[pin[i]] == EXT_HEARTBEAT)
+#endif
+            )
                 StandardErrorParam2(27, pin[i], pin[i]);
             if (gp[i] != board[i])
                 isboard = false;
@@ -8441,12 +8477,14 @@ void MIPS16 fun_device(void)
     strcpy((char *)sret, "PicoMiteBT");
 #elif defined(PICOMITEBTH)
     strcpy((char *)sret, "PicoMiteBTH");
+#elif defined(PICOMITEPICOCALC)
+    strcpy((char *)sret, "PicoMitePicoCalc");
 #else
     strcpy((char *)sret, "PicoMite");
 #endif
 #endif
 #ifdef PICOMITEWEB
-#ifndef PICOMITEHDMIWEB
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
     /* HDMIWEB also defines PICOMITEWEB but is an HDMI build, and the HDMI
        block above has already set "PicoMiteHDMIWEB".  Without this guard
        that gets overwritten here and MM.DEVICE$ answers "WebMite".  Same

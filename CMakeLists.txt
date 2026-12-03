@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.13)
 
 # Valid builds are PICO, PICOUSB, PICOMIN, VGA, VGAUSB, WEB,
-# PICORP2350, PICOUSBRP2350, VGARP2350, VGAUSBRP2350, WEBRP2350, HDMI, HDMIUSB,
+# PICORP2350, PICOUSBRP2350, VGARP2350, VGAUSBRP2350, WEBRP2350, PICOCALC, HDMI, HDMIUSB,
 # PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB.
 set(VALID_COMPILE_VARIANTS
 	PICO
@@ -22,6 +22,7 @@ set(VALID_COMPILE_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 
 # VS Code uses this default when COMPILE is not supplied explicitly.
@@ -188,6 +189,7 @@ set(RP2350_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 
 set(BT_VARIANTS
@@ -214,6 +216,7 @@ set(WEB_VARIANTS
 	WEBRP2350
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 
 set(GUI_VARIANTS
@@ -224,6 +227,7 @@ set(GUI_VARIANTS
 	WEBRP2350
 	PICOBTRP2350
 	PICOBTHRP2350
+	PICOCALC
 )
 
 set(USB_HOST_VARIANTS
@@ -250,6 +254,7 @@ set(UPNG_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 
 set(RAYCASTER_VARIANTS
@@ -264,6 +269,7 @@ set(RAYCASTER_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 
 # Loadable programs, RUN "name.app" (docs/Loader_Plan.md): the PC3 first, the
@@ -295,6 +301,7 @@ set(THREADS_VARIANTS
 	HDMIWEB
 	HDMIBTH
 	PC3
+	PICOCALC
 )
 
 set(VGA_PIO_VARIANTS
@@ -326,6 +333,7 @@ set(PICOMITE_VARIANTS
 	PICOUSBRP2350
 	PICOBTRP2350
 	PICOBTHRP2350
+	PICOCALC
 )
 
 set(PICO_MULTICORE_VARIANTS
@@ -337,6 +345,7 @@ set(PICO_MULTICORE_VARIANTS
 	PICORP2350
 	PICOBTRP2350
 	PICOBTHRP2350
+	PICOCALC
 )
 
 set(PICO_RAND_VARIANTS
@@ -352,6 +361,7 @@ set(PICO_RAND_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 set(USES_SUBPROFILE_VARIANTS
 	HDMIUSB
@@ -366,10 +376,17 @@ set(USES_SUBPROFILE_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	PICOCALC
 )
 compile_is_in(IS_RP2350 ${RP2350_VARIANTS})
 compile_is_in(IS_WEB ${WEB_VARIANTS})
 compile_is_in(IS_WEBRP2350 WEBRP2350)
+# PICOCALC = the PicoMitePicoCalc build (3 December 2026, docs/PicoCalc_Build_Review.md): WEBRP2350's WiFi,
+# lwIP and TLS with the PicoMite RP2350's display stack (the dedicated LCD SPI, the buffered panels and core 1's
+# UpdateCore), for the PicoCalc with an RP2350B board of 16 MB and PSRAM (the Pimoroni Pico Plus 2 W or the
+# Waveshare RP2350B-Plus-W). It is in every list WEBRP2350 is in, and PICOMITE_VARIANTS and the others the
+# PicoMite RP2350 is in for the display; its own block below gives PICOMITE and PICOMITEPICOCALC.
+compile_is_in(IS_PICOCALC PICOCALC)
 compile_is_in(IS_HDMIWEB HDMIWEB)
 compile_is_in(IS_PC3 PC3)
 compile_is_in(HAS_GUI ${GUI_VARIANTS})
@@ -427,7 +444,7 @@ endif()
 # PICOMITEMIN, but HDMIWEB is an HDMI graphics build (like HDMIBTH) and its
 # Raycaster needs Turtle's fill_patterns[], so keep it on for HDMIWEB.
 set(USES_TURTLE TRUE)
-if((IS_WEB OR IS_PICOMIN) AND NOT (IS_HDMIWEB OR IS_PC3))
+if((IS_WEB OR IS_PICOMIN) AND NOT (IS_HDMIWEB OR IS_PC3 OR IS_PICOCALC))
 	set(USES_TURTLE FALSE)
 endif()
 
@@ -451,7 +468,7 @@ endif()
 # RP2350B + CYW43 board.
 if(IS_RP2350)
 	set(PICO_PLATFORM rp2350)
-	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH)
+	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC)
 		set(_PM_BOARD pimoroni_pico_plus2_w_rp2350)
 	else()
 		set(_PM_BOARD pimoroni_pga2350)
@@ -627,7 +644,7 @@ if(HAS_GUI OR IS_HDMI OR (IS_VGA AND IS_RP2350))
 	target_sources(PicoMite PRIVATE graphics/GUI.c)
 endif()
 
-if(COMPILE STREQUAL "PICOUSBRP2350" OR COMPILE STREQUAL "PICORP2350" OR COMPILE STREQUAL "PICOBTRP2350" OR COMPILE STREQUAL "PICOBTHRP2350")
+if(COMPILE STREQUAL "PICOUSBRP2350" OR COMPILE STREQUAL "PICORP2350" OR COMPILE STREQUAL "PICOBTRP2350" OR COMPILE STREQUAL "PICOBTHRP2350" OR IS_PICOCALC)
 	target_sources(PicoMite PRIVATE graphics/VGA222.c)
 endif()
 
@@ -900,7 +917,7 @@ if(IS_RP2350)
 	)
 endif()
 
-if(IS_PICOMITE AND NOT IS_BT AND NOT IS_BTH)
+if(IS_PICOMITE AND NOT IS_BT AND NOT IS_BTH AND NOT IS_PICOCALC)
 	target_compile_definitions(PicoMite PRIVATE
 		PICOMITE
 		PICO_HEAP_SIZE=0x800
@@ -1024,7 +1041,7 @@ if(IS_WEB)
 			PICO_CORE0_STACK_SIZE=0x2000
 		)
 	endif()
-	if(IS_WEBRP2350 OR IS_HDMIWEB)
+	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC)
 		# OPTION CYW43 PINS: the radio's pins are set at run time
 		# (cyw43_set_pins_wl, InitCYW43PIO). The RP2040 WebMite keeps them fixed.
 		target_compile_definitions(PicoMite PRIVATE CYW43_PIN_WL_DYNAMIC=1)
@@ -1047,7 +1064,7 @@ if(IS_WEB)
 			PICOMITEHDMIWEB
 			CYW43_HOST_NAME="PicoMiteHDMIWEB"
 		)
-	elseif(NOT IS_PC3)
+	elseif(NOT IS_PC3 AND NOT IS_PICOCALC)
 		target_compile_definitions(PicoMite PRIVATE
 			CYW43_HOST_NAME="WebMite"
 		)
@@ -1069,6 +1086,18 @@ endif()
 
 if(IS_WEBRP2350)
 	target_compile_definitions(PicoMite PRIVATE GUICONTROLS)
+endif()
+
+if(IS_PICOCALC)
+	# PicoMitePicoCalc: PICOMITE for the PicoMite RP2350's display code paths (as the Bluetooth builds define it),
+	# PICOMITEPICOCALC for the places where it and PICOMITEWEB meet (the configuration.h budget, MES_SIGNON,
+	# MM.DEVICE$). The IS_WEB block gives PICOMITEWEB and the heap and stack (0x2800/0x2000).
+	target_compile_definitions(PicoMite PRIVATE
+		PICOMITE
+		PICOMITEPICOCALC
+		GUICONTROLS
+		CYW43_HOST_NAME="PicoMitePicoCalc"
+	)
 endif()
 
 if(IS_BT)

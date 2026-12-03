@@ -62,7 +62,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Connect.h"
 #include "Remove.h"
 #endif
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 #endif
 #ifdef PICOMITE
@@ -410,7 +410,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 {
 	static int repeatcount = 1;
 	// play a tone
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 	__dsb();
 #endif
 	pwm_clear_irq(AUDIO_SLICE);
@@ -3537,7 +3537,7 @@ char *pinsearch(int pin)
 		strcpy(buff, pin == PINMAP[32] ? "CODEC SDA" : "CODEC SCL");
 #endif
 #if CYW43_PIN_WL_DYNAMIC
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
 	else if (!PC3_RADIO_USED && (pin == PINMAP[cyw43_gp[0]] || pin == PINMAP[cyw43_gp[1]] || pin == PINMAP[cyw43_gp[2]] || pin == PINMAP[cyw43_gp[3]]))
 		; /* OPTION RADIO NONE: the chip is unused and these are ordinary I/O pins */
 #endif
