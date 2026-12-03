@@ -64,6 +64,7 @@ void cabal_swap_buffers(void) {
 
 static cmm2_video v;
 static int res_w = 320, res_h = 240;
+static uint8_t *top;                           // the frame's first pixel on the page: centred on a larger one
 static uint8_t pal[256 * 3];
 static int pal_dirty;
 
@@ -74,11 +75,13 @@ void graphics_set_res(int w, int h) {
 
 void graphics_init(int mode) {
     (void)mode;
-    // PicoMite: MODE 5 is 320x240 in 256 colours at OPTION RESOLUTION 640x480
-    if (cmm2->video_mode(5, 8, &v) < 0 || (int)v.width != res_w || (int)v.height != res_h) {
-        fprintf(stderr, "ScummVM: MODE 5 is not %dx%d here (it needs OPTION RESOLUTION 640x480)\n", res_w, res_h);
+    // PicoMite: MODE 5 is 320x240 in 256 colours at OPTION RESOLUTION 640x480; a buffered panel's is its own size
+    // (the PicoCalc's 320x320), the frame centred on it
+    if (cmm2->video_mode(5, 8, &v) < 0 || (int)v.width < res_w || (int)v.height < res_h) {
+        fprintf(stderr, "ScummVM: MODE 5 is smaller than %dx%d here (it needs OPTION RESOLUTION 640x480)\n", res_w, res_h);
         exit(1);
     }
+    top = v.fb + (v.height - res_h) / 2 * v.pitch + (v.width - res_w) / 2;
 }
 
 void graphics_set_palette(uint8_t i, uint32_t color888) {
@@ -97,7 +100,7 @@ void graphics_set_buffer(uint8_t *buffer) {
         cmm2->video_palette(0, 256, pal);
     }
     const uint8_t *s = buffer;
-    uint8_t *d = v.fb;
+    uint8_t *d = top;
     for (int y = 0; y < res_h; y++, s += res_w, d += v.pitch) {
         memcpy(d, s, res_w);
         if (v.copies == 2) memcpy(d + v.width, s, res_w);
