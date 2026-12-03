@@ -9,8 +9,9 @@ The program is GPL-3.0, as frank-nes is: its source must go with any copy given 
 Built --vram, so that a G1 runs it too. MODE 7,8 is the mode a G1 keeps while it lends its display memory.
 
     python apps/nes/make.py
-then put out/nes.app and the ROMs in A:/nes, and at the CMM2's prompt:
-    CHDIR "A:/nes"
+then put out/nes.app and the ROMs in /nes on a drive (B:/nes on the PicoMite, as the programs zip's README says: frank-nes's
+/nes/... is on the drive it is run from, ff_cmm2.c), and at the prompt:
+    DRIVE "B:" : CHDIR "/nes"
     RUN "nes.app"
 """
 import glob, hashlib, os, subprocess, sys
