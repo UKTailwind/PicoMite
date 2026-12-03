@@ -379,9 +379,9 @@ extern "C"
                    (RADIO_BT_OFF) leaves the Bluetooth host out, so every saved
                    option set from before reads as BOTH and the MagicKey stands. */
                 uint8_t Radio;
-                unsigned char extensions[56]; // (57 before PrintScreenFormat, 58 before Radio)
+                unsigned char extensions[55]; // (56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
 #else
-                unsigned char extensions[57]; // (58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
+                unsigned char extensions[56]; // (57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
 #endif
 #elif defined(PICOMITEPICOCALC)
                 /* The PicoMitePicoCalc defines both PICOMITE and PICOMITEWEB, so two slots at 60 that overlay each
@@ -390,10 +390,17 @@ extern "C"
                 /* OPTION RADIO WEB | NONE, in the PC3's encoding (0 WEB, RADIO_WIFI_OFF | RADIO_BT_OFF NONE): NONE
                    is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
                 uint8_t Radio;
-        unsigned char extensions[60];
+        unsigned char extensions[59]; // (60 before TimeZone)
 #else
-        unsigned char extensions[65]; // 896 bytes == 7 XMODEM blocks (66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
+        unsigned char extensions[64]; // 896 bytes == 7 XMODEM blocks (65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif
+                /* OPTION TIMEZONE (the WEB builds; Peter, 3 December 2026): hours from UTC as quarters, 6:2 fixed
+                   point (Nepal's 5.75 is 23), TIMEZONE_OFF for none. In every build's options, taken from the end
+                   of extensions[] in each arm above, so nothing that already exists moves, and every option set
+                   saved before reads 0 (UTC). The PicoMitePicoCalc sets its clock by NTP at boot in it (BootNTP);
+                   the other WEB builds keep it for now. */
+                int8_t TimeZone;
+#define TIMEZONE_OFF (-128)
                 /* OPTION PRINTSCREEN FORMAT (RP2350): 1 = Print Screen and Ctrl-\ save a PNG, anything else
                    a BMP. Taken from the end of extensions[] in each arm above, so nothing that already
                    exists moves, and every option set saved before reads as BMP (extensions[] is zeroed). */

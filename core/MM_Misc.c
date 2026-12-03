@@ -3401,6 +3401,17 @@ void MIPS16 printoptions(void)
         PO2Str("TELNET", "CONSOLE ONLY");
     if (Option.disabletftp == 1)
         PO2Str("TFTP", "OFF");
+    if (Option.TimeZone) /* UTC is the default and is not listed */
+    {
+        static const char *const quarter[4] = {"", ".25", ".5", ".75"};
+        char tz[16];
+        int q = Option.TimeZone < 0 ? -Option.TimeZone : Option.TimeZone;
+        if (Option.TimeZone == TIMEZONE_OFF)
+            strcpy(tz, "OFF");
+        else
+            sprintf(tz, "%s%d%s", Option.TimeZone < 0 ? "-" : "", q / 4, quarter[q % 4]);
+        PO2Str("TIMEZONE", tz);
+    }
 #endif
 #ifdef GUICONTROLS
     /* Report GUI CONTROLS count on every build that compiles the
@@ -6928,6 +6939,29 @@ void MIPS16 cmd_option(void)
 #endif // *EB*
 
 #ifdef PICOMITEWEB
+    /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
+       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF. Saved. The PicoMitePicoCalc sets its clock by
+       NTP at boot in it, once the WiFi has joined, unless an RTC is configured or it is OFF (BootNTP, net/MMntp.c);
+       the other WEB builds keep it for now. */
+    tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
+    if (tp)
+    {
+        if (CurrentLinePtr)
+            StandardError(10);
+        if (checkstring(tp, (unsigned char *)"OFF"))
+            Option.TimeZone = TIMEZONE_OFF;
+        else
+        {
+            MMFLOAT h = getnumber(tp);
+            if (h < -12.0 || h > 14.0)
+                error("Invalid Time Offset");
+            if (h * 4 != floor(h * 4))
+                error("Time offset must be in quarter hours");
+            Option.TimeZone = (int8_t)(h * 4);
+        }
+        SaveOptions();
+        return;
+    }
     tp = checkstring(cmdline, (unsigned char *)"WEB MESSAGES");
     if (tp)
     {

@@ -150,15 +150,11 @@ static void ntp_close(void)
     ntp_state.ntp_pcb = NULL;
 }
 
+static void ntp_fetch(const char *IP, int timeout);
 void cmd_ntp(unsigned char *tp)
 {
     getcsargs(&tp, 5);
-    ntp_close(); // (one left by an error that ended a WEB NTP)
-    memset(&ntp_state, 0, sizeof(ntp_state));
-    ntp_bad = false;
-    NTP_T *state = &ntp_state;
     int timeout = 5000;
-    ip4_addr_t remote_addr;
     char *IP = GetTempStrMemory();
     if (argc >= 1)
     {
@@ -175,6 +171,18 @@ void cmd_ntp(unsigned char *tp)
         strcpy(IP, NTP_SERVER);
     if (argc == 5)
         timeout = getint(argv[4], 0, 100000);
+    ntp_fetch(IP, timeout);
+}
+
+/* The query itself, WEB NTP's and the PicoMitePicoCalc's at boot (BootNTP): the server's address (IP, or its name
+   looked up), the request, the wait for the answer, and the clock set from it with timeadjust's offset. */
+static void ntp_fetch(const char *IP, int timeout)
+{
+    ntp_close(); // (one left by an error that ended a WEB NTP)
+    memset(&ntp_state, 0, sizeof(ntp_state));
+    ntp_bad = false;
+    NTP_T *state = &ntp_state;
+    ip4_addr_t remote_addr;
     int dots = 0;
     for (const char *p = IP; *p; p++) if (*p == '.') dots++;
     if (dots == 3 && ip4addr_aton(IP, &remote_addr))
@@ -254,3 +262,41 @@ void cmd_ntp(unsigned char *tp)
     }
     ntp_close();
 }
+
+#ifdef PICOMITEPICOCALC
+/* The PicoMitePicoCalc's clock at boot, once the WiFi has joined (it has no RTC, and curl's HTTPS checks certificates
+   against the clock; Peter, 3 December 2026): NTP from the default server, in OPTION TIMEZONE's offset (quarters of
+   an hour). Its status lines are not printed; a failure is, in one line, and the boot goes on: error() is trapped
+   (OptionErrorSkip and ErrNext, as the loader's ld_try), so it cannot end the boot at the prompt. */
+void BootNTP(int quarters)
+{
+    extern uint32_t DefinedSubFunMem;
+    jmp_buf save;
+    char msg[MAXERRMSG];
+    int skip = OptionErrorSkip, en = MMerrno, quiet = optionsuppressstatus;
+    uint32_t sub = DefinedSubFunMem;
+    volatile int failed = 0;
+    memcpy(save, ErrNext, sizeof(jmp_buf));
+    memcpy(msg, MMErrMsg, sizeof(msg));
+    OptionErrorSkip = 1;
+    DefinedSubFunMem = 0;
+    optionsuppressstatus = 1;
+    timeadjust = (time_t)quarters * 900;
+    if (setjmp(ErrNext) == 0)
+        ntp_fetch(NTP_SERVER, 5000);
+    else
+        failed = 1;
+    memcpy(ErrNext, save, sizeof(jmp_buf));
+    optionsuppressstatus = quiet;
+    if (failed)
+    {
+        MMPrintString("NTP at boot: ");
+        MMPrintString((char *)MMErrMsg);
+        MMPrintString("\r\n");
+    }
+    memcpy(MMErrMsg, msg, sizeof(msg));
+    OptionErrorSkip = skip;
+    MMerrno = en;
+    DefinedSubFunMem = sub;
+}
+#endif
