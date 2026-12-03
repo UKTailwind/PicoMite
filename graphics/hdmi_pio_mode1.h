@@ -1,0 +1,49 @@
+#ifndef PM_HDMI_PIO_MODE1_H
+#define PM_HDMI_PIO_MODE1_H
+
+#include "hdmi_pio_transport.h"
+
+/* MODE 1: 80 eight-pixel cells, one bit per pixel, RGB121 foreground
+ * and background per cell. The low bit is the leftmost pixel; attributes
+ * contain foreground in the high nibble and background in the low nibble.
+ * Each lane word carries TWO standard 10-bit TMDS symbols in its low 20 bits. */
+enum {
+    PM_HDMI_MODE1_CELLS = 80,
+    PM_HDMI_MODE1_WORDS = 400,
+    PM_HDMI_MODE1_PATTERNS = 88,
+    PM_HDMI_MODE1_STATES = 9
+};
+typedef struct {
+    uint32_t lane[3][PM_HDMI_MODE1_WORDS]; /* B, G, R */
+} pm_hdmi_mode1_line;
+
+typedef struct {
+    uint32_t first, second; /* first[30:27] = disparity state after four pixels */
+} pm_hdmi_mode1_step;
+typedef pm_hdmi_mode1_step pm_hdmi_mode1_pair_table[9][16];
+typedef struct {
+    pm_hdmi_mode1_pair_table pair[16];
+    const pm_hdmi_mode1_pair_table *attr[3][256];
+    uint16_t mask_offset[256];
+} pm_hdmi_mode1_encoder;
+
+/* Encoder owns pointers into itself: keep it in place in SRAM after init.
+ * Returns the number of distinct four-component patterns (88). */
+unsigned pm_hdmi_mode1_init(pm_hdmi_mode1_encoder *encoder);
+void pm_hdmi_mode1_blank(pm_hdmi_mode1_line *out, bool vsync);
+/* Only active area is changed. Initialise blanking with blank() first.
+ * mask and layer are 80-byte 1bpp rows, ORed like vga_nextgen MODE 1.
+ * attr contains 80 packed foreground/background colour pairs. */
+void pm_hdmi_mode1_encode(const pm_hdmi_mode1_encoder *encoder,
+                         const uint8_t *mask, const uint8_t *layer,
+                         const uint8_t *attr, pm_hdmi_mode1_line *out);
+
+/* Experimental independent-lane transport. Four SMs on one dedicated PIO,
+ * six DMA channels, DMA_IRQ_0, no palette DMA. Requires program address 0.
+ * Caller supplies immutable complete lines and owns their lifetime. This
+ * is a standalone feasibility test, not yet PicoMite resource arbitration. */
+typedef const pm_hdmi_mode1_line *(*pm_hdmi_mode1_source)(unsigned line);
+void pm_hdmi_mode1_start(unsigned pio_index, pm_hdmi_pio_pins pins,
+                         pm_hdmi_mode1_source source);
+unsigned pm_hdmi_mode1_stall_lines(void);
+#endif

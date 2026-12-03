@@ -1,0 +1,16 @@
+; Independent single-ended symbol streams -> differential pairs.
+; The OUT PC technique is also used by PicoDVI/pico-bk: each bit jumps
+; to one of two instructions whose side-set emits the corresponding pair.
+; Absolute jump targets 0/1 require the fixed program origin.
+.program pm_hdmi_mode1_lane
+.origin 0
+.side_set 2
+    out pc, 1 side 2
+    out pc, 1 side 1
+
+; Dedicated clock SM, same divider as all three synchronized data SMs.
+.program pm_hdmi_mode1_clock
+.wrap_target
+    set pins, 2 [4]
+    set pins, 1 [4]
+.wrap

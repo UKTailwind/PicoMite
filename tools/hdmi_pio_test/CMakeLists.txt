@@ -100,3 +100,22 @@ if(TARGET pm_hdmi_slow_boot2)
     pico_set_boot_stage2(pm_hdmi_pio_double_test pm_hdmi_slow_boot2)
 endif()
 pico_add_extra_outputs(pm_hdmi_pio_double_test)
+
+# Stage 4: dedicated planar TMDS experiment for full-resolution MODE 1.
+# Do not change the successful Stage 1/2/3 diagnostic targets.
+add_executable(pm_hdmi_pio_mode1_test mode1_main.c
+    ${transport}/hdmi_pio_mode1.c ${transport}/hdmi_pio_mode1_transport.c
+    ${transport}/hdmi_pio_mode1_m0.S)
+target_include_directories(pm_hdmi_pio_mode1_test PRIVATE ${transport})
+target_compile_definitions(pm_hdmi_pio_mode1_test PRIVATE
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO}
+    PM_HDMI_TEST_CPU_KHZ=${exact_cpu_khz})
+target_link_libraries(pm_hdmi_pio_mode1_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg hardware_sync)
+pico_generate_pio_header(pm_hdmi_pio_mode1_test ${transport}/hdmi_pio_mode1.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/mode1-pio)
+pico_enable_stdio_uart(pm_hdmi_pio_mode1_test 0)
+pico_enable_stdio_usb(pm_hdmi_pio_mode1_test 0)
+set_target_properties(pm_hdmi_pio_mode1_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-mode1-test")
+if(TARGET pm_hdmi_slow_boot2)
+    pico_set_boot_stage2(pm_hdmi_pio_mode1_test pm_hdmi_slow_boot2)
+endif()
+pico_add_extra_outputs(pm_hdmi_pio_mode1_test)
