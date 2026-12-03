@@ -8706,15 +8706,16 @@ void ResetOptions(bool startup)
 #endif
 #if defined(PM_PIO_HDMI_Z0)
     /* Waveshare RP2350-PiZero: on-board DVI and microSD (SPI1-capable pins).
-       PS/2 and PWM are external connections, following the Z0 convention. */
+       Native USB host for keyboard/mouse; external PWM follows the Z0 convention. */
     strcpy((char *)Option.platform, "RP2350-PiZero");
     Option.VGA_HSYNC = PINMAP[PM_PIO_HDMI_CLOCK_GPIO];
     Option.VGA_BLUE = PINMAP[PM_PIO_HDMI_DATA_GPIO]; /* lowest data pair, red here */
     Option.Resolution = R640x480f252;
     Option.CPU_Speed = PM_PIO_HDMI_DEFAULT_SPEED;
-    Option.KEYBOARD_CLOCK = PINMAP[2];
-    Option.KEYBOARD_DATA = PINMAP[3];
-    Option.KeyboardConfig = CONFIG_US;
+    Option.USBKeyboard = CONFIG_US;
+    Option.KEYBOARD_CLOCK = 0;
+    Option.KEYBOARD_DATA = 0;
+    Option.KeyboardConfig = NO_KEYBOARD;
     Option.MOUSE_CLOCK = 0;
     Option.MOUSE_DATA = 0;
     Option.SD_CS = PINMAP[43];

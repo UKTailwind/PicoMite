@@ -289,9 +289,18 @@ extern "C"
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~5.8 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.8 KB of RAM margin left for the stack. */
+#ifdef PM_PIO_HDMI_Z0
+/* USB VGA budget minus the same 52 KiB reserved for the PIO HDMI
+   renderer in the non-USB build. Keep the Stage 12 program slot size.
+   The USB flash offset above moves storage; use a distinct MagicKey. */
+#define HEAP_MEMORY_SIZE (168 * 1024)
+#define MAX_PROG_SIZE (168 * 1024)
+#define MagicKey 0x5A325055 /* Z0P2 PIO HDMI + native USB host */
+#else
 #define HEAP_MEMORY_SIZE (220 * 1024)
 #define MAX_PROG_SIZE (160 * 1024) // (pinned: it was the heap size, and moving it moves the flash layout and A:)
 #define MagicKey 0xAD00562B
+#endif
 #else
    /* +48 KB (2026-09-29): Route B (P1-P5) went 30.7 KB over. */
    /* +16 KB (2026-10-25): SAVE PNG (PngEncoder.c) went 1.1 KB over. */
@@ -1034,6 +1043,9 @@ extern "C"
 #ifdef PM_PIO_HDMI
 /* Contiguous eight-pin groups, but clock and RGB order differ by board. */
 #ifdef PM_PIO_HDMI_Z0
+#ifndef USBKEYBOARD
+#error "Z0P2HDMI requires the native USB host keyboard build"
+#endif
 #define PM_PIO_HDMI_PIN_BASE 32
 #define PM_PIO_HDMI_DATA_GPIO 32
 #define PM_PIO_HDMI_CLOCK_GPIO 38

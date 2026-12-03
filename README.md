@@ -109,7 +109,10 @@ See [M2 VGA RGB222 design and pinout](docs/M2_VGA_RGB222.md).
 
 `M1P2HDMI` (Murmulator 1.x) and `Z0P2HDMI` (Waveshare RP2350-PiZero)
 are RP2350 PIO-HDMI builds. Both use 640x480 output with a 252 MHz factory
-CPU clock. M1P2HDMI has passed hardware UAT; Z0P2HDMI awaits board UAT.
+CPU clock. M1P2HDMI uses PS/2; Z0P2HDMI uses native USB host (keyboard,
+mouse and other supported USB devices), not PIO-USB. M1P2HDMI has passed
+hardware UAT; initial Z0P2HDMI boot was confirmed with the PS/2 build,
+while the USB host revision still needs hardware UAT.
 See the [PIO HDMI user guide](docs/HDMI_PIO_User_Manual.md) for clock
 settings, I2S setup and PIO/DMA resources, and the
 [PiZero wiring and UAT guide](docs/HDMI_PIO_stage12.md) for Z0P2HDMI.
