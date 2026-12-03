@@ -1028,6 +1028,10 @@ extern "C"
  * QVGA PIO and state machine configuration
  * ============================================================================ */
 #ifdef PM_PIO_HDMI
+/* Fixed M1 HDMI pairs: clock first, then B/G/R. All eight are boot-reserved. */
+#define PM_PIO_HDMI_CLOCK_GPIO 6
+#define PM_PIO_HDMI_DATA_GPIO 8
+#define PM_PIO_HDMI_PIN_COUNT 8
 /* kHz, shared by boot, OPTION RESOLUTION/CPUSPEED and MM.INFO. */
 #ifdef rp2350
 #define PM_PIO_HDMI_VALID_SPEED(khz) ((khz) == 252000 || (khz) == 378000 || (khz) == 504000)

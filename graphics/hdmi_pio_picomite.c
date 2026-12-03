@@ -268,7 +268,8 @@ static void scanout_init(void)
     HRes = 640; VRes = 480;
     X_TILE = 80; Y_TILE = 40; ytileheight = 12;
     const pm_hdmi_pio_pins pins = {
-        .data_gpio = 8, .clock_gpio = 6, .red_first = false, .invert_data_pairs = true
+        .data_gpio = PM_PIO_HDMI_DATA_GPIO, .clock_gpio = PM_PIO_HDMI_CLOCK_GPIO,
+        .red_first = false, .invert_data_pairs = true
     };
     pm_hdmi_rgb121_init(&encoder, palette, pins);
     use_steps = clock_get_hz(clk_sys) < 504000000u;
@@ -327,6 +328,7 @@ void pm_hdmi_pio_info(char *out)
 #if PICO_RP2350
 #include "hardware/structs/tmds_encode.h"
 #include "hdmi_pio_sio_test.h"
+#include "hdmi_pio_planar_pairs.h"
 
 /* Independent experiment on the BASIC core. SIO TMDS is core-local;
  * never change the running PIO/DMA transport or the core1 encoder.
@@ -336,6 +338,7 @@ typedef struct {
     uint16_t g[256];
     uint8_t pixels[320];
     uint32_t lane[3][320];
+    pm_hdmi_planar_pairs planar;
 } pm_hdmi_sio_probe;
 
 static void __no_inline_not_in_flash_func(sio_probe_encode)(pm_hdmi_sio_probe *p)
@@ -365,6 +368,34 @@ static void __no_inline_not_in_flash_func(sio_probe_encode)(pm_hdmi_sio_probe *p
     }
 }
 
+/* One SIO pass for B/R, with an independent green pair transition.
+ * The output's high 12 bits carry the next green state; a planar PIO
+ * with autopull=20 discards these bits, as in Stage 4. */
+static void __no_inline_not_in_flash_func(sio_probe_hybrid)(pm_hdmi_sio_probe *p)
+{
+    tmds_encode_hw->tmds_ctrl = SIO_TMDS_CTRL_CLEAR_BALANCE_BITS |
+        (5u << SIO_TMDS_CTRL_PIX_SHIFT_LSB) |
+        (7u << SIO_TMDS_CTRL_L0_NBITS_LSB) |
+        (7u << SIO_TMDS_CTRL_L2_NBITS_LSB) |
+        (8u << SIO_TMDS_CTRL_L2_ROT_LSB);
+    unsigned g = 4u * 128u;
+    #pragma GCC unroll 4
+    for (unsigned i = 0; i < 320; ++i) {
+        unsigned c = p->pixels[i];
+        tmds_encode_hw->tmds_wdata = p->rb[c];
+        uint32_t wg = p->planar.g[g | (c & 0x66u)];
+        p->lane[0][i] = tmds_encode_hw->tmds_peek_double_l0;
+        p->lane[2][i] = tmds_encode_hw->tmds_pop_double_l2;
+        p->lane[1][i] = wg;
+        g = wg >> 20;
+    }
+}
+
+static void __no_inline_not_in_flash_func(sio_probe_planar)(pm_hdmi_sio_probe *p)
+{
+    pm_hdmi_planar_pairs_encode(&p->planar, p->pixels, p->lane);
+}
+
 /* Convert the already validated raw palette words back to one lane's
  * ten-bit symbol. M1 wiring is B,G,R, inverted data pairs. */
 static unsigned sio_probe_reference(unsigned idx, unsigned lane)
@@ -384,8 +415,12 @@ void pm_hdmi_pio_sio_info(char *out)
         p->rb[i] = pm_hdmi_sio_rb(i);
         p->g[i] = pm_hdmi_sio_g(i);
     }
+    const pm_hdmi_pio_pins pins = {PM_PIO_HDMI_DATA_GPIO, PM_PIO_HDMI_CLOCK_GPIO, false, true};
+    pm_hdmi_planar_pairs_init(&p->planar, &encoder, palette, pins);
     uint32_t old_ctrl = tmds_encode_hw->tmds_ctrl;
-    unsigned sum = 0, maximum = 0, errors = 0, first_row = 0, first_pair = 0, first_lane = 0;
+    unsigned sum[3] = {0}, maximum[3] = {0}, errors[3] = {0};
+    unsigned first_path = 0, first_row = 0, first_pair = 0, first_lane = 0;
+    bool found = false;
     unsigned first_want = 0, first_got = 0;
     uint32_t rng = 1;
     for (unsigned row = 0; row < 384; ++row) {
@@ -393,26 +428,31 @@ void pm_hdmi_pio_sio_info(char *out)
             rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
             p->pixels[i] = (uint8_t)(row < 256 ? row : rng);
         }
-        unsigned t0 = time_us_32();
-        sio_probe_encode(p);
-        unsigned sio_elapsed_us = time_us_32() - t0;
-        sum += sio_elapsed_us;
-        if (sio_elapsed_us > maximum) maximum = sio_elapsed_us;
-        int state = 364;
-        for (unsigned i = 0; i < 320; ++i) {
-            unsigned a = (p->pixels[i] & 15u) | encoder.sign[state];
-            state += encoder.delta[a];
-            unsigned b = (p->pixels[i] >> 4) | encoder.sign[state];
-            state += encoder.delta[b];
-            for (unsigned lane = 0; lane < 3; ++lane) {
-                unsigned want = sio_probe_reference(a, lane) | (sio_probe_reference(b, lane) << 10);
-                unsigned got = p->lane[lane][i] & 0xfffffu;
-                if (got != want) {
-                    if (!errors) {
-                        first_row = row; first_pair = i; first_lane = lane;
-                        first_want = want; first_got = got;
+        for (unsigned path = 0; path < 3; ++path) {
+            unsigned t0 = time_us_32();
+            if (path == 0) sio_probe_encode(p);
+            else if (path == 1) sio_probe_hybrid(p);
+            else sio_probe_planar(p);
+            unsigned sio_elapsed_us = time_us_32() - t0;
+            sum[path] += sio_elapsed_us;
+            if (sio_elapsed_us > maximum[path]) maximum[path] = sio_elapsed_us;
+            int state = 364;
+            for (unsigned i = 0; i < 320; ++i) {
+                unsigned a = (p->pixels[i] & 15u) | encoder.sign[state];
+                state += encoder.delta[a];
+                unsigned b = (p->pixels[i] >> 4) | encoder.sign[state];
+                state += encoder.delta[b];
+                for (unsigned lane = 0; lane < 3; ++lane) {
+                    unsigned want = sio_probe_reference(a, lane) | (sio_probe_reference(b, lane) << 10);
+                    unsigned got = p->lane[lane][i] & 0xfffffu;
+                    if (got != want) {
+                        if (!found) {
+                            found = true;
+                            first_path = path; first_row = row; first_pair = i; first_lane = lane;
+                            first_want = want; first_got = got;
+                        }
+                        ++errors[path];
                     }
-                    ++errors;
                 }
             }
         }
@@ -420,7 +460,8 @@ void pm_hdmi_pio_sio_info(char *out)
     /* The DC-balance history is write-only. This explicit diagnostic
      * cannot preserve a prior software user's running symbol sequence. */
     tmds_encode_hw->tmds_ctrl = old_ctrl | SIO_TMDS_CTRL_CLEAR_BALANCE_BITS;
-    snprintf(out, 255, "SIO rows=384 avg=%uus max=%uus errors=%u first=%u/%u/%u want=%05x got=%05x",
-        sum/384u, maximum, errors, first_row, first_pair, first_lane, first_want, first_got);
+    snprintf(out, 255, "SIO rows=384 two=%u/%uus hybrid=%u/%uus lut=%u/%uus errors=%u/%u/%u first=%u/%u/%u/%u want=%05x got=%05x",
+        sum[0]/384u, maximum[0], sum[1]/384u, maximum[1], sum[2]/384u, maximum[2],
+        errors[0], errors[1], errors[2], first_path, first_row, first_pair, first_lane, first_want, first_got);
 }
 #endif

@@ -3356,6 +3356,20 @@ void InitReservedIO(void)
 char *pinsearch(int pin)
 {
 	char *buff = GetTempStrMemory();
+#ifdef PM_PIO_HDMI
+	static const char *const hdmi_names[PM_PIO_HDMI_PIN_COUNT] = {
+		"HDMI CLK 0", "HDMI CLK 1", "HDMI BLUE 0", "HDMI BLUE 1",
+		"HDMI GREEN 0", "HDMI GREEN 1", "HDMI RED 0", "HDMI RED 1"
+	};
+	for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
+	{
+		if (pin == PINMAP[PM_PIO_HDMI_CLOCK_GPIO + i])
+		{
+			strcpy(buff, hdmi_names[i]);
+			return buff;
+		}
+	}
+#endif
 #ifndef PICOMITEVGA
 	int ssd = PinDef[Option.SSD_DATA].GPno;
 	if (pin == Option.LCD_CD)

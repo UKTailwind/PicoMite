@@ -3960,11 +3960,11 @@ uint32_t testPSRAM(void)
         }
 #if defined(PM_PIO_HDMI)
         /* Fixed differential pin pairs and one physical video timing. */
-        if (Option.Resolution != R640x480f252 || Option.VGA_BLUE != PINMAP[8] ||
-            Option.VGA_HSYNC != PINMAP[6] || Option.X_TILE != 80 || Option.Y_TILE != 40)
+        if (Option.Resolution != R640x480f252 || Option.VGA_BLUE != PINMAP[PM_PIO_HDMI_DATA_GPIO] ||
+            Option.VGA_HSYNC != PINMAP[PM_PIO_HDMI_CLOCK_GPIO] || Option.X_TILE != 80 || Option.Y_TILE != 40)
         {
             Option.Resolution = R640x480f252;
-            Option.VGA_BLUE = PINMAP[8]; Option.VGA_HSYNC = PINMAP[6];
+            Option.VGA_BLUE = PINMAP[PM_PIO_HDMI_DATA_GPIO]; Option.VGA_HSYNC = PINMAP[PM_PIO_HDMI_CLOCK_GPIO];
             Option.X_TILE = 80; Option.Y_TILE = 40;
             SaveOptions();
         }

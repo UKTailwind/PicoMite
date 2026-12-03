@@ -162,6 +162,12 @@ volatile bool UDPreceive = false;
 #ifndef HDMI
 void VGArecovery(int pin)
 {
+#ifdef PM_PIO_HDMI
+    /* The HDMI pins are hardware-fixed, not a configurable VGA group. */
+    for (unsigned gp = PM_PIO_HDMI_CLOCK_GPIO;
+         gp < PM_PIO_HDMI_CLOCK_GPIO + PM_PIO_HDMI_PIN_COUNT; ++gp)
+        ExtCurrentConfig[PINMAP[gp]] = EXT_BOOT_RESERVED;
+#else
     ExtCurrentConfig[Option.VGA_BLUE] = EXT_BOOT_RESERVED;
     ExtCurrentConfig[Option.VGA_HSYNC] = EXT_BOOT_RESERVED;
     ExtCurrentConfig[PINMAP[PinDef[Option.VGA_BLUE].GPno + 1]] = EXT_BOOT_RESERVED;
@@ -172,10 +178,15 @@ void VGArecovery(int pin)
     ExtCurrentConfig[PINMAP[PinDef[Option.VGA_BLUE].GPno + 5]] = EXT_BOOT_RESERVED;
 #endif
     ExtCurrentConfig[PINMAP[PinDef[Option.VGA_HSYNC].GPno + 1]] = EXT_BOOT_RESERVED;
+#endif
 
     if (pin)
         StandardErrorParam2(27, pin, pin);
 #ifdef rp2350
+#ifdef PM_PIO_HDMI
+    piomap[QVGA_PIO_NUM] |= ((UINT64_C(1) << PM_PIO_HDMI_PIN_COUNT) - 1u)
+                           << PM_PIO_HDMI_CLOCK_GPIO;
+#else
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.VGA_BLUE].GPno);
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 1));
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 2));
@@ -186,6 +197,7 @@ void VGArecovery(int pin)
 #endif
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.VGA_HSYNC].GPno);
     piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_HSYNC].GPno + 1));
+#endif
     if (Option.audio_i2s_bclk)
     {
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
@@ -3479,7 +3491,15 @@ void MIPS16 printoptions(void)
         }
         MMPrintString("\r\n");
     }
-#if !defined(HDMI) && !defined(PM_PIO_HDMI)
+#if defined(PM_PIO_HDMI)
+    PO("HDMI PINS");
+    for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
+    {
+        if (i) MMputchar(',', 1);
+        MMPrintString((char *)PinDef[PINMAP[PM_PIO_HDMI_CLOCK_GPIO + i]].pinname);
+    }
+    PRet();
+#elif !defined(HDMI)
     if (Option.VGA_BLUE != 24 || Option.VGA_HSYNC != 21)
     {
         PO("VGA PINS");
@@ -7221,6 +7241,19 @@ void MIPS16 cmd_option(void)
     }
 #endif /* PIO HDMI / HDMICUTDOWN / full OPTION RESOLUTION variants */
 #if defined(PM_PIO_HDMI)
+    tp = checkstring(cmdline, (unsigned char *)"HDMI PINS");
+    if (tp)
+    {
+        /* OPTION LIST is replayable, but the listed wiring is read-only. */
+        getcsargs(&tp, 2 * PM_PIO_HDMI_PIN_COUNT - 1);
+        if (ProgramRunning()) StandardError(10);
+        if (argc != 2 * PM_PIO_HDMI_PIN_COUNT - 1)
+            error("PIO HDMI pins are fixed");
+        for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
+            if (getpinarg(argv[2 * i]) != PINMAP[PM_PIO_HDMI_CLOCK_GPIO + i])
+                error("PIO HDMI pins are fixed");
+        return;
+    }
     if (checkstring(cmdline, (unsigned char *)"VGA PINS"))
         error("PIO HDMI pins are fixed");
 #elif !defined(HDMI)
