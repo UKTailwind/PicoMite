@@ -141,7 +141,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 |---|---|
 | MicroPython | Yes, with a display mode for the 320x320 screen, RGB320S_8 (see *MicroPython*) |
 | Doom, Heretic, Hexen | Yes, their 320x200 picture in the middle of the screen |
-| NES | Yes, its 256x240 picture in the middle of the screen. Its menu needs F12, which the keyboard has not (see *The NES Emulator*) |
+| NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -163,7 +163,8 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 | End | Shift+Del |
 | Insert | Alt+I |
 | Page Up, Page Down | Shift+Up, Shift+Down |
-| F11, F12, Pause, Print Screen | Not on the keyboard |
+| F11, F12 | Ctrl+Shift+F1, Ctrl+Shift+F2 |
+| Pause, Print Screen | Not on the keyboard |
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
@@ -454,7 +455,7 @@ These work at any time:
 | F11 | Back to the cartridges |
 | Ctrl+Alt+End, or Ctrl-C | Back to MMBasic |
 
-The PicoCalc's keyboard has no F11 or F12, and the PicoCalc takes no gamepad, so there the menu cannot be opened in a game: Ctrl-C goes back to MMBasic, and `RUN "nes.app"` to the cartridges.
+On the PicoCalc, which takes no gamepad, F12 is Ctrl+Shift+F2 and F11 is Ctrl+Shift+F1 (see *The PicoCalc*).
 
 ### If a Gamepad Does Nothing
 
