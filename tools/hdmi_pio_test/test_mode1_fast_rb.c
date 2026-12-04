@@ -10,7 +10,7 @@
 #endif
 static pm_hdmi_mode1_encoder e;
 static pm_hdmi_mode1_attrs cache;
-static pm_hdmi_mode1_line out, exact;
+static pm_hdmi_mode1_line out, exact, direct;
 static uint32_t rng = 0x4e3d1a29u;
 static unsigned rnd(void)
 {
@@ -62,6 +62,13 @@ static void check(const uint8_t *m, const uint8_t *l, const uint8_t *a, bool vs)
     pm_hdmi_mode1_blank(&exact, vs);
     pm_hdmi_mode1_encode(&e, m, l, a, &exact);
     pm_hdmi_mode1_encode_cached(&e, m, l, &cache, &out);
+    uint32_t row[40];
+    uint8_t *packed = (uint8_t *)row;
+    for (unsigned i = 0; i < 80; ++i) packed[i] = m[i] | l[i];
+    memcpy(packed + 80, a, 80);
+    pm_hdmi_mode1_blank(&direct, vs);
+    pm_hdmi_mode1_encode_direct(&e, row, &direct);
+    assert(!memcmp(&out, &direct, sizeof out));
     /* Full green lane, including disparity metadata, is identical. */
     assert(!memcmp(out.lane[1], exact.lane[1], sizeof out.lane[1]));
     for (unsigned lane = 0; lane < 3; ++lane) {

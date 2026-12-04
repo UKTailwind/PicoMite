@@ -183,6 +183,9 @@ pm_hdmi_mode1_sparse_m0:
  * r2 == 0 selects one destination. The two-destination loop loads each
  * word only once. Sync/blanking and high disparity metadata are preserved.
  * Four groups of five words per iteration; no stack traffic in the loop. */
+#if defined(PM_PIO_HDMI) && defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+.section .scratch_x.pm_hdmi_mode1_copy_m0,"ax",%progbits
+#endif
 .align 2
 .global pm_hdmi_mode1_copy_m0
 .type pm_hdmi_mode1_copy_m0,%function
@@ -219,6 +222,9 @@ pm_hdmi_mode1_copy_m0:
  * 80 words with two pre-scaled nibble offsets, no colour attributes.
  * Return number of fully zero four-cell groups on aligned paths; zero
  * on the unaligned path conservatively selects the dense encoder. */
+#if defined(PM_PIO_HDMI) && defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+.section .scratch_x.pm_hdmi_mode1_lane_m0,"ax",%progbits
+#endif
 .align 2
 .global pm_hdmi_mode1_prepare_m0
 .type pm_hdmi_mode1_prepare_m0,%function
@@ -303,4 +309,232 @@ pm_hdmi_mode1_prepare_m0:
     mov r0, r7
     pop {r4-r7, pc}
 .size pm_hdmi_mode1_prepare_m0, .-pm_hdmi_mode1_prepare_m0
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+/* Cacheless MODE 1. Read four bitmap/attribute bytes at once and form
+ * four component masks in parallel. Multiplication by 255 expands each
+ * isolated bit into its own byte, without carries into adjacent bytes.
+ * No descriptor array, no per-tile preparation or disparity for R/B. */
+#ifdef PM_PIO_HDMI
+.section .scratch_x.pm_hdmi_mode1_direct,"ax",%progbits
+#endif
+.macro rb_direct name, shift
+.align 2
+.global \name
+.type \name,%function
+.thumb_func
+\name:
+    push {r4-r7, lr}
+    mov r4, r8
+    mov r5, r9
+    mov r6, r10
+    mov r7, r11
+    push {r4-r7}
+    mov r8, r3                  /* rb8 base */
+    movs r4, #1
+    lsls r5, r4, #8
+    orrs r4, r5
+    lsls r5, r4, #16
+    orrs r4, r5
+    mov r9, r4                  /* 0x01010101 */
+    movs r4, #255
+    mov r10, r4
+    mov r4, r1
+    adds r4, #80
+    mov r11, r4
+.Lrb_direct_loop\@:
+    ldmia r0!, {r4}             /* attributes, four cells */
+    ldmia r1!, {r5}             /* bitmap, four cells */
+    .if \shift
+    lsrs r4, r4, #\shift
+    .endif
+    lsrs r3, r4, #4
+    eors r3, r4                 /* fg XOR bg */
+    mov r7, r9
+    ands r4, r7                 /* bg component bits */
+    ands r3, r7                 /* varying component bits */
+    mov r7, r10
+    muls r4, r7, r4
+    muls r3, r7, r3
+    ands r3, r5
+    eors r3, r4                 /* four independent 8-bit LUT indices */
+    .rept 3
+    uxtb r4, r3
+    lsls r4, r4, #4
+    add r4, r8
+    ldmia r4, {r4-r7}
+    stmia r2!, {r4-r7}
+    lsrs r3, r3, #8
+    .endr
+    lsls r4, r3, #4
+    add r4, r8
+    ldmia r4, {r4-r7}
+    stmia r2!, {r4-r7}
+    cmp r1, r11
+    bne .Lrb_direct_loop\@
+    pop {r4-r7}
+    mov r8, r4
+    mov r9, r5
+    mov r10, r6
+    mov r11, r7
+    pop {r4-r7, pc}
+.size \name, .-\name
+.endm
+rb_direct pm_hdmi_mode1_rb_direct_b_m0, 0
+rb_direct pm_hdmi_mode1_rb_direct_r_m0, 3
+
+/* Exact G. Fuse raw bitmap offset calculation and the direct attribute
+ * lookup into the old two-step loop. Empty groups still use the exact
+ * eight-background-pixel transition, with the current disparity. */
+.align 2
+.global pm_hdmi_mode1_green_direct_m0
+.type pm_hdmi_mode1_green_direct_m0,%function
+.thumb_func
+pm_hdmi_mode1_green_direct_m0:
+    push {r4-r7, lr}
+    mov r4, r8
+    mov r5, r9
+    mov r6, r10
+    push {r4-r6}
+    mov r8, r3                  /* e->attr[1] */
+    ldr r4, [sp, #32]
+    mov r9, r4                  /* e->zero */
+    mov r4, r1
+    adds r4, #80
+    mov r10, r4
+    movs r3, #4
+    lsls r3, r3, #7              /* 128 * disparity state */
+.Lg_direct_loop:
+    ldr r4, [r1, #0]
+    cmp r4, #0
+    bne .Lg_direct_mixed
+    lsrs r3, r3, #1              /* 64 * state */
+    .irp off,0,1,2,3
+    ldrb r4, [r0, #\off]
+    lsls r4, r4, #29
+    lsrs r4, r4, #30
+    lsls r4, r4, #4              /* 16 * green background */
+    adds r4, r4, r3
+    add r4, r9
+    ldmia r4, {r4-r7}
+    stmia r2!, {r4-r7}
+    lsrs r3, r6, #21             /* next 64 * state */
+    .endr
+    lsls r3, r3, #1
+    b .Lg_direct_done
+.Lg_direct_mixed:
+    .irp off,0,1,2,3
+    ldrb r5, [r0, #\off]
+    lsls r5, r5, #2
+    mov r4, r8
+    ldr r5, [r4, r5]             /* exact pair table for live attribute */
+    ldrb r7, [r1, #\off]
+    lsls r4, r7, #28
+    lsrs r4, r4, #25             /* low nibble * 8 */
+    lsrs r7, r7, #4
+    lsls r7, r7, #3              /* high nibble * 8 */
+    adds r4, r4, r5
+    adds r7, r7, r5
+    adds r4, r4, r3
+    ldmia r4, {r3, r4}
+    lsrs r5, r3, #20
+    adds r7, r7, r5
+    ldmia r7!, {r5, r6}
+    stmia r2!, {r3-r6}
+    lsrs r3, r5, #20
+    .endr
+.Lg_direct_done:
+    adds r0, #4
+    adds r1, #4
+    cmp r1, r10
+    beq .Lg_direct_exit
+    b .Lg_direct_loop
+.Lg_direct_exit:
+    pop {r4-r6}
+    mov r8, r4
+    mov r9, r5
+    mov r10, r6
+    pop {r4-r7, pc}
+.size pm_hdmi_mode1_green_direct_m0, .-pm_hdmi_mode1_green_direct_m0
+
+/* Pack a complete aligned MODE 1 input row. Each tile halfword only
+ * contributes its low nibble; don't assume the other bits are replicated.
+ * r0/r1 = bitmap/layer, r2/r3 = fg/bg halfwords, fifth argument = packed.
+ * The alias path avoids a redundant read/OR when no separate layer exists. */
+#ifdef PM_PIO_HDMI
+.section .scratch_x.pm_hdmi_mode1_pack_m0,"ax",%progbits
+#endif
+.align 2
+.global pm_hdmi_mode1_pack_m0
+.type pm_hdmi_mode1_pack_m0,%function
+.thumb_func
+pm_hdmi_mode1_pack_m0:
+    push {r4-r7, lr}
+    mov r4, r8
+    mov r5, r9
+    mov r6, r10
+    mov r7, r11
+    push {r4-r7}
+    ldr r4, [sp, #36]            /* fifth argument */
+    mov r8, r4                  /* bitmap destination */
+    adds r4, #80
+    mov r9, r4                  /* attribute destination */
+    movs r4, #15
+    lsls r5, r4, #16
+    orrs r4, r5
+    mov r10, r4                 /* 0x000f000f */
+    mov r4, r0
+    adds r4, #80
+    mov r11, r4
+    cmp r0, r1
+    beq .Lpack_alias
+.macro pack_four separate
+    ldmia r0!, {r4}
+    .if \separate
+    ldmia r1!, {r5}
+    orrs r4, r5
+    .endif
+    mov r6, r8
+    stmia r6!, {r4}
+    mov r8, r6
+    mov r7, r10
+    ldmia r2!, {r4, r5}
+    ands r4, r7
+    ands r5, r7
+    lsls r4, r4, #4
+    lsls r5, r5, #4
+    ldmia r3!, {r6}
+    ands r6, r7
+    orrs r4, r6
+    ldmia r3!, {r6}
+    ands r6, r7
+    orrs r5, r6
+    lsrs r6, r4, #8
+    orrs r4, r6
+    uxth r4, r4
+    lsrs r6, r5, #8
+    orrs r5, r6
+    lsls r5, r5, #16
+    orrs r4, r5
+    mov r6, r9
+    stmia r6!, {r4}
+    mov r9, r6
+.endm
+.Lpack_separate:
+    pack_four 1
+    cmp r0, r11
+    bne .Lpack_separate
+    b .Lpack_exit
+.Lpack_alias:
+    pack_four 0
+    cmp r0, r11
+    bne .Lpack_alias
+.Lpack_exit:
+    pop {r4-r7}
+    mov r8, r4
+    mov r9, r5
+    mov r10, r6
+    mov r11, r7
+    pop {r4-r7, pc}
+.size pm_hdmi_mode1_pack_m0, .-pm_hdmi_mode1_pack_m0
+#endif
 #endif

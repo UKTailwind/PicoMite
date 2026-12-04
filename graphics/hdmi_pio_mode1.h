@@ -71,6 +71,20 @@ void pm_hdmi_mode1_encode_cached(const pm_hdmi_mode1_encoder *encoder,
                                  const uint8_t *mask, const uint8_t *layer,
                                  const pm_hdmi_mode1_attrs *cache, pm_hdmi_mode1_line *out);
 
+#if PM_HDMI_MODE1_FAST_RB
+/* Cacheless encoder for a word-aligned packed row: 80 already OR-merged
+ * bitmap bytes followed by 80 live RGB121 attribute bytes. */
+void pm_hdmi_mode1_encode_direct(const pm_hdmi_mode1_encoder *encoder,
+    const uint32_t row[40], pm_hdmi_mode1_line *out);
+#if defined(PICO_RP2040) && PICO_RP2040
+/* All four input pointers must be word-aligned. The 160-byte result is
+ * the layout accepted by pm_hdmi_mode1_encode_direct(). */
+void pm_hdmi_mode1_pack_m0(const volatile uint8_t *bitmap,
+    const volatile uint8_t *layer, const volatile uint16_t *fg,
+    const volatile uint16_t *bg, uint32_t row[40]);
+#endif
+#endif
+
 /* Encoder owns pointers into itself: keep it in place in SRAM after init.
  * Returns the number of distinct four-component patterns (88). */
 unsigned pm_hdmi_mode1_init(pm_hdmi_mode1_encoder *encoder);

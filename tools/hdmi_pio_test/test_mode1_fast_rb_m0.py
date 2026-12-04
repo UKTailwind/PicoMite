@@ -26,11 +26,15 @@ class Program:
     def __init__(self,path):
         self.code={}; self.sym={}
         out=subprocess.check_output(['llvm-objdump','-d',path],text=True)
+        base=-0x10000
         for line in out.splitlines():
+            if line.startswith('Disassembly of section '):
+                base+=0x10000
+                continue
             m=re.match(r'^([0-9a-f]+) <([^>]+)>:',line)
-            if m:self.sym[m[2]]=int(m[1],16);continue
+            if m:self.sym[m[2]]=base+int(m[1],16);continue
             m=re.match(r'^\s*([0-9a-f]+):\s+[0-9a-f]{4}\s+([a-z]+)\s+(.+)',line)
-            if m:self.code[int(m[1],16)]=(m[2],m[3].strip().split(' @')[0])
+            if m:self.code[base+int(m[1],16)]=(m[2],m[3].strip().split(' @')[0])
     def run(self,name,mem,argv,output):
         r=[0x12233000+i for i in range(16)]; r[:min(len(argv),4)]=argv[:4]
         r[13]=0x3fff0
@@ -67,19 +71,21 @@ class Program:
                     if '!' in pre:r[b]=a+4*len(rs)
                 continue
             if op in ('b','bne','beq'):
-                if op=='b' or (op=='bne' and not z) or (op=='beq' and z):pc=int(arg.split()[0],16);cycles+=1
+                if op=='b' or (op=='bne' and not z) or (op=='beq' and z):pc=((pc-2)&~0xffff)+int(arg.split()[0],16);cycles+=1
                 continue
             if op in ('ldr','ldrb','ldrh'):
                 d,addr=arg.split(', ',1);v=[x.strip() for x in addr.strip('[]').split(',')];a=val(v[0])+(val(v[1]) if len(v)>1 else 0)
                 r[reg(d)]=rd(a,{'ldr':4,'ldrb':1,'ldrh':2}[op]);cycles+=1;continue
             a=[x.strip() for x in arg.split(',')];d=reg(a[0]);
             if op=='cmp':z=(val(a[0])==val(a[1]));continue
-            if op in ('mov','movs','uxtb'):v=val(a[1]);v=v&255 if op=='uxtb' else v
+            if op in ('mov','movs','uxtb','uxth'):v=val(a[1]);v=v&255 if op=='uxtb' else v&65535 if op=='uxth' else v
             else:
                 x,y=(val(a[0]),val(a[1])) if len(a)==2 else (val(a[1]),val(a[2]))
                 if op in ('add','adds'):v=x+y
                 elif op=='subs':v=x-y
                 elif op=='orrs':v=x|y
+                elif op=='ands':v=x&y
+                elif op=='eors':v=x^y
                 elif op=='muls':v=x*y
                 elif op=='lsls':v=x<<y
                 elif op=='lsrs':v=x>>y
@@ -133,3 +139,63 @@ for trial in range(128):
     reset_out();sparse_counts.add(p.run('pm_hdmi_mode1_sparse_m0',m,[MAP,CELLS,OUT,ZERO,Z],OUT));verify(want)
 print('compiled Thumb: 128 RB + 128 dense + 128 sparse full lanes, guards and callee-saved registers PASS')
 print('RB instructions / nominal cycles',rb_counts,'dense',dense_counts,'sparse min/max',min(sparse_counts),max(sparse_counts))
+
+# Direct kernels: all 256 attributes x 256 masks, followed by random
+# mixed rows with zero-group density from 0 to 20. Check every word,
+# including exact green disparity metadata. Inputs remain immutable.
+ATTR=0xd000; BITMAP=0xe000; GMAP=0xf000
+put(GMAP,[T+1152*(((a>>1)&3)|(((a>>5)&3)<<2)) for a in range(256)])
+direct_b=set();direct_r=set();direct_g=set()
+for trial in range(820+128):
+    if trial<820:
+        attrs=[((trial*80+i)&65535)>>8 for i in range(80)]
+        mask=[(trial*80+i)&255 for i in range(80)]
+    else:
+        attrs=[rng.randrange(256) for _ in range(80)]
+        mask=[rng.randrange(1,256) for _ in range(80)]
+        for g in range(trial%21):mask[g*4:g*4+4]=[0]*4
+    m[ATTR:ATTR+80]=bytes(attrs);m[BITMAP:BITMAP+80]=bytes(mask)
+    for lane,shift,counts in [('b',0,direct_b),('r',3,direct_r)]:
+        want=[]
+        for a,b in zip(attrs,mask):
+            bg=(a>>shift)&1;fg=(a>>(shift+4))&1
+            want+=get(RB+16*(255*bg+b*(fg-bg)),4)
+        reset_out();counts.add(p.run('pm_hdmi_mode1_rb_direct_'+lane+'_m0',m,[ATTR,BITMAP,OUT,RB],OUT));verify(want)
+    want=[];state=4
+    for a,b in zip(attrs,mask):
+        pair=((a>>1)&3)|(((a>>5)&3)<<2)
+        q=step(pair,state,b&15);w=step(pair,q[0]>>27,b>>4);want+=q+w;state=w[0]>>27
+    reset_out();direct_g.add(p.run('pm_hdmi_mode1_green_direct_m0',m,[ATTR,BITMAP,OUT,GMAP,Z],OUT));verify(want)
+    assert m[ATTR:ATTR+80]==bytes(attrs) and m[BITMAP:BITMAP+80]==bytes(mask)
+print('Direct Thumb: 948 full lines x 3 lanes, all 65536 attribute/mask combinations, all 21 zero-group densities, guards and callee-saved registers PASS')
+print('Direct B/R instructions / nominal cycles',direct_b,direct_r,'green min/max',min(direct_g),max(direct_g))
+
+# Full aligned pack path, with arbitrary upper bits in colour halfwords.
+# Test real alias and separate layer pointers, and check the output bounds.
+P=0x10000;Q=0x10100;FG=0x10200;BG=0x10400
+pack_alias=set();pack_separate=set()
+for trial in range(256):
+    base=bytes(rng.randrange(256) for _ in range(80))
+    layer=bytes(rng.randrange(256) for _ in range(80))
+    fg=[rng.randrange(65536) for _ in range(80)]
+    bg=[rng.randrange(65536) for _ in range(80)]
+    m[P:P+80]=base;m[Q:Q+80]=layer
+    m[FG:FG+160]=struct.pack('<80H',*fg);m[BG:BG+160]=struct.pack('<80H',*bg)
+    for alias in (False,True):
+        reset_out();counts=pack_alias if alias else pack_separate
+        counts.add(p.run('pm_hdmi_mode1_pack_m0',m,[P,P if alias else Q,FG,BG,OUT],OUT))
+        want=(base if alias else bytes(a|b for a,b in zip(base,layer)))+bytes(((a&15)<<4)|(b&15) for a,b in zip(fg,bg))
+        assert m[OUT:OUT+160]==want
+        assert get(OUT-4,1)==[0xfeedbeef] and get(OUT+160,280)==[0xdeadbeef]*280
+        assert get(OUT+1280,1)==[0xfeedbeef]
+        assert m[P:P+80]==base and m[Q:Q+80]==layer
+        assert m[FG:FG+160]==struct.pack('<80H',*fg) and m[BG:BG+160]==struct.pack('<80H',*bg)
+print('Pack Thumb: 256 alias + 256 separate-layer rows, arbitrary 16-bit tile colours, guards and callee-saved registers PASS')
+print('Pack instructions / nominal cycles alias',pack_alias,'separate',pack_separate)
+# Previous mask preparation, measured in the same instruction model.
+OFFSETS=0x10600
+m[OFFSETS:OFFSETS+512]=struct.pack('<256H',*((b&15)*8+((b&240)<<7) for b in range(256)))
+mask=bytes(rng.randrange(1,256) for _ in range(80));m[P:P+80]=mask;reset_out()
+old_prepare=p.run('pm_hdmi_mode1_prepare_m0',m,[P,P,OUT,OFFSETS],OUT)
+assert get(OUT,80)==[(b&15)*8+((b&240)<<7) for b in mask]
+print('Previous dense mask preparation instructions / nominal cycles',old_prepare)

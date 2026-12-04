@@ -392,6 +392,64 @@ void PM_MODE1_RAM(pm_hdmi_mode1_encode_cached)(const pm_hdmi_mode1_encoder *e,
 #endif
 }
 
+#if PM_HDMI_MODE1_FAST_RB
+#if defined(PICO_RP2040) && PICO_RP2040
+extern void pm_hdmi_mode1_rb_direct_b_m0(const uint32_t *attrs,
+    const uint32_t *bitmap, uint32_t *dst, const uint32_t (*rb8)[4]);
+extern void pm_hdmi_mode1_rb_direct_r_m0(const uint32_t *attrs,
+    const uint32_t *bitmap, uint32_t *dst, const uint32_t (*rb8)[4]);
+extern void pm_hdmi_mode1_green_direct_m0(const uint32_t *attrs,
+    const uint32_t *bitmap, uint32_t *dst,
+    const pm_hdmi_mode1_pair_table *const *map, const uint32_t (*zero)[4][4]);
+#else
+static void direct_rb(const pm_hdmi_mode1_encoder *e, const uint8_t *attr,
+    const uint8_t *mask, uint32_t *dst, unsigned shift)
+{
+    for (unsigned i = 0; i < PM_HDMI_MODE1_CELLS; ++i) {
+        unsigned a = attr[i] >> shift;
+        unsigned bg = a & 1u, fg = (a >> 4) & 1u;
+        unsigned v = (255u * bg) ^ (mask[i] & (255u * (bg ^ fg)));
+        for (unsigned k = 0; k < 4; ++k) dst[4*i+k] = e->rb8[v][k];
+    }
+}
+#endif
+
+void PM_MODE1_RAM(pm_hdmi_mode1_encode_direct)(const pm_hdmi_mode1_encoder *e,
+    const uint32_t row[40], pm_hdmi_mode1_line *out)
+{
+    const uint32_t *attrs = row + 20;
+    uint32_t *b = out->lane[0] + PM_HDMI_PIO_ACTIVE_PAIR;
+    uint32_t *g = out->lane[1] + PM_HDMI_PIO_ACTIVE_PAIR;
+    uint32_t *r = out->lane[2] + PM_HDMI_PIO_ACTIVE_PAIR;
+    bool same_rb = true;
+    for (unsigned i = 0; i < 20; ++i) {
+        uint32_t a = attrs[i];
+        if ((a ^ (a >> 3)) & 0x11111111u) { same_rb = false; break; }
+    }
+#if defined(PICO_RP2040) && PICO_RP2040
+    pm_hdmi_mode1_rb_direct_b_m0(attrs, row, b, e->rb8);
+    if (same_rb) copy_active(b, r, 0);
+    else pm_hdmi_mode1_rb_direct_r_m0(attrs, row, r, e->rb8);
+    pm_hdmi_mode1_green_direct_m0(attrs, row, g, e->attr[1], e->zero);
+#else
+    const uint8_t *mask = (const uint8_t *)row, *a = mask + 80;
+    direct_rb(e, a, mask, b, 0);
+    if (same_rb) copy_active(b, r, 0);
+    else direct_rb(e, a, mask, r, 3);
+    unsigned state = 4;
+    for (unsigned i = 0; i < PM_HDMI_MODE1_CELLS; ++i) {
+        const pm_hdmi_mode1_pair_table *map = e->attr[1][a[i]];
+        const pm_hdmi_mode1_step *lo = &(*map)[state][mask[i] & 15u];
+        const pm_hdmi_mode1_step *hi = &(*map)[lo->first >> 27][mask[i] >> 4];
+        g[0] = lo->first; g[1] = lo->second;
+        g[2] = hi->first; g[3] = hi->second;
+        state = hi->first >> 27;
+        g += 4;
+    }
+#endif
+}
+#endif
+
 /* Compatibility path for single lines (including diagnostic glyphs).
  * Only one lane of colour pointers on the stack, not a full tile cache. */
 void PM_MODE1_RAM(pm_hdmi_mode1_encode)(const pm_hdmi_mode1_encoder *e,
