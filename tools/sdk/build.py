@@ -93,10 +93,11 @@ def to_sram(o):
     import mkimage
     d = open(o, 'rb').read()
     names = [s['name'] for s in mkimage.sections(d) if s['name'].startswith(('.text', '.time_critical'))]
-    cmd = [os.path.join(tooldir, 'arm-none-eabi-objcopy' + EXE)]
-    for n in names:
-        cmd += ['--rename-section', '%s=.sram%s' % (n, n)]
-    subprocess.run(cmd + [o, out], check=True)
+    # the renames from a file (objcopy's @file): a C++ object's section a function has hundreds of long names, more than
+    # Windows takes on a command line (apps/spectrum's Z80_JLS.o, 4 Dec 2026)
+    rsp = o[:-2] + '.sram.rsp'
+    open(rsp, 'w').write(''.join('--rename-section\n%s=.sram%s\n' % (n, n) for n in names))
+    subprocess.run([os.path.join(tooldir, 'arm-none-eabi-objcopy' + EXE), '@' + rsp, o, out], check=True)
     return out
 
 
