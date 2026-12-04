@@ -14,7 +14,7 @@ endif()
 # ====================================================================================
 cmake_minimum_required(VERSION 3.13)
 
-# Valid builds are PICO, PICOUSB, PICOMIN, VGA, M2P1VGA, M1P1VGA, VGAUSB, WEB,
+# Valid builds are PICO, PICOUSB, PICOMIN, VGA, M2P1VGA, M1P1VGA, M1P1HDMI, Z0P1HDMI, VGAUSB, WEB,
 # PICORP2350, PICOUSBRP2350, VGARP2350, VGAUSBRP2350, WEBRP2350, HDMI, M2P2HDMI,
 # M2P2VGA, M1P2VGA, HDMIUSB, M2P2HDMIUSB,
 # PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB.
@@ -27,6 +27,7 @@ set(VALID_COMPILE_VARIANTS
 	M2P2VGA
 	M1P1VGA
 	M1P1HDMI
+	Z0P1HDMI
 	M1P2VGA
 	M1P2HDMI
 	Z0P2HDMI
@@ -52,7 +53,7 @@ set(VALID_COMPILE_VARIANTS
 # Guard restored: without it, this set() shadows the -DCOMPILE=X passed
 # by buildpicomite.bat and every variant silently builds as the default.
 if(NOT DEFINED COMPILE)
-	set(COMPILE M1P1HDMI)
+	set(COMPILE Z0P1HDMI)
 endif()
 
 # The 4-bit tiled VGA driver and the 6-bit framebuffer VGA222 driver
@@ -218,6 +219,7 @@ set(FULL_RP2040_VARIANTS
 	M2P1VGA
 	M1P1VGA
 	M1P1HDMI
+	Z0P1HDMI
 	VGAUSB
 	WEB
 	PICOMIN
@@ -281,6 +283,7 @@ set(GUI_VARIANTS
 )
 
 set(USB_HOST_VARIANTS
+	Z0P1HDMI
 	PICOUSB
 	PICOUSBRP2350
 	VGAUSB
@@ -463,7 +466,7 @@ if(COMPILE STREQUAL "M2P2VGA" OR COMPILE STREQUAL "M1P2VGA")
 	list(APPEND VGA_PIO_VARIANTS ${COMPILE})
 endif()
 
-if(COMPILE STREQUAL "M1P1HDMI")
+if(COMPILE STREQUAL "M1P1HDMI" OR COMPILE STREQUAL "Z0P1HDMI")
 	list(APPEND VGA_VARIANTS ${COMPILE})
 	list(APPEND PICO_MULTICORE_VARIANTS ${COMPILE})
 endif()
@@ -1093,7 +1096,7 @@ endif()
 
 if(IS_VGA)
 	# PIO HDMI uses the VGA framebuffer ABI, not the HSTX graphics pipeline.
-	if(COMPILE STREQUAL "M1P1HDMI")
+	if(COMPILE STREQUAL "M1P1HDMI" OR COMPILE STREQUAL "Z0P1HDMI")
 		target_sources(PicoMite PRIVATE graphics/hdmi_pio_picomite.c
 			graphics/hdmi_pio_mode1_transport.c graphics/hdmi_pio_mode1.c
 			graphics/hdmi_pio_mode1_m0.S graphics/hdmi_pio_mode2_planar.c
@@ -1103,8 +1106,13 @@ if(IS_VGA)
 		# but alternates the insignificant bit of expanded 8-bit samples.
 		option(PM_HDMI_MODE1_FAST_RB "RP2040 MODE 1: balanced red/blue pairs" ON)
 		target_compile_definitions(PicoMite PRIVATE PM_PIO_HDMI VGA_NEXTGEN
-			MURMULATOR_M1P1 MURMULATOR_M2_VGA222
+			MURMULATOR_M2_VGA222
 			PM_HDMI_MODE1_FAST_RB=$<BOOL:${PM_HDMI_MODE1_FAST_RB}>)
+		if(COMPILE STREQUAL "Z0P1HDMI")
+			target_compile_definitions(PicoMite PRIVATE PM_PIO_HDMI_Z0 PM_PIO_HDMI_Z0P1)
+		else()
+			target_compile_definitions(PicoMite PRIVATE MURMULATOR_M1P1)
+		endif()
 	elseif(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
 		target_sources(PicoMite PRIVATE graphics/hdmi_pio_picomite.c
 			graphics/hdmi_pio_mode1_transport.c graphics/hdmi_pio_sio.c

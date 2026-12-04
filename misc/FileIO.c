@@ -8705,9 +8705,15 @@ void ResetOptions(bool startup)
     Option.NoHeartbeat = 1;
 #endif
 #if defined(PM_PIO_HDMI_Z0)
-    /* Waveshare RP2350-PiZero: on-board DVI and microSD (SPI1-capable pins).
+    /* Waveshare PiZero: on-board DVI and microSD.
        Native USB host for keyboard/mouse; external PWM follows the Z0 convention. */
+#ifdef PM_PIO_HDMI_Z0P1
+    strcpy((char *)Option.platform, "RP2040-PiZero");
+    Option.AllPins = 1; /* no Pico SMPS/VBUS/VSYS GPIO assignments */
+    Option.heartbeatpin = 0; /* GP25 is a TMDS pin, not a user LED */
+#else
     strcpy((char *)Option.platform, "RP2350-PiZero");
+#endif
     Option.VGA_HSYNC = PINMAP[PM_PIO_HDMI_CLOCK_GPIO];
     Option.VGA_BLUE = PINMAP[PM_PIO_HDMI_DATA_GPIO]; /* lowest data pair, red here */
     Option.Resolution = R640x480f252;
@@ -8718,14 +8724,21 @@ void ResetOptions(bool startup)
     Option.KeyboardConfig = NO_KEYBOARD;
     Option.MOUSE_CLOCK = 0;
     Option.MOUSE_DATA = 0;
+#ifdef PM_PIO_HDMI_Z0P1
+    Option.SD_CS = PINMAP[21];
+    Option.SD_CLK_PIN = PINMAP[18];
+    Option.SD_MOSI_PIN = PINMAP[19];
+    Option.SD_MISO_PIN = PINMAP[20];
+#else
     Option.SD_CS = PINMAP[43];
     Option.SD_CLK_PIN = PINMAP[30];
     Option.SD_MOSI_PIN = PINMAP[31];
     Option.SD_MISO_PIN = PINMAP[40];
+    Option.PSRAM_CS_PIN = PINMAP[47];
+#endif
     Option.AUDIO_L = PINMAP[10];
     Option.AUDIO_R = PINMAP[11];
     Option.AUDIO_SLICE = 5;
-    Option.PSRAM_CS_PIN = PINMAP[47];
     Option.ColourCode = 1;
     Option.NoHeartbeat = 1;
 #elif defined(MURMULATOR_M1P1) || defined(MURMULATOR_M1P2)

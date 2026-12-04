@@ -2808,7 +2808,7 @@ int __not_in_flash_func(MMInkey)(void)
             // keep an occasional eye on heap usage so that we can check for the stack hitting the heap
             // used by TestStackOverflow()
 
-#if !defined(PICOMITEWEB) && !defined(PICOMITEHDMIBTH)
+#if !defined(PICOMITEWEB) && !defined(PICOMITEHDMIBTH) && !defined(PM_PIO_HDMI_Z0P1)
             /* HDMIBTH: default Option.heartbeatpin=43 (GP25) is the
                CYW43 chip select line. Even though ExtCurrentConfig[43]
                should stay EXT_NOT_CONFIG (the gpio_init in External.c
@@ -3962,6 +3962,17 @@ uint32_t testPSRAM(void)
             }
             SetFlashMap();
         }
+#ifdef PM_PIO_HDMI_Z0P1
+        /* A restored options file must not enable Pico power/LED GPIOs
+           on the PiZero's TMDS pins. Do this before peripheral setup. */
+        if (!Option.AllPins || !Option.NoHeartbeat || Option.heartbeatpin)
+        {
+            Option.AllPins = 1;
+            Option.NoHeartbeat = 1;
+            Option.heartbeatpin = 0;
+            SaveOptions();
+        }
+#endif
 #if defined(PM_PIO_HDMI)
         /* Fixed differential pin pairs and one physical video timing. */
         if (Option.Resolution != R640x480f252 || Option.VGA_BLUE != PINMAP[PM_PIO_HDMI_DATA_GPIO] ||

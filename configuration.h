@@ -359,9 +359,16 @@ extern "C"
 #if defined(PM_PIO_HDMI)
 /* RP2040: seven planar lines, Stage 4 tables and a larger video stack.
    Keep the M1P1 program slot and flash layout; verify RAM margin in MAP. */
+#ifdef PM_PIO_HDMI_Z0P1
+/* Provisional USB-host margin; keep the full host configuration. */
+#define FLASH_TARGET_OFFSET (1024 * 1024)
+#define MagicKey 0x5A315055 /* Z0P1 PIO HDMI + native USB host */
+#define HEAP_MEMORY_SIZE (48 * 1024)
+#else
 #define FLASH_TARGET_OFFSET (960 * 1024)
 #define MagicKey 0x4D314831 /* M1P1 PIO HDMI */
 #define HEAP_MEMORY_SIZE (56 * 1024)
+#endif
 #define MAX_PROG_SIZE (100 * 1024)
 #elif defined(MURMULATOR_M2P1) || defined(MURMULATOR_M1P1)
    /* ELF-enabled RP2040 Murmulator 2 / 1.x VGA build. Separate flash map
@@ -1051,11 +1058,17 @@ extern "C"
 /* Contiguous eight-pin groups, but clock and RGB order differ by board. */
 #ifdef PM_PIO_HDMI_Z0
 #ifndef USBKEYBOARD
-#error "Z0P2HDMI requires the native USB host keyboard build"
+#error "PiZero PIO HDMI requires the native USB host keyboard build"
 #endif
+#ifdef rp2350
 #define PM_PIO_HDMI_PIN_BASE 32
 #define PM_PIO_HDMI_DATA_GPIO 32
 #define PM_PIO_HDMI_CLOCK_GPIO 38
+#else
+#define PM_PIO_HDMI_PIN_BASE 22
+#define PM_PIO_HDMI_DATA_GPIO 22
+#define PM_PIO_HDMI_CLOCK_GPIO 28
+#endif
 #define PM_PIO_HDMI_RED_FIRST 1
 #define PM_PIO_HDMI_INVERT_DATA 0
 #else

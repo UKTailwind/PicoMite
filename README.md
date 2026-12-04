@@ -89,7 +89,7 @@ Each variant is selected with `-DCOMPILE=<variant>`, which forces the matching
 
 Valid `<variant>` names:
 
-- **RP2040:** `PICO` &nbsp; `PICOMIN` &nbsp; `PICOUSB` &nbsp; `VGA` &nbsp; `M2P1VGA` &nbsp; `M1P1VGA` &nbsp; `M1P1HDMI` &nbsp; `VGAUSB` &nbsp; `WEB`
+- **RP2040:** `PICO` &nbsp; `PICOMIN` &nbsp; `PICOUSB` &nbsp; `VGA` &nbsp; `M2P1VGA` &nbsp; `M1P1VGA` &nbsp; `M1P1HDMI` &nbsp; `Z0P1HDMI` &nbsp; `VGAUSB` &nbsp; `WEB`
 - **RP2350:** `PICORP2350` &nbsp; `PICOUSBRP2350` &nbsp; `VGARP2350` &nbsp; `VGAUSBRP2350` &nbsp; `WEBRP2350` &nbsp; `PICOBTRP2350` &nbsp; `PICOBTHRP2350` &nbsp; `HDMI` &nbsp; `M2P2HDMI` &nbsp; `M2P2VGA` &nbsp; `M1P2VGA` &nbsp; `HDMIUSB` &nbsp; `HDMIWEB` &nbsp; `HDMIBTH` &nbsp; `PC3`
 
 (Variant names are case-insensitive on the command line.)
@@ -111,6 +111,10 @@ See [M2 VGA RGB222 design and pinout](docs/M2_VGA_RGB222.md).
 MODE 1/2, defaults to 252 MHz, and retains the M1 PS/2, SD and PWM wiring.
 See [RP2040 PIO HDMI setup and UAT](docs/HDMI_PIO_stage13.md) for the
 I2S/PIO/DMA restrictions and preliminary SRAM budget.
+
+`Z0P1HDMI` is the RP2040-PiZero native USB-host PIO-HDMI build. It uses
+the Stage 13.6 cacheless MODE 1 encoder and MODE 2 at 640x480/252 MHz.
+See [PiZero RP2040 wiring and UAT](docs/HDMI_PIO_stage14.md).
 
 `M1P2HDMI` (Murmulator 1.x) and `Z0P2HDMI` (Waveshare RP2350-PiZero)
 are RP2350 PIO-HDMI builds. Both use 640x480 output with a 252 MHz factory

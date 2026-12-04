@@ -6072,7 +6072,7 @@ void MIPS16 ClearExternalIO(void)
             ExtCfg(58, EXT_ANA_IN, 0);
     }
 #endif
-#if !defined(PICOMITEWEB) && !defined(PICOMITEBT) && !defined(PICOMITEBTH) && !defined(PICOMITEHDMIBTH)
+#if !defined(PICOMITEWEB) && !defined(PICOMITEBT) && !defined(PICOMITEBTH) && !defined(PICOMITEHDMIBTH) && !defined(PM_PIO_HDMI_Z0P1)
     /* Pins 41/42/44 are the Pico's SMPS, VBUS and VSYS lines, and the
        wireless interface on Pico W / Pico 2 W: the wireless builds have no
        Pico power pins and no GPIO heartbeat (the LED is on the radio). */

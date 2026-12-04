@@ -6453,6 +6453,14 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"PICO");
     if (tp)
     {
+#ifdef PM_PIO_HDMI_Z0P1
+        /* Pico's internal power-monitor GPIOs are wired to DVI here. */
+        if (!checkstring(tp, (unsigned char *)"OFF") && !checkstring(tp, (unsigned char *)"DISABLE"))
+            error("PICO must be OFF on RP2040-PiZero");
+        Option.AllPins = 1;
+        SaveOptions();
+        return;
+#else
 #ifdef rp2350
         if (!rp2350a)
             error("Invalid for RP2350B");
@@ -6484,6 +6492,7 @@ void MIPS16 cmd_option(void)
                 ExtCfg(44, EXT_NOT_CONFIG, 0);
         }
         return;
+#endif /* PM_PIO_HDMI_Z0P1 */
     }
 #endif
     tp = checkstring(cmdline, (unsigned char *)"DEFAULT COLOURS");
@@ -6643,6 +6652,15 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"HEARTBEAT");
     if (tp)
     {
+#ifdef PM_PIO_HDMI_Z0P1
+        /* No GPIO heartbeat on this board: GP25 is DVI G-. */
+        if (!checkstring(tp, (unsigned char *)"OFF") && !checkstring(tp, (unsigned char *)"DISABLE"))
+            error("Heartbeat unavailable on RP2040-PiZero");
+        Option.NoHeartbeat = 1;
+        Option.heartbeatpin = 0;
+        SaveOptions();
+        return;
+#else
         if (checkstring(tp, (unsigned char *)"OFF") || checkstring(tp, (unsigned char *)"DISABLE"))
         {
             Option.NoHeartbeat = 1;
@@ -6733,6 +6751,7 @@ void MIPS16 cmd_option(void)
             error("Pin %/| is reserved", HEARTBEATpin, HEARTBEATpin);
 #endif
         return;
+#endif /* PM_PIO_HDMI_Z0P1 */
     }
     tp = checkstring(cmdline, (unsigned char *)"LCDPANEL NOCONSOLE");
     if (tp)
