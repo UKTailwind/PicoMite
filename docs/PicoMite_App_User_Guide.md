@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -17,6 +17,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
+| ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
@@ -34,7 +35,7 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
-| zip, unzip, gzip, tar | V8.00.00b6 or later |
+| zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | All but the BBC Micro, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -77,6 +78,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Doom, Heretic, Hexen | Ctrl-C |
 | NES | Ctrl+Alt+End, or Ctrl-C |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
+| ZX Spectrum | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Spectrum |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
 | sql.app | It ends when it has run its statements |
@@ -88,9 +90,9 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM and MicroPython use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
 
-**USB gamepads.** The NES and BBC Micro emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
+**USB gamepads.** The NES, BBC Micro and ZX Spectrum emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Five of them need the 640x480 resolution, as their pictures are 320x240 or 640x480. At 720x576 the display modes are other sizes, and they say so:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Six of them need the 640x480 resolution. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum needs it for its memory:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
@@ -99,6 +101,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Doom, Heretic, Hexen | `OPTION RESOLUTION 640x480` (they use MODE 5 with a palette) |
 | ScummVM | `OPTION RESOLUTION 640x480` (it shows its games in MODE 5, 320x240) |
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
+| ZX Spectrum | `OPTION RESOLUTION 640x480`. At 720x576 the SRAM heap is too small for it (see *Memory* below) |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
@@ -106,7 +109,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, and MicroPython's network modules, use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -121,7 +124,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the BBC Micro's SRAM part. At 720x576 the SRAM heap is smaller: try it at 640x480. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro or the ZX Spectrum. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum needs. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -146,6 +149,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Doom, Heretic, Hexen | Yes, their 320x200 picture in the middle of the screen |
 | NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
+| ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
 | SQL | Yes |
@@ -172,7 +176,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, where it is a key of the Spectrum: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves that.
 
 ### Sound
 
@@ -509,6 +513,57 @@ Sideways ROM images (`.rom` or `.bin`) in `B:/bbc/roms` go into its sideways RAM
 | Ctrl+Alt+End | Back to MMBasic (or Ctrl-] on the serial console) |
 
 The other keys give what is printed on them. The first USB gamepad presses Z, X, : and / for its d-pad, and RETURN and SPACE for its buttons.
+
+## The ZX Spectrum
+
+This is pico-spec, DnCraptor's port of the ESPectrum emulator by Víctor Iborra and David Crespo: the Sinclair ZX Spectrum 48K and 128K, at the Spectrum's own 50 frames a second, with its sound, tapes and snapshots. The ROMs are built in, so it needs nothing else on the card.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/spectrum"
+RUN "spectrum.app"
+```
+
+On the PicoComputer 3 and the PicoMiteHDMIUSB it needs `OPTION RESOLUTION 640x480`, as at 720x576 the SRAM heap is too small for it (see *What the Programs Use*). On the PicoCalc there is nothing to set.
+
+It starts as a 48K Spectrum. The F1 menu chooses another machine, and it starts as that one from then on. The 48K and 128K have been tried here; the others in its menu are as pico-spec has them.
+
+On a PicoComputer 3 at 315 MHz it has 28% of its time to spare, and on the PicoCalc at 436 MHz 39%. `RUN "spectrum.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
+
+### Tapes and Snapshots
+
+Put tapes and snapshots in `B:/spectrum` and open them with F5, which starts a tape by itself. You can also choose a tape and type LOAD "" as you would on a real Spectrum.
+
+The program calls its folder SD:/, and its file browser goes no higher. It keeps its settings there, in `.config`, and makes the folders `spec` and `tmp` there for its own use. Started from another folder, as `RUN "B:/spectrum/spectrum.app"`, it still uses its own.
+
+Snapshots are how you save your place in a game: F4 saves one and F3 loads it.
+
+### The Keys
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| F1 | The menu |
+| F3, F4 | Load and save a snapshot, in numbered slots |
+| F5 | Open a file |
+| F6 | Start or stop the tape |
+| F9, F10 | Volume down and up |
+| F11 | Reset the Spectrum |
+| F12 | Restart the emulator. It asks first, with No chosen |
+| Shift | Caps Shift |
+| Ctrl | Symbol Shift |
+| Ctrl+Alt+End | Back to MMBasic (or Ctrl-] on the serial console) |
+
+Ctrl-C is a Spectrum key here, Symbol Shift and C, so it does not end the program.
+
+USB gamepads step through the emulator's menus, and are the Spectrum's joysticks. They are Kempston joysticks unless the menu says otherwise.
+
+On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del, and F6 to F10 are Shift with F1 to F5. F11 and F12 cannot be typed there: Ctrl+Shift+F1 and F2 come with Ctrl held, and the emulator then does not take them as F11 and F12. Reset or restart it from the F1 menu.
+
+### Sound
+
+Its sound, the Spectrum's beeper and the 128K's AY chip, comes through `OPTION AUDIO`'s output. If it says *spectrum: no sound* as it starts, there was no room for its sound in the SRAM heap: restart the board and start it from the command prompt.
 
 ## ScummVM
 
@@ -915,6 +970,12 @@ The game data is not part of it: `hexen.wad` is copyright Raven Software and id 
 `bbc.app`: frank-micro by Mikhail Matveev, the GNU GPL version 3 (`GPL-3.0.txt`), with B-em by Tom Walker and others in it, through Graham Sanderson's version for the Pico, the GNU GPL version 2 or later (`GPL-2.0.txt`). Its source is github.com/rh1tech/frank-micro at the commit named in `apps/bbc/make.py` of the firmware's repository, with the patches and the files in `apps/bbc`.
 
 The BBC's ROMs built into `bbc.app` are not under the GPL. The Model B's OS 1.20, BASIC 2 and DFS 2.26, and the Master 128's MOS 3.20 with BASIC 4, VIEW, ViewSheet, Edit, Terminal, ADFS and DFS, are copyright Acorn Computers and those who now hold its rights. They are built in as frank-micro has them, for emulation and preservation, as other BBC emulators include them. No permission has been obtained.
+
+### The ZX Spectrum
+
+`spectrum.app`: pico-spec by DnCraptor, from ESPectrum by Víctor Iborra and David Crespo, with José Luis Sánchez's Z80 emulation, the GNU GPL version 3 (`GPL-3.0.txt`). Its source is github.com/DnCraptor/pico-spec at the commit named in `apps/spectrum/make.py` of the firmware's repository, with the patches and the files in `apps/spectrum`. miniz and the WD1793 emulation in it are under the MIT licence (`spectrum-MIT.txt`). Its MP3 decoder is RealNetworks' Helix through picomp3lib, under the RealNetworks Public Source License (`Helix-MP3-LICENSE.txt`, `Helix-MP3-RPSL.txt` and `picomp3lib-LICENSE.txt`), with its source in pico-spec's `drivers/picomp3lib`.
+
+The ROMs built into `spectrum.app` are not under the GPL. Of the Sinclair and Amstrad ROMs (the 48K, 128K, +2 and their Spanish versions), Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright (Cliff Lawson of Amstrad, comp.sys.sinclair, 31 August 1999). Their copyright messages are not altered, and no one may charge for them. That permission does not cover the others: TR-DOS, Mr Gluk's reset service, Paul Farrow's ZX81 ROM and the Byte, Pentagon and Profi ROMs. They are as pico-spec has them, and belong to their authors.
 
 ### ScummVM
 
