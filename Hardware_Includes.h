@@ -688,6 +688,15 @@ extern int radioready;
 #define PC3_RADIO_USED (PC3_WIFI_ON || PC3_BT_ON)
 #define PC3_HEARTBEAT_GP 25 /* OPTION RADIO NONE: the LED on GP25 instead of the chip's GPIO0 */
 #endif
+#ifdef PICOMITEPICOCALC
+/* OPTION RADIO on the PicoMitePicoCalc: WEB or NONE (it has no Bluetooth host), in the PC3's encoding so that
+   the PC3's NONE (the chip never started, its four pins ordinary I/O, the heartbeat on GP25) serves both. */
+#define RADIO_WIFI_OFF 1
+#define RADIO_BT_OFF 2
+#define PC3_WIFI_ON (!(Option.Radio & RADIO_WIFI_OFF))
+#define PC3_RADIO_USED PC3_WIFI_ON
+#define PC3_HEARTBEAT_GP 25
+#endif
 extern int WebScanActive; // WEB SCAN is waiting for results: ProcessWeb polls with no connection
 extern volatile int WebInCallback; // inside an lwIP callback: WebHeartbeat leaves the chip alone
 void WebHeartbeat(uint64_t timenow);

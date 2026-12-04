@@ -89,6 +89,9 @@ void ThreadsNone(void);                             // an error while the progra
 char *ThreadTokenBuffer(void);                      // EXECUTE's line: tknbuf for the main program, a thread's own
 void ThreadStackLimits(void);                       // the stack check's limits as the running thread's (after PIXEL FILL)
 int ThreadOnMainStack(void (*fn)(void));            // fn run on the main stack if a thread's is in use: 1; 0 it is not
+#ifdef rp2350
+int ThreadOnMainStack3(void (*fn)(uint32_t, uint32_t, uint32_t), uint32_t a, uint32_t b, uint32_t c);   // fn(a, b, c) so
+#endif
 
 /* The prompt's landing after an error or Ctrl-C (PicoMite.c), first thing: a longjmp made while a thread ran on the
    process stack wrote its stack pointer to PSP, and clearing SPSEL alone would bring back the main stack's old value,

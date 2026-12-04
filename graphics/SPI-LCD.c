@@ -134,7 +134,11 @@ const struct Displays display_details[] = {
 	{78, "Dummy", 0, 0, 0, 0, 0, 0, 0},
 	{79, "Dummy", 0, 0, 0, 0, 0, 0, 0},
 	{80, "ST7796SPBUFF", 60000000, 320, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE},
+#ifdef PICOMITEPICOCALC
+	{81, "ST7365PBUFF", 75000000, 320, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE}, // (72.7 MHz at its fixed 436: PicoCalcFixed)
+#else
 	{81, "ST7365PBUFF", 50000000, 320, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE},
+#endif
 	{82, "ILI9341BUFF", 50000000, 320, 240, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE},
 	{83, "ST7796SBUFF", 60000000, 480, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE},
 	{84, "ILI9488BUFF", 45000000, 480, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE},
@@ -675,8 +679,13 @@ void MIPS16 InitDisplaySPI(int InitOnly)
 				spi_write_cd(0x33, 6, 0x00, 0x00, 0x01, 0x40, 0x00, 0xA0);
 			else
 				spi_write_cd(0x33, 6, 0x00, 0x00, 0x01, 0xE0, 0x00, 0x00);
-			spi_write_command(TFT_DISPON);
-			uSec(25000);
+#if PICOMITERP2350
+			if (Option.DISPLAY_TYPE < NEXTGEN) // (a buffered one is switched on by BufferedPanelShow)
+#endif
+			{
+				spi_write_command(TFT_DISPON);
+				uSec(25000);
+			}
 		}
 		else
 		{
@@ -798,8 +807,13 @@ void MIPS16 InitDisplaySPI(int InitOnly)
 		lcd_run_init_seq(ili9341_seq);
 		if (Option.BGR)
 			spi_write_command(ILI9341_INVERTON);
-		spi_write_command(ILI9341_DISPLAYON);
-		uSec(100000);
+#if PICOMITERP2350
+		if (Option.DISPLAY_TYPE < NEXTGEN) // (a buffered one is switched on by BufferedPanelShow)
+#endif
+		{
+			spi_write_command(ILI9341_DISPLAYON);
+			uSec(100000);
+		}
 		spi_write_cd(ILI9341_MEMCONTROL, 1, madctl[Option.DISPLAY_ORIENTATION - 1]);
 	}
 	break;
@@ -1053,6 +1067,10 @@ void MIPS16 InitDisplaySPI(int InitOnly)
 		if (Option.Refresh)
 			Display_Refresh();
 	}
+#if PICOMITERP2350
+	if (Option.DISPLAY_TYPE >= NEXTGEN && UpdateCoreRunning)
+		BufferedPanelShow(); // (GUI RESET LCDPANEL; at boot PicoMite.c calls it once core 1 runs)
+#endif
 }
 
 // set Chip Select for the LCD low
@@ -1152,6 +1170,13 @@ static void MIPS16 lcd_run_init_seq(const uint8_t *seq)
 	{
 		uint8_t x = *seq++;
 		uint8_t count = x & 0x7F;
+#if PICOMITERP2350
+		if (cmd == 0x29 && Option.DISPLAY_TYPE >= NEXTGEN)
+		{ // DISPON: a buffered panel is switched on once its first picture is sent (BufferedPanelShow)
+			seq += count + ((x & LCD_INIT_DELAY) ? 1 : 0);
+			continue;
+		}
+#endif
 		spi_write_command(cmd);
 		for (uint8_t i = 0; i < count; i++)
 			spi_write_data(*seq++);
@@ -3134,6 +3159,10 @@ static const uint8_t __not_in_flash("rgb332_tables") SCALE2_LUT_RAM[4] = {0, 85,
 #endif
 static uint32_t RGB332_LUT[256] = {0};
 static uint32_t remap_LUT[256] = {0};
+/* RGB332_LUT made (by copybuffertoscreen's first copy, or RGB332Table): the test was RGB332_LUT[255] == 0, white
+   in the default table, so a palette with black at 255 (an app's, or MAP 255 = 0 : MAP SET) had the table remade,
+   and the palette lost, at every copy */
+static volatile bool RGB332_LUT_made = false;
 static uint8_t tlen = 2;
 #if PICOMITERP2350
 void __not_in_flash_func(init_RGB332_to_RGB565_LUT)(void)
@@ -3302,6 +3331,53 @@ void cmd_map(void)
 			remap_LUT[cl] = RGB565(c.rgb);
 		}
 	}
+}
+/* The loader's palette (misc/Loader.c): colour i of the buffered panels' table as rgb (&HRRGGBB), in the panel's own
+   format as MAP gives it, shown from the next copy; and the table itself, made if no copy has made it yet, for the
+   loader to save and put back. */
+/* A buffered panel's picture sent whole, then the panel switched on: core 1's commands 7 (its scroll), 6 (the whole
+   screen) and 9 (display on), done in that order. Its initialisation leaves it off, so what the panel's memory held
+   from before a soft restart is never seen (Peter, 3 December 2026). Called once core 1 runs: at boot by PicoMite.c
+   (a push before the launch is lost: the boot ROM's wait for it takes the FIFO's words), and by InitDisplaySPI for
+   GUI RESET LCDPANEL. */
+void BufferedPanelShow(void)
+{
+	multicore_fifo_push_blocking(7);
+	multicore_fifo_push_blocking((uint32_t)ScrollStart);
+	multicore_fifo_push_blocking(6);
+	multicore_fifo_push_blocking((uint32_t)(HRes - 1) << 16);
+	multicore_fifo_push_blocking((uint32_t)(VRes - 1) << 16);
+	multicore_fifo_push_blocking((uint32_t)ScrollStart);
+	multicore_fifo_push_blocking(9);
+	low_x = low_y = silly_low; // (all of it sent)
+	high_x = high_y = silly_high;
+}
+void RGB332SetColour(int i, uint32_t rgb)
+{
+	union
+	{
+		char rgbbytes[4];
+		unsigned int rgb;
+	} c;
+	c.rgb = rgb;
+	if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+		RGB332_LUT[i] = (c.rgbbytes[0] << 16) | (c.rgbbytes[1] << 8) | c.rgbbytes[2];
+	else
+		RGB332_LUT[i] = RGB565(c.rgb);
+}
+uint32_t *RGB332Table(void)
+{
+	if (!RGB332_LUT_made)
+	{ // as copybuffertoscreen makes it
+		RGB332_LUT_made = true;
+		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
+			init_RGB332_to_RGB888_LUT();
+		else if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+			init_RGB332_to_RGB888_LUT_SSD();
+		else
+			init_RGB332_to_RGB565_LUT();
+	}
+	return RGB332_LUT;
 }
 // RGB332 to RGB565 Display Scaling Algorithm
 // Scales 320x240 RGB332 framebuffer to 480x320 RGB565 display
@@ -3622,8 +3698,9 @@ void UpdateDisplayScaledDMA(int low_x, int low_y, int high_x, int high_y)
  */
 void __not_in_flash_func(copybuffertoscreen)(int low_x, int low_y, int high_x, int high_y, int scrollStart)
 {
-	if (RGB332_LUT[255] == 0)
+	if (!RGB332_LUT_made)
 	{
+		RGB332_LUT_made = true;
 		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
 			init_RGB332_to_RGB888_LUT();
 		else if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
@@ -3631,6 +3708,19 @@ void __not_in_flash_func(copybuffertoscreen)(int low_x, int low_y, int high_x, i
 		else
 			init_RGB332_to_RGB565_LUT();
 	}
+	/* Only within the screen: the panel's window is clipped to it, so a rectangle reaching past it (ShowCursor's
+	   at the right edge did) would be sent at its full width into a narrower window, every row after the first
+	   further along than the last. Nothing to send for an empty one (cmd_refresh's silly_low/silly_high). */
+	if (low_x < 0)
+		low_x = 0;
+	if (high_x > HRes - 1)
+		high_x = HRes - 1;
+	if (low_y < 0)
+		low_y = 0;
+	if (high_y > VRes - 1)
+		high_y = VRes - 1;
+	if (low_x > high_x || low_y > high_y)
+		return;
 	int t = high_y - low_y; // get the distance between the top and bottom
 	if (Option.DISPLAY_ORIENTATION == RLANDSCAPE)
 		low_y = (low_y + (VRes - scrollStart)) % VRes;

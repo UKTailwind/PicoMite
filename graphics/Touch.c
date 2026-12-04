@@ -41,7 +41,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "pico/cyw43_arch.h"
 #endif
 
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif

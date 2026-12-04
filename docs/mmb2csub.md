@@ -530,8 +530,17 @@ their turns there; with no thread ready it returns at once, and in a program
 without threads it does nothing. Needs firmware V8.00.00b5. Any other `THREAD`
 command is refused.
 
-**Not yet:** string *arrays* as parameters; `INPUT`; `ON ERROR`; interrupt
-handlers; file I/O; user-defined `TYPE`s; `MAP`; `SETPIN`; and the graphics
+A program that arms interrupts — `SETTICK`, `ON KEY`, a pin's — or starts
+threads converts like any other, its interrupt handlers included: the wrapper
+keeps the routine's name, so `SETTICK` and `ON KEY` still find it. While a CSUB
+runs no interrupt is serviced; the firmware services them when it returns, as
+it does after any statement (A.3). Before 8.00.00b6 the tool refused every
+routine of such a program, `THREAD YIELD` with them, with the message
+`'__mm_int_armed' undeclared`: the translator checks for interrupts after every
+statement, as the interpreter does, and a CSUB has no use for the check.
+
+**Not yet:** string *arrays* as parameters; `INPUT`; `ON ERROR`; file I/O;
+user-defined `TYPE`s; `MAP`; `SETPIN`; and the graphics
 beyond the list above — `RBOX`, `POLYGON`, sprites, framebuffers, and a `LINE` with a
 width, which is four different algorithms in the firmware and has no
 CallTable slot of its own.
@@ -738,8 +747,8 @@ differences.
 - **The CMM2 has no `/* */` block comment yet,** so the original routine is
   kept with an apostrophe on each line instead.
 - **Firmware:** the CMM2's PicoMite-layout CallTable (MMBasic 6.00.00b7, from
-  16 October 2026). `THREAD YIELD` needs the CMM2's 8.00.00b6 or later, which
-  has `CSubYield` at the same offset, 0x1C0.
+  16 October 2026). `THREAD YIELD` needs the CMM2's 8.00.00b7 or later, which
+  has `CSubYield` at the same offset, 0x1C0 (there was no CMM2 8.00.00b6).
 
 `solar_eclipse.bas` converts the same way as in §9: `sefunc` and the 18 routines
 it carries make a 26 KB blob, 37 KB for the M0+. With the five DIMs of §9 and
@@ -1025,7 +1034,7 @@ remaining 34 are waiting on, largest group first:
 
 | | |
 |---|---|
-| interrupt handlers (`SETTICK`, `ON KEY`, pin interrupts) | a CSUB cannot be one |
+| interrupt handlers (`SETTICK`, `ON KEY`, pin interrupts) | refused until 8.00.00b6, with every other routine of a program that armed an interrupt: the translator's interrupt check, which a CSUB has no use for (section 4). They convert now |
 | user-defined `TYPE`s, as parameters or locals | not yet translated |
 | `INPUT` | no CSUB runtime yet |
 | graphics beyond `PIXEL`, framebuffers, file I/O | no CSUB runtime yet |

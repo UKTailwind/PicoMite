@@ -43,7 +43,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Hardware_Includes.h"
 #include "Turtle.h"
 #include "hardware/flash.h"
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 #endif
 
@@ -2916,7 +2916,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
                 }
                 if (g_TempMemoryIsChanged)
                     ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
                 if (core1stack[0] != 0x12345678)
                     error("CPU2 Stack overflow");
 #endif
@@ -4335,6 +4335,8 @@ unsigned char *getFstring(unsigned char *p)
             tp[i] = '/';
     if ((mytoupper(tp[1]) == 'A' || mytoupper(tp[1]) == 'B' || mytoupper(tp[1]) == 'C') && tp[2] == ':' && !(tp[3] == '/'))
     {
+        if (tp[0] >= MAXSTRLEN) // no room for the '/': it went one byte past the buffer and the length wrapped to 0
+            error("Pathname too long");
         memmove(&tp[4], &tp[3], tp[0] - 2);
         tp[3] = '/';
         tp[0]++;
@@ -4361,8 +4363,8 @@ unsigned char *getFstring(unsigned char *p)
             if (*q == ':' || *q == '"' || *q == '<' || *q == '>' || *q == '|')
                 error("Invalid character in filename");
     }
-    if (strlen((char *)tp) > FF_MAX_LFN)
-        error("Filename > % characters", FF_MAX_LFN);
+    if (strlen((char *)tp) >= FF_MAX_LFN) // the path buffers are char[FF_MAX_LFN]: 63 characters, or 127 on the RP2350
+        error("Filename > % characters", FF_MAX_LFN - 1);
     return tp;
 }
 
@@ -8289,7 +8291,7 @@ void MIPS16 ClearRuntime(bool all)
         ChainedProgram = false; // a new program, not a chained one (see Commands.c)
     }
     ClearVars(0, true);
-#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN))
+#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN)) || defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc has Turtle)
     turtle_free(); // Free turtle state before heap is wiped
 #endif
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)

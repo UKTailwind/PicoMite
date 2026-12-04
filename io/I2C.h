@@ -207,6 +207,8 @@ extern void ConfigDisplayI2C(unsigned char *p);
 extern void InitDisplayI2C(int InitOnly);
 extern void CheckI2CKeyboard(int noerror, int read);
 extern void CheckPicoCalcKeyboard(int noerror, int read);
+extern int PicoCalcKeyboardPoll(void); // routinechecks' PicoCalc keyboard poll, which never waits (io/I2C.c)
+extern void PicoCalcSTMTake(void);     // the PicoCalc's southbridge for a transaction: a poll's read made first
 extern void cmd_camera(void);
 extern void cmd_Classic(void);
 extern void cameraclose(void);

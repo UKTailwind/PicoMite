@@ -1,0 +1,31 @@
+diff --git a/src/common/i_system.c b/src/common/i_system.c
+index 53ab2c9..2c30e1c 100644
+--- a/src/common/i_system.c
++++ b/src/common/i_system.c
+@@ -163,7 +163,7 @@ byte *I_ZoneBase (int *size)
+     return zonemem;
+ }
+ 
+-void I_PrintBanner(char *msg)
++void I_PrintBanner(const char *msg)
+ {
+     int i;
+     int spaces = 35 - (strlen(msg) / 2);
+@@ -186,7 +186,7 @@ void I_PrintDivider(void)
+     putchar('\n');
+ }
+ 
+-void I_PrintStartupBanner(char *gamedescription)
++void I_PrintStartupBanner(const char *gamedescription)
+ {
+     I_PrintDivider();
+     I_PrintBanner(gamedescription);
+@@ -356,7 +356,7 @@ static int ZenityErrorBox(char *message)
+ 
+ static boolean already_quitting = false;
+ 
+-void I_Error (char *error, ...)
++void I_Error (const char *error, ...)
+ {
+     char msgbuf[512];
+     va_list argptr;

@@ -49,6 +49,10 @@ extern void CloseAudio(int all);
 extern void chdir(char *p);                                         // CHDIR's (FileIO.c)
 #ifdef USBKEYBOARD
 extern int KeyDown[7];                                              // KEYDOWN's (KeyboardMap.c)
+#define LD_KEYDOWN KeyDown
+#else
+extern int PS2KeyDown[7];                                           // KEYDOWN's: a PS/2 keyboard's, or the PicoCalc's
+#define LD_KEYDOWN PS2KeyDown                                       // (input/Keyboard.c, io/I2C.c)
 #endif
 extern void setmode(int mode, bool clear);                          // MODE's (Draw.c)
 extern void cmd_setpin(void), cmd_pwm(void), cmd_spi(void), cmd_spi2(void);   // SETPIN's, PWM's, SPI's (I/O services)
@@ -96,8 +100,12 @@ typedef struct {
     int screen;                                                     // the console's output drawn on the screen too
     int vmode, palette;                                             // it set a mode; it changed MAP's colours
     int oldmode, oldfont, oldfc, oldbc;                             // the screen as BASIC had it
+#ifdef HDMI
     uint16_t oldmap[256];
     uint32_t oldmap16[2][16];                                       // MODE 2 and 3's: map16pairs, map16quads
+#else
+    uint32_t oldlut[256];                                           // a buffered panel's table (RGB332Table)
+#endif
     uint64_t pins, od, pwmpins;                                     // its GPs (bit n: GPn), its open-drain outputs, its PWM
     uint32_t pwmon;                                                 // its PWM outputs running (bit slice * 2 + B)
     uint16_t pwmduty[24];
@@ -204,9 +212,16 @@ static void ld_watchdog(int ms) { WDTimer = ms > 0 ? ms : 0; }
 // the system: what the interpreter does between statements (the USB devices and keyboards, the network, Bluetooth),
 // with CheckAbort's Ctrl-C left to the program (LoaderActive); 1 once Ctrl-C has been pressed. MMAbort is left set,
 // so when the program ends the BASIC program that ran it stops as well, as at any Ctrl-C
+#if !defined(HDMI) && PICOMITERP2350
+static void ld_send(void);
+#endif
 static void ld_pollbody(void *a)
 {
     (void)a;
+#if !defined(HDMI) && PICOMITERP2350
+    if (ld && ld->vmode)
+        ld_send();                                                  // its screen to the panel (a buffered one's)
+#endif
     stepper_poll_events();
     CheckAbort();
 }
@@ -290,20 +305,41 @@ static int ld_lfserr(int e)
 }
 
 // name's drive made current (the trap puts the BASIC program's back) and mounted, its full path in q: the drive (0 A:,
-// 1 B:, 2 C:), or -1 if it would not mount (FSerror says why)
+// 1 B:, 2 C:), -1 if it would not mount (FSerror says why), or -2 if the name, or the path it makes with the current
+// folder, is longer than BASIC allows ("Pathname > 127 characters"): refused, where it was cut short to fit, and the
+// file opened, made, removed or renamed was one of a shorter name (tar.app made "...yyy.t" of "...yyy.txt" from a
+// 130-character path; found by the Colour Maximite 2's session, 3 December 2026)
 static int ld_resolve(const char *name, char *q)
 {
     unsigned char *line = cmdline;
     char n[FF_MAX_LFN];
-    snprintf(n, sizeof(n), "%s", name);
+    jmp_buf save;
+    volatile int bad = 0;
+    if (strlen(name) >= sizeof(n))
+        return -2;
+    strcpy(n, name);
     memset(q, 0, FF_MAX_LFN);                                       // (getfullfilename copies the directory unterminated)
     cmdline = (unsigned char *)" ";                                 // (getfullfilename takes a drive only with a cmdline)
-    getfullfilename(n, q);
+    memcpy(save, ErrNext, sizeof(jmp_buf));                         // (its error, the path too long, is the name's: ld_try's
+    if (setjmp(ErrNext) == 0)                                       // trap would make it -4, no such file)
+        getfullfilename(n, q);
+    else
+        bad = 1;
+    memcpy(ErrNext, save, sizeof(jmp_buf));
     cmdline = line;
+    if (bad)
+        return -2;
     FatFSFileSystemSave = FatFSFileSystem;                          // (InitSDCard's ErrorThrow sets FatFSFileSystem to it)
     if (FatFSFileSystem && !InitSDCard())
         return -1;
     return FatFSFileSystem;
+}
+
+// ld_resolve's failure as a service's status: a name too long is FR_INVALID_NAME (errno EINVAL in the SDK, as on the
+// Colour Maximite 2), else why the drive would not mount
+static int ld_rerr(int fs)
+{
+    return fs == -2 ? -FR_INVALID_NAME : -(FSerror > 0 ? FSerror : FR_NOT_READY);
 }
 
 // a FatFs file opened as it is (read, or read and written in place) is given a map of its clusters (FatFs's fast seek),
@@ -347,7 +383,7 @@ static void ld_filebody(void *a)
     ldfile_t *f = (o->h >= 0 && o->h < LD_FILES) ? ld->file[o->h] : NULL;
     lddir_t *d = (o->h >= 0 && o->h < LD_DIRS) ? ld->dir[o->h] : NULL;
     char q[FF_MAX_LFN], q2[FF_MAX_LFN];
-    int fs;
+    int fs, fs2;
     UINT got;
     switch (o->op)
     {
@@ -362,7 +398,7 @@ static void ld_filebody(void *a)
         }
         if ((fs = ld_resolve(o->s, q)) < 0)
         {
-            o->r = -(FSerror > 0 ? FSerror : FR_NOT_READY);
+            o->r = ld_rerr(fs);
             return;
         }
         if ((f = GetMemoryNull(sizeof(ldfile_t))) == NULL)
@@ -403,7 +439,7 @@ static void ld_filebody(void *a)
         }
         if ((fs = ld_resolve(o->s, q)) < 0)
         {
-            o->r = -(FSerror > 0 ? FSerror : FR_NOT_READY);
+            o->r = ld_rerr(fs);
             return;
         }
         if ((d = GetMemoryNull(sizeof(lddir_t))) == NULL)
@@ -423,7 +459,7 @@ static void ld_filebody(void *a)
     case LF_STAT:
         if ((fs = ld_resolve(o->s, q)) < 0)
         {
-            o->r = -(FSerror > 0 ? FSerror : FR_NOT_READY);
+            o->r = ld_rerr(fs);
             return;
         }
         if (o->op == LF_REMOVE)
@@ -463,9 +499,9 @@ static void ld_filebody(void *a)
         }
         return;
     case LF_RENAME:
-        if ((fs = ld_resolve(o->s2, q2)) < 0 || ld_resolve(o->s, q) != fs)
+        if ((fs = ld_resolve(o->s2, q2)) < 0 || (fs2 = ld_resolve(o->s, q)) != fs)
         {
-            o->r = fs < 0 ? -(FSerror > 0 ? FSerror : FR_NOT_READY) : -FR_INVALID_DRIVE;
+            o->r = fs < 0 ? ld_rerr(fs) : fs2 < 0 ? ld_rerr(fs2) : -FR_INVALID_DRIVE;
             return;
         }
         o->r = fs ? -(int)f_rename(q, q2) : ld_lfserr(lfs_rename(&lfs, q, q2));
@@ -694,11 +730,12 @@ static __attribute__((used, noinline)) int ld_getcwd(char *buf, uint32_t size)
 /* The screen: MODE (setmode) and MAP's colours (map256, which the display reads each line) by the PicoMite's own
    numbers. BASIC's mode, colours, font and console colours are kept as the program starts and put back if it changed
    them. */
-static const uint8_t ld_bpp[6] = {0, 1, 4, 4, 16, 8};               // each MODE's bits a pixel
 typedef struct {
     int mode, depth;
     cmm2_video *v;
 } ldvid_t;
+#ifdef HDMI
+static const uint8_t ld_bpp[6] = {0, 1, 4, 4, 16, 8};               // each MODE's bits a pixel
 static void ld_vmodebody(void *a)
 {
     ldvid_t *o = a;
@@ -786,25 +823,198 @@ static void ld_screenbody(void *a)
         memcpy(map16quads, ld->oldmap16[1], sizeof(ld->oldmap16[1]));
     }
 }
+#elif PICOMITERP2350
+/* A buffered panel (OPTION LCDPANEL ...BUFF: the PicoMitePicoCalc's ST7365PBUFF): its frame buffer, one RGB332 byte a
+   pixel, is copied to the glass by core 1 (copybuffertoscreen) through a 256-colour table, so MODE 5 at 8 bits is
+   the buffer itself and the palette is that table. The program draws into the buffer, which marks nothing as
+   changed, so while it has the screen the poll service sends the whole of it each time core 1 has done the last
+   (a frame is not queued behind one still being sent): the copy, then command 8 with the loader's next mark, which
+   core 1 puts in BufferCopyMark when it gets there. video_wait waits for that mark: wait, draw, poll gives frames
+   without tearing. A frame not done in 200 ms is taken as lost, so the screen cannot stop. BASIC's font, colours
+   and table are put back after.
+   (docs/Loader_Buffered_Panel_Note.md.) */
+#include "pico/multicore.h"
+extern void RGB332SetColour(int i, uint32_t rgb);
+extern uint32_t *RGB332Table(void);
+static uint32_t ld_mark;                                            // the last frame's mark
+static uint64_t ld_sentat;                                          // and when it was sent
+static void ld_send(void)
+{
+    if (BufferCopyMark != ld_mark && time_us_64() - ld_sentat < 200000)
+        return;                                                     // (the next poll's)
+    low_x = low_y = silly_low;                                      // (anything drawn is in this copy)
+    high_x = high_y = silly_high;
+    multicore_fifo_push_blocking(6);
+    multicore_fifo_push_blocking((uint32_t)(HRes - 1) << 16);
+    multicore_fifo_push_blocking((uint32_t)(VRes - 1) << 16);
+    multicore_fifo_push_blocking((uint32_t)ScrollStart);
+    multicore_fifo_push_blocking(8);
+    multicore_fifo_push_blocking(++ld_mark);
+    ld_sentat = time_us_64();
+}
+static void ld_vmodebody(void *a)
+{
+    ldvid_t *o = a;
+    ClearScreen(0);                                                 // (ScrollStart 0: line y is at y * HRes)
+    ld->vmode = 1;
+    ld_mark = BufferCopyMark;                                       // (nothing of the program's being sent)
+    o->v->fb = (uint8_t *)FRAMEBUFFER;
+    o->v->width = HRes;
+    o->v->height = VRes;
+    o->v->bpp = 8;
+    o->v->pitch = HRes;
+    o->v->copies = 1;
+    o->mode = 0;
+}
+static __attribute__((used, noinline)) int ld_vmode(int mode, int depth, cmm2_video *v)
+{
+    ldvid_t o = {mode, depth, v};
+    if (mode != 5 || depth != 8 || v == NULL || Option.DISPLAY_TYPE < NEXTGEN)
+        return -1;
+    return ld_try(ld_vmodebody, &o) < 0 ? -4 : 0;
+}
+// the panel has the frame last sent, or 50 ms
+static void ld_frame(void)
+{
+    uint64_t dl = time_us_64() + 50000;
+    while (BufferCopyMark != ld_mark && time_us_64() < dl)
+    {
+    }
+}
+static int ld_palette(int start, int count, const uint8_t *rgb)
+{
+    if (start < 0 || count < 0 || start + count > 256 || Option.DISPLAY_TYPE < NEXTGEN)
+        return -1;
+    for (int i = 0; i < count; i++, rgb += 3)
+        RGB332SetColour(start + i, (uint32_t)rgb[0] << 16 | rgb[1] << 8 | rgb[2]);
+    ld->palette = 1;
+    return 0;
+}
+static void ld_screensave(void)
+{
+    ld->oldfont = gui_font;
+    ld->oldfc = gui_fcolour;
+    ld->oldbc = gui_bcolour;
+    if (Option.DISPLAY_TYPE >= NEXTGEN)
+        memcpy(ld->oldlut, RGB332Table(), sizeof(ld->oldlut));
+}
+static void ld_screenbody(void *a)
+{
+    (void)a;
+    if (!ld->vmode && !ld->palette)
+        return;
+    ld_frame();                                                     // (its last frame sent in its own colours)
+    memcpy(RGB332Table(), ld->oldlut, sizeof(ld->oldlut));
+    if (ld->vmode)
+    {
+        SetFont(ld->oldfont);
+        gui_fcolour = ld->oldfc;
+        gui_bcolour = ld->oldbc;
+        ClearScreen(gui_bcolour);
+        CurrentX = CurrentY = 0;
+    }
+    else
+    {                                                               // (BASIC's picture again in its colours)
+        low_x = low_y = 0;
+        high_x = HRes - 1;
+        high_y = VRes - 1;
+    }
+}
+#else
+#error "the loader's screen services are HDMI's or a buffered panel's (PICOMITERP2350)"
+#endif
 
 // the keyboard and the gamepads
 static int ld_keysheld(int keys[7])
 {
-#ifdef USBKEYBOARD
     int n = 0;
     for (int i = 0; i < 7; i++)
     {
-        keys[i] = KeyDown[i];
-        if (i < 6 && KeyDown[i])
+        keys[i] = LD_KEYDOWN[i];
+        if (i < 6 && LD_KEYDOWN[i])
             n++;
     }
-    return n;
-#else
-    // No USB/Bluetooth HID key-state table in the PS/2 keyboard build.
-    memset(keys, 0, 7 * sizeof(keys[0]));
-    return 0;
+#ifndef USBKEYBOARD
+    /* The PicoCalc's keyboard: its BIOS sends Shift+Up as Page Up and Shift+Down as Page Down (and nothing for
+       Shift+Left and Right: io/I2C.c), and those two codes come from nothing else on it, so with Shift held they
+       are the arrows a program expects with Shift (Doom's run) */
+    if (Option.KeyboardConfig == CONFIG_PICOCALC && (keys[6] & 0x88))
+        for (int i = 0; i < 6; i++)
+            keys[i] = keys[i] == PUP ? UP : keys[i] == PDOWN ? DOWN : keys[i];
 #endif
+    return n;
 }
+#ifndef USBKEYBOARD
+/* No USB keyboard (the PicoCalc's, or a PS/2 one): the report is made from KEYDOWN's table, each MMBasic code as the
+   USB usage of the key that types it on a US keyboard (a shifted symbol as its key: '!' is 1's) and KEYDOWN(7)'s
+   modifier bits (1 Alt, 2 Ctrl, 4 GUI, 8 Shift; 16-128 the right hand's) in the USB order. */
+static uint8_t ld_usage(int c, int mods)
+{
+    static const char sym[] = "-_=+[{]}\\|;:'\"`~,<.>/?";            // two a key: 0x2D-0x31, then 0x33-0x38
+    static const char num[] = "1!2@3#4$5%6^7&8*9(0)";
+    const char *p;
+    if (c >= 1 && c <= 26 && (mods & 0x22))                         // a letter with Ctrl held (the PicoCalc's codes)
+        return 0x04 + c - 1;
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+        return 0x04 + (c | 0x20) - 'a';
+    if (c && (p = strchr(num, c)) != NULL)
+        return 0x1E + (p - num) / 2;
+    if (c && (p = strchr(sym, c)) != NULL)
+        return (p - sym) / 2 < 5 ? 0x2D + (p - sym) / 2 : 0x33 + (p - sym) / 2 - 5;
+    if (c >= F1 && c <= F12)
+        return 0x3A + c - F1;
+    switch (c)
+    {
+    case ENTER:
+    case '\n':
+        return 0x28;
+    case ESC:
+        return 0x29;
+    case BKSP:
+        return 0x2A;
+    case TAB:
+        return 0x2B;
+    case ' ':
+        return 0x2C;
+    case 0x9D:
+        return 0x46;                                                 // Print Screen
+    case INSERT:
+        return 0x49;
+    case HOME:
+        return 0x4A;
+    case PUP:
+        return 0x4B;
+    case DEL:
+        return 0x4C;
+    case END:
+        return 0x4D;
+    case PDOWN:
+        return 0x4E;
+    case RIGHT:
+        return 0x4F;
+    case LEFT:
+        return 0x50;
+    case DOWN:
+        return 0x51;
+    case UP:
+        return 0x52;
+    }
+    return 0;
+}
+static int ld_keysraw(uint8_t report[8])
+{
+    int k[7], m, n = 0;
+    ld_keysheld(k);                                                  // (the PicoCalc's Shift+arrows)
+    m = k[6];
+    memset(report, 0, 8);
+    report[0] = (m & 2 ? 1 : 0) | (m & 8 ? 2 : 0) | (m & 1 ? 4 : 0) | (m & 4 ? 8 : 0) |
+                (m & 32 ? 16 : 0) | (m & 128 ? 32 : 0) | (m & 16 ? 64 : 0) | (m & 64 ? 128 : 0);
+    for (int i = 0; i < 6; i++)
+        if (k[i] && (report[2 + n] = ld_usage(k[i], m)) != 0)
+            n++;
+    return n;
+}
+#else
 static int ld_keysraw(uint8_t report[8])
 {
     int n = 0;
@@ -814,12 +1024,16 @@ static int ld_keysraw(uint8_t report[8])
             n++;
     return n;
 }
+#endif
 // the pad in USB channel n (1-4): DEVICE(GAMEPAD n, ...)'s LX, LY, RX, RY, L and R in v, and its buttons; -1 if there
 // is none. A generic pad (SNES, 130) has no sticks: its d-pad is in the buttons, and its LX and LY stay 0, which would
 // be a stick held up and left, so its sticks read 128 and its triggers 0 (as on the CMM2)
 static int ld_padaxes(int n, int v[6])
 {
-#ifdef USBKEYBOARD
+#ifndef USBKEYBOARD
+    (void)n, (void)v;
+    return -1;                                                      // (USB pads only)
+#else
     int t;
     if (n < 1 || n > 4 || !HID[n - 1].active)
         return -1;
@@ -833,10 +1047,6 @@ static int ld_padaxes(int n, int v[6])
     v[4] = t == 130 ? 0 : nunstruct[n].L;
     v[5] = t == 130 ? 0 : nunstruct[n].R;
     return nunstruct[n].x0;
-#else
-    (void)n;
-    (void)v;
-    return -1; // No USB gamepad controller on this build.
 #endif
 }
 static int ld_gamepad(int n, int *lx, int *ly)
@@ -1220,7 +1430,11 @@ static int ld_comconnected(int com)
 {
     if (com < 1 || com > LD_COMS)
         return -1;
+#ifdef USBKEYBOARD
     return com <= 2 ? 1 : tuh_cdc_mounted(com - 3);
+#else
+    return 1;
+#endif
 }
 
 // what the program set up, undone (its end): its PWM stopped, its buses and ports closed, then its pins unconfigured

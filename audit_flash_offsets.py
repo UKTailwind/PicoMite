@@ -38,9 +38,17 @@ def parse_map(path):
 def get_variant(map_path):
     cache = map_path.parent / 'CMakeCache.txt'
     if cache.is_file():
+        compile_variant = None
+        vga_bits = None
         for line in cache.read_text(encoding='utf-8',errors='replace').splitlines():
             if line.startswith('COMPILE:'):
-                return line.partition('=')[2].strip()
+                compile_variant = line.partition('=')[2].strip()
+            elif line.startswith('M2P2_VGA_BITS:'):
+                vga_bits = line.partition('=')[2].strip()
+        if compile_variant == 'M2P2VGA' and vga_bits == '4':
+            return 'M2P2VGA4'
+        if compile_variant:
+            return compile_variant
     return map_path.parent.name
 
 files = sorted(root.rglob('PicoMite.elf.map')) if root.exists() else []

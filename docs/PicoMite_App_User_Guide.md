@@ -2,9 +2,9 @@
 
 ## Introduction
 
-Your PicoComputer 3 can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
-You do not need to be a programmer to use any of them, apart from MicroPython. They are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
+You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
 ### What Is Here
 
@@ -13,23 +13,29 @@ You do not need to be a programmer to use any of them, apart from MicroPython. T
 |---|---|---|
 | MicroPython | Python, with the screen, sound, files, I/O pins and the network | B:/ |
 | Doom | The classic game, with the free Freedoom game data | B:/Doom |
+| Heretic | Raven's dark fantasy game on the Doom engine, with its free shareware episode | B:/Heretic |
+| Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
+| Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 firmware, the one build with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro run there. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
 <!-- widths: 50,50 -->
 | Program | Needs firmware |
 |---|---|
 | MicroPython, Doom, NES | V8.00.00b1 or later |
+| Heretic, Hexen | V8.00.00b1 or later, from the programs zip after V8.00.00b5 |
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
-| curl | V8.00.00b5 or later, PicoMitePC3 only |
+| curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
+| zip, unzip, gzip, tar | V8.00.00b6 or later |
+| All but the BBC Micro, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -41,7 +47,7 @@ The programs are in the programs zip posted with each release of the firmware, n
 
 You need only copy the folders you want. Keep the `licences` folder with the programs if you pass them on to anyone else.
 
-A program can also be on the A: drive or a USB flash drive (C:), except Doom, whose game data is too big for A:. Copy a program to the board only with a transfer that keeps its exact size, such as TFTP. XMODEM pads a file to a whole number of blocks, and `RUN` then refuses it.
+A program can also be on the A: drive or a USB flash drive (C:), except Doom, Heretic and Hexen, whose game data is too big for A:. Copy a program to the board only with a transfer that keeps its exact size, such as TFTP. XMODEM pads a file to a whole number of blocks, and `RUN` then refuses it.
 
 ### Starting a Program
 
@@ -68,32 +74,33 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Program | How to leave it |
 |---|---|
 | MicroPython | `machine.reset()` at its prompt |
-| Doom | Ctrl-C |
+| Doom, Heretic, Hexen | Ctrl-C |
 | NES | Ctrl+Alt+End, or Ctrl-C |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
 | sql.app | It ends when it has run its statements |
+| zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 
 When a program ends, MMBasic tidies up after it: its files and directories are closed, its sound is stopped, its I/O pins, PWM, buses and serial ports are released, its network connections are closed, its memory is freed, and BASIC's display mode, colours and font are put back.
 
 ### What the Programs Use
 
-**The keyboard and mouse.** All the programs use a USB keyboard. ScummVM and MicroPython use a USB mouse.
+**The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM and MicroPython use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
 
 **USB gamepads.** The NES and BBC Micro emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Three of them need the 640x480 resolution, as their pictures are 320x240 or 640x480. At 720x576 the display modes are other sizes, and they say so:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Five of them need the 640x480 resolution, as their pictures are 320x240 or 640x480. At 720x576 the display modes are other sizes, and they say so:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
 |---|---|
 | MicroPython | `OPTION RESOLUTION 640x480` for its display modes |
-| Doom | `OPTION RESOLUTION 640x480` (it uses MODE 5 with a palette) |
+| Doom, Heretic, Hexen | `OPTION RESOLUTION 640x480` (they use MODE 5 with a palette) |
 | ScummVM | `OPTION RESOLUTION 640x480` (it shows its games in MODE 5, 320x240) |
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 
-`OPTION RESOLUTION` restarts the board, and its setting is kept.
+`OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
 **Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does.
 
@@ -107,7 +114,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Message | What it means |
 |---|---|
 | Loadable programs need PSRAM, enabled with OPTION PSRAM PIN | A PicoMiteHDMIUSB without its PSRAM enabled. Enable it with `OPTION PSRAM PIN`. |
-| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3 or PicoMiteHDMIUSB firmware. |
+| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB or PicoMitePicoCalc firmware. |
 | Needs a newer firmware | The program needs a later version of the firmware than you have. Update it. |
 | Not a loadable program | The file is not a program, or is not the one you meant. |
 | Not a program this firmware can load | The file is a program, but not one built for this firmware. Use the copy from the PicoMite's programs zip. |
@@ -118,11 +125,78 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
+## The PicoCalc
+
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+
+### The Firmware
+
+It is for a PicoCalc fitted with a Pimoroni Pico Plus 2 W or a Waveshare RP2350B-Plus-W, RP2350B modules with 16 MB of flash and 8 MB of PSRAM, and it tells the two apart by itself. On a module without Wi-Fi it finds no radio, sets `OPTION RADIO NONE` and goes on: everything then runs but curl and MicroPython's network.
+
+The firmware sets the PicoCalc up by itself, and these settings are fixed: the CPU at 436 MHz, the screen, the PSRAM, the keyboard, the SD card and the system I2C. `OPTION CPUSPEED`, `CPU SPEED` and the options for the others refuse, with *Fixed on the PicoMitePicoCalc*. `OPTION LCDPANEL CONSOLE` and `NOCONSOLE` still work.
+
+So there is nothing to set before running the programs: copy them to the SD card (B:) and start them as the Introduction says.
+
+### What Runs
+
+<!-- widths: 25,75 -->
+| Program | On the PicoCalc |
+|---|---|
+| MicroPython | Yes, with a display mode for the 320x320 screen, RGB320S_8 (see *MicroPython*) |
+| Doom, Heretic, Hexen | Yes, their 320x200 picture in the middle of the screen |
+| NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
+| BBC Micro | No: it needs a screen 640 pixels across |
+| ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
+| curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
+| SQL | Yes |
+| zip, unzip, gzip, tar | Yes |
+
+### The Screen
+
+A program has one display mode here, MODE 5: the whole 320x320 screen in 256 colours. A smaller picture is shown in the middle, with black above and below. There is no `OPTION RESOLUTION` to set.
+
+### The Keyboard
+
+The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mouse or gamepad: the programs use the PicoCalc's own keyboard. Its letters, F1 to F5, the arrows, Esc, Tab, Del, Ctrl, Alt and Shift are as on a PC's keyboard. The other keys a program may ask for are typed like this:
+
+<!-- widths: 35,65 -->
+| Key | On the PicoCalc |
+|---|---|
+| F6 to F10 | Shift with F1 to F5 |
+| Home | Shift+Tab |
+| End | Shift+Del |
+| Insert | Alt+I |
+| Page Up, Page Down | Shift+Up, Shift+Down |
+| F11, F12 | Ctrl+Shift+F1, Ctrl+Shift+F2 |
+| Pause, Print Screen | Not on the keyboard |
+
+To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
+
+Ctrl-C leaves a program, as on the other boards.
+
+### Sound
+
+The programs' sound comes from the PicoCalc's speakers.
+
+### The Clock
+
+The PicoCalc has no real-time clock, and HTTPS needs the right date (see *curl*). So once its Wi-Fi has joined your network as it starts, the PicoMitePicoCalc sets its clock by NTP, unless a real-time clock is configured or `OPTION TIMEZONE` is `OFF`. `OPTION TIMEZONE` gives the hours from UTC that the clock is set to: from -12 to 14, in whole quarters of an hour, such as 1, -3.5 or 5.75. It is kept, and is 0 (UTC) until you set it:
+
+```
+OPTION TIMEZONE 1
+```
+
+If the NTP fails, the PicoCalc says *NTP at boot:* and why, and goes on starting.
+
+### Speed
+
+At 436 MHz Doom runs at 30 frames a second in its timedemo, against the PicoComputer 3's 28 at 315 MHz. MicroPython is a little slower than on a PicoComputer 3: the solar eclipse benchmark takes 13.4 seconds, against 12.1. Its interpreter and its memory are in the PSRAM, which runs at the same speed on both, so the faster CPU gains it little.
+
 ## MicroPython
 
 MicroPython is the Python language for small computers. This is MicroPython 1.29 of the Pico Computer 3, with the same modules as its own MicroPython firmware, so programs written for that run here too.
 
-The book *Programming the Pico Computer 3*, a course in Python from the first keystroke to games, graphics and real applications, works here: every one of its example programs runs, except those for the RGB512 and RGB1024 display modes, which the PicoMite cannot show at 640x480. The book, its examples and their source are in the pico-computer-3 branch of github.com/UKTailwind/micropython (ports/rp2/boards/PICO_COMPUTER_3/book).
+The book *Programming the Pico Computer 3*, a course in Python from the first keystroke to games, graphics and real applications, works here: every one of its example programs runs, except those for the RGB512 and RGB1024 display modes, which the PicoMite cannot show at 640x480. On the PicoCalc the examples for the 640x480 modes do not run either (see *The Display*). The book, its examples and their source are in the pico-computer-3 branch of github.com/UKTailwind/micropython (ports/rp2/boards/PICO_COMPUTER_3/book).
 
 ### Starting It
 
@@ -196,6 +270,12 @@ The A: drive is at `/`, the SD card at `/sd`, and a USB flash drive at `/usb` wh
 
 The display modes of 640x480 and 320x240 need `OPTION RESOLUTION 640x480`. RGB640 (640x480 in 256 colours) is shown with 16 colours chosen from the picture: exactly, when it has 16 colours or fewer, as most of the book's programs do. A mode that the PicoMite cannot show at its resolution gives an OSError.
 
+On the PicoCalc the screen is 320x320, and MicroPython has a mode for it: `hdmi.RGB320S_8`, 320x320 in 256 colours, with a layer and an F buffer as RGB320_8 has. The first time MicroPython starts there, it finds that its saved mode (RGB640 at first) cannot be shown, so it starts in RGB320S_8 and saves that: from then on the console is 40 characters by 26 lines. RGB320_8 and RGB320 are shown in the middle of the screen, RGB320 in 256 colours. The 640x480 and 1024x600 modes give an OSError. `screen()` changes the mode and saves it:
+
+```
+>>> screen(hdmi.RGB320_8)
+```
+
 ## Doom
 
 The original game, through doomgeneric, playing Freedoom Phase 1, a free replacement for Doom's game data. It runs at 28 frames a second in its timedemo.
@@ -207,7 +287,7 @@ DRIVE "B:" : CHDIR "/Doom"
 RUN "doom.app"
 ```
 
-Run it from its folder, so that its settings and saved games are kept there. It takes about 30 seconds to start. It needs `OPTION RESOLUTION 640x480`.
+Run it from its folder, so that its settings and saved games are kept there. It takes about 30 seconds to start. It needs `OPTION RESOLUTION 640x480`, except on the PicoCalc.
 
 ### The Keys
 
@@ -240,6 +320,108 @@ To measure its speed, run its timedemo:
 RUN "doom.app", "-timedemo demo1"
 ```
 
+## Heretic
+
+Raven Software's Heretic, on the Doom engine: a fantasy world of magic weapons, artifacts to collect and use, and flight. It is Chocolate Heretic through frank-heretic (by Mikhail Matveev, for the RP2350), as on the Colour Maximite 2. It runs at 28 frames a second in its timedemo, with its sound effects.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/Heretic"
+RUN "heretic.app"
+```
+
+Run it from its folder: its settings and saved games are kept in the `heretic` folder there. It takes a few seconds to start. It needs `OPTION RESOLUTION 640x480`, except on the PicoCalc.
+
+### The Game Data
+
+The programs zip's `Heretic` folder has the shareware episode's game data, `heretic1.wad` (*City of the Damned*), from Raven's shareware release, `idstuff/heretic/htic_v12.zip` in the idgames archive (www.doomworld.com/idgames).
+
+For the full game, *Heretic: Shadow of the Serpent Riders* (from Steam or GOG), copy its `heretic.wad` into `B:/Heretic`: it is taken before `heretic1.wad`. Or name a WAD when you start the game:
+
+```
+RUN "heretic.app", "-iwad x.wad"
+```
+
+### The Keys
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| The arrows | Move and turn |
+| Ctrl | Fire |
+| Space | Open doors, use switches |
+| Shift | Run |
+| Alt with the arrows, or , and . | Strafe |
+| 1 to 7 | Choose a weapon |
+| [ and ] | Choose an artifact |
+| Enter | Use the artifact chosen |
+| Page Up, Insert, Home | Fly up, down, level (with the Wings of Wrath) |
+| Page Down, Delete, End | Look up, down, ahead |
+| Tab | The map |
+| Esc | The menu |
+| Ctrl-C | Back to MMBasic |
+
+On the PicoCalc, Page Up and Page Down cannot be pressed in the game (see *The PicoCalc*).
+
+### Sound
+
+It has the game's sound effects, through `OPTION AUDIO`'s output, but no music: the PicoMite has no FM synthesiser.
+
+To measure its speed, run its timedemo:
+
+```
+RUN "heretic.app", "-timedemo demo1"
+```
+
+## Hexen
+
+Raven Software's Hexen, Heretic's sequel: choose to be a fighter, a cleric or a mage, and cross hubs of levels linked together, whose switches and puzzles change the levels around them. It is Chocolate Hexen through frank-idtech1 (by Mikhail Matveev, for the RP2350). It runs at 25 frames a second in the 4-level demo's timedemo, with its sound effects.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/Hexen"
+RUN "hexen.app"
+```
+
+Run it from its folder: its settings and saved games are kept in the `idtech1` folder there. It takes about 15 seconds to start. It needs `OPTION RESOLUTION 640x480`, except on the PicoCalc.
+
+### The Game Data
+
+The game data is not in the programs zip: copy `hexen.wad` into `B:/Hexen` yourself. It can be either:
+
+- The 4-level demo's, a free download: `idstuff/hexen/hexndemo.zip` in the idgames archive (www.doomworld.com/idgames). It has no licence to pass it on, which is why it is not in the programs zip.
+- The full game's, *Hexen: Beyond Heretic*, from Steam or GOG.
+
+Or name a WAD when you start the game:
+
+```
+RUN "hexen.app", "-iwad x.wad"
+```
+
+### The Keys
+
+As Heretic's, with these:
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| / | Jump |
+| 1 to 4 | Choose a weapon |
+| Page Down, Delete, End | Look up, down, ahead |
+| Page Up, Insert, Home | Fly up, down, level (with the Wings of Wrath) |
+
+### Sound
+
+It has the game's sound effects, through `OPTION AUDIO`'s output, but no music: the PicoMite has no FM synthesiser.
+
+To measure its speed, run its timedemo:
+
+```
+RUN "hexen.app", "-timedemo demo1"
+```
+
 ## The NES Emulator
 
 This is frank-nes, Mikhail Matveev's NES emulator, on the QuickNES core by Shay Green. It runs in MODE 5 at about 55 frames a second.
@@ -257,7 +439,7 @@ The welcome screen moves on by itself after 10 seconds, whether or not a button 
 
 ### The Controls
 
-It uses USB gamepads and the USB keyboard.
+It uses USB gamepads and the USB keyboard, or the PicoCalc's keyboard.
 
 <!-- widths: 34,33,33 -->
 | Pad | Keyboard | NES |
@@ -277,6 +459,8 @@ These work at any time:
 | F11 | Back to the cartridges |
 | Ctrl+Alt+End, or Ctrl-C | Back to MMBasic |
 
+On the PicoCalc, which takes no gamepad, F12 is Ctrl+Shift+F2 and F11 is Ctrl+Shift+F1 (see *The PicoCalc*).
+
 ### If a Gamepad Does Nothing
 
 A generic pad is usually a low speed device. If it gives no response after a restart, unplug it and plug it in again.
@@ -284,6 +468,8 @@ A generic pad is usually a low speed device. If it gives no response after a res
 ## The BBC Micro
 
 This is frank-micro, rh1tech's port of Tom Walker's B-em by way of Graham Sanderson's B-em for the Pico: the BBC Micro Model B and the BBC Master 128, at the BBC's own 50 frames a second, with its sound, disc images and sideways ROMs. The BBC's ROMs are built in.
+
+It does not run on the PicoCalc, whose screen is too small for it: it needs MODE 3, 640 pixels across, and stops with *bbc: cannot set MODE 3 at 640 across*.
 
 ### Starting It
 
@@ -330,7 +516,7 @@ The interpreter for the LucasArts adventures, from FRANK Quest, rh1tech's port o
 
 ### Starting It
 
-It shows the games in MODE 5, 320x240 in 256 colours, so it needs `OPTION RESOLUTION 640x480`.
+It shows the games in MODE 5, 320x240 in 256 colours, so it needs `OPTION RESOLUTION 640x480`. On the PicoCalc it needs nothing: the picture is in the middle of the 320x320 screen.
 
 ```
 DRIVE "B:" : CHDIR "/quest"
@@ -342,6 +528,10 @@ It lists the games it finds in folders of `/quest` on the current drive: choose 
 ```
 DRIVE "B:" : CHDIR "/quest" : RUN "scummvm.app", "dott"
 ```
+
+### Without a Mouse
+
+With no mouse (the PicoCalc has none), the arrow keys move the pointer, faster the longer they are held, Ctrl is the left button and Alt the right. The arrows still choose in the list of games and in the menus. As Ctrl and Alt are the buttons, Alt-1 to Alt-9 and Ctrl-1 to Ctrl-9 (see *Saving*) also press a button where the pointer is.
 
 ### Your Games
 
@@ -360,7 +550,7 @@ Games you own go in folders of `/quest`. The folder's name tells ScummVM which g
 | samnmax, sam | Sam & Max Hit the Road | its data files |
 | ft, fulltp | Full Throttle | ft.la0 |
 
-Day of the Tentacle (CD) has been played on a PicoComputer 3 with its speech, music and the mouse. The Dig (SCUMM v7, which FRANK Quest does not build in) and The Curse of Monkey Island (SCUMM v8) are not supported, nor are the other engines of the Colour Maximite 2's ScummVM (Sierra's, Gobliiins and Kyrandia), which are left out to leave the PSRAM to the games.
+Day of the Tentacle (CD) has been played on a PicoComputer 3 with its speech, music and the mouse, and on a PicoCalc with the keys. The Dig (SCUMM v7, which FRANK Quest does not build in) and The Curse of Monkey Island (SCUMM v8) are not supported, nor are the other engines of the Colour Maximite 2's ScummVM (Sierra's, Gobliiins and Kyrandia), which are left out to leave the PSRAM to the games.
 
 ### Saving
 
@@ -379,7 +569,7 @@ Saved games are kept in `/quest/saves`. You cannot save during a cutscene.
 
 curl fetches files and pages from the internet over HTTP and HTTPS, and sends forms and data to web servers. It is the same curl that is on almost every other computer, version 8.23.0, with the same options, so the examples you find on the web work here too.
 
-It runs on the PicoMitePC3 with firmware V8.00.00b5 or later. It needs the PSRAM enabled (OPTION PSRAM PIN), the Wi-Fi of the Pico 2 W or RM2 module, and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. curl is a loadable program, and the PicoMitePC3 is the build that has both loadable programs and Wi-Fi: on a build without Wi-Fi curl says so and stops.
+It runs on the PicoMitePC3 with firmware V8.00.00b5 or later, and on the PicoMitePicoCalc. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3), the module's Wi-Fi (a Pico 2 W or RM2 on the PicoComputer 3), and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. curl is a loadable program, and the PicoMitePC3 and PicoMitePicoCalc are the builds that have both loadable programs and Wi-Fi: on a build without Wi-Fi curl says so and stops.
 
 ### Installing It
 
@@ -473,7 +663,7 @@ For an HTTPS address curl checks that the site's certificate was signed by one o
 The clock says 2020-01-01, and certificates are checked against it: WEB NTP sets it.
 ```
 
-Without a real-time clock the PicoMite's date is wrong until something sets it. WEB NTP sets it from the internet, and a real-time clock keeps it (OPTION RTC AUTO ENABLE sets the clock from it when the PicoMite starts).
+Without a real-time clock the PicoMite's date is wrong until something sets it. WEB NTP sets it from the internet, and a real-time clock keeps it (OPTION RTC AUTO ENABLE sets the clock from it when the PicoMite starts). The PicoMitePicoCalc sets its clock by NTP itself as it starts (see *The PicoCalc*).
 
 cacert.pem goes out of date as authorities come and go. curl can fetch a new one itself, from the people who make curl:
 
@@ -523,6 +713,141 @@ On a PicoComputer 3, saving to the SD card, curl downloads at about 400 to 500KB
 
 While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) and up to 470KB of memory for its work. It gives it all back when it ends.
 
+## Archives: zip, unzip, gzip and tar
+
+Four programs for archives and compressed files, named after the tools they copy and taking the commonest of those tools' options: zip and unzip for .zip files, gzip for .gz, and tar for .tar and .tar.gz (or .tgz). With them you can unpack a .zip or .tar.gz you have downloaded (with curl, say), put a whole drive into one file as a backup, or squeeze a big log file.
+
+### Installing Them
+
+Copy the zip folder from the programs zip to the root of the SD card (B:/zip), or to A:. It holds zip.app, unzip.app, gzip.app and tar.app.
+
+### Starting Them
+
+As with curl, the options and the names come after the program's name, in one string:
+
+```
+RUN "B:/zip/unzip.app", "-l B:/games.zip"
+```
+
+A name may have * and ? in its last part, as FILES takes them: `B:/progs/*.bas`. A name with a space in it goes in double quotes, which in BASIC is Chr$(34). The programs work in the current folder, as MMBasic's own commands do: CHDIR first, or give whole names. `-h` lists a program's options.
+
+### zip
+
+```
+RUN "B:/zip/zip.app", "-r B:/backup.zip A:/*"
+```
+
+makes B:/backup.zip of everything on A:, folders and all. If the archive is there already, the files are added to it, and any with the same name replaced.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -r | Goes into folders, and everything in them |
+| -j | Keeps only the files' names, not their folders |
+| -0 | Stores the files without compressing them |
+| -1 to -9 | Compresses faster, or smaller (-6 if none is given) |
+| -u | Updates: only files that are new, or newer than the archive's copies |
+| -d | Deletes the names given (with * and ?) from the archive |
+| -x | Leaves out the files that match the names after it |
+| -D | Makes no entries for folders |
+| -q | Quiet |
+
+The names are kept without their drive: A:/progs/x.bas is progs/x.bas in the archive. The new archive is written as backup.zip.tmp and put in place of the old one only when it is complete, so an error or Ctrl-C leaves the old one as it was. A small file that compressing would make bigger, such as a short BASIC program, is stored as it is.
+
+### unzip
+
+```
+RUN "B:/zip/unzip.app", "B:/games.zip -d B:/games"
+```
+
+extracts everything in B:/games.zip into B:/games, making the folders it needs.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -l | Lists the archive |
+| -v | Lists it in detail: each file's method, compressed size and CRC |
+| -t | Tests it: checks every file's CRC |
+| -p | Shows the files on the screen, writing nothing: for a text file |
+| -d folder | Extracts into that folder |
+| -o | Overwrites files without asking |
+| -n | Never overwrites a file |
+| -j | Puts every file in the one folder, without the archive's folders |
+| -x | Leaves out the names after it |
+| -q | Quiet |
+
+Names after the archive's choose what is extracted, or listed: `RUN "B:/zip/unzip.app", "games.zip *.bas"`. Here * matches across folders, as in unzip elsewhere, so *.bas is every .bas file in the archive.
+
+Before it overwrites a file unzip asks: y (yes), n (no), A (all of them) or N (none of them). A name in the archive that would go outside the folder, such as ../x or /x, is skipped, as a protection against a harmful archive. Encrypted archives, and files compressed other than by deflate (bzip2, LZMA and the like) are not supported: those files are skipped, with a message.
+
+### gzip
+
+```
+RUN "B:/zip/gzip.app", "B:/log.txt"
+RUN "B:/zip/gzip.app", "-d B:/log.txt.gz"
+```
+
+The first makes B:/log.txt.gz, the second B:/log.txt again. As gzip does elsewhere, it deletes the file it has compressed or decompressed, unless -k is given. A .tgz becomes a .tar.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -d | Decompresses |
+| -k | Keeps the files given |
+| -c | Decompresses to the screen (with -d), keeping the file |
+| -f | Overwrites without asking, and compresses a .gz again |
+| -t | Tests each file's CRC |
+| -l | Lists each .gz's sizes and how much it saves |
+| -1 to -9 | Compresses faster, or smaller (-6) |
+| -v | Says how much each file saves |
+| -q | Quiet |
+
+### tar
+
+```
+RUN "B:/zip/tar.app", "-xzvf B:/project.tar.gz -C B:/project"
+RUN "B:/zip/tar.app", "-czf B:/progs.tgz -C B:/ progs"
+```
+
+The first extracts a .tar.gz into B:/project; the second puts the folder B:/progs, and everything in it, into B:/progs.tgz. The letters may also be given without the dash, as `czvf`.
+
+<!-- widths: 20,80 -->
+| Option | What it does |
+|---|---|
+| -c | Creates an archive from the names given: folders and everything in them |
+| -t | Lists an archive |
+| -x | Extracts an archive |
+| -f archive | The archive: always needed |
+| -z | Compresses what -c writes with gzip. A name ending .tgz or .gz is compressed anyway, and -t and -x find out for themselves |
+| -C folder | -c: the names are in that folder, and are kept without it. -x: extracts into it |
+| -v | Each name as it goes; with -t, in detail |
+| -k | Keeps the files that are there already, when extracting |
+
+With -t and -x, names after the archive's choose the members, and a folder's name chooses all in it. tar writes the POSIX ustar format, with GNU's record for a long name, as GNU tar does, and reads those and the pax format of GitHub's downloads. Symbolic links and devices in an archive are skipped, as FAT has neither; a hard link is extracted as a copy of its file.
+
+### What They Do Not Do
+
+- **Dates.** Extracted files have the date and time they were written, not the archive's, and files on A: go into an archive with the current time: the firmware cannot yet set a file's date, nor give an A: file's to a program.
+- No passwords or encryption; no bzip2, xz, LZMA or zstd; no .7z or .rar.
+- A name with a character FAT cannot hold (such as : * ? " < > |) cannot be extracted.
+- A path, its folders and name together, can have at most 127 characters, as in BASIC: extract an archive with very long names into a folder near the root.
+
+### When They End
+
+Each ends by itself. Ctrl-C stops it, and nothing half written is left: zip leaves the old archive as it was, and unzip, gzip and tar remove the file they were writing. A non-zero code is reported by MMBasic, as `B:/zip/unzip.app ended with code 1`:
+
+<!-- widths: 15,85 -->
+| Code | What it means |
+|---|---|
+| 0 | All was done |
+| 1 | Done, with warnings: a name that matched nothing, a file skipped |
+| 2 | An error: what was asked for was not done |
+| 130 | Ctrl-C was pressed |
+
+### Speed
+
+On a PicoComputer 3, 1.3 MB of files of all kinds took 4.4 seconds to zip and 3.1 to unzip, 4.4 to put into a .tar.gz and 3.0 to take out. gzip -9 compresses a 1 MB text file in 2.8 seconds, and decompresses it in 1.5.
+
 ## SQL Databases
 
 `sql.mod` is SQLite 3.47.0, the database engine of MMBasic's `SQL` command and `SQL(` function, which give BASIC programs SQL databases on the SD card (B:) or a USB flash drive (C:); a database on A: is refused. It is not a program to `RUN`: `SQL OPEN` loads it from `A:/sql`, or else from `B:/sql`, and `SQL CLOSE` unloads it. So the `sql` folder must be on A: or B: for SQL to work. While a database is open SQLite takes about 2.6 MB of the heap in the PSRAM, and a stack of its own of 16 KB.
@@ -565,6 +890,18 @@ MicroPython (MIT), ulab (MIT), usqlite (MIT), SQLite (public domain), micropytho
 
 `freedoom1.wad`: copyright the Freedoom project's contributors, under the BSD 3-Clause licence (`Freedoom-COPYING.txt`).
 
+### Heretic
+
+`heretic.app`: the GNU GPL version 2 (`GPL-2.0.txt`). Its source is frank-heretic, copyright (c) 2024-2025 Mikhail Matveev (github.com/rh1tech/frank-heretic), at the commit named in `apps/heretic/make.py` of the firmware's repository, with the patches and the files in `apps/heretic`. It is Chocolate Heretic, on doomgeneric, from Raven Software's source, which is under the GPL.
+
+`heretic1.wad`, the shareware episode: copyright Raven Software and id Software. Its licence (`Heretic-LICENSE.txt`, the shareware release's LICENSE.DOC) lets it be passed on electronically, compressed and free of charge, and not sold or changed. The full game's `heretic.wad` is not in the zip.
+
+### Hexen
+
+`hexen.app`: the GNU GPL version 2 or later (`GPL-2.0.txt`). Its source is frank-idtech1, copyright (c) 2024-2025 Mikhail Matveev (github.com/rh1tech/frank-idtech1), at the commit named in `apps/hexen/make.py` of the firmware's repository, with the patches and the files in `apps/hexen`. It is Chocolate Hexen, on doomgeneric, from Raven Software's source, which is under the GPL.
+
+The game data is not part of it: `hexen.wad` is copyright Raven Software and id Software, and the 4-level demo has no licence to pass it on.
+
 ### The NES Emulator and Its Games
 
 `nes.app`: frank-nes, copyright (c) 2026 Mikhail Matveev, the GNU GPL version 3 (`GPL-3.0.txt`); QuickNES, the GNU LGPL version 2.1 or later (`LGPL-2.1.txt`). Its source is github.com/rh1tech/frank-nes at the commit named in `apps/nes/make.py` of the firmware's repository, with the patches and the files in `apps/nes`.
@@ -586,6 +923,10 @@ The BBC's ROMs built into `bbc.app` are not under the GPL. The Model B's OS 1.20
 ### curl
 
 `curl.app`: curl 8.23.0, under the curl licence, an MIT-style licence (`curl-COPYING.txt`); Mbed TLS 3.6.8, under the Apache 2.0 licence or the GNU GPL version 2 or later (`MbedTLS-LICENSE.txt`); and zlib 1.3.1, under the zlib licence (`zlib-LICENSE.txt`). `cacert.pem`, from Mozilla's list of certificate authorities: the Mozilla Public License 2.0 (`MPL-2.0.txt`). Its source is `apps/curl` in the firmware's repository, which fetches curl, Mbed TLS and zlib from their own sites and `cacert.pem` from curl.se.
+
+### zip, unzip, gzip and tar
+
+`zip.app`, `unzip.app`, `gzip.app` and `tar.app`: the MIT licence; with miniz 3.1.2, copyright Rich Geldreich, Tenacious Software, RAD Game Tools and Valve Software, also under the MIT licence (`miniz-LICENSE.txt`). Their source is `apps/zip` in the firmware's repository, which fetches miniz from its release on GitHub (github.com/richgel999/miniz).
 
 ### SQL
 

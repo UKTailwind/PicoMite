@@ -494,6 +494,74 @@ extern "C" void frank_quest_cad_clear(void) {
     g_fq_quit_pending = 0;
 }
 
+// CMM2 (the PicoMite): with no mouse (the PicoCalc), the arrow keys held move the cursor, faster the longer they are
+// held, Ctrl is the left button and Alt the right (Peter, 3 December 2026). The arrows' key events still go: the game
+// selector and the menus are driven by them, and the SCUMM games play with the mouse.
+static uint32_t s_kmLast, s_kmSince;
+static bool s_kmCentred;
+static bool keymouse(CabalEvent *event) {
+    int dx = 0, dy = 0, x, y;
+    int buttons = ((s_mods & 0x22) ? 1 : 0) | ((s_mods & 0x11) ? 2 : 0);
+    if (!s_kmCentred) {                                 // (the cursor starts in the middle of the game's screen)
+        s_kmCentred = true;
+        g_state.cursorX = g_state.mouseX = g_state.screenWidth / 2;
+        g_state.cursorY = g_state.mouseY = g_state.screenHeight / 2;
+    }
+    x = g_state.mouseX;
+    y = g_state.mouseY;
+    if (buttons != g_state.prevMouseButtons) {
+        static const CabalEventType down[2] = { CABAL_EVENT_LBUTTONDOWN, CABAL_EVENT_RBUTTONDOWN };
+        static const CabalEventType up[2] = { CABAL_EVENT_LBUTTONUP, CABAL_EVENT_RBUTTONUP };
+        for (int b = 0; b < 2; b++) {
+            if ((buttons ^ g_state.prevMouseButtons) & (1 << b)) {
+                event->type = (buttons & (1 << b)) ? down[b] : up[b];
+                event->mouse.x = x;
+                event->mouse.y = y;
+                g_state.prevMouseButtons ^= 1 << b;
+                if (b == 0 && (buttons & 1)) {
+                    g_last_click_time = time_us_32();
+                    g_click_count++;
+                }
+                return true;
+            }
+        }
+    }
+    for (int i = 0; i < 6; i++) {
+        if (s_held[i] == 0x80) dy = -1;                 // the arrows: MMBasic's codes as keys_held gives them
+        else if (s_held[i] == 0x81) dy = 1;
+        else if (s_held[i] == 0x82) dx = -1;
+        else if (s_held[i] == 0x83) dx = 1;
+    }
+    uint32_t now = time_us_32();
+    if (!dx && !dy) {
+        s_kmSince = 0;
+        return false;
+    }
+    if (!s_kmSince) {                                   // (the first step at once)
+        s_kmSince = now;
+        s_kmLast = now - 10000;
+    }
+    uint32_t steps = (now - s_kmLast) / 10000;         // a step each 10 ms: 1, 2, then 4 pixels
+    if (!steps) return false;
+    s_kmLast += steps * 10000;
+    int speed = now - s_kmSince < 300000 ? 1 : now - s_kmSince < 800000 ? 2 : 4;
+    x += dx * speed * (int)steps;
+    y += dy * speed * (int)steps;
+    if (x < 0) x = 0;
+    if (x >= g_state.screenWidth) x = g_state.screenWidth - 1;
+    if (y < 0) y = 0;
+    if (y >= g_state.screenHeight) y = g_state.screenHeight - 1;
+    if (x == g_state.mouseX && y == g_state.mouseY) return false;
+    g_state.cursorX = g_state.mouseX = x;
+    g_state.cursorY = g_state.mouseY = y;
+    s_lastX = x;
+    s_lastY = y;
+    event->type = CABAL_EVENT_MOUSEMOVE;
+    event->mouse.x = x;
+    event->mouse.y = y;
+    return true;
+}
+
 bool cabal_poll_event(CabalEvent *event) {
     if (s_kqIn == s_kqOut) cmm2_keys();
     if (s_kqIn != s_kqOut) {
@@ -539,7 +607,8 @@ bool cabal_poll_event(CabalEvent *event) {
             event->mouse.y = y;
             return true;
         }
-    }
+    } else if (keymouse(event))                        // (no mouse: the arrows, Ctrl and Alt)
+        return true;
 
     event->type = CABAL_EVENT_NONE;
     return false;

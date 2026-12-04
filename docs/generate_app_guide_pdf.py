@@ -17,16 +17,19 @@ SRC = os.path.join(HERE, 'PicoMite_App_User_Guide.md')
 OUT = os.path.join(HERE, '..', 'PDF', 'PicoMite_App_User_Guide.pdf')
 
 NAME = 'PicoMite App User Guide'
-SUBTITLE = 'The programs that come with the PicoMitePC3 and PicoMiteHDMIUSB firmware'
+SUBTITLE = 'The programs that come with the PicoMitePC3, PicoMiteHDMIUSB and PicoMitePicoCalc firmware'
 FIRMWARE = 'For firmware V8.00.00b5 and later'
-DATE = '28 November 2026'
+DATE = '3 December 2026'
 AUTHOR = 'Peter Mather'
 URL = 'https://github.com/UKTailwind/PicoMite'
 
 FRONT = [
     ('About This Guide',
-     'This guide is for anyone using the programs that come with the PicoMitePC3 and PicoMiteHDMIUSB firmware: '
-     'MicroPython, Doom, the NES and BBC Micro emulators, ScummVM, curl, and the SQLite engine of MMBasic\'s SQL '
+     'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB and '
+     'PicoMitePicoCalc firmware: '
+     'MicroPython, Doom, Heretic, Hexen, the NES and BBC Micro emulators, ScummVM, curl, zip, unzip, gzip, tar, and the '
+     'SQLite engine of '
+     'MMBasic\'s SQL '
      'command. '
      'It covers installing each one, starting it, its keys and leaving it. It assumes you can use the MMBasic '
      'command prompt and copy files to the SD card. The firmware, the programs and this guide are at ' + URL + '.'),

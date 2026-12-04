@@ -188,6 +188,7 @@ extern volatile bool UDPreceive;
 /* NTP functions */
 void GetNTPTime(void);
 void cmd_ntp(unsigned char *tp);
+void BootNTP(int quarters); // the PicoMitePicoCalc's clock by NTP at boot (net/MMntp.c), OPTION TIMEZONE's offset
 
 /* PING command */
 void cmd_ping(unsigned char *tp);

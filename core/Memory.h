@@ -217,6 +217,10 @@ void MemoryShareStop(void);
  * Function declarations - Memory information
  * ============================================================================ */
 int FreeSpaceOnHeap(void);
+int LargestFreeSRAMBlock(void);
+#ifdef rp2350
+int LargestFreePSRAMBlock(void);
+#endif
 int LargestContiguousHeap(void);
 int MemSize(void *addr);
 int MemRemaining(void *addr);

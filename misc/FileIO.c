@@ -84,7 +84,7 @@ static uint32_t m1_rfmt;
 static uint32_t m1_timing;
 static uint32_t m0_rfmt;
 static uint32_t m0_timing;
-int MemLoadProgram(unsigned char *fname, unsigned char *ram);
+static void RamFileLoad(unsigned char *fname, unsigned char *ram);
 #endif
 /* A file name argument, evaluated now and kept in buf (STRINGSIZE + 2 bytes) as a string literal, for a
    loader that clears the variables, and the temporary memory the name was evaluated into, before it reads
@@ -198,6 +198,7 @@ int resolve_path(char *path, char *result, char *pos);
 void getfullpath(char *p, char *q);
 void getfullfilepath(char *p, char *q);
 void fullpath(char *q);
+static int splitfilepath(char *p, char *q, char *pp);
 
 static char *filesystem_drive_prefix(int filesystem)
 {
@@ -554,7 +555,7 @@ static void __not_in_flash_func(qspi_cmd_addr)(uint32_t csr, uint8_t cmd, uint32
 }
 
 // The flash from flash_offs (a multiple of 4 KB) for count bytes (one too) erased
-void __not_in_flash_func(safe_flash_range_erase)(uint32_t flash_offs, size_t count)
+static void __not_in_flash_func(qspi_range_erase)(uint32_t flash_offs, size_t count)
 {
 #if defined(MURMULATOR_RP2350_VGA222)
     bool locked = m2_flash_lockout_begin();
@@ -578,7 +579,7 @@ void __not_in_flash_func(safe_flash_range_erase)(uint32_t flash_offs, size_t cou
 
 // count bytes (a multiple of 256) of data programmed at flash_offs (a multiple of 256), a page at a time: each copied
 // to the SRAM first, while the flash and the PSRAM (data may be in either) can be read
-void __not_in_flash_func(safe_flash_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
+static void __not_in_flash_func(qspi_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
 #if defined(MURMULATOR_RP2350_VGA222)
     bool locked = m2_flash_lockout_begin();
@@ -601,7 +602,7 @@ void __not_in_flash_func(safe_flash_range_program)(uint32_t flash_offs, const ui
 }
 
 // a command of count bytes, its answer in rxbuf as it is clocked in (txbuf and rxbuf in the SRAM, as the stack is)
-void __not_in_flash_func(safe_flash_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
+static void __not_in_flash_func(qspi_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
 {
 #if defined(MURMULATOR_RP2350_VGA222)
     bool locked = m2_flash_lockout_begin();
@@ -623,6 +624,51 @@ void __not_in_flash_func(safe_flash_do_cmd)(const uint8_t *txbuf, uint8_t *rxbuf
 #if defined(MURMULATOR_RP2350_VGA222)
     m2_flash_lockout_end(locked);
 #endif
+}
+
+/* The three as the rest of the firmware calls them. While one runs the QMI serves no memory-mapped access, the PSRAM's
+   included, and a thread's stack may be in the PSRAM (Thread.c: when the SRAM has no room for it). So from a thread
+   they run on the main stack, which is in the SRAM (ThreadOnMainStack3, as the Loader's ld_veneer does for a program's
+   services). The pages to program are copied to the SRAM before each page's command, so their data may be anywhere; a
+   command's bytes, which the QMI reads and writes while it runs, go through buffers in the SRAM. */
+#ifdef USE_THREADS
+static void erase3(uint32_t offs, uint32_t count, uint32_t unused) { qspi_range_erase(offs, count); }
+static void program3(uint32_t offs, uint32_t data, uint32_t count) { qspi_range_program(offs, (const uint8_t *)data, count); }
+static void cmd3(uint32_t tx, uint32_t rx, uint32_t count) { qspi_do_cmd((const uint8_t *)tx, (uint8_t *)rx, count); }
+#endif
+void safe_flash_range_erase(uint32_t flash_offs, size_t count)
+{
+#ifdef USE_THREADS
+    if (ThreadOnMainStack3(erase3, flash_offs, count, 0))
+        return;
+#endif
+    qspi_range_erase(flash_offs, count);
+}
+void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count)
+{
+#ifdef USE_THREADS
+    if (ThreadOnMainStack3(program3, flash_offs, (uint32_t)data, count))
+        return;
+#endif
+    qspi_range_program(flash_offs, data, count);
+}
+void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
+{
+#ifdef USE_THREADS
+    uint32_t control;
+    __asm volatile("mrs %0, control" : "=r"(control));
+    if (control & 2)
+    { // a thread: its stack, and so the caller's buffers, may be in the PSRAM
+        static uint8_t tx[16], rx[16];
+        if (count > sizeof(tx))
+            error("Internal error");
+        memcpy(tx, txbuf, count);
+        ThreadOnMainStack3(cmd3, (uint32_t)tx, (uint32_t)rx, count);
+        memcpy(rxbuf, rx, count);
+        return;
+    }
+#endif
+    qspi_do_cmd(txbuf, rxbuf, count);
 }
 #endif
 
@@ -1139,7 +1185,7 @@ void MIPS16 cmd_psram(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"FILE LOAD")))
     {
-        THREADS_NONE(); // (its loader clears the runtime, which ends every thread: Thread.c)
+        THREADS_NONE(); // (not while threads run, as from V8.00.00b5, when its loader still cleared the runtime)
         int overwrite = 0;
         getcsargs(&p, 5);
         if (!(argc == 3 || argc == 5))
@@ -1157,43 +1203,13 @@ void MIPS16 cmd_psram(void)
         if (i == MAXRAMSLOTS && RamLibMemory)
             error("RAM slot % holds the library", MAXRAMSLOTS);
         uint8_t *c = (uint8_t *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
+        if (c == ProgMemory)
+            error("RAM slot % holds the running program", i); // (RAM RUN n, then a load into n)
         if (*(uint32_t *)c != 0 && overwrite == 0)
             error("Already programmed");
         unsigned char fname[STRINGSIZE + 2];
-        FileNameLiteral(argv[2], fname); // (before ClearTempMemory and MemLoadProgram's ClearRuntime)
-        ClearTempMemory();
-        unsigned char *running = ProgMemory; // the program that goes on after this (RAM RUN / FLASH RUN: a slot)
-        SaveContext();
-        /* (SaveProgramToRAM empties the slot once the file has been read.  It was emptied here as well,
-           first, so a name that was wrong left the slot full of 0xFF: in use, and "Already programmed".) */
-        MemLoadProgram(fname, c);
-        RestoreContext(false);
-        /* MemLoadProgram's m_alloc(M_LIMITED) points ProgMemory at program memory.  A program run from a
-           RAM or flash slot then carried on with its tables, symbols and line numbers rebuilt below from
-           whatever program memory held: its names looked up in that program's symbol table (MM.INFO$(LINE)
-           listed as MM.Info(?), "Invalid syntax") and its lines reported as the library's. */
-        ProgMemory = running;
-        SymSetProgram(ProgMemory);
-        /* RAM FILE LOAD is meant to be used from inside a running program -
-           that is how a launcher loads the overlays it is about to CHAIN to -
-           but MemLoadProgram() calls ClearRuntime(), which NULLs the whole of
-           subfun[], and SaveContext()/RestoreContext() carry the variables and
-           the heap but not the subroutine, function and label tables.  So the
-           program we are about to hand control back to is left with no idea
-           where its own SUBs are, and its next call to one of them finds a null
-           definition pointer and dies with "Inconsistent type suffix" - an
-           error that names a type suffix, points at the call site, and is
-           neither.  Rebuild the tables from the program we are returning to; at
-           the command prompt there is nothing to return to and the next RUN
-           prepares them anyway. */
-        if (CurrentLinePtr)
-        {
-            if (PrepareProgram(true))
-            {
-                PrintPreprogramError();
-                return;
-            }
-        }
+        FileNameLiteral(argv[2], fname);
+        RamFileLoad(fname, c); // (the running program goes on as it was: RamFileLoad)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SAVE")))
     {
@@ -2993,7 +3009,7 @@ void MIPS16 cmd_rmdir(void)
 void chdir(char *p)
 {
     int i;
-    char rp[STRINGSIZE], oldfilepath[STRINGSIZE];
+    char rp[STRINGSIZE], oldfilepath[FF_MAX_LFN], path[STRINGSIZE];
     if (drivecheck(p, &i) != FatFSFileSystem + 1)
         error("Only valid on current drive");
     if (strcmp(p, ".") == 0)
@@ -3011,6 +3027,13 @@ void chdir(char *p)
             p++;
         }
     }
+    /* (Reported by Gerad, 7.00.00 review C3.) The new path is built in rp (STRINGSIZE), resolved (".." and ".") on
+       a copy, and only then stored in filepath[], an FF_MAX_LFN entry: it was stored unresolved and unchecked, so a
+       long CHDIR ran into the next drive's path and the globals after it, and the current path and the argument
+       together could overrun rp itself. */
+    int lead = (*p == '/') ? strlen(filesystem_drive_prefix(FatFSFileSystem)) : strlen(filepath[FatFSFileSystem]) + 1;
+    if (lead + strlen(p) >= STRINGSIZE)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     if (*p == '/')
     { // absolute path specified
         strcpy(rp, filesystem_drive_prefix(FatFSFileSystem));
@@ -3023,10 +3046,12 @@ void chdir(char *p)
             strcat(rp, "/"); // make sure the previous pathname ends in slash, will only be the case at root
         strcat(rp, p);       // append the new pathname
     }
-    strcpy(filepath[FatFSFileSystem], rp);           // set the new pathname
-    resolve_path(filepath[FatFSFileSystem], rp, rp); // resolve to single absolute path
+    strcpy(path, rp);           // (resolve_path takes its argument apart)
+    resolve_path(path, rp, rp); // resolve to single absolute path
     if (is_root_filesystem_path(rp))
-        strcat(rp, "/");                   // if root append the slash
+        strcat(rp, "/"); // if root append the slash
+    if (strlen(rp) >= FF_MAX_LFN)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     strcpy(filepath[FatFSFileSystem], rp); // store this back to the filepath variable
     if (!InitSDCard())
     { // If no disk restore the old path and return
@@ -3091,26 +3116,7 @@ void MIPS16 cmd_kill(void)
         memset((void *)&djd, 0, sizeof(DIR));
         memset((void *)&fnod, 0, sizeof(FILINFO));
         char *p = (char *)getFstring(argv[0]);
-        i = strlen(p) - 1;
-        while (i > 0 && !(p[i] == '/'))
-            i--;
-        if (i > 0)
-        {
-            memcpy(q, p, i);
-            if (q[1] == ':')
-                q[0] = '0' + (mytoupper(q[0]) - 'B');
-            i++;
-        }
-        strcpy(pp, &p[i]);
-        if ((pp[0] == '/') && i == 0)
-        {
-            strcpy(q, &pp[1]);
-            strcpy(pp, q);
-            q[0] = '0' + (FatFSFileSystem - 1);
-            q[1] = ':';
-            q[2] = '/';
-            q[3] = '\0';
-        }
+        i = splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (pp[0] == 0)
             strcpy(pp, "*");
         if (ProgramRunning())
@@ -3820,7 +3826,7 @@ void importfile(char *pp, char *tp, char **p, uint32_t buf, int convertdebug, bo
 {
     int fnbr;
     char buff[256];
-    char qq[FF_MAX_LFN] = {0};
+    char qq[STRINGSIZE] = {0}; // (the #INCLUDE name, beside the program: BasicFileOpen tests the path's length)
     int importlines = 0;
     int ignore = 0;
     char *fname, *sbuff, *op, *ip;
@@ -3845,11 +3851,13 @@ void importfile(char *pp, char *tp, char **p, uint32_t buf, int convertdebug, bo
     if (!(fname[1] == ':' && (fname[0] == 'A' || fname[0] == 'a' || fname[0] == 'B' || fname[0] == 'b' || fname[0] == 'C' || fname[0] == 'c')) &&
         fname[0] != '/' && fname[0] != '\\')
     {
+        if (strlen(pp) + strlen(fname) >= sizeof(qq)) // (qq was FF_MAX_LFN, and copied unchecked: Gerad's review C2)
+            error("Pathname > % characters", FF_MAX_LFN - 1);
         strcpy(qq, pp);
         strcat(qq, fname);
     }
     else
-        strcpy(qq, fname);
+        strcpy(qq, fname); // (a C string from getFstring: under STRINGSIZE)
     if (message)
     {
         MMPrintString("Importing ");
@@ -4043,7 +4051,7 @@ int FileLoadCMM2Program(char *fname, bool message)
 {
     int fnbr;
     char *p, *op, *ip, *buf, *sbuff, buff[STRINGSIZE];
-    char pp[FF_MAX_LFN] = {0};
+    char pp[FF_MAX_LFN + 4] = {0}; // the drive, the program's directory (up to FF_MAX_LFN - 1) and "/": 2 bytes over
     int c;
     int convertdebug = 1;
     int ignore = 0;
@@ -5144,7 +5152,7 @@ static void MIPS16 SaveProgramToRAMImage(unsigned char *pm, int msg, uint8_t *ra
     unsigned char *csubdecl = NULL;
     const unsigned char *csub_origin = ram;
 #endif
-    initFonts();
+    // (no initFonts: the fonts are the running program's, which goes on - RamFileLoad)
     clearrepeat();
     memcpy(buf, tknbuf, STRINGSIZE); // save the token buffer because we are going to use it
     memset(ram, 0xFF, MAX_PROG_SIZE);
@@ -5604,23 +5612,22 @@ void MIPS16 SaveLibrarySourceToRAM(unsigned char *pm, uint8_t *ram)
 {
     SaveProgramToRAMImage(pm, false, ram, true);
 }
-int MemLoadProgram(unsigned char *fname, unsigned char *ram)
+/* RAM FILE LOAD: the BASIC file fname tokenised into the RAM slot at ram, the running program left exactly as it was,
+   so that a program can load the next one while it runs (a launcher, overlays). The loader used to clear the runtime
+   first, as LOAD does, inside SAVE CONTEXT's snapshot, which put back only the variables, the heap and the loops: the
+   returns of the SUBs, FUNCTIONs, GOSUBs and interrupt routine running, the DATA pointer, ON ERROR, the OPTIONs, the
+   RAM library, the interrupts (SETTICK, ON KEY, the web's), the open files and what else owned memory in the heap were
+   lost (Gerad's C14-C17), and its saved variables (VAR SAVE) were erased. Now nothing
+   of the program is touched: the text is read into temporary memory, SaveProgramToRAM collects its symbols in
+   temporary memory of its own and writes only the slot, and the line being run is put back after its scan for CSUBs
+   and fonts, which steps CurrentLinePtr through the slot. */
+static void RamFileLoad(unsigned char *fname, unsigned char *ram)
 {
-    int fnbr;
+    int fnbr, c, size;
     char *p, *buf;
-    int c, oldfont = gui_font;
+    unsigned char *line = CurrentLinePtr;
     if (!InitSDCard())
-        return false;
-    initFonts();
-    m_alloc(M_LIMITED); // init the variables for program memory
-    ClearRuntime(false);
-    PSize = 0;
-    StartEditPoint = NULL;
-    StartEditChar = 0;
-    ProgramChanged = false;
-    TraceOn = false;
-    RestoreFontAfterLoad(oldfont);
-    fnbr = FindFreeFileNbr();
+        return;
     p = (char *)getFstring(fname);
     AppendDefaultExtension((char *)p, ".bas");
     char q[FF_MAX_LFN] = {0};
@@ -5628,16 +5635,16 @@ int MemLoadProgram(unsigned char *fname, unsigned char *ram)
     getfullfilename(p, q);
     int CurrentFileSystem = FatFSFileSystem;
     FatFSFileSystem = FatFSFileSystemSave;
-    /* Release the records' chunks before the file is opened.  ClearRuntime
-       seeded them at the top of the emptied heap, so a file opened first puts
-       its descriptor and sector buffer below them, and freeing them afterwards
-       leaves those blocks in the middle of the heap: the free run below them
-       is then one page short of the buffer on an RP2350 with no PSRAM and no
-       display (WebMite, LOAD from B:: 16 pages of records + 5 of FAT file). */
-    HeapReleaseForBuffer(); // (after ClearRuntime: the variables are cleared and the interrupts stopped)
+    fnbr = FindFreeFileNbr();
     if (!BasicFileOpen(p, fnbr, FA_READ))
-        return false;
-    p = buf = GetTempMemory(EDIT_BUFFER_SIZE - 2048); // get all the memory while leaving space for the couple of buffers defined and the file handle
+        return;
+    size = FileSize(p) + strlen(q) + 16; // the text, after its first line: '#, the drive, the path and CR LF
+    if (size > EDIT_BUFFER_SIZE - 2048 - 512)
+    {
+        FileClose(fnbr);
+        StandardError(29);
+    }
+    p = buf = GetTempMemory(size);
     *p++ = '\'';
     *p++ = '#';
     strcpy(p, filesystem_drive_prefix(CurrentFileSystem));
@@ -5647,22 +5654,22 @@ int MemLoadProgram(unsigned char *fname, unsigned char *ram)
     *p++ = '\r';
     *p++ = '\n';
     while (!FileEOF(fnbr))
-    { // while waiting for the end of file
-        if ((p - buf) >= EDIT_BUFFER_SIZE - 2048 - 512)
-            StandardError(29);
+    {
+        if ((p - buf) >= size - 1)
+            break; // (the file has grown since its size was read)
         c = FileGetChar(fnbr) & 0x7f;
         if (isprint(c) || c == '\r' || c == '\n' || c == TAB)
         {
             if (c == TAB)
                 c = ' ';
-            *p++ = c; // get the input into RAM
+            *p++ = c;
         }
     }
-    *p = 0; // terminate the string in RAM
+    *p = 0;
     FileClose(fnbr);
-    ClearSavedVars(); // clear any saved variables
     SaveProgramToRAM((unsigned char *)buf, false, ram);
-    return true;
+    CurrentLinePtr = line;
+    ClearSpecificTempMemory(buf);
 }
 
 void MIPS16 loadCMM2(unsigned char *p, bool autorun, bool message)
@@ -6218,7 +6225,7 @@ void MIPS16 CloseAllFiles(void)
     closeallsprites();
     closeallstobjects();
     tilemap_closeall(); /* (the PicoMiteRP2040MIN has TILEMAP too: skipping this left its maps pointing into the old heap) */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
     closeall3d();
 #ifdef RAYCASTER
     ray_close();
@@ -6348,37 +6355,17 @@ void getfullfilename(char *fname, char *q)
     FatFSFileSystem = t - 1;
     char pp[STRINGSIZE] = {0};
     char *p = fname;
-    int i;
-    i = strlen(p) - 1;
-    while (i > 0 && !(p[i] == '/'))
-        i--;
-    if (i > 0)
-    {
-        memcpy(q, p, i);
-        if (q[1] == ':')
-            q[0] = '0' + (mytoupper(q[0]) - 'B');
-        i++;
-    }
-    strcpy(pp, &p[i]);
-    if ((pp[0] == '/') && i == 0)
-    {
-        strcpy(q, &pp[1]);
-        strcpy(pp, q);
-        q[0] = '0' + (FatFSFileSystem - 1);
-        q[1] = ':';
-        q[2] = '/';
-        q[3] = '\0';
-    }
+    splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
     fullpath(q);
     //       	MMPrintString("Was: ");MMPrintString(fname);PRet();
     //      	MMPrintString("Path: ");MMPrintString(filepath[FatFSFileSystem]);PRet();
     //       	MMPrintString("File: ");MMPrintString(pp);PRet();
+    if (strlen(fullpathname[FatFSFileSystem]) + 1 + strlen(pp) >= FF_MAX_LFN) // (checked before the copy into q, not
+        error("Pathname > % characters", FF_MAX_LFN - 1);                     // after it, and only the name's length)
     strcpy(q, fullpathname[FatFSFileSystem]);
     if (fullpathname[FatFSFileSystem][strlen(fullpathname[FatFSFileSystem]) - 1] != '/')
         strcat(q, "/");
     strcat(q, pp);
-    if (strlen(pp) > FF_MAX_LFN)
-        error("Filename > % characters", FF_MAX_LFN);
     //       	MMPrintString("Full: ");MMPrintString(q);PRet();
 }
 // this performs the basic duties of opening a file, all file opens in MMBasic should use this
@@ -6889,7 +6876,6 @@ void MIPS16 cmd_copy(void)
         argv[0] += waste;
         *argv[0] = '"';
         FatFSFileSystem = t - 1;
-        int i;
         //        uint32_t currentdate;
         char *p;
         //        char ts[FF_MAX_LFN] = {0};
@@ -6900,26 +6886,7 @@ void MIPS16 cmd_copy(void)
         memset(&djd, 0, sizeof(DIR));
         memset(&fnod, 0, sizeof(FILINFO));
         p = (char *)getFstring(argv[0]);
-        i = strlen(p) - 1;
-        while (i > 0 && !(p[i] == '/'))
-            i--;
-        if (i > 0)
-        {
-            memcpy(q, p, i);
-            if (q[1] == ':')
-                q[0] = '0' + (mytoupper(q[0]) - 'B');
-            i++;
-        }
-        strcpy(pp, &p[i]);
-        if ((pp[0] == '/') && i == 0)
-        {
-            strcpy(q, &pp[1]);
-            strcpy(pp, q);
-            q[0] = '0' + (FatFSFileSystem - 1);
-            q[1] = ':';
-            q[2] = '/';
-            q[3] = '\0';
-        }
+        splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (pp[0] == 0)
             strcpy(pp, "*");
         if (ProgramRunning())
@@ -7207,6 +7174,18 @@ void fullpath(char *q)
             p++;
         }
     }
+    /* (Reported by Gerad, 7.00.00 review C11, and found in reviewing it.) rp is STRINGSIZE: the current path and the
+       argument, up to 255 characters, overran it. The path is resolved (".." and ".") before its length is tested:
+       it was tested first, so a long path with ".." in it was refused, and the unresolved path was stored in
+       fullpathname. And the test let FF_MAX_LFN characters and their zero into the FF_MAX_LFN entry: one byte over.
+       fp and frp are freed before an error, which lost them. */
+    int lead = (*p == '/') ? strlen(filesystem_drive_prefix(FatFSFileSystem)) : strlen(fullpathname[FatFSFileSystem]) + 1;
+    if (lead + strlen(p) >= STRINGSIZE)
+    {
+        FreeMemory((unsigned char *)fp);
+        FreeMemory((unsigned char *)frp);
+        error("Pathname > % characters", FF_MAX_LFN - 1);
+    }
     if (*p == '/')
     { // absolute path specified
         strcpy(rp, filesystem_drive_prefix(FatFSFileSystem));
@@ -7219,15 +7198,16 @@ void fullpath(char *q)
             strcat(rp, "/"); // make sure the previous pathname ends in slash, will only be the case at root
         strcat(rp, p);       // append the new pathname
     }
-    if (strlen(rp) > FF_MAX_LFN)
-        error("Pathname > % characters", FF_MAX_LFN);
-
-    strcpy(fullpathname[FatFSFileSystem], rp);           // set the new pathname
-    resolve_path(fullpathname[FatFSFileSystem], rp, rp); // resolve to single absolute path
+    strcpy(fp, rp);          // (fp's own path is done with: it is the scratch copy resolve_path takes apart)
+    resolve_path(fp, rp, rp); // resolve to single absolute path
     if (is_root_volume_path(rp))
         strcat(rp, "/"); // if root append the slash
-    if (strlen(rp) > FF_MAX_LFN)
-        error("Pathname > % characters", FF_MAX_LFN);
+    if (strlen(rp) >= FF_MAX_LFN)
+    {
+        FreeMemory((unsigned char *)fp);
+        FreeMemory((unsigned char *)frp);
+        error("Pathname > % characters", FF_MAX_LFN - 1);
+    }
     strcpy(fullpathname[FatFSFileSystem], rp); // store this back to the filepath variable
     memmove(fullpathname[FatFSFileSystem], &fullpathname[FatFSFileSystem][2], strlen(fullpathname[FatFSFileSystem]));
     //    MMPrintString("Now: ");MMPrintString(fullpathname[FatFSFileSystem]);PRet();
@@ -7237,26 +7217,38 @@ void fullpath(char *q)
 void getfullpath(char *p, char *q)
 {
     //	int j;
+    if (strlen(p) >= FF_MAX_LFN) // q is an FF_MAX_LFN buffer (MKDIR, RMDIR): it was copied unchecked (Gerad, C2)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     strcpy(q, p);
     if (q[1] == ':')
         q[0] = '0' + (mytoupper(q[0]) - 'B');
     fullpath(q);
     strcpy(q, fullpathname[FatFSFileSystem]);
 }
-void getfullfilepath(char *p, char *q)
+/* The path p split into its directory, into q (a drive letter made its number: "B:" -> "1:"), and its name, into
+   pp; returns where the name starts in p. q and pp are FF_MAX_LFN buffers (63 bytes on the RP2040 and WebMite
+   builds) while p can hold 255 characters, so the lengths are checked before anything is copied: this was the
+   same unchecked code in getfullfilename, getfullfilepath, KILL, COPY and FILES, and a directory and name of
+   more than 62 characters ran over the stack without a word (reported by Gerad, 7.00.00 review C1 and C2). */
+static int splitfilepath(char *p, char *q, char *pp)
 {
-    int i;
-    char pp[FF_MAX_LFN] = {0};
-    i = strlen(p) - 1;
+    int i = strlen(p) - 1;
+    if (i < 0)
+        i = 0; // (an empty name: it read the byte before the string)
     while (i > 0 && !(p[i] == '/'))
         i--;
     if (i > 0)
     {
+        if (i >= FF_MAX_LFN)
+            error("Pathname > % characters", FF_MAX_LFN - 1);
         memcpy(q, p, i);
+        q[i] = 0;
         if (q[1] == ':')
             q[0] = '0' + (mytoupper(q[0]) - 'B');
         i++;
     }
+    if (strlen(&p[i]) >= FF_MAX_LFN)
+        error("Filename > % characters", FF_MAX_LFN - 1);
     strcpy(pp, &p[i]);
     if ((pp[0] == '/') && i == 0)
     {
@@ -7267,7 +7259,15 @@ void getfullfilepath(char *p, char *q)
         q[2] = '/';
         q[3] = '\0';
     }
+    return i;
+}
+void getfullfilepath(char *p, char *q)
+{
+    char pp[FF_MAX_LFN] = {0};
+    splitfilepath(p, q, pp);
     fullpath(q);
+    if (strlen(fullpathname[FatFSFileSystem]) + 1 + strlen(pp) >= FF_MAX_LFN) // q is an FF_MAX_LFN buffer (RENAME)
+        error("Pathname > % characters", FF_MAX_LFN - 1);
     strcpy(q, fullpathname[FatFSFileSystem]);
     if (q[strlen(q) - 1] != '/')
         strcat(q, "/");
@@ -7371,26 +7371,7 @@ void MIPS16 cmd_files(void)
             SyntaxError();
         ;
         p = (char *)getFstring(argv[0]);
-        i = strlen(p) - 1;
-        while (i > 0 && !(p[i] == '/'))
-            i--;
-        if (i > 0)
-        {
-            memcpy(q, p, i);
-            if (q[1] == ':')
-                q[0] = '0' + (mytoupper(q[0]) - 'B');
-            i++;
-        }
-        strcpy(pp, &p[i]);
-        if ((pp[0] == '/') && i == 0)
-        {
-            strcpy(q, &pp[1]);
-            strcpy(pp, q);
-            q[0] = '0' + (FatFSFileSystem - 1);
-            q[1] = ':';
-            q[2] = '/';
-            q[3] = '\0';
-        }
+        i = splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (argc == 3)
         {
             if (stream)

@@ -15,6 +15,8 @@ if not defined variants (
  echo ERROR: cannot parse VALID_COMPILE_VARIANTS.
  exit /b 1
 )
+rem Include the separate RGB121 release build of M2P2VGA.
+set "variants=%variants% M2P2VGA4"
 set /a ok=0,failed=0
 for %%V in (%variants%) do (
  echo ========== %%V ==========
@@ -30,4 +32,6 @@ for %%V in (%variants%) do (
 echo.
 echo Finished: !ok! succeeded, !failed! failed.
 python "%~dp0audit_flash_offsets.py" "merge-v8\build" 16
+if errorlevel 1 exit /b 1
+if not "!failed!"=="0" exit /b 1
 exit /b 0

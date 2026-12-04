@@ -245,7 +245,7 @@ uint8_t PSRAMpin;
 
 #endif
 #ifdef PICOMITEWEB
-#ifndef PICOMITEHDMIWEB
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
 /* HDMIWEB also defines PICOMITEWEB but is an HDMI build — its MES_SIGNON
    was already set in the HDMI block above ("PicoMiteHDMIWEB"). Only the
    WiFi globals below are shared; don't redefine the WebMite banner. */
@@ -281,13 +281,17 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMiteBTH MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITEMIN)
 #define MES_SIGNON "\rPicoMiteMin MMBasic " CHIP " V" VERSION "\r\n"
+#elif defined(PICOMITEPICOCALC)
+#define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
 #include "pico/multicore.h"
     mutex_t frameBufferMutex; // mutex to lock frame buffer
 #endif
+#ifndef PICOMITEPICOCALC // (the PicoMitePicoCalc has it from the PICOMITEWEB block above)
     char LCDAttrib = 0;
+#endif
 #endif
 #define KEYCHECKTIME 20
 #define BUFFER_REFRESH_INTERVAL_MS 20
@@ -1229,8 +1233,8 @@ uint8_t PSRAMpin;
         //@@ Improved keyboard handling                          // *EB*
         if (Option.KeyboardConfig == CONFIG_PICOCALC && KeyCheck == 0 && !SystemI2CBusHeld()) // *EB*
         {                                                                                     // *EB*
-            CheckPicoCalcKeyboard(0, keyread);                                                //            CheckPicoCalcKeyboard(1, 0);                                                      // *EB*
-            KeyCheck = KEYCHECKTIME;                                                          // *EB*
+            int next = PicoCalcKeyboardPoll(); // (io/I2C.c: it never waits; 0 when this pass is over)
+            KeyCheck = next ? next : KEYCHECKTIME;
         } // *EB*
         //@@ LCD backlight sync                                  // *EB*
         if (Option.KeyboardConfig == CONFIG_PICOCALC && LcdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
@@ -2818,7 +2822,7 @@ int __not_in_flash_func(MMInkey)(void)
             if (ExtCurrentConfig[PinDef[HEARTBEATpin].pin] == EXT_HEARTBEAT)
                 gpio_xor_mask64((uint64_t)1 << PinDef[HEARTBEATpin].GPno);
 #endif
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
             /* OPTION RADIO NONE: the heartbeat on GP25 (set up at boot, PC3_HEARTBEAT_GP) */
             if (ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] == EXT_HEARTBEAT)
                 gpio_xor_mask64((uint64_t)1 << PC3_HEARTBEAT_GP);
@@ -3244,6 +3248,15 @@ void __not_in_flash_func(UpdateCore)()
                 copybuffertoscreen(x_low, y_low, x_high, y_high, scrollStart);
                 mutex_exit(&frameBufferMutex);
             }
+            else if (command == 9)
+            { // display on: a buffered panel's first picture is sent (BufferedPanelShow)
+                if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+                    WriteComand(0x29);
+                else
+                    spi_write_command(0x29);
+            }
+            else if (command == 8)
+                BufferCopyMark = multicore_fifo_pop_blocking(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
             {
                 int t = (int)multicore_fifo_pop_blocking();
@@ -3950,6 +3963,9 @@ uint32_t testPSRAM(void)
             while (1)
                 ;
         }
+#ifdef PICOMITEPICOCALC
+        PicoCalcFixed(); // (core/MM_Misc.c) the build's fixed settings, whatever the options loaded say
+#endif
         /* The flash's real size, and from it where the MOD buffer and the A:
            drive are (SetFlashMap), before anything uses either.  Measured on
            every boot, so the map never rests on a size saved by older firmware. */
@@ -4295,7 +4311,7 @@ uint32_t testPSRAM(void)
         adc_set_temp_sensor_enabled(true);
         mSecTimer = time_us_64() / 1000;
         add_repeating_timer_us(-1000, timer_callback, NULL, &timer);
-#ifdef rp2350
+#if defined(rp2350) && !defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc runs only in a PicoCalc)
         TestPicoComputer3(); // Test if firmware is running on PicoComputer3
 #endif
 #if PICOCALC
@@ -4499,6 +4515,13 @@ uint32_t testPSRAM(void)
         bus_ctrl_hw->priority = 0x100;
         multicore_launch_core1_with_stack(UpdateCore, core1stack, 2048);
         core1stack[0] = 0x12345678;
+#if PICOMITERP2350
+        UpdateCoreRunning = true;
+        if (Option.DISPLAY_TYPE >= NEXTGEN)
+            BufferedPanelShow(); /* (SPI-LCD.c) the clear InitDisplaySPI sent before core 1 ran was lost (the boot
+                                    ROM's wait for the launch takes the FIFO's words): after a soft restart the
+                                    panel showed its old picture under the new text (Peter, 3 December 2026) */
+#endif
     }
 #ifdef rp2350
     else
@@ -4540,7 +4563,10 @@ uint32_t testPSRAM(void)
 #ifdef USBKEYBOARD
         banner[28] = (rp2350a ? 'A' : 'B');
 #else
-#ifdef PICOMITEWEB
+#if defined(PICOMITEPICOCALC)
+        /* "PicoMitePicoCalc" is 8 chars longer than "PicoMite": banner[32] is the space after "RP2350". */
+        banner[32] = (rp2350a ? 'A' : 'B');
+#elif defined(PICOMITEWEB)
         banner[23] = (rp2350a ? 'A' : 'B');
 #elif defined(PICOMITEBT)
         /* "PicoMiteBT" is 2 chars longer than "PicoMite", so the
@@ -4773,7 +4799,7 @@ uint32_t testPSRAM(void)
             dma_channel_claim(DMACH_PING);
             dma_channel_claim(DMACH_PONG);
 #endif
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
             if (!PC3_RADIO_USED)
             {
                 /* OPTION RADIO NONE: the chip is never powered or initialised and its
@@ -4823,6 +4849,10 @@ uint32_t testPSRAM(void)
 #else
                     startupcomplete = 1;
                     WebConnect();
+#ifdef PICOMITEPICOCALC
+                    if (WIFIconnected && !Option.RTC && Option.TimeZone != TIMEZONE_OFF)
+                        BootNTP(Option.TimeZone); // (net/MMntp.c) it has no RTC: its clock by NTP
+#endif
 #if defined(PICOMITEHDMIBTH)
                     bt_keyboard_init(); /* (PC3: the Bluetooth host on the same radio) */
 #endif
@@ -4832,6 +4862,9 @@ uint32_t testPSRAM(void)
 #if CYW43_PIN_WL_DYNAMIC
             else
                 CYW43Failed();
+#ifdef PICOMITEPICOCALC
+            PicoCalcRadioMissing(); /* (Custom.c) no radio answered: the Waveshare's pins next, or OPTION RADIO NONE */
+#endif
             CYW43Report();
 #endif
 #endif

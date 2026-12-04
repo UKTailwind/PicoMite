@@ -1,13 +1,24 @@
 /* ff_cmm2.c: the part of FatFs frank-nes uses (stub/ff.h), on the loader's file services. frank-nes names its files from the root of
-   its SD card, /nes/..., and here that is the card in A:. */
+   its SD card, /nes/..., and here that is the root of the drive the program was run from: the drive argv[0] names, or else the
+   current one (CWD$'s). It was A: (the CMM2's card), so on the PicoMite the cartridges had to be in the flash's A:/nes, not
+   B:/nes beside nes.app as the programs zip's README says ("ROM LIBRARY EMPTY" on a PicoCalc, 3 December 2026). */
 #include <stdio.h>
 #include <string.h>
 #include "cmm2.h"
 #include "ff.h"
 
 static const char *card(const char *path, char *buf, int n) {
+    static char drive[3];
     if(path[0] != '/') return path;
-    snprintf(buf, n, "A:%s", path);
+    if(!drive[0]) {
+        const char *a = cmm2_start->argc > 0 ? cmm2_start->argv[0] : "";
+        char cwd[64];
+        if(a[0] && a[1] == ':') drive[0] = a[0];
+        else if(cmm2->dir_current(cwd, sizeof(cwd)) == 0 && cwd[0] && cwd[1] == ':') drive[0] = cwd[0];
+        else drive[0] = 'A';
+        drive[1] = ':';
+    }
+    snprintf(buf, n, "%s%s", drive, path);
     return buf;
 }
 

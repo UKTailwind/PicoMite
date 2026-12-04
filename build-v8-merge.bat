@@ -27,6 +27,9 @@ if not defined variants (
     echo ERROR: Cannot parse VALID_COMPILE_VARIANTS from CMakeLists.txt.
     exit /b 1
 )
+rem M2P2VGA4 is a release alias, not a separate CMake COMPILE value.
+set "variants=%variants% M2P2VGA4"
+
 
 set "target=%~1"
 if not defined target set "target=M2P2HDMIUSB"
@@ -114,6 +117,13 @@ exit /b 0
 
 :build_one
 set "variant=%~1"
+set "cmake_compile=%variant%"
+set "cmake_options="
+if /I "%variant%"=="M2P2VGA" set "cmake_options=-DM2P2_VGA_BITS=6"
+if /I "%variant%"=="M2P2VGA4" (
+    set "cmake_compile=M2P2VGA"
+    set "cmake_options=-DM2P2_VGA_BITS=4"
+)
 set "builddir=%CD%\merge-v8\build\%variant%"
 set "outfile=%CD%\merge-v8\uf2\PicoMite-%variant%.uf2"
 echo.
@@ -127,7 +137,7 @@ if exist "%builddir%\CMakeCache.txt" (
         if exist "%builddir%\CMakeFiles" rmdir /s /q "%builddir%\CMakeFiles" || exit /b 1
     )
 )
-cmake -S "%CD%" -B "%builddir%" -G "%generator%" -DCMAKE_MAKE_PROGRAM="%build_tool%" -DCOMPILE=%variant% -DCMAKE_BUILD_TYPE=Release || exit /b 1
+cmake -S "%CD%" -B "%builddir%" -G "%generator%" -DCMAKE_MAKE_PROGRAM="%build_tool%" -DCOMPILE=%cmake_compile% %cmake_options% -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build "%builddir%" --config Release || exit /b 1
 
 if not exist "%builddir%\PicoMite.uf2" (

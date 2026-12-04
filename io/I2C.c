@@ -1430,6 +1430,9 @@ void i2cCheck(unsigned char *p)
 }
 void i2c2Check(unsigned char *p)
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
   int addr;
   uint8_t rxdata;
   getcsargs(&p, 1);
@@ -1772,6 +1775,9 @@ int i2c_masterCommand(int timer, unsigned char *I2C_Rcv_Buffer, int update_globa
 
 int i2c2_masterCommand(int timer, unsigned char *I2C2_Rcv_Buffer, int update_global)
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
   (void)timer;
   int status = I2C_MasterTransfer(1, I2C2_Addr, I2C_Send_Buffer, I2C2_Sendlen,
                                   I2C2_Rcv_Buffer, I2C2_Rcvlen,
@@ -4304,8 +4310,7 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
     case 0x90:
       realc = F10;
       break; // SHIFT + F5
-    // F11 not on PicoCalc
-    // F12 not on PicoCalc
+    // F11 and F12 are not on the PicoCalc: Ctrl+Shift+F1 and F2 give them (below)
     // PrtScr/SysRq not on PicoCalc
     case 0xd0:
       realc = BreakKey;
@@ -4340,6 +4345,11 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
     }
     c = realc;
 
+    /* F11 and F12, which the keyboard has not: Ctrl+Shift+F1 and F2, as Shift+F1 to F5 are F6 to F10 (Peter,
+       3 December 2026; the NES emulator's menu is on F12). The BIOS sends Shift+F1 and F2 as F6 and F7 while Ctrl is
+       held, measured on a PicoCalc. */
+    if (ctrlheld && (c == F6 || c == F7))
+      c = c == F6 ? F11 : F12;
     if (c >= 'a' && c <= 'z' && ctrlheld)
       c = c - 'a' + 1;
     else if (c == '\\' && ctrlheld)
@@ -4381,6 +4391,80 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
   return;
 }
 
+/* The southbridge answers a register read about 2 ms after the register's number is written (the BIOS's pace), and
+ * routinechecks' poll used to wait that out with sleep_ms(2) every 20 ms: ~12% of core 0 standing still under a BASIC
+ * program or a loadable one (Peter, 3 December 2026). PicoCalcKeyboardPoll writes the FIFO's register in one call and
+ * reads it in a later one, 2 ms on, and between the two it holds the southbridge (PCSTMPoll). Everything else that
+ * talks to the southbridge takes it first (PicoCalcSTMTake), which makes the poll's pending read there and then
+ * (waiting out the rest of its 2 ms) and acts on its key, so each read is of the register its own write named. Only
+ * core 0, in thread mode, talks to the southbridge, so the lock is a flag. */
+#define PC_REPLY_US 2000
+static bool PCSTMPoll;      // the poll's FIFO register written, its read not yet made
+static uint64_t PCSTMAsked; // when
+static int PCPollEvents;    // the events this poll has taken
+
+// the FIFO's register written: false if the southbridge did not answer
+static bool MIPS16 PicoCalcFifoAsk(void)
+{
+  // A deferred poll must not overwrite BASIC's shared transfer parameters.
+  const uint8_t reg = 9;
+  uint32_t timeout_us = (Option.SYSTEM_I2C_SLOW ? SystemI2CTimeout * 5 : SystemI2CTimeout) * 1000u;
+  if (i2c_write_timeout_us(i2c1, 0x1f, &reg, 1, false, timeout_us) != 1)
+    return false;
+  PCSTMPoll = true;
+  PCSTMAsked = time_us_64();
+  return true;
+}
+
+// the FIFO's word (0: empty), or -1
+static int MIPS16 PicoCalcFifoTake(void)
+{
+  uint16_t buff = 0x0000;
+  PCSTMPoll = false;
+  uint32_t timeout_us = (Option.SYSTEM_I2C_SLOW ? SystemI2CTimeout * 5 : SystemI2CTimeout) * 1000u;
+  if (i2c_read_timeout_us(i2c1, 0x1f, (uint8_t *)&buff, 2, false, timeout_us) != 2)
+    return -1;
+  return buff;
+}
+
+void MIPS16 PicoCalcSTMTake(void)
+{
+  int64_t wait; // (not left: the camera code #defines it)
+  int buff;
+  if (!PCSTMPoll)
+    return;
+  wait = PC_REPLY_US - (int64_t)(time_us_64() - PCSTMAsked);
+  if (wait > 0)
+    busy_wait_us((uint64_t)wait);
+  if ((buff = PicoCalcFifoTake()) > 0)
+    PicoCalcKeyEvent(buff);
+}
+
+/* routinechecks' poll: each pass takes up to PC_MAX_EVENTS_PER_POLL events, as CheckPicoCalcKeyboard below, but a
+ * step at a time. 0 when this pass is over (the next in KEYCHECKTIME), else the ms until its next step. */
+int MIPS16 PicoCalcKeyboardPoll(void)
+{
+  int buff;
+  if (!PCSTMPoll)
+  {
+    PCPollEvents = 0;
+    if (PicoCalcFifoAsk())
+      return 2;
+  }
+  else if (time_us_64() - PCSTMAsked < PC_REPLY_US)
+    return 1;
+  else if ((buff = PicoCalcFifoTake()) > 0)
+  {
+    PicoCalcKeyEvent(buff);
+    if (++PCPollEvents < PC_MAX_EVENTS_PER_POLL && PicoCalcFifoAsk()) // (a chord's next event)
+      return 2;
+  }
+#if PICOCALC_KEYDOWN
+  PicoCalcKeyDownExpire();
+#endif
+  return 0;
+}
+
 /* Poll the southbridge.  Each pass pops up to PC_MAX_EVENTS_PER_POLL events and
  * stops the moment the FIFO reads back empty, so an idle keyboard costs exactly
  * what it did before.  Draining matters because a chord going down or coming up
@@ -4390,6 +4474,7 @@ void MIPS16 CheckPicoCalcKeyboard(int noerror, int read)
 {
   int events;
 
+  PicoCalcSTMTake(); // (a poll's pending read made first)
   for (events = 0; events < PC_MAX_EVENTS_PER_POLL; events++)
   {
     uint16_t buff = 0x0000;
@@ -4423,6 +4508,9 @@ void MIPS16 CheckPicoCalcKeyboard(int noerror, int read)
 }
 void CheckKbdBacklight()
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
   int i2cret = 0;
   char buff[2];
   I2C2_Sendlen = 2;          // send two bytes^
@@ -4454,6 +4542,9 @@ void CheckKbdBacklight()
 
 int set_kbd_backlight(uint8_t val)
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
 
   static uint16_t buff = 0x0000; // *EB*
   int i2cret = 0;
@@ -4488,6 +4579,9 @@ int set_kbd_backlight(uint8_t val)
 }
 void CheckLcdBacklight()
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
 
   int i2cret = 0;
   char buff[2];
@@ -4517,6 +4611,9 @@ void CheckLcdBacklight()
 }
 int set_lcd_backlight(uint8_t val)
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
 
   static uint16_t buff = 0x0000; // *EB*
   int i2cret = 0;
@@ -4553,6 +4650,9 @@ int set_lcd_backlight(uint8_t val)
 }
 int read_battery()
 {
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
 
   static uint16_t buff = 0x0000; // *EB*
   static uint64_t rqtime;        // *EB*
@@ -4595,6 +4695,9 @@ int read_battery()
 }
 int read_biosversion()
 { // *EB*
+#if PICOCALC
+  PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first)
+#endif
 
   uint16_t buff = 0x0000; // *EB*
   int i2cret = 0;
@@ -4643,6 +4746,12 @@ void MIPS16 TestPicoCalc(void) // *EB*
   // Only run if platform is not already set to PicoCalc or something else
   if (*Option.platform)
     return;
+#ifdef PICOMITEPICOCALC
+  /* The PicoMitePicoCalc runs only in a PicoCalc (Peter, 3 December 2026: its settings hardcoded, the radio's
+     pins apart): configured without the battery test, which did not configure COM29's on its first boot. */
+  configure((unsigned char *)"PICOCALC", true);
+  return;
+#endif
   // Set the PicoCalc-specific I2C pins (9 for SDA, 10 for SCL)
   int sda_pin = PinDef[9].GPno;
   int scl_pin = PinDef[10].GPno;

@@ -38,7 +38,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Hardware_Includes.h"
 #include "Memory.h"
 #include "DrawInternal.h"
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 #endif
 #if PICOMITERP2350
@@ -97,7 +97,9 @@ void docompressed(char *fc, int x1, int y1, int w, int h, int8_t blank)
     { // direct to screen
         if (blank == -1)
         {
-            char tobuff[(w + 1) / 2], *to; // (an odd width's last pixel takes a byte of its own)
+            char tobuffs[256], *to; // a row, on the stack up to 512 pixels: w comes from the data (BLIT MEMORY's header,
+                                     // up to 32767), and a 16 KB array ran off the stack (Gerad, 7.00.00 review C12)
+            char *tobuff = ((w + 1) / 2 <= (int)sizeof(tobuffs)) ? tobuffs : (char *)GetTempMainMemory((w + 1) / 2); // (an odd width's last pixel takes a byte of its own)
             int ww = w;
             int xx1 = x1;
             if (x1 < 0)
@@ -144,7 +146,9 @@ void docompressed(char *fc, int x1, int y1, int w, int h, int8_t blank)
         }
         else
         {
-            char tobuff[(w + 1) / 2], *to; // (an odd width's last pixel takes a byte of its own)
+            char tobuffs[256], *to; // a row, on the stack up to 512 pixels: w comes from the data (BLIT MEMORY's header,
+                                     // up to 32767), and a 16 KB array ran off the stack (Gerad, 7.00.00 review C12)
+            char *tobuff = ((w + 1) / 2 <= (int)sizeof(tobuffs)) ? tobuffs : (char *)GetTempMainMemory((w + 1) / 2); // (an odd width's last pixel takes a byte of its own)
             getnextnibble(&fc, 1); // reset the decoder
             for (int y = y1; y < y1 + h; y++)
             {
@@ -316,7 +320,9 @@ void cmd_blitmemory(void)
             if (blank == -1)
             {
                 char *fc = from;
-                char tobuff[(w + 1) / 2], *to; // (an odd width's last pixel takes a byte of its own)
+                char tobuffs[256], *to; // a row, on the stack up to 512 pixels: w comes from the data (BLIT MEMORY's header,
+                                         // up to 32767), and a 16 KB array ran off the stack (Gerad, 7.00.00 review C12)
+                char *tobuff = ((w + 1) / 2 <= (int)sizeof(tobuffs)) ? tobuffs : (char *)GetTempMainMemory((w + 1) / 2); // (an odd width's last pixel takes a byte of its own)
                 int ww = w;
                 int xx1 = x1;
                 if (x1 < 0)
@@ -364,7 +370,9 @@ void cmd_blitmemory(void)
             else
             {
                 char *fc = from;
-                char tobuff[(w + 1) / 2], *to; // (an odd width's last pixel takes a byte of its own)
+                char tobuffs[256], *to; // a row, on the stack up to 512 pixels: w comes from the data (BLIT MEMORY's header,
+                                         // up to 32767), and a 16 KB array ran off the stack (Gerad, 7.00.00 review C12)
+                char *tobuff = ((w + 1) / 2 <= (int)sizeof(tobuffs)) ? tobuffs : (char *)GetTempMainMemory((w + 1) / 2); // (an odd width's last pixel takes a byte of its own)
                 getnextuncompressednibble(&fc, 1); // reset the decoder
                 for (int y = y1; y < y1 + h; y++)
                 {
@@ -865,7 +873,9 @@ static void blit_fb_core(volatile unsigned char *s, volatile unsigned char *d, i
         {
             if (screen320 && Option.DISPLAY_TYPE != SSD1963_4_16)
                 x2 *= 2;
-            char tobuff[(w + 1) / 2], *to; // (an odd width's last pixel takes a byte of its own)
+            char tobuffs[256], *to; // a row, on the stack up to 512 pixels: w comes from the data (BLIT MEMORY's header,
+                                     // up to 32767), and a 16 KB array ran off the stack (Gerad, 7.00.00 review C12)
+            char *tobuff = ((w + 1) / 2 <= (int)sizeof(tobuffs)) ? tobuffs : (char *)GetTempMainMemory((w + 1) / 2); // (an odd width's last pixel takes a byte of its own)
             for (int y = y1, yo = y2; y < y1 + h; y++, yo++)
             {
                 char *fc = (char *)s + y * HRes / 2 + x1 / 2;

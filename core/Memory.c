@@ -154,7 +154,7 @@ struct s_ctrl *Ctrl = NULL; // Allocated from heap top when Option.MaxCtrls > 0
    WriteBuf/LayerBuf/FrameBuf are the real framebuffer pointers defined in the
    PICOMITEVGA block above. Only the framebuffer-less SPI-LCD WebMite needs the
    NULL definitions here. */
-#if defined(PICOMITEWEB) && !defined(PICOMITEVGA)
+#if defined(PICOMITEWEB) && !defined(PICOMITEVGA) && !defined(PICOMITE) // (the PicoMitePicoCalc: the PICOMITE ones above)
 unsigned char *WriteBuf = NULL;
 unsigned char *LayerBuf = NULL;
 unsigned char *FrameBuf = NULL;
@@ -2579,6 +2579,43 @@ int FreeSpaceOnHeap(void)
 #endif
     return nbr * PAGESIZE;
 }
+
+/* The largest block the SRAM heap could give now, in bytes: its longest run of free pages, the most that TopDownFind
+   (GetSRAMMemoryNull) finds in one piece. A thread's stack is one such block, and its record another, in the SRAM
+   while it has room (MM.INFO(THREAD FREE): the larger of this and LargestFreePSRAMBlock). */
+int LargestFreeSRAMBlock(void)
+{
+    unsigned int run = 0, best = 0;
+    unsigned char *addr;
+    for (addr = MMHeap; addr < MMHeap + heap_memory_size; addr += PAGESIZE)
+    {
+        if (MBitsGet(addr) & PUSED)
+            run = 0;
+        else if (++run > best)
+            best = run;
+    }
+    return best * PAGESIZE;
+}
+
+#ifdef rp2350
+/* The same of the PSRAM heap: the most GetPSMemoryNull finds in one piece (0 without PSRAM). A thread's stack and
+   record go there when the SRAM has no room for them (Thread.c). */
+int LargestFreePSRAMBlock(void)
+{
+    unsigned int run = 0, best = 0;
+    unsigned char *addr;
+    if (!PSRAMsize)
+        return 0;
+    for (addr = (unsigned char *)PSRAMbase; addr < (unsigned char *)(PSRAMbase + PSRAMsize); addr += PAGESIZE)
+    {
+        if (SBitsGet(addr) & PUSED)
+            run = 0;
+        else if (++run > best)
+            best = run;
+    }
+    return best * PAGESIZE;
+}
+#endif
 
 int LargestContiguousHeap(void)
 {

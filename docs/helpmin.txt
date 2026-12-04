@@ -619,26 +619,28 @@ MM.INFO$(PIN)              MM.INFO(SCROLL)
 MM.INFO$(PINNO)            MM.INFO(SDCARD)
 MM.INFO$(PIO RX DMA)       MM.INFO(SOUND)
 MM.INFO$(PIO TX DMA)       MM.INFO(SPI SPEED)
-MM.INFO$(PLATFORM)         MM.INFO(STACK)
-MM.INFO$(PROGRAM)          MM.INFO(SYSTEM HEAP)
-MM.INFO$(PS2)              MM.INFO(SYSTEM I2C)
-MM.INFO$(PSRAM SIZE)       MM.INFO(SYSTICK)
-MM.INFO$(PWM COUNT)        MM.INFO(TCP PORT)
-MM.INFO$(PWM DUTY)         MM.INFO(TCP REQUEST)
-MM.INFO$(PWM SLICE)        MM.INFO(TCPIP STATUS)
-MM.INFO$(SCREENBUFF)       MM.INFO(TELNET)
-MM.INFO$(SCROLL)           MM.INFO(THREAD LOCK)
-MM.INFO$(SDCARD)           MM.INFO(THREAD)
-MM.INFO$(SOUND)            MM.INFO(TILE HEIGHT)
-MM.INFO$(SPI SPEED)        MM.INFO(TOUCH)
-MM.INFO$(STACK)            MM.INFO(TRACK)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(UPTIME)
-MM.INFO$(SYSTEM I2C)       MM.INFO(USB PID)
-MM.INFO$(SYSTICK)          MM.INFO(USB VID)
-MM.INFO$(TCP PORT)         MM.INFO(USB)
-MM.INFO$(TCP REQUEST)      MM.INFO(USBDRIVE)
-MM.INFO$(TCPIP STATUS)     MM.INFO(VALID CPUSPEED)
-MM.INFO$(TELNET)           MM.INFO(VARCNT)
+MM.INFO$(PLATFORM)         MM.INFO(STACK FREE)
+MM.INFO$(PROGRAM)          MM.INFO(STACK)
+MM.INFO$(PS2)              MM.INFO(SYSTEM HEAP)
+MM.INFO$(PSRAM SIZE)       MM.INFO(SYSTEM I2C)
+MM.INFO$(PWM COUNT)        MM.INFO(SYSTICK)
+MM.INFO$(PWM DUTY)         MM.INFO(TCP PORT)
+MM.INFO$(PWM SLICE)        MM.INFO(TCP REQUEST)
+MM.INFO$(SCREENBUFF)       MM.INFO(TCPIP STATUS)
+MM.INFO$(SCROLL)           MM.INFO(TELNET)
+MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
+MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
+MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
+MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
+MM.INFO$(STACK)            MM.INFO(TOUCH)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
+MM.INFO$(SYSTEM I2C)       MM.INFO(UPTIME)
+MM.INFO$(SYSTICK)          MM.INFO(USB PID)
+MM.INFO$(TCP PORT)         MM.INFO(USB VID)
+MM.INFO$(TCP REQUEST)      MM.INFO(USB)
+MM.INFO$(TCPIP STATUS)     MM.INFO(USBDRIVE)
+MM.INFO$(TELNET)           MM.INFO(VALID CPUSPEED)
+MM.INFO$(THREAD FREE)      MM.INFO(VARCNT)
 MM.INFO$(THREAD LOCK)      MM.INFO(VERSION)
 MM.INFO$(THREAD)           MM.INFO(WRITEBUFF)
 MM.INFO$(TILE HEIGHT)      MM.MESSAGE$
@@ -4929,6 +4931,11 @@ MM.INFO$(SPI SPEED)
 
 Described with the rest of its family:  HELP MM.INFO(SPI SPEED)
 
+~MM.INFO$(STACK FREE)
+MM.INFO$(STACK FREE)
+
+Described with the rest of its family:  HELP MM.INFO(STACK FREE)
+
 ~MM.INFO$(STACK)
 MM.INFO$(STACK)
 
@@ -4971,6 +4978,11 @@ Described with the rest of its family:  HELP MM.INFO(TCPIP STATUS)
 MM.INFO$(TELNET)
 
 Described with the rest of its family:  HELP MM.INFO(TELNET)
+
+~MM.INFO$(THREAD FREE)
+MM.INFO$(THREAD FREE)
+
+Described with the rest of its family:  HELP MM.INFO(THREAD FREE)
 
 ~MM.INFO$(THREAD LOCK)
 MM.INFO$(THREAD LOCK)
@@ -5375,12 +5387,23 @@ MM.INFO(SPI SPEED
 
 Returns the actual speed of the SYSTEM SPI or an error if not set
 
+~MM.INFO(STACK FREE)
+MM.INFO(STACK FREE)
+
+Returns the number of bytes of stack left before the error "Stack overflow":
+the stack pointer less the stack's floor, for the main program or the thread
+that runs it. A FUNCTION calling another takes about 650 bytes a level with
+OPTION COMPILE ON, up to about 1.3 Kbytes without it; a SUB's call takes none.
+
 ~MM.INFO(STACK)
 MM.INFO(STACK)
 
-Returns the C stack pointer. Complex or recursive Basic code may result in the
-error "Stack overflow, expression too complex at depth %" This will occur when
-the stack is below &H 2003f800.
+Returns the stack pointer: the main program's, or in a thread that thread's
+own. Code that nests too deeply (a complex expression, or FUNCTIONs calling
+one another: a SUB's call does not) stops with the error "Stack overflow" when
+the stack reaches its floor: the end of the heap for the main program, and for
+a thread a point near the bottom of its own stack, whose size is THREAD
+START's SIZE.
 
 ~MM.INFO(SYSTEM HEAP)
 MM.INFO(SYSTEM HEAP)
@@ -5425,6 +5448,16 @@ WIFI VERSIONS ONLY Returns 1 if a Telnet client is currently connected to the
 console, otherwise 0. This reports the connection, not the setting, so it will
 return 0 whenever nothing is connected even though OPTION TELNET CONSOLE is
 set to ON or ONLY.
+
+~MM.INFO(THREAD FREE)
+MM.INFO(THREAD FREE)
+
+MM.INFO(THREAD FREE) is the largest block of memory, in bytes, that a new
+thread's stack could have now. THREAD START takes its SIZE (in Kbytes) as one
+block, and the thread's other data (about 3.5 Kbytes with the defaults on a
+PicoComputer 3, more with more LOCALS or NEST) as another, from the SRAM part
+of the heap while it has room for them and from the PSRAM, where there is one,
+when it has not.
 
 ~MM.INFO(THREAD LOCK)
 MM.INFO(THREAD LOCK k)
@@ -7316,7 +7349,7 @@ RAM FILE LOAD n,
 fname$ [,O[VERWRITE]]
 
 Loads the MMBasic file fname$ into the ram slot specified. If the optional
-parameter OVERWRITE (or O) is specified the content of the flash slot will be
+parameter OVERWRITE (or O) is specified the content of the RAM slot will be
 overwritten without an error being raised.
 
 ~RAM LIST

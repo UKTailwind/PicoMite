@@ -496,6 +496,10 @@ void ReserveCYW43Pins(void);
 void CYW43Failed(void);   // the radio didn't start: release what the attempt claimed
 bool CYW43Responds(void); // bring the radio up now, CYW43Failed() if it can't be
 void CYW43Report(void);   // say so once, if it failed
+#ifdef PICOMITEPICOCALC
+void PicoCalcRadioMissing(void); // no radio answered at boot: the Waveshare's pins next, or OPTION RADIO NONE
+void PicoCalcFixed(void);         // the build's fixed settings (core/MM_Misc.c), at every boot and in its preset
+#endif
 #endif
 int codemap(int pin);
 int codecheck(unsigned char *line);

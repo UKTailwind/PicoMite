@@ -40,7 +40,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "hardware/spi.h"
 #include "Memory.h"
 #include "DrawInternal.h"
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -215,9 +215,11 @@ extern int InvokingCtrl;
 /* Non-VGA branch (was previously the #else of the outer PICOMITEVGA
    wrapper at the top of this section). */
 volatile int ScrollStart;
+volatile uint32_t BufferCopyMark; // (Draw.h)
+volatile bool UpdateCoreRunning;  // (Draw.h)
 int SSD1963data = 0;
 int map[16] = {0};
-#if defined(PICOMITEWEB) || defined(PICOMITEMIN)
+#if (defined(PICOMITEWEB) && !defined(PICOMITEPICOCALC)) || defined(PICOMITEMIN) // (the PicoMitePicoCalc: the PicoMite's, below)
 #ifndef rp2350
 short gui_font_width, gui_font_height;
 int last_bcolour, last_fcolour;
@@ -6705,14 +6707,24 @@ void ShowCursor(int show)
     int x1 = CurrentX;
     int x2 = CurrentX + gui_font_width - 1;
     DrawLine(x1, y1, x2, y1, (gui_font_height <= 12 ? 1 : 2), visible ? gui_fcolour : (DISPLAY_TYPE == SCREENMODE1 ? 0 : gui_bcolour));
-    if (y1 < low_y)
-        low_y = y1;
-    if (y2 > high_y)
-        high_y = y2;
-    if (x1 < low_x)
-        low_x = x1;
-    if (x2 > high_x)
-        high_x = x2;
+    /* The dirty rectangle takes only the part of the cursor on the screen (DrawLine clips the cursor itself): at
+       the right edge, CurrentX == HRes (the column after the last, before a typed line wraps), it is all off
+       it, and a rectangle reaching past HRes - 1 sheared what the buffered panels' copy sent (copybuffertoscreen). */
+    if (x2 > HRes - 1)
+        x2 = HRes - 1;
+    if (y2 > VRes - 1)
+        y2 = VRes - 1;
+    if (x1 <= x2 && y1 <= y2)
+    {
+        if (y1 < low_y)
+            low_y = y1;
+        if (y2 > high_y)
+            high_y = y2;
+        if (x1 < low_x)
+            low_x = x1;
+        if (x2 > high_x)
+            high_x = x2;
+    }
     routinechecks();
 }
 

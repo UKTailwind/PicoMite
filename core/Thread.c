@@ -31,7 +31,7 @@ the machine demands changed. Built only with USE_THREADS. The differences:
   ThreadSwap is written for each chip: ARMv8-M with its FPU and PSPLIM (RP2350), ARMv6-M (RP2040).
 - What the CMM2 keeps in static RAM for the whole run (the routines' owners, MM.ERRMSG$'s home) is in the main
   program's record, made from the heap with the first thread: the RP2350 builds have 1 KB of RAM to spare.
-- MMErrMsg is an array here, so a switch copies it; the stacks come from the SRAM heap (GetSRAMMemoryNull), never PSRAM.
+- MMErrMsg is an array here, so a switch copies it; the stacks come from the SRAM heap, else the PSRAM (ThreadMemoryNull).
 - The CMM2's pages are the PicoMite's FRAMEBUFFER WRITE target (Stage P4), its frame count the scan-out's (P4).
 ***************************************************************************/
 #include <stdio.h>
@@ -53,9 +53,18 @@ extern int g_StrTmpIndex;
 #ifdef SUBPROFILE
 extern uint64_t *g_subchild_us;                                     // (OPTION PROFILING's frame times: MMBasic.c)
 #endif
-#ifndef rp2350
-#define GetSRAMMemoryNull GetMemoryNull                                    // (no PSRAM: the heap is SRAM)
+/* A thread's stack and records: the SRAM heap, else the PSRAM (Peter, 2 Dec: the SRAM a preference, not a rule). The
+   PSRAM cannot be read while the flash is written, so the flash's writes run on the main stack, in the SRAM, when a
+   thread makes them (FileIO.c, safe_flash_*); interrupts' handlers and the housekeeping are on it already. */
+static void *ThreadMemoryNull(int size) {
+#ifdef rp2350
+    void *m = GetSRAMMemoryNull(size);
+    if(m == NULL && PSRAMsize) m = GetPSMemoryNull(size);
+    return m;
+#else
+    return GetMemoryNull(size);                                     // (no PSRAM: the heap is SRAM)
 #endif
+}
 #define TKNBUFSIZE STRINGSIZE                                       // (tknbuf's size here: MMBasic.c)
 #define MAINLOCALS GetLocalVarHashSize()                            // the local region: OPTION LOCAL VARIABLES' (MMBasic.c)
 volatile uint32_t FrameCount = 0;                                   // frames shown: to be counted by the scan-out (Stage P4)
@@ -332,6 +341,40 @@ __attribute__((naked, noinline)) int ThreadOnMainStack(void (*fn)(void)) {
         "pop    {r4, pc}            \n"
     );
 }
+
+#ifdef rp2350
+/* fn(a, b, c) on the main stack, as ThreadOnMainStack: 1 if it ran it there; 0 if this is the main stack already, and
+   the caller runs it itself. The flash's writes come here (FileIO.c's safe_flash_*): while one runs the QMI serves no
+   memory-mapped access, the PSRAM's included, and a thread's stack may be in the PSRAM; the main stack is in the SRAM.
+   As the Loader's ld_veneer does for a program's services. The return address and r4 are pushed on the thread's stack
+   first, while the PSRAM can still be read. */
+__attribute__((naked, noinline)) int ThreadOnMainStack3(void (*fn)(uint32_t, uint32_t, uint32_t), uint32_t a, uint32_t b,
+                                                        uint32_t c) {
+    __asm volatile(
+        "push   {r4, lr}            \n"
+        "mrs    r4, control         \n"
+        "tst    r4, #2              \n"
+        "beq    1f                  \n"     /* on the main stack already */
+        "bic    r4, r4, #2          \n"
+        "msr    control, r4         \n"     /* SP is MSP from here */
+        "isb                        \n"
+        "mov    r12, r0             \n"
+        "mov    r0, r1              \n"
+        "mov    r1, r2              \n"
+        "mov    r2, r3              \n"
+        "blx    r12                 \n"
+        "mrs    r4, control         \n"
+        "orr    r4, r4, #2          \n"
+        "msr    control, r4         \n"     /* and PSP again */
+        "isb                        \n"
+        "movs   r0, #1              \n"
+        "pop    {r4, pc}            \n"
+        "1:                         \n"
+        "movs   r0, #0              \n"
+        "pop    {r4, pc}            \n"
+    );
+}
+#endif
 
 /* Each thread has its own print position, colours, font, PRINT @'s pixel mode and FRAMEBUFFER WRITE target: what
    PRINT, COLOUR, FONT and FRAMEBUFFER WRITE leave for the next statement. A thread starts with those of the
@@ -1356,7 +1399,7 @@ static void ThreadStart(int n, int StackSize, int LocalSlots, int Nest, int Prio
     if(Cur != NULL) ThreadReap();                                   // (a number that has just ended is free to use again;
                                                                     // with the last of them gone, Cur is NULL after it)
     if(Cur == NULL) {                                               // the first: the main program's record
-        if((t = GetSRAMMemoryNull(sizeof(struct s_thread) + MAXINTOWN * sizeof(struct s_intown))) == NULL)
+        if((t = ThreadMemoryNull(sizeof(struct s_thread) + MAXINTOWN * sizeof(struct s_intown))) == NULL)
             error("Not enough memory for a thread");
         IntOwner = (struct s_intown *)(t + 1);                      // (in the heap, not static RAM: the PicoMite's)
         IntOwners = 0;
@@ -1403,13 +1446,13 @@ static void ThreadStart(int n, int StackSize, int LocalSlots, int Nest, int Prio
 #else
 #define FRAMEBYTES 0
 #endif
-    stack = GetSRAMMemoryNull(StackSize);                           // (SRAM: PSRAM cannot be read while the flash is written)
+    stack = ThreadMemoryNull(StackSize);                            // (the SRAM, else the PSRAM: ThreadMemoryNull)
     /* After the record, in the order of their alignment: its arguments (8-byte values), its FOR and DO stacks, its DATA
        saves, its GOSUB stack's three lists, its temporary memory's list, its locals' list, its names' bindings, the
        temporary memory's levels, its call and its arguments' strings. NEST gives the stacks' entries: a FOR, a DO and
        a SUB, FUNCTION or GOSUB each that deep (one more call for an interrupt routine), 64 + 16 a level of temporary
        memory, and as many DATA saves. */
-    t = stack != NULL ? GetSRAMMemoryNull(sizeof(struct s_thread) + nta * sizeof(struct s_targ)
+    t = stack != NULL ? ThreadMemoryNull(sizeof(struct s_thread) + nta * sizeof(struct s_targ)
                                       + (nfor + 1) * sizeof(struct s_forstack) + ndo * sizeof(struct s_dostack)
                                       + ndata * sizeof(struct sa_data) + 3 * ngosub * sizeof(char *) + ntemp * sizeof(char *)
                                       + LocalSlots * sizeof(struct s_hash) + bindings + ntemp + calllen + 4 + strbytes
@@ -1572,8 +1615,8 @@ static char *StartOptions(char *p, int *n, int *size, int *slots, int *nest, int
     }
 }
 
-// The PicoMite's makeargs makes no empty argument before a leading separator (THREAD SIZE , 48 gives "," then "48"),
-// where the CMM2's does: it is put back, so that the CMM2's tests of argc and of *argv[0] hold (argv has room: max)
+// makeargs makes no empty argument before a leading separator (THREAD SIZE , 48 gives "," then "48"), on the
+// PicoMite and the CMM2 alike: it is put back, so that the tests of argc and of *argv[0] hold (argv has room: max)
 static void LeadingEmpty(unsigned char **argv, int *n, int max) {
     int i;
     if(*n == 0 || *n >= max || argv[0][0] != ',' || argv[0][1] != 0) return;

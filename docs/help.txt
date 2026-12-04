@@ -619,26 +619,28 @@ MM.INFO$(PIN)              MM.INFO(SCROLL)
 MM.INFO$(PINNO)            MM.INFO(SDCARD)
 MM.INFO$(PIO RX DMA)       MM.INFO(SOUND)
 MM.INFO$(PIO TX DMA)       MM.INFO(SPI SPEED)
-MM.INFO$(PLATFORM)         MM.INFO(STACK)
-MM.INFO$(PROGRAM)          MM.INFO(SYSTEM HEAP)
-MM.INFO$(PS2)              MM.INFO(SYSTEM I2C)
-MM.INFO$(PSRAM SIZE)       MM.INFO(SYSTICK)
-MM.INFO$(PWM COUNT)        MM.INFO(TCP PORT)
-MM.INFO$(PWM DUTY)         MM.INFO(TCP REQUEST)
-MM.INFO$(PWM SLICE)        MM.INFO(TCPIP STATUS)
-MM.INFO$(SCREENBUFF)       MM.INFO(TELNET)
-MM.INFO$(SCROLL)           MM.INFO(THREAD LOCK)
-MM.INFO$(SDCARD)           MM.INFO(THREAD)
-MM.INFO$(SOUND)            MM.INFO(TILE HEIGHT)
-MM.INFO$(SPI SPEED)        MM.INFO(TOUCH)
-MM.INFO$(STACK)            MM.INFO(TRACK)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(UPTIME)
-MM.INFO$(SYSTEM I2C)       MM.INFO(USB PID)
-MM.INFO$(SYSTICK)          MM.INFO(USB VID)
-MM.INFO$(TCP PORT)         MM.INFO(USB)
-MM.INFO$(TCP REQUEST)      MM.INFO(USBDRIVE)
-MM.INFO$(TCPIP STATUS)     MM.INFO(VALID CPUSPEED)
-MM.INFO$(TELNET)           MM.INFO(VARCNT)
+MM.INFO$(PLATFORM)         MM.INFO(STACK FREE)
+MM.INFO$(PROGRAM)          MM.INFO(STACK)
+MM.INFO$(PS2)              MM.INFO(SYSTEM HEAP)
+MM.INFO$(PSRAM SIZE)       MM.INFO(SYSTEM I2C)
+MM.INFO$(PWM COUNT)        MM.INFO(SYSTICK)
+MM.INFO$(PWM DUTY)         MM.INFO(TCP PORT)
+MM.INFO$(PWM SLICE)        MM.INFO(TCP REQUEST)
+MM.INFO$(SCREENBUFF)       MM.INFO(TCPIP STATUS)
+MM.INFO$(SCROLL)           MM.INFO(TELNET)
+MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
+MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
+MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
+MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
+MM.INFO$(STACK)            MM.INFO(TOUCH)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
+MM.INFO$(SYSTEM I2C)       MM.INFO(UPTIME)
+MM.INFO$(SYSTICK)          MM.INFO(USB PID)
+MM.INFO$(TCP PORT)         MM.INFO(USB VID)
+MM.INFO$(TCP REQUEST)      MM.INFO(USB)
+MM.INFO$(TCPIP STATUS)     MM.INFO(USBDRIVE)
+MM.INFO$(TELNET)           MM.INFO(VALID CPUSPEED)
+MM.INFO$(THREAD FREE)      MM.INFO(VARCNT)
 MM.INFO$(THREAD LOCK)      MM.INFO(VERSION)
 MM.INFO$(THREAD)           MM.INFO(WRITEBUFF)
 MM.INFO$(TILE HEIGHT)      MM.MESSAGE$
@@ -8398,6 +8400,11 @@ MM.INFO$(SPI SPEED)
 
 Described with the rest of its family:  HELP MM.INFO(SPI SPEED)
 
+~MM.INFO$(STACK FREE)
+MM.INFO$(STACK FREE)
+
+Described with the rest of its family:  HELP MM.INFO(STACK FREE)
+
 ~MM.INFO$(STACK)
 MM.INFO$(STACK)
 
@@ -8443,6 +8450,11 @@ Described with the rest of its family:  HELP MM.INFO(TCPIP STATUS)
 MM.INFO$(TELNET)
 
 Described with the rest of its family:  HELP MM.INFO(TELNET)
+
+~MM.INFO$(THREAD FREE)
+MM.INFO$(THREAD FREE)
+
+Described with the rest of its family:  HELP MM.INFO(THREAD FREE)
 
 ~MM.INFO$(THREAD LOCK)
 MM.INFO$(THREAD LOCK)
@@ -8871,13 +8883,28 @@ MM.INFO(SPI SPEED
 
 Returns the actual speed of the SYSTEM SPI or an error if not set
 
+~MM.INFO(STACK FREE)
+MM.INFO(STACK FREE)
+
+Returns the number of bytes of stack left before the error "Stack overflow":
+the stack pointer less the stack's floor, for the main program or the thread
+that runs it. A FUNCTION calling another takes about 650 bytes a level with
+OPTION COMPILE ON, up to about 1.3 Kbytes without it; a SUB's call takes none.
+A thread's floor is 3 Kbytes above the bottom of its stack, and a thread of
+the default SIZE (8 Kbytes) has about 2.3 Kbytes left as its SUB starts. Taken
+inside MM.INFO, deeper than the check, the figure can be up to about 1 Kbyte
+below zero before the error comes.
+
 ~MM.INFO(STACK)
 MM.INFO(STACK)
 
-Returns the C stack pointer. Complex or recursive Basic code may result in the
-error "Stack overflow, expression too complex at depth %" This will occur when
-the stack is below &H 2003f800. Monitoring the stack will allow the programmer
-to identify simplifications to the Basic code to avoid the error.
+Returns the stack pointer: the main program's, or in a thread that thread's
+own. Code that nests too deeply (a complex expression, or FUNCTIONs calling
+one another: a SUB's call does not) stops with the error "Stack overflow" when
+the stack reaches its floor: the end of the heap for the main program, and for
+a thread a point near the bottom of its own stack, whose size is THREAD
+START's SIZE. The floor depends on the version and the thread, so use
+MM.INFO(STACK FREE) to see how close it is.
 
 ~MM.INFO(SYSTEM HEAP)
 MM.INFO(SYSTEM HEAP)
@@ -8932,6 +8959,16 @@ WIFI VERSIONS ONLY
 Returns 1 if a Telnet client is currently connected to the console, otherwise
 0.  This reports the connection, not the setting, so it will return 0 whenever
 nothing is connected even though OPTION TELNET CONSOLE is set to ON or ONLY.
+
+~MM.INFO(THREAD FREE)
+MM.INFO(THREAD FREE)
+
+MM.INFO(THREAD FREE) is the largest block of memory, in bytes, that a new
+thread's stack could have now. THREAD START takes its SIZE (in Kbytes) as one
+block, and the thread's other data (about 3.5 Kbytes with the defaults on a
+PicoComputer 3, more with more LOCALS or NEST) as another, from the SRAM part
+of the heap while it has room for them and from the PSRAM, where there is one,
+when it has not. This is the larger of the two's largest free blocks.
 
 ~MM.INFO(THREAD LOCK)
 MM.INFO(THREAD LOCK k)
@@ -12297,7 +12334,12 @@ fname$ [,O[VERWRITE]]
 
 Loads the MMBasic file fname$ into the ram slot specified.
 If the optional parameter OVERWRITE (or O) is specified the content of the
-flash slot will be overwritten without an error being raised.
+RAM slot will be overwritten without an error being raised.
+A running program can load the next one this way and carry on as it was: its
+variables, open files, interrupts, ON ERROR, DATA pointer and the SUBs and
+FUNCTIONs it is in are left as they were. The slot it runs from itself cannot
+be loaded ("RAM slot n holds the running program"), nor can any slot while a
+thread runs.
 
 ~RAM LIST
 RAM LIST
@@ -14466,6 +14508,12 @@ G2/G3 arcs.
 Feedrate semantics: combined XYZ+A moves use mm/min over the XYZ Euclidean
 distance with A as a slave axis. A-only moves (no XYZ change) treat F as
 deg/min over |dA|.
+A G2 or G3 arc runs at its feed rate along the arc, as a line does along the
+line. An arc is also held to 70% of sqrt(a x r), where a is the lowest
+acceleration of the X and Y axes (and of Z if the arc moves it) and r is the
+arc's radius, so that the axes can turn it, and to the lowest of those axes'
+maximum speeds: at 200 mm/s^2 an arc of radius 50 mm runs at up to 70 mm/s
+(F4200), whatever F asks for.
 Example: STEPPER GC G1 X10 Y5 F500
 Example: STEPPER GC G1 A90 F360
 
@@ -14541,8 +14589,9 @@ through a junction follows Grbl's junction-deviation formula (deviation 0.05
 mm, which takes cos of half the turn: a gentle corner is taken fast and a
 sharp one slowly), and is also held to what the previous move can reach and
 what the next move can stop from.
-For example, a circle drawn as 36 short G2 arcs runs at 73-98% of the feed
-with G64, and drawn as 36 G1 chords at 80-97%.
+For example, at 500 mm/s^2 a 20 mm circle drawn as 36 short G2 arcs runs at
+97% of the feed at F1200 and 72% at F3000 with G64, and drawn as 36 G1 chords
+at 97% and 80%.
 Each move's step counts are the difference between the rounded absolute
 positions of its start and end (to the nearest step), for lines as for arcs,
 so a series of moves - absolute (G90) or relative (G91) - never drifts: ten
@@ -15231,6 +15280,12 @@ WRITE target of the thread that started it. Its interrupts are its own (see
 Appendix N).
 'n' must not be running ("Thread n is running"). THREAD START is for programs,
 not the command prompt.
+A thread's stack and its other data come from the SRAM part of the heap while
+it has room for them, and from the PSRAM, where there is one, when it has not:
+a thread whose stack is in the PSRAM runs about a tenth slower. MM.INFO(THREAD
+FREE) gives the largest block free. Without room THREAD START stops with "Not
+enough memory for a thread" and starts nothing, so ON ERROR SKIP can catch it
+and the program try another way.
 
 ~THREAD STOP
 THREAD STOP n

@@ -30,6 +30,14 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "lwip/altcp_tls.h"
 #include "mbedtls/ssl.h"
 #endif
+/* WEB TCP CLIENT WRITE's most in one write: one TLS record or less (#168). lwIP's altcp_mbedtls_write hands a write to
+   mbedtls_ssl_write whole, and that takes one record of it (MBEDTLS_SSL_OUT_CONTENT_LEN): a longer write sent its
+   first record and then reported nothing sent (so a retry sent it twice), from lwIP's assert there, which is panic()
+   on the Pico SDK. REQUEST's writes (a string, 255 bytes) and MQTT's (its 256-byte ring) are within it too. */
+#define TCP_CLIENT_WRITE_MAX 1024
+#if defined(PICOMITEWEB_TLS) && defined(MBEDTLS_SSL_OUT_CONTENT_LEN) && TCP_CLIENT_WRITE_MAX > MBEDTLS_SSL_OUT_CONTENT_LEN
+#error "WEB TCP CLIENT WRITE's writes must stay within one TLS record (#168)"
+#endif
 #define DEBUG_printf
 TCP_CLIENT_T *TCP_CLIENT = NULL;
 int streampointer = 0;
@@ -45,26 +53,65 @@ TCP_CLIENT_T *tcp_client_init(void)
     //  ip4addr_aton(TEST_TCP_SERVER_IP, &state->remote_addr);
     return state;
 }
-// Call back with a DNS result
+/* The lookup a TCP or TLS client command is waiting for (0: none) and its answer (1 found, -1 not). Each lookup
+   passes its own number to tcp_dns_found, not the client's state: lwIP can answer up to about 7 s for each DNS
+   server later, after the command has given up (its timeout, Ctrl-C) and its state has been freed (by the error's
+   do_end, or WEB CLOSE TCP CLIENT), and the answer was written into that memory or, a failure, freed it again.
+   The answer is now taken by the command that is waiting for it, if it still is (reported by Gerad, 7.00.00
+   review H8). */
+static uint32_t tcp_dns_wait = 0;
+static int tcp_dns_result = 0;
+static ip_addr_t tcp_dns_addr;
 void tcp_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
 {
-    TCP_CLIENT_T *state = (TCP_CLIENT_T *)arg;
+    if ((uint32_t)(uintptr_t)arg != tcp_dns_wait)
+        return; // the late answer to a command that has stopped waiting
+    tcp_dns_wait = 0;
     if (ipaddr)
     {
-        state->remote_addr = *ipaddr;
-        char buff[STRINGSIZE] = {0};
-        sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(ipaddr));
-        if (!optionsuppressstatus)
-            MMPrintString(buff);
-        state->complete = 1;
-        //        ntp_request(state);
+        tcp_dns_addr = *ipaddr;
+        tcp_dns_result = 1;
     }
     else
+        tcp_dns_result = -1;
+}
+// The address of the TCP or TLS server called name, into *addr, waiting up to timeout ms for the DNS (tcp_dns_found)
+static void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfound)
+{
+    static uint32_t count = 0;
+    ip_addr_t found;
+    if (++count == 0)
+        count = 1; // (0 means no lookup)
+    tcp_dns_wait = count;
+    tcp_dns_result = 0;
+    int err = dns_gethostbyname(name, &found, tcp_dns_found, (void *)(uintptr_t)count);
+    if (err == ERR_OK)
+    { // answered from the cache: no callback comes
+        tcp_dns_wait = 0;
+        *addr = found;
+        return;
+    }
+    if (err != ERR_INPROGRESS)
     {
-        if (TCP_CLIENT == state)
-            TCP_CLIENT = NULL;
-        free(state);
-        web_async_set_error("tcp dns request failed");
+        tcp_dns_wait = 0;
+        error(notfound);
+    }
+    Timer4 = timeout;
+    while (tcp_dns_wait && Timer4) // (the answer, found or not, clears tcp_dns_wait)
+        if (startupcomplete)
+            { cyw43_arch_poll(); NetYield(); }
+    tcp_dns_wait = 0; // from here on an answer is late
+    web_async_check_error();
+    if (tcp_dns_result < 0)
+        error("tcp dns request failed");
+    if (tcp_dns_result == 0)
+        error("Failed to convert web address");
+    *addr = tcp_dns_addr;
+    if (!optionsuppressstatus)
+    {
+        char buff[STRINGSIZE] = {0};
+        sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(addr));
+        MMPrintString(buff);
     }
 }
 static err_t tcp_client_close(void *arg)
@@ -284,6 +331,10 @@ static bool tcp_client_open(void *arg, const char *hostname_for_sni)
     else
         altcp_recv(pcb, tcp_client_recv_stream);
     altcp_err(pcb, tcp_client_err);
+    /* (#168, as FUZIX #52) a TLS connection's own poll, which sends a record that mbedTLS still holds, runs only when
+       the application asks for a poll: every second, then (a plain connection's does nothing). tcp_client_close
+       takes it off again */
+    altcp_poll(pcb, NULL, 2);
 
     state->buffer_len = 0;
 
@@ -364,22 +415,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    if (startupcomplete)
-                        { cyw43_arch_poll(); NetYield(); }
-                web_async_check_error();
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TCP address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
         }
         if (!tcp_client_open(state, NULL))
         {
@@ -431,20 +467,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    { ProcessWeb(0); NetYield(); }
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TCP address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
         }
         if (!tcp_client_open(state, NULL))
         {
@@ -508,22 +531,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    if (startupcomplete)
-                        { cyw43_arch_poll(); NetYield(); }
-                web_async_check_error();
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TLS address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
         }
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
@@ -584,20 +592,7 @@ int cmd_tcpclient(void)
         }
         else
         {
-            int err = dns_gethostbyname(IP, &remote_addr, tcp_dns_found, state);
-            if (err == ERR_OK)
-                state->remote_addr = remote_addr;
-            else if (err == ERR_INPROGRESS)
-            {
-                Timer4 = timeout;
-                while (!state->complete && Timer4 && !(err == ERR_OK))
-                    { ProcessWeb(0); NetYield(); }
-                if (!Timer4)
-                    error("Failed to convert web address");
-                state->complete = 0;
-            }
-            else
-                error("Failed to find TLS address");
+            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
         }
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
@@ -785,8 +780,8 @@ int cmd_tcpclient(void)
             uint32_t n = len - sent;
             if (n > space)
                 n = space;
-            if (n > 1024) /* one record at a time (< OUT_CONTENT_LEN) */
-                n = 1024;
+            if (n > TCP_CLIENT_WRITE_MAX) /* one record at a time (#168) */
+                n = TCP_CLIENT_WRITE_MAX;
             err_t err = altcp_write((struct altcp_pcb *)state->tcp_pcb, data + sent, (uint16_t)n, TCP_WRITE_FLAG_COPY);
             if (err == ERR_OK)
             {

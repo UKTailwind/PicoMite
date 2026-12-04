@@ -3428,8 +3428,8 @@ void MIPS16 printoptions(void)
         }
         PRet();
     }
-#ifdef PICOMITEPC3
-    if (Option.Radio) /* BOTH is the default and is not listed */
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+    if (Option.Radio) /* BOTH (the PicoCalc's WEB) is the default and is not listed */
         PO2Str("RADIO", Option.Radio == RADIO_BT_OFF ? "WEB" : Option.Radio == RADIO_WIFI_OFF ? "BLUETOOTH" : "NONE");
 #endif
     if (Option.TCP_PORT && Option.ServerResponceTime != 5000)
@@ -3446,6 +3446,17 @@ void MIPS16 printoptions(void)
         PO2Str("TELNET", "CONSOLE ONLY");
     if (Option.disabletftp == 1)
         PO2Str("TFTP", "OFF");
+    if (Option.TimeZone) /* UTC is the default and is not listed */
+    {
+        static const char *const quarter[4] = {"", ".25", ".5", ".75"};
+        char tz[16];
+        int q = Option.TimeZone < 0 ? -Option.TimeZone : Option.TimeZone;
+        if (Option.TimeZone == TIMEZONE_OFF)
+            strcpy(tz, "OFF");
+        else
+            sprintf(tz, "%s%d%s", Option.TimeZone < 0 ? "-" : "", q / 4, quarter[q % 4]);
+        PO2Str("TIMEZONE", tz);
+    }
 #endif
 #ifdef GUICONTROLS
     /* Report GUI CONTROLS count on every build that compiles the
@@ -4091,6 +4102,41 @@ void doreset(int format)
         format = 1;
     SoftReset(format == 2 ? RESET_PICOCALCINIT : (format ? RESET_FLASHSTORAGE : SOFT_RESET));
 }
+#ifdef PICOMITEPICOCALC
+/* The PicoMitePicoCalc's fixed settings (Peter, 3 December 2026: "lock it down"), set by the PICOCALC preset and at
+   every boot after the options are loaded (PicoMite.c: in RAM, so an option set loaded from elsewhere cannot bring
+   others back); the OPTION commands that would change them, and CPU SPEED, refuse ("Fixed on the PicoMitePicoCalc").
+   - 436 MHz: the PSRAM at 109 MHz (divider 4: the AP part's limit) and the panel's SPI at 72.7 MHz (75 asked for in
+     this build: the panel passed 90 MHz and failed at 100). Doom's timedemo: 30.0 fps (420 MHz 28.9, 378 MHz 26.1,
+     440 MHz 25.4, its PSRAM divider 5).
+   - The buffered ST7365P, portrait, on its own SPI (GP10-12), DC GP14, RESET GP15, CS GP13.
+   - The module's PSRAM (GP47); the keyboard on the system I2C (GP6, GP7) at 400 kHz; the SD card on GP16-19.
+   OPTION LCDPANEL CONSOLE and NOCONSOLE still work. */
+void PicoCalcFixed(void)
+{
+    Option.CPU_Speed = 436000;
+    Option.LCD_CLK = 14;
+    Option.LCD_MOSI = 15;
+    Option.LCD_MISO = 16;
+    Option.DISPLAY_TYPE = ST7365PBUFF;
+    Option.DISPLAY_ORIENTATION = PORTRAIT;
+    Option.LCD_CD = 19;
+    Option.LCD_Reset = 20;
+    Option.LCD_CS = 17;
+    Option.Refresh = 1;
+    Option.PSRAM_CS_PIN = PINMAP[47];
+    Option.KeyboardConfig = CONFIG_PICOCALC;
+    Option.KEYBOARD_CLOCK = 0;
+    Option.KEYBOARD_DATA = 0;
+    Option.SYSTEM_I2C_SDA = 9;
+    Option.SYSTEM_I2C_SCL = 10;
+    Option.SYSTEM_I2C_SLOW = 0;
+    Option.SD_CS = 22;
+    Option.SD_CLK_PIN = 24;
+    Option.SD_MOSI_PIN = 25;
+    Option.SD_MISO_PIN = 21;
+}
+#endif
 void MIPS16 configure(unsigned char *p, bool noask)
 {
     bool format = false;
@@ -4702,6 +4748,11 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.ColourCode = 1;
             Option.BACKLIGHT_KBD = 0;  // Keyboard backlight           // *EB*
             Option.BACKLIGHT_LCD = 30; // LCD backlight                // *EB*
+#ifdef PICOMITEPICOCALC
+            /* The PicoMitePicoCalc's fixed settings over the preset's own above (PicoCalcFixed). The radio's pins are
+               found at boot, and with the Waveshare's its audio pins (PicoCalcRadioMissing, misc/Custom.c). */
+            PicoCalcFixed();
+#endif
             strcpy((char *)Option.platform, "PicoCalc");
             SaveOptions();
             if (!noask)
@@ -5988,6 +6039,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"PSRAM PIN");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             Option.PSRAM_CS_PIN = 0;
@@ -6115,6 +6169,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"KEYBOARD");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (ProgramRunning())
             StandardError(10);
 /* PICOMITEBTH takes the same code path as USBKEYBOARD here: the BLE
@@ -6670,7 +6727,7 @@ void MIPS16 cmd_option(void)
                option is lost on reboot. No GPIO heartbeat on these
                builds, so keep heartbeatpin clear. */
             Option.heartbeatpin = 0;
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
             if (!PC3_RADIO_USED) /* OPTION RADIO NONE: the LED is GP25 */
                 ExtCfg(PINMAP[PC3_HEARTBEAT_GP], EXT_NOT_CONFIG, 0);
 #endif
@@ -6692,7 +6749,7 @@ void MIPS16 cmd_option(void)
             {
                 Option.NoHeartbeat = 0;
                 Option.heartbeatpin = 0;
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
                 if (!PC3_RADIO_USED) /* OPTION RADIO NONE: the LED is GP25 */
                 {
                     if (ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] != EXT_NOT_CONFIG)
@@ -6951,6 +7008,29 @@ void MIPS16 cmd_option(void)
 #endif // *EB*
 
 #ifdef PICOMITEWEB
+    /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
+       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF. Saved. The PicoMitePicoCalc sets its clock by
+       NTP at boot in it, once the WiFi has joined, unless an RTC is configured or it is OFF (BootNTP, net/MMntp.c);
+       the other WEB builds keep it for now. */
+    tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
+    if (tp)
+    {
+        if (CurrentLinePtr)
+            StandardError(10);
+        if (checkstring(tp, (unsigned char *)"OFF"))
+            Option.TimeZone = TIMEZONE_OFF;
+        else
+        {
+            MMFLOAT h = getnumber(tp);
+            if (h < -12.0 || h > 14.0)
+                error("Invalid Time Offset");
+            if (h * 4 != floor(h * 4))
+                error("Time offset must be in quarter hours");
+            Option.TimeZone = (int8_t)(h * 4);
+        }
+        SaveOptions();
+        return;
+    }
     tp = checkstring(cmdline, (unsigned char *)"WEB MESSAGES");
     if (tp)
     {
@@ -6991,6 +7071,26 @@ void MIPS16 cmd_option(void)
         if ((radio & RADIO_BT_OFF) && AUDIO_BLUETOOTH)
             error("Audio is on Bluetooth (OPTION AUDIO)");
         Option.Radio = radio;
+        SaveOptions();
+        SoftReset(SOFT_RESET);
+        return;
+    }
+#elif defined(PICOMITEPICOCALC)
+    /* OPTION RADIO WEB | NONE: the PicoMitePicoCalc's radio is the WiFi alone. NONE (which the boot sets itself
+       when no radio answers: PicoCalcRadioMissing) leaves the chip unpowered, its four pins ordinary I/O and the
+       heartbeat on GP25; WEB tries the radio again at the next boot. The stored WiFi network is kept. Saved,
+       then a restart. */
+    tp = checkstring(cmdline, (unsigned char *)"RADIO");
+    if (tp)
+    {
+        if (CurrentLinePtr)
+            StandardError(10);
+        if (checkstring(tp, (unsigned char *)"WEB"))
+            Option.Radio = 0;
+        else if (checkstring(tp, (unsigned char *)"NONE"))
+            Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF;
+        else
+            error("Syntax: OPTION RADIO WEB @ NONE", '|'); // (issue #111, as the PC3's)
         SaveOptions();
         SoftReset(SOFT_RESET);
         return;
@@ -7431,6 +7531,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"CPUSPEED");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         uint32_t speed = 0;
         if (ProgramRunning())
             StandardError(10);
@@ -7467,6 +7570,10 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"LCDPANEL");
     if (tp)
     {
+        /* (LCDPANEL CONSOLE and NOCONSOLE are taken above, and still work on the PicoMitePicoCalc) */
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             if (ProgramRunning())
@@ -8102,7 +8209,13 @@ void MIPS16 cmd_option(void)
         {
             pin[i] = PINMAP[gp[i]];
             if (ExtCurrentConfig[pin[i]] != EXT_NOT_CONFIG && gp[i] != cyw43_gp[0] && gp[i] != cyw43_gp[1] &&
-                gp[i] != cyw43_gp[2] && gp[i] != cyw43_gp[3])
+                gp[i] != cyw43_gp[2] && gp[i] != cyw43_gp[3]
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+                /* nor OPTION RADIO NONE's heartbeat on GP25 (the SDK's WL_CS): it is there only while the radio is
+                   unused, so OPTION CYW43 PINS DEFAULT can be set before OPTION RADIO turns the radio back on */
+                && !(!PC3_RADIO_USED && gp[i] == PC3_HEARTBEAT_GP && ExtCurrentConfig[pin[i]] == EXT_HEARTBEAT)
+#endif
+            )
                 StandardErrorParam2(27, pin[i], pin[i]);
             if (gp[i] != board[i])
                 isboard = false;
@@ -8123,6 +8236,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"SYSTEM I2C");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         int pin1, pin2, channel = -1;
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
@@ -8307,6 +8423,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"LCD SPI");
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         int pin1, pin2, pin3;
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
@@ -8358,6 +8477,9 @@ void MIPS16 cmd_option(void)
         StandardError(10);
     if (tp)
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             FatFSFileSystem = 0;
@@ -8576,12 +8698,14 @@ void MIPS16 fun_device(void)
     strcpy((char *)sret, "PicoMiteBT");
 #elif defined(PICOMITEBTH)
     strcpy((char *)sret, "PicoMiteBTH");
+#elif defined(PICOMITEPICOCALC)
+    strcpy((char *)sret, "PicoMitePicoCalc");
 #else
     strcpy((char *)sret, "PicoMite");
 #endif
 #endif
 #ifdef PICOMITEWEB
-#ifndef PICOMITEHDMIWEB
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
     /* HDMIWEB also defines PICOMITEWEB but is an HDMI build, and the HDMI
        block above has already set "PicoMiteHDMIWEB".  Without this guard
        that gets overwritten here and MM.DEVICE$ answers "WebMite".  Same
@@ -9179,7 +9303,7 @@ void MIPS16 fun_info(void)
     else if ((tp = checkstring(ep, (unsigned char *)"TCP REQUEST")))
     {
         int i = getint(tp, 1, MaxPcb) - 1;
-        iret = TCPstate->inttrig[i];
+        iret = TCPstate ? TCPstate->inttrig[i] : 0; // (no server state: its calloc failed at the start)
         targ = T_INT;
         return;
     }
@@ -9828,6 +9952,19 @@ void MIPS16 fun_info(void)
             targ = T_INT;
             return;
         }
+        else if (checkstring(ep, (unsigned char *)"STACK FREE")) // (before STACK, which would take it)
+        { // the bytes of stack left before "Stack overflow": the running thread's stack pointer less its floor (the
+          // main program's is the heap's end, a thread's its own stack's, above its guard)
+            uint32_t sp;
+#ifdef USE_THREADS
+            READ_STACK_POINTER(sp);
+#else
+            sp = (uint32_t)__get_MSP();
+#endif
+            iret = (int64_t)sp - (int64_t)StackFloor;
+            targ = T_INT;
+            return;
+        }
         else if (checkstring(ep, (unsigned char *)"STACK"))
         {
 #ifdef USE_THREADS
@@ -9911,6 +10048,17 @@ void MIPS16 fun_info(void)
     { // the thread running: 0 the main program (Thread.c)
         unsigned char *lp = checkstring(tp, (unsigned char *)"LOCK"); // THREAD LOCK k: the thread that has lock k, -1 none
         unsigned char *ap = checkstring(tp, (unsigned char *)"ARG");  // THREAD ARG n: a thread's call asks for its arguments
+        if (checkstring(tp, (unsigned char *)"FREE"))
+        { // THREAD FREE: the largest block free for a thread's stack (its SIZE), in bytes: the SRAM heap's, or the PSRAM's
+          // if larger, where the stack goes when the SRAM has no room (Thread.c). Its record is another block
+            iret = LargestFreeSRAMBlock();
+#ifdef rp2350
+            if (LargestFreePSRAMBlock() > iret)
+                iret = LargestFreePSRAMBlock();
+#endif
+            targ = T_INT;
+            return;
+        }
         if (ap)
         {
             targ = ThreadArg(getinteger(ap), &iret, &fret, (char *)sret);
@@ -10115,6 +10263,9 @@ void MIPS16 cmd_cpu(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SPEED")))
     {
+#ifdef PICOMITEPICOCALC
+        error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
 #ifdef PICOMITEVGA
         /* VGA/HDMI builds drive the pixel clock from clk_sys, so the CPU
            speed cannot be set independently of the display - it is tied to

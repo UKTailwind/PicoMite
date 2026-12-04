@@ -481,6 +481,9 @@ NOT_A_MANUAL = (
     # a design for a command not built yet (FRAMEBUFFER_WARP_Design.md): its
     # syntax blocks became topics (~FRAMEBUFFER WARPH, ~CMM2)
     "design",
+    # the programs that come with the firmware (PicoMite_App_User_Guide.md),
+    # not MMBasic: Hexen's "As Heretic's, with these:" became the topic ~AS
+    "app_user_guide",
 )
 EXTRA_SOURCES = ["generate_stepper_pdf.py", "Advanced Graphics Functions.docx"]
 

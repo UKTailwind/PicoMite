@@ -61,7 +61,7 @@ static int framebuffer_copy_letter(unsigned char *p)
     SyntaxError();
     return 0;
 }
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -162,6 +162,31 @@ static void merge_scanline(uint8_t *dst, const uint8_t *frame, const uint8_t *la
 #endif
 
 #ifndef PICOMITEVGA
+/* The displays a framebuffer, a layer and a BLIT MEMORY to the screen work with: the SPI colour panels, the parallel
+   (SSD1963 type) panels and, on the RP2350, VGA222 and the buffered SPI panels.  On any other, FRAMEBUFFER WRITE F
+   drew on the panel as before, and copyframetoscreen took its SSD1963 branch, which with no SSD1963 set up wrote the
+   pixels to the outputs of GP0-GP15 (an SSD1306I2C on an RP2040 driving a PLC's outputs, V7.00.00RC7). */
+static bool framebuffer_display(void)
+{
+#if PICOMITERP2350
+    if (Option.DISPLAY_TYPE >= VGA222)
+        return true;
+#endif
+    return (Option.DISPLAY_TYPE > I2C_PANEL && Option.DISPLAY_TYPE < BufferedPanel) ||
+           (Option.DISPLAY_TYPE >= SSDPANEL && Option.DISPLAY_TYPE < VIRTUAL);
+}
+// FRAMEBUFFER CREATE and LAYER: a display, and one of those (with no display the buffer was 0 bytes: "Not enough
+// memory for 0 bytes"). The I2C and buffered monochrome panels keep a copy of the screen already: AUTOREFRESH OFF
+// draws on it unseen and REFRESH shows it.
+static void framebuffer_check(void)
+{
+    if (!Option.DISPLAY_TYPE || !HRes || !VRes)
+        error("Display not configured");
+    if (Option.DISPLAY_TYPE <= I2C_PANEL || (Option.DISPLAY_TYPE >= BufferedPanel && Option.DISPLAY_TYPE <= ST7920))
+        error("Not on this display: use OPTION AUTOREFRESH OFF and REFRESH");
+    if (!framebuffer_display())
+        StandardError(1);
+}
 void restorepanel(void)
 {
 #ifdef GUICONTROLS
@@ -282,13 +307,8 @@ void restorepanel(void)
 }
 void setframebuffer(void)
 {
-#if PICOMITERP2350
-    if (!((Option.DISPLAY_TYPE > I2C_PANEL && Option.DISPLAY_TYPE < BufferedPanel) || (Option.DISPLAY_TYPE >= SSDPANEL && Option.DISPLAY_TYPE < VIRTUAL) || Option.DISPLAY_TYPE >= VGA222))
+    if (!framebuffer_display())
         return;
-#else
-    if (!((Option.DISPLAY_TYPE > I2C_PANEL && Option.DISPLAY_TYPE < BufferedPanel) || (Option.DISPLAY_TYPE >= SSDPANEL && Option.DISPLAY_TYPE < VIRTUAL)))
-        return;
-#endif
     DrawRectangle = DrawRectangle16;
     DrawBitmap = DrawBitmap16;
     ScrollLCD = ScrollLCD16;
@@ -526,7 +546,9 @@ void copy_rgb121_to_rgb222(uint8_t *s, int xstart, int xend, int ystart, int yen
 }
 void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, int odd)
 {
-#ifndef PICOMITEWEB
+    if (!framebuffer_display()) // (before any pin is touched: see framebuffer_display. Core 1's merges never get here
+        StandardError(1);       // with another display: MERGE and COPY's B refuse them first)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
 #if PICOMITERP2350
     if (Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
     {
@@ -1204,6 +1226,7 @@ void cmd_framebuffer(void)
     {
         if (FrameBuf == NULL)
         {
+            framebuffer_check();
             FrameBuf = GetMemory(HRes * VRes / 2);
         }
         else
@@ -1370,6 +1393,7 @@ void cmd_framebuffer(void)
     {
         if (LayerBuf == NULL)
         {
+            framebuffer_check();
             LayerBuf = GetMemory(HRes * VRes / 2);
         }
         else

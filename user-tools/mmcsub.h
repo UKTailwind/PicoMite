@@ -366,6 +366,13 @@ static void mmg_box(MMINTEGER bx, MMINTEGER by, MMINTEGER bw, MMINTEGER bh,
 #define mm_rnd() RndVal()
 #define mm_timer() TimerVal()
 
+/* THREAD YIELD, the one THREAD statement a compiled routine can make (mmb2c emits mm_thr_yield).  A CSUB runs
+   whole within its statement, so a long one held the program's other threads until it returned; CSubYield
+   (CallTable 0x1C0) lets them have their turns and returns when this thread's comes round, at once if none is
+   ready or the program has no threads.  The slot is there from PicoMite V8.00.00b5 and CMM2 V8.00.00b7; on older
+   firmware it is past the table's end, so a CSUB with a THREAD YIELD in it needs one of those. */
+#define mm_thr_yield() CSubYield()
+
 /* MATH RANDOMIZE.  The Mersenne Twister behind MATH(RAND) has no CallTable slot, so a CSUB cannot reseed it.
    Without a seed the statement only reseeds from the clock, and a converted routine skips it, as it did before
    the V7 sync.  With a seed the program depends on that exact sequence, so the call is left to the function a

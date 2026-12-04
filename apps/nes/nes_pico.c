@@ -59,7 +59,7 @@ static uint8_t palette[256 * 3], shown[256 * 3];
 /* the last frame, to the middle of the page */
 static void frame(void) {
     const uint8_t *s = picture;
-    uint8_t *d = video.fb + (video.width - NES_W) / 2;
+    uint8_t *d = video.fb + (video.height - NES_H) / 2 * video.pitch + (video.width - NES_W) / 2;   /* (centred: a 320x320 panel) */
     if(s == NULL) return;
     for(int y = 0; y < NES_H; y++, s += NES_W, d += video.pitch) {
         memcpy(d, s, NES_W);

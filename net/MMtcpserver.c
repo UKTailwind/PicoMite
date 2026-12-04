@@ -30,7 +30,19 @@ bool optionsuppressstatus = 0;
 int TCP_PORT;
 // #define //DEBUG_printf printf
 #define DEBUG_printf
+#define TCP_RECV_MAX 2048 // a request's segments put together until the program reads them (tcp_server_recv):
+                          // a browser's header and a form's body; per connection, so kept small for the RP2040
 const char httpheadersfail[] = "HTTP/1.0 404\r\n\r\n";
+/* The page WEB TRANSMIT PAGE is reading (0: none), and its file's handle, so that one an error in an {expression}
+   left open is closed by the next WEB TRANSMIT PAGE - if it is still that file (Gerad, 7.00.00 review L3) */
+static int page_fn = 0;
+static unsigned int page_file = 0;
+static void page_error(int fn, char *msg)
+{
+        FileClose(fn);
+        page_fn = 0;
+        error(msg);
+}
 TCP_SERVER_T *TCPstate = NULL;
 static TCP_SERVER_T *tcp_server_init(void)
 {
@@ -83,6 +95,12 @@ err_t tcp_server_close(void *arg, int pcb)
                 state->client_pcb[pcb] = NULL;
                 FreeMemorySafe((void **)&state->buffer_recv[pcb]);
         }
+        /* The slot is free: the next connection in it, an HTTP one perhaps, must neither get the console
+           (TelnetPutC sent it to the slot telnet_pcb_no still named, when sending to a stalled telnet client
+           timed out) nor a request already read (Gerad, 7.00.00 review M1) */
+        state->inttrig[pcb] = 0;
+        if (pcb == state->telnet_pcb_no)
+                state->telnet_pcb_no = 99;
         return err;
 }
 
@@ -199,10 +217,10 @@ err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
         //        cyw43_arch_lwip_check();
         if (p->tot_len > 0)
         {
-                TCPreceived = 1;
-                if (TCPreceiveInterrupt != NULL) IntSignal();
                 if (!CurrentLinePtr)
                 { // deal with requests when we don't want them
+                        TCPreceived = 1;
+                        if (TCPreceiveInterrupt != NULL) IntSignal();
                         tcp_recved(tpcb, p->tot_len);
                         // DEBUG_printf("Sending 404 on pcb %d, rbuff address is %x ",pcb, (uint32_t)state->buffer_recv[pcb]);
                         state->sent_len[pcb] = 0;
@@ -222,35 +240,39 @@ err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
                 }
                 else
                 {
-                        if (state->buffer_recv[pcb] != NULL)
-                        {
-                                FreeMemorySafe((void **)&state->buffer_recv[pcb]);
-                                //                                MMPrintString("Internal error in tcp_server_recv - Attempting recovery");
-                        }
+                        /* A part of a request that comes before the program has read the part before it is added to
+                           it, up to TCP_RECV_MAX bytes: it used to replace it, so a request in more than one segment
+                           (a POST's body after its header) lost its start (reported by Gerad, 7.00.00 review M4).
+                           More is refused: lwIP keeps it and offers it again once the program has read this. */
+                        int old = (state->inttrig[pcb] && state->buffer_recv[pcb]) ? state->recv_len[pcb] : 0;
+                        if (old && old + p->tot_len > TCP_RECV_MAX)
+                                return ERR_MEM;
                         /* GetMemoryNull, not GetMemory: an error() here would longjmp out of lwIP. (This used to set
                            OptionErrorSkip = 1 first, which also made the program skip every later error of its own
                            when ON ERROR SKIP had not been used since reset, and could longjmp to a stale ErrNext.) */
-                        state->buffer_recv[pcb] = GetMemoryNull(p->tot_len);
-                        if (state->buffer_recv[pcb] == NULL)
-                        { // no room for it now: refuse the data, which lwIP keeps and offers again (refused_data)
-                                state->recv_len[pcb] = 0;
-                                state->inttrig[pcb] = 0;
-                                return ERR_MEM;
-                        }
-                        state->inttrig[pcb] = 1;
+                        uint8_t *buf = GetMemoryNull(old + p->tot_len);
+                        if (buf == NULL) // no room for it now: refuse the data, which lwIP keeps and offers again
+                                return ERR_MEM; // (refused_data); what was here stays for the program to read
+                        if (old)
+                                memcpy(buf, state->buffer_recv[pcb], old);
+                        FreeMemorySafe((void **)&state->buffer_recv[pcb]);
                         // DEBUG_printf("Tcp_HTTP_recv on pcb %d / %d\r\n",pcb, p->tot_len);
-                        state->recv_len[pcb] = pbuf_copy_partial(p, state->buffer_recv[pcb], p->tot_len, 0);
-                        if (state->recv_len[pcb] != p->tot_len)
+                        if (pbuf_copy_partial(p, buf + old, p->tot_len, 0) != p->tot_len)
                                 MMPrintString("Warning: WebMite Internal error");
                         /* Null bytes in the body are replaced with spaces so BASIC
                            C-string operations on buffer_recv don't truncate. The actual
                            length is preserved via dest[0] in WEB TCP READ, but anyone
                            parsing binary request bodies will see corrupted data. */
-                        for (int i = 0; i < p->tot_len; i++)
-                                if (state->buffer_recv[pcb][i] == 0)
-                                        state->buffer_recv[pcb][i] = 32;
+                        for (int i = old; i < old + p->tot_len; i++)
+                                if (buf[i] == 0)
+                                        buf[i] = 32;
+                        state->buffer_recv[pcb] = buf;
+                        state->recv_len[pcb] = old + p->tot_len;
+                        state->inttrig[pcb] = 1;
                         tcp_recved(tpcb, p->tot_len);
                         state->pcbopentime[pcb] = time_us_64();
+                        TCPreceived = 1; // (once the data is here: with no room it fired with nothing to read)
+                        if (TCPreceiveInterrupt != NULL) IntSignal();
                 }
         }
         // DEBUG_printf("Stack pointer is %x free space on heap %u\r\n",((uint32_t)__get_MSP()),getFreeHeap());
@@ -442,7 +464,10 @@ static bool tcp_server_open(void *arg)
         }
 
         err_t err;
-        if (TCP_PORT)
+        /* The listeners are made once: they stay through a reconnect, and a later WEB CONNECT made new
+           ones that failed to bind ("failed to bind to port") - and a new UDP server pcb each time, which
+           lost one of lwIP's four (Gerad, 7.00.00 review M2: udp_server_init) */
+        if (TCP_PORT && state->server_pcb == NULL)
         {
                 struct tcp_pcb *httppcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
                 if (!httppcb)
@@ -468,7 +493,7 @@ static bool tcp_server_open(void *arg)
                 tcp_arg(state->server_pcb, state);
                 tcp_accept(state->server_pcb, tcp_server_accept);
         }
-        if (Option.Telnet)
+        if (Option.Telnet && state->telnet_pcb == NULL)
         {
                 struct tcp_pcb *telnet_pcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
                 if (!telnet_pcb)
@@ -553,6 +578,8 @@ void cmd_transmit(unsigned char *cmd)
 {
         unsigned char *tp;
         int tlen;
+        if (!TCPstate) // (no server state: its calloc failed at the start)
+                error("Server not open");
         tp = checkstring(cmd, (unsigned char *)"CODE");
         if (tp)
         {
@@ -605,7 +632,16 @@ void cmd_transmit(unsigned char *cmd)
                         fn = FindFreeFileNbr();
                         Size = FileSize(fname);
                         if (!BasicFileOpen(fname, fn, FA_READ))
+                        { // (the SD card would not start) the client gets an answer and the connection is closed:
+                          // left open, ProcessWeb reported "No response to request" later (Gerad, 7.00.00 review L4)
+                                state->sent_len[pcb] = 0;
+                                state->to_send[pcb] = state->total_sent[pcb] = strlen(httpheadersfail);
+                                state->buffer_sent[pcb] = (unsigned char *)httpheadersfail;
+                                tcp_server_send_data(state, state->client_pcb[pcb], pcb);
+                                checksent(state, 0, pcb);
+                                tcp_server_close(state, pcb);
                                 return;
+                        }
                         IntToStr(p, Size, 10);
                         strcat(outstr, p);
                         strcat(outstr, httpend);
@@ -692,7 +728,6 @@ void cmd_transmit(unsigned char *cmd)
                 MMFLOAT f;
                 int32_t fn;
                 int64_t i64;
-                int i;
                 int t;
                 char *fname;
                 char c;
@@ -715,56 +750,70 @@ void cmd_transmit(unsigned char *cmd)
                         error("Cannot find file");
                 if (argc == 5)
                         buffersize = getint(argv[4], 0, heap_memory_size);
+                if (page_fn && FileTable[page_fn].com == page_file) // left open by an error in an {expression}
+                        ForceFileClose(page_fn);
+                page_fn = 0;
                 if (ExistsFile(fname))
                 {
                         fn = FindFreeFileNbr();
                         Size = FileSize(fname);
                         if (!BasicFileOpen(fname, fn, FA_READ))
+                        { // (the SD card would not start) an answer and the connection closed, as FILE (L4)
+                                state->sent_len[pcb] = 0;
+                                state->to_send[pcb] = state->total_sent[pcb] = strlen(httpheadersfail);
+                                state->buffer_sent[pcb] = (unsigned char *)httpheadersfail;
+                                tcp_server_send_data(state, state->client_pcb[pcb], pcb);
+                                checksent(state, 0, pcb);
+                                tcp_server_close(state, pcb);
                                 return;
-                        char *SocketOut = GetMemory(Size + buffersize);
+                        }
+                        /* (Reported by Gerad, 7.00.00 review H6, M5 and L3.) The page and its expressions' growth must
+                           fit Size + buffersize ("Page too large for its buffer"): the test was Size + 256 whatever
+                           the buffer size, so a buffer smaller than 516 bytes was overrun, and a page that grew by
+                           more than 256 bytes was cut short without a word. CR LF CR LF and a zero follow it. The
+                           buffers are temporary memory, which an error frees; the page is still read as it goes (no
+                           copy of it: the RP2040's memory), so an error in an {expression} leaves the file open, and
+                           the next WEB TRANSMIT PAGE closes it (page_fn). */
+                        page_fn = fn;
+                        page_file = FileTable[fn].com;
+                        int room = Size + buffersize;
+                        char *SocketOut = GetTempMainMemory(room + 5);
                         int SocketOutPointer = 0;
-                        while (1)
+                        unsigned char *st = GetTempMainMemory(STRINGSIZE), *temp_tknbuf = GetTempMainMemory(STRINGSIZE);
+                        while (!FileEOF(fn))
                         {
-                                if (FileEOF(fn))
-                                        break;
                                 c = FileGetChar(fn);
                                 if (c == 26)
                                         continue; // deal with xmodem padding
-                                if (SocketOutPointer > Size + 256)
-                                        break;
                                 if (c == '{')
                                 { // start of variable definition
                                         vartestp = 0;
                                         while (c != '}')
                                         {
-                                                if (FileEOF(fn))
-                                                { // FileGetChar() has no end-of-file value: it would go on with junk
-                                                        FileClose(fn);
-                                                        error("Missing } in page");
-                                                }
+                                                if (FileEOF(fn)) // FileGetChar() has no end-of-file value: it would go on with junk
+                                                        page_error(fn, "Missing } in page");
                                                 c = FileGetChar(fn);
                                                 if (vartestp == 0 && c == '{')
                                                         break;
                                                 if (c != '}')
                                                 {
                                                         if (vartestp >= STRINGSIZE - 3) // it goes into inpbuf after "r="
-                                                        {
-                                                                FileClose(fn);
-                                                                error("Expression too long in page");
-                                                        }
+                                                                page_error(fn, "Expression too long in page");
                                                         vartest[vartestp++] = c;
                                                 }
                                         }
                                         if (c == '{')
+                                        {
+                                                if (SocketOutPointer + 1 > room)
+                                                        page_error(fn, "Page too large for its buffer");
                                                 SocketOut[SocketOutPointer++] = c;
+                                        }
                                         else
                                         {
                                                 vartest[vartestp] = 0;
-                                                unsigned char *s, *st, *temp_tknbuf;
-                                                temp_tknbuf = GetMemory(STRINGSIZE);
+                                                unsigned char *s;
                                                 strcpy((char *)temp_tknbuf, (char *)tknbuf); // first save the current token buffer in case we are in immediate mode
                                                 // we have to fool the tokeniser into thinking that it is processing a program line entered at the console
-                                                st = GetMemory(STRINGSIZE);
                                                 inpbuf[0] = 'r';
                                                 inpbuf[1] = '='; // place a dummy assignment in the input buffer to keep the tokeniser happy
                                                 strcpy((char *)inpbuf + 2, (char *)vartest);
@@ -775,32 +824,39 @@ void cmd_transmit(unsigned char *cmd)
                                                 OptionExplicit = false;
                                                 evaluate(st, &f, &i64, &s, &t, false);
                                                 OptionExplicit = os;
+                                                char *v = valbuf;
+                                                int vlen = 0;
                                                 if (t & T_NBR)
                                                 {
                                                         FloatToStr(valbuf, f, 0, STR_AUTO_PRECISION, ' '); // set the string value to be saved
-                                                        for (i = 0; i < strlen(valbuf); i++)
-                                                                SocketOut[SocketOutPointer++] = valbuf[i];
+                                                        vlen = strlen(valbuf);
                                                 }
                                                 else if (t & T_INT)
                                                 {
                                                         IntToStr(valbuf, i64, 10); // if positive output a space instead of the sign
-                                                        for (i = 0; i < strlen(valbuf); i++)
-                                                                SocketOut[SocketOutPointer++] = valbuf[i];
+                                                        vlen = strlen(valbuf);
                                                 }
                                                 else if (t & T_STR)
                                                 {
-                                                        for (i = 1; i <= s[0]; i++)
-                                                                SocketOut[SocketOutPointer++] = s[i];
+                                                        v = (char *)&s[1];
+                                                        vlen = s[0];
                                                 }
                                                 strcpy((char *)tknbuf, (char *)temp_tknbuf); // restore the saved token buffer
-                                                FreeMemory(temp_tknbuf);
-                                                FreeMemory(st);
+                                                if (SocketOutPointer + vlen > room)
+                                                        page_error(fn, "Page too large for its buffer");
+                                                memcpy(&SocketOut[SocketOutPointer], v, vlen);
+                                                SocketOutPointer += vlen;
                                         }
                                 }
                                 else
+                                {
+                                        if (SocketOutPointer + 1 > room)
+                                                page_error(fn, "Page too large for its buffer");
                                         SocketOut[SocketOutPointer++] = c;
+                                }
                         }
                         FileClose(fn);
+                        page_fn = 0;
                         /* Two CRLF pairs to end the body. This was 10,13,10,13
                            (LF CR reversed) for years; harmless to browsers but
                            wrong on the wire. */
@@ -836,8 +892,7 @@ void cmd_transmit(unsigned char *cmd)
                         tcp_server_send_data(state, state->client_pcb[pcb], pcb);
                         // DEBUG_printf("sending page end to pcb %d\r\n",pcb);
                         checksent(state, 0, pcb);
-                        //
-                        FreeMemory((void *)SocketOut);
+                        // (SocketOut and the rest are temporary memory: freed at the end of the command)
                 }
                 else
                 {
@@ -860,6 +915,7 @@ void open_tcp_server(void)
         if (!TCPstate)
         {
                 MMPrintString("Failed to create TCP server\r\n");
+                return; // (tcp_server_open went on with NULL - Gerad, 7.00.00 review, extra safeguards)
         }
         if (!tcp_server_open(TCPstate))
         {
@@ -920,6 +976,8 @@ int cmd_tcpserver(void)
                 int size = 0;
                 TCP_SERVER_T *state = TCPstate;
                 getcsargs(&tp, 3);
+                if (!state)
+                        error("Server not open");
                 if (argc != 3)
                         SyntaxError();
                 ;
