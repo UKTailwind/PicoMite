@@ -1,17 +1,16 @@
 # PicoMite
 
 Firmware source for **MMBasic** running on the Raspberry Pi RP2040 and RP2350 —
-the PicoMite, WebMite, PicoMiteVGA and PicoMiteHDMI variants.
+the PicoMite, WebMite, PicoMiteVGA, PicoMiteHDMI and PicoCalc variants.
 
-This repository is the continuation of
-[**PicoMiteAllVersions**](https://github.com/UKTailwind/PicoMiteAllVersions),
-reorganised into a per-subsystem source tree with a single reusable build
-directory. All new development and releases happen here.
+This fork integrates [UKTailwind/PicoMite](https://github.com/UKTailwind/PicoMite)
+with native C/TCC/ELF support and Murmulator/PiZero platform extensions.
+This product includes software developed by Geoff Graham and Peter Mather.
 
 ## Releases
 
 Pre-built `.uf2` binaries for every supported variant are attached to each
-release — see **[Releases](https://github.com/UKTailwind/PicoMite/releases/latest)**.
+release — see **[Releases](https://github.com/DnCraptor/pico-mm/releases)**.
 Download the file matching your board and configuration and copy it to the
 Pico in BOOTSEL mode.
 
@@ -21,8 +20,8 @@ Clone the repository (the per-chip build directories are not part of the
 download — they are created automatically on the first build):
 
 ```
-git clone https://github.com/UKTailwind/PicoMite.git
-cd PicoMite
+git clone https://github.com/DnCraptor/pico-mm.git
+cd pico-mm
 ```
 
 `git pull` updates an existing clone. A GitHub "Download ZIP" also works for a
@@ -90,9 +89,13 @@ Each variant is selected with `-DCOMPILE=<variant>`, which forces the matching
 Valid `<variant>` names:
 
 - **RP2040:** `PICO` &nbsp; `PICOMIN` &nbsp; `PICOUSB` &nbsp; `VGA` &nbsp; `M2P1VGA` &nbsp; `M1P1VGA` &nbsp; `M1P1HDMI` &nbsp; `Z0P1HDMI` &nbsp; `VGAUSB` &nbsp; `WEB`
-- **RP2350:** `PICORP2350` &nbsp; `PICOUSBRP2350` &nbsp; `VGARP2350` &nbsp; `VGAUSBRP2350` &nbsp; `WEBRP2350` &nbsp; `PICOBTRP2350` &nbsp; `PICOBTHRP2350` &nbsp; `HDMI` &nbsp; `M2P2HDMI` &nbsp; `M2P2VGA` &nbsp; `M1P2VGA` &nbsp; `HDMIUSB` &nbsp; `HDMIWEB` &nbsp; `HDMIBTH` &nbsp; `PC3`
+- **RP2350:** `PICORP2350` &nbsp; `PICOUSBRP2350` &nbsp; `VGARP2350` &nbsp; `VGAUSBRP2350` &nbsp; `WEBRP2350` &nbsp; `PICOBTRP2350` &nbsp; `PICOBTHRP2350` &nbsp; `HDMI` &nbsp; `M2P2HDMI` &nbsp; `M2P2HDMIUSB` &nbsp; `M2P2VGA` &nbsp; `M1P2VGA` &nbsp; `M1P2HDMI` &nbsp; `Z0P2HDMI` &nbsp; `HDMIUSB` &nbsp; `HDMIWEB` &nbsp; `HDMIBTH` &nbsp; `PC3` &nbsp; `PICOCALC`
 
 (Variant names are case-insensitive on the command line.)
+
+`PICOCALC` is the dedicated RP2350B PicoCalc build for 16 MiB Flash and
+PSRAM, with WiFi, buffered LCD and APP support. See the
+[PicoCalc review](docs/PicoCalc_Build_Review.md). Fork hardware UAT is pending.
 
 `M2P2HDMI`, `M2P2VGA` and `M2P1VGA` set the factory wiring of the
 Murmulator 2 boards. Both M2 VGA variants use PicoMiteVGA's 4-bit RGB121
@@ -128,10 +131,11 @@ settings, I2S setup and PIO/DMA resources, and the
 
 ## Documentation
 
-The **PicoMite V8 native C/TCC/ELF RC7** release notes
-are in [`docs/PicoMite-V8.00.00-tcc-elf-RC7.md`](docs/PicoMite-V8.00.00-tcc-elf-RC7.md).
-The complete 24-variant Flash measurement and storage migration notes are in
-[`docs/PicoMite-V8-merge-build-and-flash.md`](docs/PicoMite-V8-merge-build-and-flash.md).
+The **PicoMite V8 native C/TCC/ELF RC8** release notes
+are in [`docs/PicoMite-V8.00.00-tcc-elf-RC8.md`](docs/PicoMite-V8.00.00-tcc-elf-RC8.md).
+The 30-configuration audit is in [RC8 build and Flash layout](docs/PicoMite-V8-RC8-build-and-flash.md).
+The [RC7 notes](docs/PicoMite-V8.00.00-tcc-elf-RC7.md) and its
+[build audit](docs/PicoMite-V8-merge-build-and-flash.md) remain historical records.
 
 The fork's **V7.00.00 native C / TCC / ELF RC6** notes (tag
 `PicoMite-V7.00.00-tcc-elf-RC6`) are in
