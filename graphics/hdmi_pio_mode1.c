@@ -72,10 +72,15 @@ unsigned pm_hdmi_mode1_init(pm_hdmi_mode1_encoder *e)
         for (unsigned state = 0; state < 9; ++state) {
             const pm_hdmi_mode1_step a = e->pair[5*c][state][0];
             const pm_hdmi_mode1_step b = e->pair[5*c][a.first >> 27][0];
-            e->zero[c][state][0] = a.first;
-            e->zero[c][state][1] = a.second;
-            e->zero[c][state][2] = b.first;
-            e->zero[c][state][3] = b.second;
+#if PM_HDMI_MODE1_FAST_RB
+            uint32_t *z = e->zero[state][c];
+#else
+            uint32_t *z = e->zero[c][state];
+#endif
+            z[0] = a.first;
+            z[1] = a.second;
+            z[2] = b.first;
+            z[3] = b.second;
         }
 #if PM_HDMI_MODE1_FAST_RB
     /* Exact DVI encoding of the chosen 8-bit samples. In RGB121 red and
@@ -125,19 +130,19 @@ void pm_hdmi_mode1_blank(pm_hdmi_mode1_line *out, bool vsync)
  * bit order RGG B in each nibble. Adjacent XORs test B/G and G/R; the
  * outer XOR tests B/R. Test both nibbles, without crossing nibble boundaries.
  * Attributes in the integrated driver are aligned; retain the byte API. */
-static unsigned PM_MODE1_RAM(same_component_lanes)(const uint8_t *attr)
+static unsigned PM_MODE1_RAM(same_component_lanes)(const uint8_t *attr, unsigned count)
 {
     uint32_t adjacent = 0, outer = 0;
-    if (!((uintptr_t)attr & 3u)) {
+    if (!(((uintptr_t)attr | count) & 3u)) {
         typedef uint32_t alias_word __attribute__((may_alias));
         const alias_word *a = (const alias_word *)attr;
-        for (unsigned i = 0; i < 20; ++i) {
+        for (unsigned i = 0; i < count / 4u; ++i) {
             uint32_t v = a[i];
             adjacent |= v ^ (v >> 1);
             outer |= v ^ (v >> 3);
         }
     } else {
-        for (unsigned i = 0; i < PM_HDMI_MODE1_CELLS; ++i) {
+        for (unsigned i = 0; i < count; ++i) {
             unsigned v = attr[i];
             adjacent |= v ^ (v >> 1);
             outer |= v ^ (v >> 3);
@@ -150,10 +155,11 @@ static unsigned PM_MODE1_RAM(same_component_lanes)(const uint8_t *attr)
 
 /* Colour attributes are independent of the bitmap and can be reused for
  * every scanline of a tile row. No pixel or TMDS output is cached here. */
-void PM_MODE1_RAM(pm_hdmi_mode1_prepare_attrs)(const pm_hdmi_mode1_encoder *e,
-                                               const uint8_t *attr, pm_hdmi_mode1_attrs *cache)
+static inline __attribute__((always_inline)) void prepare_attr_cells(
+    const pm_hdmi_mode1_encoder *e, const uint8_t *attr, pm_hdmi_mode1_attrs *cache,
+    unsigned first, unsigned count)
 {
-    for (unsigned i = 0; i < PM_HDMI_MODE1_CELLS; ++i) {
+    for (unsigned i = first; i < first + count; ++i) {
         unsigned a = attr[i];
 #if PM_HDMI_MODE1_FAST_RB
         /* Map any bitmap to the actual component bits with one multiply
@@ -167,7 +173,7 @@ void PM_MODE1_RAM(pm_hdmi_mode1_prepare_attrs)(const pm_hdmi_mode1_encoder *e,
         cache->rb[1][i].stride = 16 * ((int)fg - (int)bg);
         cache->rb[1][i].base = &e->rb8[255u*bg];
         cache->green[i] = e->attr[1][a];
-        cache->green_zero[i] = e->zero[(a >> 1) & 3u];
+        cache->green_zero[i] = 16u * ((a >> 1) & 3u);
 #else
         cache->lane[0][i] = e->attr[0][a];
         cache->lane[1][i] = e->attr[1][a];
@@ -177,21 +183,48 @@ void PM_MODE1_RAM(pm_hdmi_mode1_prepare_attrs)(const pm_hdmi_mode1_encoder *e,
         cache->zero[2][i] = e->zero[((a >> 3) & 1u) * 3u];
 #endif
     }
-    cache->same_lanes = same_component_lanes(attr);
 }
+
+void PM_MODE1_RAM(pm_hdmi_mode1_prepare_attrs)(const pm_hdmi_mode1_encoder *e,
+                                               const uint8_t *attr, pm_hdmi_mode1_attrs *cache)
+{
+    prepare_attr_cells(e, attr, cache, 0, PM_HDMI_MODE1_CELLS);
+    cache->same_lanes = same_component_lanes(attr, PM_HDMI_MODE1_CELLS);
+}
+
+#if PM_HDMI_MODE1_FAST_RB
+/* Fill a contiguous part of a second row cache. Calls must start at zero
+ * and proceed in order; each part contributes its exact lane equality. */
+void PM_MODE1_RAM(pm_hdmi_mode1_prepare_attrs_part)(const pm_hdmi_mode1_encoder *e,
+    const uint8_t *attr, pm_hdmi_mode1_attrs *cache, unsigned first, unsigned count)
+{
+    prepare_attr_cells(e, attr, cache, first, count);
+    unsigned same = same_component_lanes(attr + first, count);
+    cache->same_lanes = first ? cache->same_lanes & same : same;
+}
+#endif
 
 #if defined(PICO_RP2040) && PICO_RP2040
 extern unsigned pm_hdmi_mode1_prepare_m0(const uint8_t *mask, const uint8_t *layer,
                                      uint32_t *cells, const uint16_t *mask_offset);
 extern void pm_hdmi_mode1_lane_m0(const pm_hdmi_mode1_pair_table *const *map,
                                   const uint32_t *cells, uint32_t *dst);
+#if PM_HDMI_MODE1_FAST_RB
+extern void pm_hdmi_mode1_sparse_m0(const pm_hdmi_mode1_pair_table *const *map,
+    const uint32_t *cells, uint32_t *dst, const uint8_t *zero,
+    const uint32_t (*base)[4][4]);
+#else
 extern void pm_hdmi_mode1_sparse_m0(const pm_hdmi_mode1_pair_table *const *map,
     const uint32_t *cells, uint32_t *dst, const uint32_t (*const *zero)[4]);
+#endif
 extern void pm_hdmi_mode1_copy_m0(const uint32_t *src, uint32_t *dst, uint32_t *other);
 #if PM_HDMI_MODE1_FAST_RB
 _Static_assert(sizeof(pm_hdmi_mode1_rb_attr) == 8 &&
                __builtin_offsetof(pm_hdmi_mode1_rb_attr, base) == 4,
                "M0+ RB descriptor ABI");
+_Static_assert(sizeof(pm_hdmi_mode1_attrs) == 1684, "compact attribute cache ABI");
+_Static_assert(sizeof(((pm_hdmi_mode1_encoder *)0)->zero[0]) == 4u * 16u,
+               "M0+ sparse zero offset ABI");
 extern void pm_hdmi_mode1_rb_m0(const pm_hdmi_mode1_rb_attr *map,
     const uint8_t *bitmap, uint32_t *dst);
 #endif
@@ -241,17 +274,30 @@ static inline __attribute__((always_inline)) void encode_lane(
  * conservative starting point for UAT, not a measured crossover. */
 static inline __attribute__((always_inline)) void encode_sparse_lane(
     const pm_hdmi_mode1_pair_table *const *map, const uint32_t *cells,
-    uint32_t *dst, const uint32_t (*const *zero)[4])
+    uint32_t *dst,
+#if PM_HDMI_MODE1_FAST_RB
+    const uint8_t *zero, const uint32_t (*base)[4][4])
+#else
+    const uint32_t (*const *zero)[4])
+#endif
 {
 #if defined(PICO_RP2040) && PICO_RP2040
+#if PM_HDMI_MODE1_FAST_RB
+    pm_hdmi_mode1_sparse_m0(map, cells, dst, zero, base);
+#else
     pm_hdmi_mode1_sparse_m0(map, cells, dst, zero);
+#endif
 #else
     unsigned state = 4;
     for (unsigned i = 0; i < PM_HDMI_MODE1_CELLS; i += 4) {
         bool empty = !(cells[i] | cells[i+1] | cells[i+2] | cells[i+3]);
         for (unsigned j = i; j < i+4; ++j) {
             if (empty) {
+#if PM_HDMI_MODE1_FAST_RB
+                const uint32_t *w = base[state][zero[j] >> 4];
+#else
                 const uint32_t *w = zero[j][state];
+#endif
                 for (unsigned k = 0; k < 4; ++k) dst[k] = w[k];
                 state = w[2] >> 27;
             } else {
@@ -330,7 +376,7 @@ void PM_MODE1_RAM(pm_hdmi_mode1_encode_cached)(const pm_hdmi_mode1_encoder *e,
     else encode_rb_lane(cache->rb[1], bitmap, r);
     /* Green retains the old exact running-disparity transitions. Do not
      * copy a dithered red/blue lane into it, even when RGB121 values match. */
-    if (sparse) encode_sparse_lane(cache->green, cells, g, cache->green_zero);
+    if (sparse) encode_sparse_lane(cache->green, cells, g, cache->green_zero, e->zero);
     else encode_lane(cache->green, cells, g);
 #else
     encode_cached_lane(cache, cells, 0, b, sparse);

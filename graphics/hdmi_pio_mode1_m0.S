@@ -94,8 +94,9 @@ pm_hdmi_mode1_rb_m0:
 /* Four consecutive empty bitmap cells: 32 background pixels, possibly
  * with DIFFERENT background colours per cell. Use one 16-byte lookup
  * per cell instead of two dependent 8-byte lookups. Nonempty groups use
- * the original unrolled cell macro. r9 tracks background table pointers;
- * r10 temporarily saves the normal table stream while emitting a group. */
+ * the original unrolled cell macro. r9 tracks the background table stream;
+ * r10 temporarily saves the normal table stream while emitting a group.
+ * FAST_RB: r9 tracks background byte offsets, r12 holds zero base. */
 .align 2
 .global pm_hdmi_mode1_sparse_m0
 .type pm_hdmi_mode1_sparse_m0,%function
@@ -106,6 +107,10 @@ pm_hdmi_mode1_sparse_m0:
     mov r5, r9
     mov r6, r10
     push {r4-r6}
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+    ldr r4, [sp, #32]            /* fifth argument, before 32-byte prologue */
+    mov r12, r4
+#endif
     mov r9, r3
     movs r3, #80
     lsls r3, r3, #2
@@ -121,14 +126,31 @@ pm_hdmi_mode1_sparse_m0:
     bne .Lmixed
     mov r10, r0
     mov r0, r9
-    .rept 4
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+    lsrs r3, r3, #1              /* 128*state -> 64*state for this group */
+#endif
+    .irp off,0,1,2,3
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+    ldrb r6, [r0, #\off]
+    adds r6, r6, r3
+    add r6, r12
+#else
     ldmia r0!, {r6}
     lsrs r3, r3, #3              /* 128*state -> 16*state */
     adds r6, r6, r3
+#endif
     ldmia r6!, {r3-r5, r7}
     stmia r2!, {r3-r5, r7}
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+    lsrs r3, r5, #21             /* third word: next 64*state */
+#else
     lsrs r3, r5, #20             /* third word contains final state */
+#endif
     .endr
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+    adds r0, #4
+    lsls r3, r3, #1              /* restore 128*state for mixed groups */
+#endif
     mov r9, r0
     mov r0, r10
     adds r0, #16
@@ -136,7 +158,11 @@ pm_hdmi_mode1_sparse_m0:
 .Lmixed:
     subs r1, #16
     mov r4, r9
+#if defined(PM_HDMI_MODE1_FAST_RB) && PM_HDMI_MODE1_FAST_RB
+    adds r4, #4
+#else
     adds r4, #16
+#endif
     mov r9, r4
     .rept 4
     encode_cell

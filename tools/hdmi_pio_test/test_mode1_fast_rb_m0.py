@@ -32,8 +32,10 @@ class Program:
             m=re.match(r'^\s*([0-9a-f]+):\s+[0-9a-f]{4}\s+([a-z]+)\s+(.+)',line)
             if m:self.code[int(m[1],16)]=(m[2],m[3].strip().split(' @')[0])
     def run(self,name,mem,argv,output):
-        r=[0x12233000+i for i in range(16)]; r[:len(argv)]=argv
-        r[13]=0x40000;r[14]=0xffffffff;initial=r.copy();pc=self.sym[name];z=False;n=0;cycles=0
+        r=[0x12233000+i for i in range(16)]; r[:min(len(argv),4)]=argv[:4]
+        r[13]=0x3fff0
+        for i,v in enumerate(argv[4:]): struct.pack_into('<I',mem,r[13]+4*i,v)
+        r[14]=0xffffffff;initial=r.copy();pc=self.sym[name];z=False;n=0;cycles=0
         def reg(s):
             s=s.strip();return {'sp':13,'lr':14,'pc':15}.get(s,int(s[1:]) if s.startswith('r') else -1)
         def val(s):return int(s[1:],0) if s.startswith('#') else r[reg(s)]
@@ -67,15 +69,15 @@ class Program:
             if op in ('b','bne','beq'):
                 if op=='b' or (op=='bne' and not z) or (op=='beq' and z):pc=int(arg.split()[0],16);cycles+=1
                 continue
-            if op in ('ldrb','ldrh'):
+            if op in ('ldr','ldrb','ldrh'):
                 d,addr=arg.split(', ',1);v=[x.strip() for x in addr.strip('[]').split(',')];a=val(v[0])+(val(v[1]) if len(v)>1 else 0)
-                r[reg(d)]=rd(a,1 if op=='ldrb' else 2);cycles+=1;continue
+                r[reg(d)]=rd(a,{'ldr':4,'ldrb':1,'ldrh':2}[op]);cycles+=1;continue
             a=[x.strip() for x in arg.split(',')];d=reg(a[0]);
             if op=='cmp':z=(val(a[0])==val(a[1]));continue
             if op in ('mov','movs','uxtb'):v=val(a[1]);v=v&255 if op=='uxtb' else v
             else:
                 x,y=(val(a[0]),val(a[1])) if len(a)==2 else (val(a[1]),val(a[2]))
-                if op=='adds':v=x+y
+                if op in ('add','adds'):v=x+y
                 elif op=='subs':v=x-y
                 elif op=='orrs':v=x|y
                 elif op=='muls':v=x*y
@@ -100,7 +102,7 @@ for pair in range(16):
         for mask in range(16):put(T+1152*pair+128*state+8*mask,step(pair,state,mask))
 for c in range(4):
     for state in range(9):
-        a=step(c*5,state,0);b=step(c*5,a[0]>>27,0);put(Z+144*c+16*state,a+b)
+        a=step(c*5,state,0);b=step(c*5,a[0]>>27,0);put(Z+64*state+16*c,a+b)
 for mask in range(256):
     w=[]
     for i in range(0,8,2):
@@ -123,11 +125,11 @@ for trial in range(128):
     attrs=[rng.randrange(16) for _ in mask]
     if trial%21:
         for g in range(trial%21):mask[g*4:g*4+4]=[0]*4
-    put(MAP,[T+1152*a for a in attrs]);put(CELLS,[(b&15)*8+((b&240)<<7) for b in mask]);put(ZERO,[Z+144*(a&3) for a in attrs])
+    put(MAP,[T+1152*a for a in attrs]);put(CELLS,[(b&15)*8+((b&240)<<7) for b in mask]);m[ZERO:ZERO+80]=bytes(16*(a&3) for a in attrs)
     want=[];state=4
     for a,b in zip(attrs,mask):
         q=step(a,state,b&15);w=step(a,q[0]>>27,b>>4);want+=q+w;state=w[0]>>27
     reset_out();dense_counts.add(p.run('pm_hdmi_mode1_lane_m0',m,[MAP,CELLS,OUT],OUT));verify(want)
-    reset_out();sparse_counts.add(p.run('pm_hdmi_mode1_sparse_m0',m,[MAP,CELLS,OUT,ZERO],OUT));verify(want)
+    reset_out();sparse_counts.add(p.run('pm_hdmi_mode1_sparse_m0',m,[MAP,CELLS,OUT,ZERO,Z],OUT));verify(want)
 print('compiled Thumb: 128 RB + 128 dense + 128 sparse full lanes, guards and callee-saved registers PASS')
 print('RB instructions / nominal cycles',rb_counts,'dense',dense_counts,'sparse min/max',min(sparse_counts),max(sparse_counts))

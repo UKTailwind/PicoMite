@@ -53,8 +53,18 @@ _Static_assert(sizeof packed_rows[0] == PM_HDMI_RGB121_PACKED_BYTES, "packed row
 #else
 /* Same table for MODE 1 and doubled MODE 2; no SIO code on RP2040. */
 static pm_hdmi_mode1_encoder m0_encoder;
+#if PM_HDMI_MODE1_FAST_RB
+/* The worker owns both caches. Prepare the following tile row only when
+ * no scanline request is pending, then validate all 80 live attributes. */
+static pm_hdmi_mode1_attrs m0_attrs[2];
+static uint32_t m0_prev_attrs[2][20];
+static unsigned m0_active;
+static unsigned m0_prefetch_y = 480u;
+static unsigned m0_prefetch_pos = PM_HDMI_MODE1_CELLS + 1u;
+#else
 static pm_hdmi_mode1_attrs m0_attrs;
 static uint32_t m0_prev_attrs[20];
+#endif
 static bool m0_attrs_valid;
 static unsigned cached_mode;
 /* MODE 1: 80 merged bitmap bytes + 80 packed colour attributes.
@@ -222,12 +232,61 @@ static inline __attribute__((always_inline)) bool m0_words_equal(
     return true;
 }
 
+#if PM_HDMI_MODE1_FAST_RB
+static inline __attribute__((always_inline)) void m0_prefetch_schedule(unsigned y)
+{
+    unsigned next = (((y * 5462u) >> 16) + 1u) * 12u;
+    if (next == 480u) next = 0;
+    if (next != m0_prefetch_y) {
+        m0_prefetch_y = next;
+        m0_prefetch_pos = 0;
+    }
+}
+
+/* At most four cells per idle iteration. An IRQ may post a new request
+ * during this work; return to the request check after this small chunk. */
+static void __no_inline_not_in_flash_func(m0_prefetch_step)(void)
+{
+    if ((unsigned)DISPLAY_TYPE != SCREENMODE1 || ytileheight != 12 ||
+        X_TILE != 80 || Y_TILE != 40) {
+        m0_prefetch_y = 480u;
+        m0_prefetch_pos = PM_HDMI_MODE1_CELLS + 1u;
+        return;
+    }
+    unsigned next = m0_active ^ 1u, first = m0_prefetch_pos;
+    unsigned pos = ((m0_prefetch_y * 5462u) >> 16) * 80u + first;
+    const volatile uint16_t *fg = tilefcols + pos, *bg = tilebcols + pos;
+    uint8_t *attr = (uint8_t *)m0_prev_attrs[next];
+    for (unsigned i = 0; i < 4u; ++i)
+        attr[first+i] = (uint8_t)(((fg[i] & 15u) << 4) | (bg[i] & 15u));
+    pm_hdmi_mode1_prepare_attrs_part(&m0_encoder, attr, &m0_attrs[next], first, 4u);
+    m0_prefetch_pos = first + 4u;
+}
+#endif
+
 static void __no_inline_not_in_flash_func(m0_encode)(unsigned mode,
     const uint32_t *row, pm_hdmi_mode1_line *out)
 {
     const uint8_t *bytes = (const uint8_t *)row;
     if (mode == SCREENMODE1) {
         const uint32_t *attrs = row + 20;
+#if PM_HDMI_MODE1_FAST_RB
+        if (!m0_attrs_valid || !m0_words_equal(attrs, m0_prev_attrs[m0_active], 20)) {
+            unsigned next = m0_active ^ 1u;
+            if (m0_prefetch_pos == PM_HDMI_MODE1_CELLS &&
+                m0_words_equal(attrs, m0_prev_attrs[next], 20)) {
+                /* Never use guessed/stale colours, even after a mode change. */
+                m0_active = next;
+                m0_prefetch_y = 480u;
+                m0_prefetch_pos = PM_HDMI_MODE1_CELLS + 1u;
+            } else {
+                pm_hdmi_mode1_prepare_attrs(&m0_encoder, bytes+80, &m0_attrs[m0_active]);
+                for (unsigned i = 0; i < 20; ++i) m0_prev_attrs[m0_active][i] = attrs[i];
+            }
+            m0_attrs_valid = true;
+        }
+        pm_hdmi_mode1_encode_cached(&m0_encoder, bytes, bytes, &m0_attrs[m0_active], out);
+#else
         if (!m0_attrs_valid || !m0_words_equal(attrs, m0_prev_attrs, 20)) {
             pm_hdmi_mode1_prepare_attrs(&m0_encoder, bytes+80, &m0_attrs);
             for (unsigned i = 0; i < 20; ++i) m0_prev_attrs[i] = attrs[i];
@@ -235,6 +294,7 @@ static void __no_inline_not_in_flash_func(m0_encode)(unsigned mode,
         }
         /* Bitmap has already been OR-composed; OR with itself is exact. */
         pm_hdmi_mode1_encode_cached(&m0_encoder, bytes, bytes, &m0_attrs, out);
+#endif
     } else {
         pm_hdmi_mode2_encode_planar(&m0_encoder, bytes, out);
     }
@@ -375,6 +435,9 @@ static void __no_inline_not_in_flash_func(render_pending)(void)
         if (pack_us > stats.max_pack) stats.max_pack = pack_us;
     }
     restore_interrupts(irq);
+#if !defined(rp2350) && PM_HDMI_MODE1_FAST_RB
+    if (mode == SCREENMODE1) m0_prefetch_schedule(y);
+#endif
 }
 
 static void scanout_init(void)
@@ -420,6 +483,9 @@ static __attribute__((noreturn)) void __no_inline_not_in_flash_func(render_loop)
 {
     while (true) {
         if (request) render_pending();
+#if !defined(rp2350) && PM_HDMI_MODE1_FAST_RB
+        else if (m0_prefetch_pos < PM_HDMI_MODE1_CELLS) m0_prefetch_step();
+#endif
         __dmb();
     }
 }

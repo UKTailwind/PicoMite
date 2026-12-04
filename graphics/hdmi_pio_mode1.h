@@ -32,9 +32,11 @@ typedef struct {
     pm_hdmi_mode1_pair_table pair[16];
     const pm_hdmi_mode1_pair_table *attr[3][256];
     uint16_t mask_offset[256];
-    uint32_t zero[4][9][4]; /* eight identical pixels; metadata as in two steps */
 #if PM_HDMI_MODE1_FAST_RB
+    uint32_t zero[9][4][4]; /* state, background, four TMDS words */
     uint32_t rb8[256][4]; /* all eight-bit component patterns, four TMDS words */
+#else
+    uint32_t zero[4][9][4]; /* eight identical pixels; metadata as in two steps */
 #endif
 } pm_hdmi_mode1_encoder;
 
@@ -48,7 +50,7 @@ typedef struct {
 typedef struct {
     pm_hdmi_mode1_rb_attr rb[2][PM_HDMI_MODE1_CELLS]; /* B, R */
     const pm_hdmi_mode1_pair_table *green[PM_HDMI_MODE1_CELLS];
-    const uint32_t (*green_zero[PM_HDMI_MODE1_CELLS])[4];
+    uint8_t green_zero[PM_HDMI_MODE1_CELLS]; /* background byte offset within a 64-byte state */
     unsigned same_lanes; /* bit 1: B=R; green is always exact RGB888 */
 } pm_hdmi_mode1_attrs;
 #else
@@ -60,6 +62,11 @@ typedef struct {
 #endif
 void pm_hdmi_mode1_prepare_attrs(const pm_hdmi_mode1_encoder *encoder,
                                 const uint8_t *attr, pm_hdmi_mode1_attrs *cache);
+#if PM_HDMI_MODE1_FAST_RB
+/* Prepare contiguous parts in order, starting at cell zero. */
+void pm_hdmi_mode1_prepare_attrs_part(const pm_hdmi_mode1_encoder *encoder,
+    const uint8_t *attr, pm_hdmi_mode1_attrs *cache, unsigned first, unsigned count);
+#endif
 void pm_hdmi_mode1_encode_cached(const pm_hdmi_mode1_encoder *encoder,
                                  const uint8_t *mask, const uint8_t *layer,
                                  const pm_hdmi_mode1_attrs *cache, pm_hdmi_mode1_line *out);
