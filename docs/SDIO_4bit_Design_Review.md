@@ -624,14 +624,34 @@ error since calibration, slows the data clock a step.
 
 ### 11.5 Not yet done
 
-- Card removal and re-insertion; warm reboot in the middle of a transfer.
-- Other cards (only one has been tried), including an SDSC and an SD v1 card
-  for the byte-addressed and no-High-Speed paths.
-- HDMI and VGA builds on hardware: scanout DMA alongside the card, and any
-  interference with audio or video.
+- A warm reboot in the middle of a transfer.
+- An SD version 1 card and a card without High Speed, for the paths that stay
+  in Default Speed. MMC cards are not supported at all (the SPI driver takes
+  MMC v3).
+- The VGA builds on hardware, and any interference with audio or video. The
+  HDMIUSB build has run the card with video throughout.
 - A user-visible way to see the negotiated speed and error counts, now that
   the test command is compiled out.
-- Manual and help entries.
+- Writing with `PRINT #` goes to the card a sector at a time (about 1.2 ms a
+  sector on the 32 GB card, 4 ms on the 4 GB one); a larger write buffer in
+  the file layer would do for it what the 32 KB buffer did for `COPY`.
+
+Cards tried, all on a Pico Computer 2 at 315 MHz with a 45 MHz card clock and
+no CRC error, timeout or retry: a 32 GB U3 card, a 4 GB card (block addressed)
+swapped in with the board running, and a 1 GB card (version 2, byte
+addressed), which is the address-conversion path. All three switched to High
+Speed. A self-contained benchmark (it makes every file it reads):
+
+| Test | 4 GB card | 1 GB card |
+|---|---|---|
+| Write 1 MB with `PRINT #1` | 8.05 s | 2.56 s |
+| Read it back with `INPUT$` | 0.19 s | 0.20 s |
+| Write 3216 lines with `PRINT #1` | 0.65 s | 0.32 s |
+| Read them with `LINE INPUT` | 0.15 s | 0.15 s |
+| `COPY` 1 MB | 2.6 s | 0.23 s |
+| Write 8 MB with `PRINT #1` | 42.7 s | 16.7 s |
+| `COPY` 8 MB | 14.1 s | 3.0 s |
+| 200 `SEEK`s and reads across 8 MB | 0.35 s | 0.12 s |
 
 ### 11.6 Pins above GP31 and the PC2 benchmark
 
