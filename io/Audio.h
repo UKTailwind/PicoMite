@@ -178,6 +178,10 @@ extern volatile uint32_t bcount[3];
  * ============================================================================ */
 extern uint16_t left, right;
 extern void (*AudioOutput)(uint16_t left, uint16_t right);
+/* A sound stopped while it is heard fades out over AUDIO_FADE_US first (#169): AudioFade is how many 64ths its level
+   is down, 0 for no fade (AudioStopInterrupt, Audio.c; on_pwm_wrap, SDCard.c) */
+#define AUDIO_FADE_US 5000
+extern volatile int AudioFade;
 
 /* ============================================================================
  * External variables - Sound synthesis (per-sound channel)

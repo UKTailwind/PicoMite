@@ -93,6 +93,7 @@ int SD_SPI_SPEED = SD_SLOW_SPI_SPEED;
 extern volatile BYTE SDCardStat;
 volatile int diskcheckrate = 0;
 uint16_t left = 0, right = 0;
+volatile int AudioFade; // StopAudio's fade (Audio.h)
 const uint8_t high[512] = {[0 ... 511] = 0xFF};
 int CurrentSPISpeed = NONE_SPI_SPEED;
 #define slow_clock 200000
@@ -447,6 +448,12 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 						left = sl << 16;
 						right = sr << 16;
 					}
+					if (AudioFade) // StopAudio's fade (#169)
+					{
+						int g = 64 - AudioFade; // (sample << 16) * g / 64
+						left = (left >> 6) * g;
+						right = (right >> 6) * g;
+					}
 					pio_sm_put(pioi2s, i2ssm, (uint32_t)(left));
 					pio_sm_put(pioi2s, i2ssm, (uint32_t)(right));
 				}
@@ -567,6 +574,12 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 			{
 				left = (uint16_t)sl;
 				right = (uint16_t)sr;
+			}
+			if (AudioFade) // StopAudio's fade (#169), about the midpoint
+			{
+				int g = 64 - AudioFade;
+				left = 2000 + ((((int)left - 2000) * g) >> 6);
+				right = 2000 + ((((int)right - 2000) * g) >> 6);
 			}
 		}
 		else if (CurrentlyPlaying <= P_STOP)

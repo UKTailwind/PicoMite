@@ -840,6 +840,21 @@ drwav_bool32 onSeek(void *userdata, int offset, drwav_seek_origin origin)
 	return 1;
 }
 
+/* The wrap interrupt stopped, a sound that is heard faded out first (#169): the interrupt plays on for AUDIO_FADE_US
+   while its level goes to nothing (on_pwm_wrap), not cut where it is, a click (PLAY SAMPLE's next note cut the last
+   one off in its release: a "tut" before each). Not with Bluetooth: bt_audio_pull decays by itself. The wait is timed,
+   so where the interrupt cannot run meanwhile (or feeds a VS1053) the stop is only that much later */
+static void __attribute__((noinline)) AudioStopInterrupt(void)
+{
+	if (!AUDIO_BLUETOOTH && (pwm_hw->inte & (1u << AUDIO_SLICE)))
+		for (int i = 1; i <= 64; i++) // its level down a 64th at a time
+		{
+			AudioFade = i;
+			uSec(AUDIO_FADE_US / 64);
+		}
+	pwm_set_irq0_enabled(AUDIO_SLICE, false);
+	AudioFade = 0;
+}
 void CloseAudio(int all)
 {
 #ifdef rp2350
@@ -847,12 +862,12 @@ void CloseAudio(int all)
 #endif
 		modbuff = (ModBuffSize ? (char *)(XIP_BASE + ModBuffStart) : NULL);
 	int was_playing = CurrentlyPlaying;
+	StopAudio(); // (first: a sound heard fades out while its buffers are there)
 	if (!AUDIO_SIGNED16)
 	{
 		bcount[1] = bcount[2] = wav_filesize = 0;
 		swingbuf = nextbuf = playreadcomplete = 0;
 	}
-	StopAudio();
 	vol_left = vol_target_left;
 	vol_right = vol_target_right;
 	if (CurrentlyPlaying == P_WAVOPEN)
@@ -2076,9 +2091,9 @@ void MIPS16 cmd_play(void)
 			WAVcomplete = false;
 			IntSignal();
 		}
-		// Stop existing ISR before changing buffers/state (prevents glitch on restart)
+		// Stop existing ISR before changing buffers/state (prevents glitch on restart), the note still heard faded out
 		if (CurrentlyPlaying == P_SAMPLE || CurrentlyPlaying == P_PAUSE_SAMPLE)
-			pwm_set_irq0_enabled(AUDIO_SLICE, false);
+			AudioStopInterrupt();
 		// Save the number of int64 elements as the waveform cycle length
 		sample_cycle_len = arraysize / 4;
 		// Use a fixed output sample rate with audiorepeat=1 so each buffer sample
@@ -3323,7 +3338,7 @@ void StopAudio(void)
 	if (CurrentlyPlaying != P_NOTHING)
 	{
 		int ramptime = 1000000 / PWM_FREQ - 1;
-		pwm_set_irq0_enabled(AUDIO_SLICE, false);
+		AudioStopInterrupt(); // (a sound heard faded out first)
 		uSec(100); //
 		if (!(AUDIO_SIGNED16))
 		{
