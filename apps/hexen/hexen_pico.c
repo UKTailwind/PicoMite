@@ -94,11 +94,13 @@ uint32_t DG_GetTicksMs(void) { return (uint32_t)((cmm2->micros() - start) / 1000
 
 void DG_SetWindowTitle(const char *title) { (void)title; }
 
-/* the keys: each KEYDOWN code held is turned into Doom's key when it is first seen, and the same key is released when
-   it goes; the modifiers' bits (KEYDOWN(7)'s, as the CMM2's) are the game's fire, run and strafe keys */
+/* the keys: each KEYDOWN code held is turned into Doom's key, which is pressed when it joins the set and released when
+   it leaves it; the modifiers' bits (KEYDOWN(7)'s, as the CMM2's) are the game's fire, run and strafe keys. Shift
+   changes the codes of the arrows, Del and the F keys (0xA0-0xA4, 0xB1-0xBC): they are the same keys, so an arrow
+   stays held when Shift goes down to run (it stopped: a user's report, 4 December 2026) */
 #define KQ 64
 static uint16_t kq[KQ];                                             // (pressed << 8) | key
-static int kqin, kqout, held[6], heldkey[6], mods;
+static int kqin, kqout, held[6], mods;                              // held: Doom's keys
 
 static void kput(int pressed, int key) {
     if(key == 0 || (kqin + 1) % KQ == kqout) return;
@@ -110,13 +112,14 @@ static int doomkey(int c, int m) {
     static const char shifted[] = "!1\"2@2#3$4%5^6&7*8(9)0_-+=<,>.?/:;{[}]|\\~`";
     const char *p;
     if(c >= 1 && c <= 26 && (m & 0x22)) return 'a' + c - 1;         // a letter with Ctrl held: its control code
+    if(c >= 0xB1 && c <= 0xBC) c -= 0x20;                           // Shift+F1 to F12
     switch(c) {
-        case 0x80: return KEY_UPARROW;
-        case 0x81: return KEY_DOWNARROW;
-        case 0x82: return KEY_LEFTARROW;
-        case 0x83: return KEY_RIGHTARROW;
+        case 0x80: case 0xA4: return KEY_UPARROW;                   // (0xA0-0xA4: with Shift)
+        case 0x81: case 0xA1: return KEY_DOWNARROW;
+        case 0x82: case 0xA2: return KEY_LEFTARROW;
+        case 0x83: case 0xA3: return KEY_RIGHTARROW;
         case 0x84: return KEY_INS;
-        case 0x7F: return KEY_DEL;
+        case 0x7F: case 0xA0: return KEY_DEL;
         case 0x86: return KEY_HOME;
         case 0x87: return KEY_END;
         case 0x88: return KEY_PGUP;
@@ -136,28 +139,28 @@ static int doomkey(int c, int m) {
 }
 
 static void keys(void) {
-    int k[7], i, j, m;
+    int k[7], d[6], i, j, m;
     if(cmm2->poll()) I_Quit();                                      // Ctrl-C (the settings saved, as Doom's quit does)
     cmm2->keys_held(k);
     m = k[6];
+    for(j = 0; j < 6; j++) d[j] = k[j] ? doomkey(k[j], m) : 0;
     for(i = 0; i < 6; i++) {                                        // released: no longer in the set
         if(!held[i]) continue;
-        for(j = 0; j < 6 && k[j] != held[i]; j++) {}
-        if(j == 6) { kput(0, heldkey[i]); held[i] = 0; }
+        for(j = 0; j < 6 && d[j] != held[i]; j++) {}
+        if(j == 6) { kput(0, held[i]); held[i] = 0; }
     }
     if((m ^ mods) & 0x22) kput((m & 0x22) != 0, KEY_FIRE);          // Ctrl, either
     if((m ^ mods) & 0x88) kput((m & 0x88) != 0, KEY_RSHIFT);        // Shift
     if((m ^ mods) & 0x11) kput((m & 0x11) != 0, KEY_RALT);          // Alt
     mods = m;
     for(j = 0; j < 6; j++) {                                        // pressed: new in the set
-        if(!k[j]) continue;
-        for(i = 0; i < 6 && held[i] != k[j]; i++) {}
+        if(!d[j]) continue;
+        for(i = 0; i < 6 && held[i] != d[j]; i++) {}
         if(i < 6) continue;
         for(i = 0; i < 6 && held[i]; i++) {}
         if(i == 6) break;
-        held[i] = k[j];
-        heldkey[i] = doomkey(k[j], m);
-        kput(1, heldkey[i]);
+        held[i] = d[j];
+        kput(1, d[j]);
     }
 }
 
