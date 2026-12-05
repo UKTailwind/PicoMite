@@ -137,23 +137,37 @@ def parse_map(mapfile):
 
 
 def read_flash_target_offset(elffile):
-    """Run arm-none-eabi-nm on the ELF and return the value of the absolute
-    symbol _fw_flash_target_offset (created by an asm .set in Memory.c).
-    Returns None if the toolchain or symbol is not available. We use nm
-    rather than the map file because ld -Map omits absolute (sectionless)
-    symbols from its output."""
-    nm = shutil.which("arm-none-eabi-nm")
-    if nm is None or not Path(elffile).is_file():
+    """Read the absolute symbol using the toolchain selected by CMake.
+    ld -Map omits absolute (sectionless) symbols from its output."""
+    elf = Path(elffile)
+    if not elf.is_file():
+        print(f"FLASH: missing ELF: {elf}")
+        return None
+    nm = None
+    cache = elf.parent / "CMakeCache.txt"
+    if cache.is_file():
+        for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("CMAKE_NM:"):
+                candidate = line.partition("=")[2].strip()
+                if Path(candidate).is_file():
+                    nm = candidate
+                break
+    if nm is None:
+        nm = shutil.which("arm-none-eabi-nm")
+    if nm is None:
+        print("FLASH: arm-none-eabi-nm unavailable (CMakeCache.txt and PATH)")
         return None
     try:
-        out = subprocess.run([nm, str(elffile)], capture_output=True,
+        out = subprocess.run([nm, str(elf)], capture_output=True,
                              text=True, check=True).stdout
-    except (subprocess.CalledProcessError, OSError):
+    except (subprocess.CalledProcessError, OSError) as exc:
+        print(f"FLASH: nm failed: {exc}")
         return None
     for line in out.splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[-1] == "_fw_flash_target_offset":
             return int(parts[0], 16)
+    print(f"FLASH: _fw_flash_target_offset missing in {elf} (nm: {nm})")
     return None
 
 
@@ -183,10 +197,8 @@ def fmt_signed_kb(delta_bytes):
 
 def check_flash(highest_hex, flash_base, flash_target_offset):
     if flash_target_offset is None:
-        print("FLASH: SKIP -- _fw_flash_target_offset symbol not found in ELF "
-              "(rebuild after pulling the Memory.c change, or arm-none-eabi-nm "
-              "is not on PATH).")
-        return None
+        print("FLASH: FAIL -- cannot verify FLASH_TARGET_OFFSET")
+        return False
     used = highest_hex - flash_base
     margin = flash_target_offset - used
     status = "PASS" if margin >= 0 else "FAIL"

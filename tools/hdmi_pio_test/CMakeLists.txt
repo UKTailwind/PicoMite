@@ -1,0 +1,121 @@
+cmake_minimum_required(VERSION 3.13)
+set(COMPILE M1P1HDMI CACHE STRING "Standalone PIO HDMI test board")
+set_property(CACHE COMPILE PROPERTY STRINGS M1P1HDMI M1P2HDMI Z0P1HDMI Z0P2HDMI)
+if(COMPILE STREQUAL "M1P1HDMI" OR COMPILE STREQUAL "Z0P1HDMI")
+    set(PICO_PLATFORM rp2040 CACHE STRING "" FORCE)
+    set(PICO_BOARD pico CACHE STRING "" FORCE)
+elseif(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
+    set(PICO_PLATFORM rp2350 CACHE STRING "" FORCE)
+    set(PICO_BOARD pimoroni_pga2350 CACHE STRING "" FORCE)
+else()
+    message(FATAL_ERROR "Unsupported standalone test board: ${COMPILE}")
+endif()
+if(COMPILE STREQUAL "Z0P1HDMI")
+    set(DATA_GPIO 22)
+    set(CLOCK_GPIO 28)
+    set(ZERO 1)
+elseif(COMPILE STREQUAL "Z0P2HDMI")
+    set(DATA_GPIO 32)
+    set(CLOCK_GPIO 38)
+    set(ZERO 1)
+else()
+    set(DATA_GPIO 8)
+    set(CLOCK_GPIO 6)
+    set(ZERO 0)
+endif()
+include(../../pico_sdk_import.cmake)
+project(pm_hdmi_pio_test C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+set(transport ${CMAKE_CURRENT_LIST_DIR}/../../graphics)
+add_executable(pm_hdmi_pio_test main.c pattern.c ${transport}/hdmi_pio_transport.c)
+target_include_directories(pm_hdmi_pio_test PRIVATE ${transport})
+target_compile_definitions(pm_hdmi_pio_test PRIVATE
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO})
+target_link_libraries(pm_hdmi_pio_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg)
+pico_generate_pio_header(pm_hdmi_pio_test ${transport}/hdmi_pio_transport.pio)
+pico_enable_stdio_uart(pm_hdmi_pio_test 0)
+pico_enable_stdio_usb(pm_hdmi_pio_test 0)
+set_target_properties(pm_hdmi_pio_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-test")
+pico_add_extra_outputs(pm_hdmi_pio_test)
+
+# Stage 2 keeps the proven pair-transport test and builds a second image for
+# full-range RGB121 and live line rendering with running disparity.
+# Keep the bit clock at 252 MHz; RP2350 gets twice the CPU cycles per line.
+# 0 selects the board default; 252000 is the baseline for an A/B test.
+set(PM_HDMI_TEST_CPU_KHZ 0 CACHE STRING "Exact test CPU kHz (0=board default)")
+if(COMPILE STREQUAL "M1P2HDMI" OR COMPILE STREQUAL "Z0P2HDMI")
+    set(exact_cpu_khz 504000)
+    if(NOT PM_HDMI_TEST_CPU_KHZ STREQUAL "0")
+        set(exact_cpu_khz ${PM_HDMI_TEST_CPU_KHZ})
+    endif()
+    if(NOT (exact_cpu_khz STREQUAL "252000" OR exact_cpu_khz STREQUAL "504000"))
+        message(FATAL_ERROR "RP2350 exact test supports 252000 or 504000 kHz")
+    endif()
+else()
+    set(exact_cpu_khz 252000)
+    if(NOT PM_HDMI_TEST_CPU_KHZ STREQUAL "0")
+        set(exact_cpu_khz ${PM_HDMI_TEST_CPU_KHZ})
+    endif()
+    if(NOT (exact_cpu_khz STREQUAL "252000" OR exact_cpu_khz STREQUAL "378000"))
+        message(FATAL_ERROR "RP2040 exact test supports 252000 or 378000 kHz")
+    endif()
+    if(exact_cpu_khz STREQUAL "378000")
+        # Keep XIP flash at 63 MHz after overclocking (378 / 6).
+        # Apply this boot2 only to the two variable-clock test images.
+        pico_define_boot_stage2(pm_hdmi_slow_boot2 ${PICO_DEFAULT_BOOT_STAGE2_FILE})
+        target_compile_definitions(pm_hdmi_slow_boot2 PRIVATE PICO_FLASH_SPI_CLKDIV=6)
+    endif()
+endif()
+message(STATUS "${COMPILE}: exact HDMI test CPU ${exact_cpu_khz} kHz; PIO 252000 kHz")
+add_executable(pm_hdmi_pio_exact_test exact_main.c
+    ${transport}/hdmi_pio_transport.c ${transport}/hdmi_pio_rgb121.c)
+target_include_directories(pm_hdmi_pio_exact_test PRIVATE ${transport})
+target_compile_definitions(pm_hdmi_pio_exact_test PRIVATE
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO}
+    PM_HDMI_TEST_CPU_KHZ=${exact_cpu_khz})
+target_link_libraries(pm_hdmi_pio_exact_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg hardware_sync)
+pico_generate_pio_header(pm_hdmi_pio_exact_test ${transport}/hdmi_pio_transport.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/exact-pio)
+pico_enable_stdio_uart(pm_hdmi_pio_exact_test 0)
+pico_enable_stdio_usb(pm_hdmi_pio_exact_test 0)
+set_target_properties(pm_hdmi_pio_exact_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-rgb121-test")
+if(TARGET pm_hdmi_slow_boot2)
+    pico_set_boot_stage2(pm_hdmi_pio_exact_test pm_hdmi_slow_boot2)
+endif()
+pico_add_extra_outputs(pm_hdmi_pio_exact_test)
+
+# Exact horizontally doubled mode, using the proven pair-lookup DMA path.
+add_executable(pm_hdmi_pio_double_test double_main.c
+    ${transport}/hdmi_pio_transport.c ${transport}/hdmi_pio_rgb121.c)
+target_include_directories(pm_hdmi_pio_double_test PRIVATE ${transport})
+target_compile_definitions(pm_hdmi_pio_double_test PRIVATE
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO}
+    PM_HDMI_TEST_CPU_KHZ=${exact_cpu_khz})
+target_link_libraries(pm_hdmi_pio_double_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg hardware_sync)
+pico_generate_pio_header(pm_hdmi_pio_double_test ${transport}/hdmi_pio_transport.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/double-pio)
+pico_enable_stdio_uart(pm_hdmi_pio_double_test 0)
+pico_enable_stdio_usb(pm_hdmi_pio_double_test 0)
+set_target_properties(pm_hdmi_pio_double_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-rgb121-double-test")
+if(TARGET pm_hdmi_slow_boot2)
+    pico_set_boot_stage2(pm_hdmi_pio_double_test pm_hdmi_slow_boot2)
+endif()
+pico_add_extra_outputs(pm_hdmi_pio_double_test)
+
+# Stage 4: dedicated planar TMDS experiment for full-resolution MODE 1.
+# Do not change the successful Stage 1/2/3 diagnostic targets.
+add_executable(pm_hdmi_pio_mode1_test mode1_main.c
+    ${transport}/hdmi_pio_mode1.c ${transport}/hdmi_pio_mode1_transport.c
+    ${transport}/hdmi_pio_mode1_m0.S)
+target_include_directories(pm_hdmi_pio_mode1_test PRIVATE ${transport})
+target_compile_definitions(pm_hdmi_pio_mode1_test PRIVATE
+    PM_TEST_DATA_GPIO=${DATA_GPIO} PM_TEST_CLOCK_GPIO=${CLOCK_GPIO} PM_TEST_ZERO=${ZERO}
+    PM_HDMI_TEST_CPU_KHZ=${exact_cpu_khz})
+target_link_libraries(pm_hdmi_pio_mode1_test PRIVATE pico_stdlib hardware_pio hardware_dma hardware_irq hardware_clocks hardware_vreg hardware_sync)
+pico_generate_pio_header(pm_hdmi_pio_mode1_test ${transport}/hdmi_pio_mode1.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/mode1-pio)
+pico_enable_stdio_uart(pm_hdmi_pio_mode1_test 0)
+pico_enable_stdio_usb(pm_hdmi_pio_mode1_test 0)
+set_target_properties(pm_hdmi_pio_mode1_test PROPERTIES OUTPUT_NAME "${COMPILE}-pio-mode1-test")
+if(TARGET pm_hdmi_slow_boot2)
+    pico_set_boot_stage2(pm_hdmi_pio_mode1_test pm_hdmi_slow_boot2)
+endif()
+pico_add_extra_outputs(pm_hdmi_pio_mode1_test)

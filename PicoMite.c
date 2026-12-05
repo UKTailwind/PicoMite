@@ -78,6 +78,8 @@ extern "C"
 #include "class/cdc/cdc_device.h"
 #endif
 #endif
+#include "core/elf/elf_picomite.h"
+#include "core/pm_api.h"
 #ifndef rp2350
 #include "hardware/structs/ssi.h"
 #include "hardware/vreg.h"
@@ -95,6 +97,9 @@ extern "C"
 #include "hardware/vreg.h"
 #include "pico/multicore.h"
 #include "pico/sem.h"
+#ifdef rp2350
+#include "core/tcc/tcc_picomite.h" /* tcc_picomite_abandoned */
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include "pico/stdlib.h"
@@ -205,7 +210,8 @@ uint8_t PSRAMpin;
 #ifndef USBKEYBOARD
 #include "class/cdc/cdc_device.h"
 #endif
-#include "PicoMiteVGA.pio.h"
+/* No VGA PIO header here: graphics/VGA.c and vga_nextgen.c include the one
+ * their build generates (M2 builds generate no PicoMiteVGA.pio.h). */
 #include "PicoMiteI2S.pio.h"
 /* QVGA scanout config (QVGA_GPIO_*, QVGA_*_F) moved to graphics/Screens.h */
 #endif
@@ -625,10 +631,19 @@ uint8_t PSRAMpin;
         // PIN(n) and PIN(n) = v. Setting a pin up is a one-off and belongs in
         // BASIC; watching or driving one in a tight loop is what a CSUB is for.
         (void *)PinVal, // 0x1b8 MMFLOAT PinVal(int pin)        PIN(n)
-        (void *)PinPut, // 0x1bc void PinPut(int pin, int val)  PIN(n) = v
-        // THREAD YIELD in a CSUB (mmb2csub emits it): a long compiled routine lets the other threads run, as
-        // INPUT's wait does, and goes on when its own turn comes round (core/Thread.c). V8.00.00b5 and later.
-        (void *)CSubYield, // 0x1c0 void CSubYield(void)
+        (void *)PinPut,       // 0x1bc void PinPut(int pin, int val)  PIN(n) = v
+        // RP2040/RP2350-common CSUB-safe additions; no heap/runtime resets.
+        (void *)MMInkey,      // 0x1c0 int MMInkey(void): decoded INKEY$, -1 if empty
+        (void *)kbhitConsole, // 0x1c4 int kbhitConsole(void): raw console RX bytes
+        (void *)DrawRBox,     // 0x1c8 void DrawRBox(x1,y1,x2,y2,r,c,fill)
+        (void *)BasicCallTyped,  // 0x1cc universal typed BASIC SUB/FUNCTION callback
+        (void *)PCMPlay,         // 0x1d0 signed-16 one-shot PCM copy
+        (void *)PCMStart,        // 0x1d4 signed-16 PCM streaming callback
+        (void *)PCMStop,         // 0x1d8 stop PCM and free owned data
+        (void *)PCMPlaying,      // 0x1dc PCM active (including paused)
+        (void *)PCMPoll,         // 0x1e0 service PCM outside the IRQ
+        // THREAD YIELD from a CSUB; appended after the existing native C ABI entries.
+        (void *)CSubYield,      // 0x1e4 void CSubYield(void)
     };
 #ifdef rp2350
     // once a frig to place the call table at 0x1000023C as in earlier releases; the
@@ -943,6 +958,7 @@ uint8_t PSRAMpin;
             return;
         lastrun = timenow;
 #endif
+        pm_resident_service();
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)
         /* Mouse / virtual-cursor refresh. routinechecks() runs from the
            prompt's getchar loop as well as during program execution, so
@@ -1008,7 +1024,7 @@ uint8_t PSRAMpin;
                 WITH_FRAMEBUFFER_LOCK(SPIatRisk, checkWAVinput());
             }
             else if (CurrentlyPlaying == P_MOD || CurrentlyPlaying == P_ARRAY ||
-                     CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_BBC
+                     CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_PCM
 #ifdef rp2350
                      || CurrentlyPlaying == P_SAMPLE
 #endif
@@ -1437,7 +1453,7 @@ uint8_t PSRAMpin;
         if (ConsoleRedirect)
             return c; // output sent to #n leaves the console's column alone (and a listing unwrapped)
 #endif
-        if (isprint(c))
+        if (pm_isprint((unsigned char)c))
             MMCharPos++;
         if (c == '\r')
         {
@@ -1770,10 +1786,10 @@ int __not_in_flash_func(MMInkey)(void)
                     continue; // for files loop around looking for the following newline
             }
 
-            if (filenbr == 0 && !isprint(c))
+            if (filenbr == 0 && !pm_isprint(c))
                 continue; // ignore stray console control codes
 
-            if (isprint(c))
+            if (pm_isprint(c))
             {
                 if (filenbr == 0 && EchoOption)
                     MMputchar(c, 1); // The console requires that chars be echoed
@@ -2297,7 +2313,7 @@ int __not_in_flash_func(MMInkey)(void)
                     break;
 
                 default:
-                    if (buf[0] >= ' ' && buf[0] < 0x7f)
+                    if (pm_isprint(buf[0]))
                     {
                         i = CharIndex;
                         j = strlen((const char *)inpbuf);
@@ -2796,7 +2812,7 @@ int __not_in_flash_func(MMInkey)(void)
             // keep an occasional eye on heap usage so that we can check for the stack hitting the heap
             // used by TestStackOverflow()
 
-#if !defined(PICOMITEWEB) && !defined(PICOMITEHDMIBTH)
+#if !defined(PICOMITEWEB) && !defined(PICOMITEHDMIBTH) && !defined(PM_PIO_HDMI_Z0P1)
             /* HDMIBTH: default Option.heartbeatpin=43 (GP25) is the
                CYW43 chip select line. Even though ExtCurrentConfig[43]
                should stay EXT_NOT_CONFIG (the gpio_init in External.c
@@ -3126,7 +3142,11 @@ int __not_in_flash_func(MMInkey)(void)
 #ifndef HDMI
     /* PIO VGA (QVGA) core1 scanout (QVgaCore + QVgaLine1/PioInit/BufInit/
        DmaInit/Init) moved to graphics/VGA.c; launched from the core0 code below. */
+#ifdef PM_PIO_HDMI
+    uint32_t core1stack[512]; // planar transport startup and core1 IRQ stack
+#else
     uint32_t core1stack[128];
+#endif
 /* HDMI/DVI core1 scanout (HDMICore + loops + DMA + resolution dispatch)
    moved to graphics/HDMI.c; launched from the core0 code below. */
 #endif
@@ -3559,6 +3579,14 @@ uint32_t testPSRAM(void)
        SCK period. */
     uint32_t flash_m0_timing(uint32_t khz, bool both)
     {
+#ifdef PM_PIO_HDMI
+        /* Conservative flash timing used for the standalone 504 MHz test. */
+        uint32_t hdmi_div = (khz + 83999u) / 84000u;
+        if (hdmi_div < 2u) hdmi_div = 2u;
+        (void)both;
+        return 0x60007000u | (hdmi_div << QMI_M0_TIMING_RXDELAY_LSB) |
+               (hdmi_div << QMI_M0_TIMING_CLKDIV_LSB);
+#else
         uint32_t div = (khz + 132999) / 133000;
         uint32_t rx = (khz * 12 + 500000) / 1000000;
         if (div < 2)
@@ -3569,6 +3597,7 @@ uint32_t testPSRAM(void)
             rx = 7;
         return (1u << QMI_M0_TIMING_COOLDOWN_LSB) | (6u << QMI_M0_TIMING_MIN_DESELECT_LSB) |
                (rx << QMI_M0_TIMING_RXDELAY_LSB) | (div << QMI_M0_TIMING_CLKDIV_LSB);
+#endif
     }
 #endif
 
@@ -3828,6 +3857,34 @@ uint32_t testPSRAM(void)
 #endif
     }
 #endif
+#ifdef MMBASIC_FM
+    /* Called only after an FM-launched program has finished.  Keep the output
+     * visible until the user acknowledges it, then permit the FM redraw. */
+    static void fm_wait_before_relaunch(void)
+    {
+        MMAbort = false;
+        clearrepeat();
+        while (MMInkey() != -1)
+            ; /* discard stale Enter/F2 and key repeats */
+        if (Option.DISPLAY_CONSOLE && Option.Height > 0)
+        {
+            int reservedBottom = VRes - (VRes * OptionVResreserved / 100);
+            if (CurrentY + 2 * gui_font_height > reservedBottom)
+            {
+                CurrentX = 0;
+                CurrentY = reservedBottom > gui_font_height ? reservedBottom - gui_font_height : 0;
+                MMPrintString("\r"); /* one status line, never clear the full screen */
+            }
+            else
+                MMPrintString("\r\n");
+            MMPrintString(Option.Width < 35 ? "Any key: FM" : "Press any key to return to FM");
+        }
+        else
+            MMPrintString("\r\nPress any key to return to FM");
+        (void)MMgetchar();
+        MMAbort = false;
+    }
+#endif
     int MIPS16 main()
     {
 #if defined(PICOMITEWEB) && defined(rp2350)
@@ -3874,6 +3931,9 @@ uint32_t testPSRAM(void)
             !(Option.Tab == 2 || Option.Tab == 3 || Option.Tab == 4 || Option.Tab == 8) ||
             !(Option.Autorun >= 0 && Option.Autorun <= MAXFLASHSLOTS + 1) ||
             Option.CPU_Speed < MIN_CPU || Option.CPU_Speed > MAX_CPU ||
+#ifdef PM_PIO_HDMI
+            !PM_PIO_HDMI_VALID_SPEED(Option.CPU_Speed) ||
+#endif
             Option.PROG_FLASH_SIZE != MAX_PROG_SIZE ||
             /* the library flag is either "none" or "the whole slot"; anything
                else is corruption, and it decides whether the image below is
@@ -3918,7 +3978,39 @@ uint32_t testPSRAM(void)
             }
             SetFlashMap();
         }
-#ifndef HDMI
+#ifdef PM_PIO_HDMI_Z0P1
+        /* A restored options file must not enable Pico power/LED GPIOs
+           on the PiZero's TMDS pins. Do this before peripheral setup. */
+        if (!Option.AllPins || !Option.NoHeartbeat || Option.heartbeatpin)
+        {
+            Option.AllPins = 1;
+            Option.NoHeartbeat = 1;
+            Option.heartbeatpin = 0;
+            SaveOptions();
+        }
+#endif
+#if defined(PM_PIO_HDMI)
+        /* Fixed differential pin pairs and one physical video timing. */
+        if (Option.Resolution != R640x480f252 || Option.VGA_BLUE != PINMAP[PM_PIO_HDMI_DATA_GPIO] ||
+            Option.VGA_HSYNC != PINMAP[PM_PIO_HDMI_CLOCK_GPIO] || Option.X_TILE != 80 || Option.Y_TILE != 40)
+        {
+            Option.Resolution = R640x480f252;
+            Option.VGA_BLUE = PINMAP[PM_PIO_HDMI_DATA_GPIO]; Option.VGA_HSYNC = PINMAP[PM_PIO_HDMI_CLOCK_GPIO];
+            Option.X_TILE = 80; Option.Y_TILE = 40;
+            SaveOptions();
+        }
+#elif !defined(HDMI)
+#ifdef MURMULATOR_M2P1
+        /* Migrate the two old M2P1 VGA default pin layouts to RGB222
+           output without erasing the options or the flash filesystem. */
+        if ((Option.VGA_HSYNC == PINMAP[12] && Option.VGA_BLUE == PINMAP[15]) ||
+            (Option.VGA_HSYNC == PINMAP[18] && Option.VGA_BLUE == PINMAP[13]))
+        {
+            Option.VGA_HSYNC = PINMAP[18];
+            Option.VGA_BLUE = PINMAP[12];
+            SaveOptions();
+        }
+#endif
         if (Option.VGA_HSYNC == 0)
         {
             Option.VGA_HSYNC = 21;
@@ -3979,6 +4071,14 @@ uint32_t testPSRAM(void)
             _excep_code = RESET_CLOCKSPEED;
             watchdog_enable(1000, 1);
         }
+#if defined(MURMULATOR_RP2350_VGA222) && !defined(PM_PIO_HDMI)
+        /* Temporary M2P2VGA / M1P2VGA scanout test at 378 MHz. Keep saved options
+           unchanged, and keep the live speed across options reloads.
+           The RP2350 boot voltage policy below already selects 1.60 V
+           for speeds above 320 MHz. */
+        Option.CPU_Speed = 378000;
+        LiveCPUSpeed = 378000;
+#endif
 #ifdef rp2350
         if (!rp2350a)
         {
@@ -4370,20 +4470,29 @@ uint32_t testPSRAM(void)
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 1));
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 2));
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 3));
+#ifdef MURMULATOR_M2_VGA222
+        piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 4));
+        piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_BLUE].GPno + 5));
+#endif
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.VGA_HSYNC].GPno);
         piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.VGA_HSYNC].GPno + 1));
         if (Option.audio_i2s_bclk)
         {
-            piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
-            piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_bclk].GPno);
-            piomap[QVGA_PIO_NUM] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.audio_i2s_bclk].GPno + 1));
+#ifdef PM_PIO_HDMI
+            const unsigned audio_pio = PM_PIO_HDMI_I2S_PIO;
+#else
+            const unsigned audio_pio = QVGA_PIO_NUM;
+#endif
+            piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_data].GPno);
+            piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)PinDef[Option.audio_i2s_bclk].GPno);
+            piomap[audio_pio] |= (uint64_t)((uint64_t)1 << (uint64_t)(PinDef[Option.audio_i2s_bclk].GPno + 1));
         }
 #endif
         X_TILE = Option.X_TILE;
         Y_TILE = Option.Y_TILE;
         ytileheight = (X_TILE == 80 || X_TILE == 106) ? 12 : 16;
         bus_ctrl_hw->priority = 0x100;
-        multicore_launch_core1_with_stack(QVgaCore, core1stack, 512);
+        multicore_launch_core1_with_stack(QVgaCore, core1stack, sizeof core1stack);
         core1stack[0] = 0x12345678;
         // QVgaInit on core1 sets MODE1SIZE etc, which ResetDisplay() below needs to place the
         // tile colours; the first frame means it has finished (bounded in case core1 never starts)
@@ -4601,7 +4710,9 @@ uint32_t testPSRAM(void)
         }
         CYW43Report(); // the BT builds start the radio before this
 #endif
-#if defined(PICOMITEVGA) && !defined(HDMI)
+#if defined(PM_PIO_HDMI)
+        start_i2s(PM_PIO_HDMI_I2S_PIO, 1);
+#elif defined(PICOMITEVGA) && !defined(HDMI)
         start_i2s(QVGA_PIO_NUM, 1);
 #else
         // On the CYW43 builds this shares PIO2 with the radio, which has its
@@ -4609,7 +4720,9 @@ uint32_t testPSRAM(void)
         start_i2s(2, 1);
 #endif
 #else
-#ifdef PICOMITEWEB
+#if defined(PM_PIO_HDMI)
+    start_i2s(PM_PIO_HDMI_I2S_PIO, 1);
+#elif defined(PICOMITEWEB)
     start_i2s(1, 1); // shares PIO1 with the CYW43 radio, which has its own SM
 #else
     start_i2s(QVGA_PIO_NUM, 1);
@@ -4625,6 +4738,11 @@ uint32_t testPSRAM(void)
 #endif
             // we got here via a long jump which means an error or CTRL-C or the program wants to exit to the command prompt
             ConsoleRedirect = 0; // LIST ALL #n etc cut short: the prompt is the console's (SerialPutchar's Ctrl-C jumps here directly)
+            pm_resident_unwind(); // a resident callback may have longjmp'd here
+#ifdef rp2350
+            tcc_picomite_abandoned(); // a C program (RUN "x.c", TCC) left past its cleanup: free its memory
+#endif
+            elf_picomite_abandoned();
             FlashLoad = 0;
             ExecDepth = 0; // (see ExecuteProgram)
             OptionErrorSkip = 0; // the prompt has no ON ERROR of the program's (issue 35)
@@ -4827,6 +4945,8 @@ uint32_t testPSRAM(void)
 #ifdef MMBASIC_FM
             if (fm_program_launched_from_fm || fm_relaunch_status_valid)
             {
+                if (fm_program_launched_from_fm == 1)
+                    fm_wait_before_relaunch();
                 fm_program_launched_from_fm = 0;
                 CurrentLinePtr = NULL;
                 cmdline = (unsigned char *)"";
@@ -4840,9 +4960,10 @@ uint32_t testPSRAM(void)
                 continue;
             }
 #endif
+            bool edit_prompt_inline = false;
             if (Option.DISPLAY_CONSOLE)
             {
-                SetFont(PromptFont);
+                SetFont(pm_console_font_for_prompt());
                 gui_fcolour = PromptFC;
                 gui_bcolour = PromptBC;
                 // The program may have left the cursor on the bottom line while
@@ -4851,7 +4972,20 @@ uint32_t testPSRAM(void)
                 // the screen, clipping the prompt characters.  Make room for the
                 // new font before the prompt is printed.
                 int reservedBottom = VRes - (VRes * OptionVResreserved / 100);
-                if (CurrentY + gui_font_height > reservedBottom)
+                if (edit_f2_preserve_output)
+                {
+                    /* F2 from the in-memory editor: place the prompt without
+                     * emitting a newline or scrolling/clearing the screen.
+                     * Otherwise the normal prompt path may discard the final
+                     * screenful of console output. */
+                    int py = CurrentY + (CurrentX != 0 ? gui_font_height : 0);
+                    if (py + gui_font_height > reservedBottom)
+                        py = reservedBottom - gui_font_height;
+                    CurrentY = py > 0 ? py : 0;
+                    CurrentX = 0;
+                    edit_prompt_inline = true;
+                }
+                else if (CurrentY + gui_font_height > reservedBottom)
                 {
 #ifdef PICOMITEVGA
                     int canscroll = !Option.NoScroll; // framebuffer display always scrolls unless NoScroll
@@ -4873,7 +5007,7 @@ uint32_t testPSRAM(void)
                         CurrentY = 0;
                     }
                 }
-                if (CurrentX != 0)
+                if (CurrentX != 0 && !edit_prompt_inline)
                     MMPrintString("\r\n"); // prompt should be on a new line
             }
 #if defined(USBKEYBOARD) && defined(GUICONTROLS) && defined(PICOMITEVGA)
@@ -4885,7 +5019,7 @@ uint32_t testPSRAM(void)
             g_LocalIndex = 0;      // this should not be needed but it ensures that all space will be cleared
             ClearTempMemory();     // clear temp string space (might have been used by the prompt)
             CurrentLinePtr = NULL; // do not use the line number in error reporting
-            if (MMCharPos > 1)
+            if (MMCharPos > 1 && !edit_prompt_inline)
                 MMPrintString("\r\n"); // prompt should be on a new line
             {
                 /* the stack reached its last 1K above the limit since the last prompt
@@ -4940,6 +5074,7 @@ uint32_t testPSRAM(void)
                 MMPromptPos = 2;     // Save length of prompt
             }
             ErrorInPrompt = false;
+            edit_f2_preserve_output = 0;
             EditInputLine();
             // InsertLastcmd(inpbuf);                                  // save in case we want to edit it later
             if (!*inpbuf)
@@ -5055,9 +5190,61 @@ uint32_t testPSRAM(void)
                 CurrentLinePtr = 0;
             }
             ExecuteProgram(tknbuf); // execute the line straight away
+            if (edit_f2_pending_run)
+            {
+                /* The EDIT "file" F2 handler staged RUN in inpbuf. Execute
+                 * it at the top level, after the editor's stack is gone. */
+                edit_f2_pending_run = 0;
+                edit_f2_preserve_output = 1;
+                CurrentLinePtr = NULL;
+                cmdline = (unsigned char *)"";
+                multi = false;
+                tokenise(true);
+                goto autorun;
+            }
 #ifdef MMBASIC_FM
+            if (fm_program_launched_from_fm == 3)
+            {
+                /* Dispatch FM's EDIT FILE after releasing cmd_fm()'s stack
+                 * frame. A value of 4 marks the editor as in progress. */
+                fm_program_launched_from_fm = 4;
+                CurrentLinePtr = NULL;
+                cmdline = (unsigned char *)"";
+                multi = false;
+                tokenise(true); // inpbuf contains EDIT FILE "path"
+                goto autorun;
+            }
+            if (fm_program_launched_from_fm == 4)
+            {
+                /* EDIT FILE returned: F2 runs the saved file; F1/ESC returns
+                 * to FM. Errors longjmp to mark and relaunch FM as usual. */
+                int run = fm_editor_prepare_run();
+                fm_program_launched_from_fm = run ? 1 : 5; // 5: editor exit, no program output
+                if (run)
+                {
+                    CurrentLinePtr = NULL;
+                    cmdline = (unsigned char *)"";
+                    multi = false;
+                    tokenise(true); // inpbuf now contains RUN "path"
+                    goto autorun;
+                }
+            }
+            if (fm_program_launched_from_fm == 2)
+            {
+                /* FM staged a native RUN. Enter it here, after cmd_fm() has
+                 * returned and its large stack frame is gone. Keep the FM
+                 * relaunch flag armed for normal exit, errors and Ctrl-C. */
+                fm_program_launched_from_fm = 1;
+                CurrentLinePtr = NULL;
+                cmdline = (unsigned char *)"";
+                multi = false;
+                tokenise(true); // inpbuf contains RUN "path" from FM
+                goto autorun;
+            }
             if (fm_program_launched_from_fm || fm_relaunch_status_valid)
             {
+                if (fm_program_launched_from_fm == 1)
+                    fm_wait_before_relaunch();
                 fm_program_launched_from_fm = 0;
                 CurrentLinePtr = NULL;
                 cmdline = (unsigned char *)"";
@@ -5129,7 +5316,12 @@ uint32_t testPSRAM(void)
         multi = false;
         tokenise_insub = false;
         uint32_t storedupdates[MAXCFUNCTION], updatecount = 0, realflashsave;
+        uint32_t *cimg[MAXCFUNCTION] = {NULL}; // linked ELF/TinyCC CSUBs
+        int cwords[MAXCFUNCTION] = {0};
+        char cerr[MAXERRMSG], *cline = NULL;
+        unsigned char *csubdecl = NULL;
         const uint8_t *scanbase = (region == LIBRARY_FLASH) ? flash_libmemory : flash_progmemory;
+        const unsigned char *csub_origin = scanbase;
         uint32_t writebase = (region == LIBRARY_FLASH) ? (uint32_t)(PROGSTART - MAX_PROG_SIZE) : (uint32_t)PROGSTART;
         initFonts();
 #ifdef rp2350
@@ -5153,6 +5345,7 @@ uint32_t testPSRAM(void)
         SymTabProg = NULL; // the old program's table is gone
         if (SymBegin(pm))
         {
+            if (region == LIBRARY_FLASH) SymLibSave = 1;
             SymCount(pm);
             if (SymRetry())
                 SymCount(pm);
@@ -5261,6 +5454,11 @@ uint32_t testPSRAM(void)
             if (*p == T_NEWLINE)
             {
                 CurrentLinePtr = p;
+                /* Multi-file LIBRARY LOAD stores a '#path header before
+                   each part; compile relative to the current part. */
+                if (region == LIBRARY_FLASH &&
+                    p[T_NEWLINE_HDR] == 39 && p[T_NEWLINE_HDR + 1] == '#')
+                    csub_origin = p;
                 p += T_NEWLINE_HDR; // skip newline + skip byte
             }
             if (*p == T_LINENBR)
@@ -5296,6 +5494,7 @@ uint32_t testPSRAM(void)
                 else
                 {
                     endtoken = GetCommandValue((unsigned char *)"End CSub");
+                    csubdecl = p;
                     realflashpointer += 4;
                     fontnbr = 0;
                     firsthex = 0;
@@ -5328,6 +5527,39 @@ uint32_t testPSRAM(void)
                         }
                         if (*p == T_LINENBR)
                             p += 3; // skip over a line number
+                    }
+                }
+                if (!fontnbr)
+                { // quoted files: native ELF on either chip, TinyCC sources on RP2350
+                    unsigned char *endp;
+                    if (cline == NULL)
+                        cline = GetTempMemory(STRINGSIZE * 4);
+                    if ((endp = elf_picomite_csub_source(p, endtoken, cline, STRINGSIZE * 4)) != NULL)
+                    {
+                        bool was_disabled = irqs_off_pico;
+                        if (was_disabled) enable_interrupts_pico();
+                        if (elf_picomite_csub_single_object(cline, csub_origin))
+                            cimg[updatecount] = elf_picomite_csub_compile(csubdecl, cline, XIP_BASE + realflashpointer,
+                                                                          csub_origin, &cwords[updatecount], cerr);
+#ifdef rp2350
+                        else
+                            cimg[updatecount] = tcc_picomite_csub_compile(csubdecl, cline, XIP_BASE + realflashpointer,
+                                                                          csub_origin, &cwords[updatecount], cerr);
+#else
+                        else
+                            snprintf(cerr, sizeof(cerr), "CSUB: expected one ELF object (RP2040)");
+#endif
+                        if (was_disabled) disable_interrupts_pico();
+                        if (cimg[updatecount] == NULL)
+                        {
+                            refusal = cerr;
+                            goto exiterror;
+                        }
+                        realflashpointer += 4 * cwords[updatecount];
+                        if ((int)((char *)realflashpointer - writebase) >= MAX_PROG_SIZE - 5)
+                            goto exiterror;
+                        p = endp;
+                        goto csub_linked;
                     }
                 }
                 do
@@ -5383,6 +5615,7 @@ uint32_t testPSRAM(void)
                     skipspace(p);
                     tkn = commandtbl_at(p); // (a one-letter statement is a name, not a token)
                 } while (tkn != endtoken);
+            csub_linked:
                 storedupdates[updatecount++] = realflashpointer - SaveSizeAddr - 4;
             }
             while (*p)
@@ -5476,6 +5709,15 @@ uint32_t testPSRAM(void)
                             p += 3; // skip over a line number
                     }
                 }
+                if (!fontnbr && cimg[updatecount - 1] != NULL)
+                { // linked CSUB image from the first pass
+                    p = elf_picomite_csub_source(p, endtoken, cline, STRINGSIZE * 4);
+                    for (i = 0; i < cwords[updatecount - 1]; i++)
+                        FlashWriteWord(cimg[updatecount - 1][i]);
+                    FreeMemory(cimg[updatecount - 1]);
+                    cimg[updatecount - 1] = NULL;
+                    goto csub_written;
+                }
                 do
                 {
                     while (*p && *p != '\'')
@@ -5521,6 +5763,7 @@ uint32_t testPSRAM(void)
                     skipspace(p);
                     tkn = commandtbl_at(p); // (a one-letter statement is a name, not a token)
                 } while (tkn != endtoken);
+            csub_written:;
             }
             while (*p)
                 p++; // look for the zero marking the start of the next element
@@ -5540,12 +5783,21 @@ uint32_t testPSRAM(void)
                                          //    initConsole();
         clearrepeat();
         enable_interrupts_pico();
-        SymSetProgram(ProgMemory); // the new program's table
+        if (region == LIBRARY_FLASH)
+        {
+            SymSetLibrary(flash_libmemory);
+            SymSetProgram(ProgMemory); // preserve the dormant program's names
+        }
+        else
+            SymSetProgram(ProgMemory); // the new program's table
         return;
 
     // we only get here in an error situation while writing the program to flash
     exiterror:
         SymEnd();
+        for (i = 0; i < MAXCFUNCTION; i++)
+            if (cimg[i] != NULL)
+                FreeMemory(cimg[i]);
         /* What is in the slot is the part of the program written so far, its
            text already in symbols and no table after it (the table comes
            last).  Kept, it could never be prepared: PrepareProgram runs at

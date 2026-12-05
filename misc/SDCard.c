@@ -419,7 +419,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 		if ((pioi2s->flevel & (0xf << (i2ssm * 8))) > (0x6 << (i2ssm * 8)))
 			return;
 		static int32_t left = 0, right = 0;
-		if (CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_MOD || CurrentlyPlaying == P_MP3 || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY
+		if (CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_MOD || CurrentlyPlaying == P_MP3 || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_PCM
 #ifdef rp2350
 			|| CurrentlyPlaying == P_SAMPLE
 #endif
@@ -482,7 +482,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 			if (VSbuffer > 1023 - (CurrentlyPlaying == P_STREAM ? sendstream : sendcount))
 				return;
 		}
-		if (CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_MP3 || CurrentlyPlaying == P_MIDI || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY
+		if (CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_MP3 || CurrentlyPlaying == P_MIDI || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_PCM
 #ifdef rp2350
 			|| CurrentlyPlaying == P_SAMPLE
 #endif
@@ -544,7 +544,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 	}
 	else
 	{
-		if (CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_MOD || CurrentlyPlaying == P_ARRAY
+		if (CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_MOD || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_PCM
 #ifdef rp2350
 			|| CurrentlyPlaying == P_SAMPLE
 #endif
@@ -569,7 +569,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 				right = (uint16_t)sr;
 			}
 		}
-		else if (CurrentlyPlaying <= P_STOP)
+		else if (CurrentlyPlaying <= P_STOP || CurrentlyPlaying == P_PAUSE_PCM)
 		{
 			return;
 		}
@@ -594,7 +594,7 @@ bool bt_audio_playing(void)
 		return false;
 	return CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_MOD ||
 		   CurrentlyPlaying == P_MP3 || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND ||
-		   CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_SAMPLE;
+		   CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_SAMPLE || CurrentlyPlaying == P_PCM;
 }
 
 /* Bluetooth output: BTAudio asks for `frames` stereo frames at out_rate
@@ -3356,6 +3356,25 @@ void InitReservedIO(void)
 char *pinsearch(int pin)
 {
 	char *buff = GetTempStrMemory();
+#ifdef PM_PIO_HDMI
+	static const char *const hdmi_names[PM_PIO_HDMI_PIN_COUNT] = {
+#if PM_PIO_HDMI_RED_FIRST
+		"HDMI RED 0", "HDMI RED 1", "HDMI GREEN 0", "HDMI GREEN 1",
+		"HDMI BLUE 0", "HDMI BLUE 1", "HDMI CLK 0", "HDMI CLK 1"
+#else
+		"HDMI CLK 0", "HDMI CLK 1", "HDMI BLUE 0", "HDMI BLUE 1",
+		"HDMI GREEN 0", "HDMI GREEN 1", "HDMI RED 0", "HDMI RED 1"
+#endif
+	};
+	for (unsigned i = 0; i < PM_PIO_HDMI_PIN_COUNT; ++i)
+	{
+		if (pin == PINMAP[PM_PIO_HDMI_PIN_BASE + i])
+		{
+			strcpy(buff, hdmi_names[i]);
+			return buff;
+		}
+	}
+#endif
 #ifndef PICOMITEVGA
 	int ssd = PinDef[Option.SSD_DATA].GPno;
 	if (pin == Option.LCD_CD)

@@ -270,6 +270,10 @@ int g_StrTmpIndex = 0;              // index to the next unallocated slot in str
 /* ============================================================================
  * MEMORY SHARE - Background DMA-to-PIO shared memory between two PicoMites
  * ============================================================================ */
+#ifdef PM_PIO_HDMI_NO_MEMORY_SHARE
+/* The RP2040 HDMI DMA map owns the two former SHARE channels. */
+void MemoryShareStop(void) {}
+#else
 typedef struct
 {
     bool active;
@@ -1006,10 +1010,15 @@ static void MIPS16 cmd_share_client(unsigned char *tp)
     // Start DMA (blocks on RX FIFO empty — no data until host starts clocking).
     dma_start_channel_mask(1u << SHARE_DMA_CTRL);
 }
+#endif /* PM_PIO_HDMI_NO_MEMORY_SHARE */
 
 void MIPS16 cmd_memory(void)
 {
     unsigned char *p, *tp;
+#ifdef PM_PIO_HDMI_NO_MEMORY_SHARE
+    if (checkstring(cmdline, (unsigned char *)"SHARE"))
+        error("MEMORY SHARE unavailable: DMA reserved for HDMI");
+#else
     tp = checkstring(cmdline, (unsigned char *)"SHARE HOST");
     if (tp)
     {
@@ -1040,6 +1049,7 @@ void MIPS16 cmd_memory(void)
         MemoryShareStop();
         return;
     }
+#endif /* PM_PIO_HDMI_NO_MEMORY_SHARE */
     tp = checkstring(cmdline, (unsigned char *)"PACK");
     if (tp)
     {
@@ -1920,6 +1930,8 @@ void MIPS16 cmd_memory(void)
 
 void m_alloc(int type)
 {
+    if (type != M_VAR)
+        tcc_picomite_reset_guard(); /* (the heap is wiped: not under a C program) */
     switch (type)
     {
 
@@ -2130,6 +2142,7 @@ void MIPS32 __not_in_flash_func(FreeMemory)(void *addr)
 void InitHeap(bool all)
 {
     int i;
+    tcc_picomite_reset_guard(); /* (not under a C program, whose memory is here) */
 #ifdef LOADER
     /* A USER module (misc/Loader.c, User.c) lives in this heap: its forget()
        called and its files closed while its code is still there.  The next

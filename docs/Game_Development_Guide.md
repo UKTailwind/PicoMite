@@ -1767,6 +1767,9 @@ END
     array shared with the BASIC so nothing has to be copied across the boundary
     each call. The mmb2csub tool (`user-tools/mmb2csub.py`, described in
     `mmb2csub.pdf`) does the conversion for you, from the BASIC routine itself.
+    On an RP2350 with PSRAM you can also write the C on the board: a CSUB body
+    can name a `.c` file, which is compiled when the program is saved. See
+    `docs/PicoMite-native-C-support.md`.
 13. **Let one command move many lines.** An effect that changes from line to line (parallax, a road, ripples, a melt, a floor in perspective, an iris) belongs in `FRAMEBUFFER WARPH`, `WARPV`, `AFFINE` or `SPAN`, with its table made by MATH, not in a BASIC loop over the lines - see *Raster Effects* and the two sections after it.
 
 ### Finding the hot spots
