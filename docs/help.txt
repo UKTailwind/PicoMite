@@ -10674,9 +10674,10 @@ lines.  D1, D2 and D3 must be wired to the three GPIO pins that follow D0pin.
 The clock and command pins can be any pins, but all six pins must be within
 GP0 to GP31 or within GP16 to GP47.
 This is much faster than SPI: four data lines and a card clock of up to 50
-MHz.  It uses PIO1, which is then not available to BASIC programs.  Use OPTION
-SDCARD DISABLE to remove it.  See "SD Cards" in the chapter "Program and Data
-Storage".
+MHz.  It uses PIO1, which is then not available to BASIC programs, and it
+cannot be used with the VGA222 display drivers, which need PIO1 too.  Use
+OPTION SDCARD DISABLE to remove it.  See "SD Cards" in the chapter "Program
+and Data Storage".
 This command must be run at the command prompt (not in a program).
 
 ~OPTION SERIAL CONSOLE
