@@ -46,6 +46,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "hardware/i2c.h"
 #include "hardware/dma.h"
 #include "MM_Misc.h"
+#include "SDIO.h"
 #ifdef PICOMITEWEB
 #include "pico/cyw43_arch.h"
 #endif
@@ -1993,6 +1994,10 @@ static DSTATUS sd_disk_status(void)
 
 static DSTATUS sd_disk_initialize(void)
 {
+#ifdef SDIOCARD
+	if (Option.SDIO)
+		return sdio_disk_initialize();
+#endif
 	BYTE n, cmd, ty, ocr[4];
 	//	if (SDCardStat & STA_NODISK) return SDCardStat;	/* No card in the socket */
 	SD_SPI_SPEED = SD_SLOW_SPI_SPEED;
@@ -2061,6 +2066,10 @@ static DSTATUS sd_disk_initialize(void)
 
 static DRESULT __not_in_flash_func(sd_disk_read)(BYTE *buff, LBA_t sector, UINT count)
 {
+#ifdef SDIOCARD
+	if (Option.SDIO)
+		return sdio_disk_read(buff, sector, count);
+#endif
 	if (!count)
 		return RES_PARERR;
 	if (SDCardStat & STA_NOINIT)
@@ -2099,6 +2108,10 @@ static DRESULT __not_in_flash_func(sd_disk_read)(BYTE *buff, LBA_t sector, UINT 
 
 static DRESULT sd_disk_write(const BYTE *buff, LBA_t sector, UINT count)
 {
+#ifdef SDIOCARD
+	if (Option.SDIO)
+		return sdio_disk_write(buff, sector, count);
+#endif
 	if (!count)
 		return RES_PARERR;
 	if (SDCardStat & STA_NOINIT)
@@ -2149,6 +2162,10 @@ static DRESULT sd_disk_ioctl(
 	BYTE n, csd[16], *ptr = buff;
 	DWORD csz;
 
+#ifdef SDIOCARD
+	if (Option.SDIO)
+		return sdio_disk_ioctl(cmd, buff);
+#endif
 	if (SDCardStat & STA_NOINIT)
 		return RES_NOTRDY;
 
@@ -3056,6 +3073,11 @@ void InitReservedIO(void)
 		xmit_byte_multi = BitBangSendSPI;
 		rcvr_byte_multi = BitBangReadSPI;
 	}
+#ifdef SDIOCARD
+	if (Option.SDIO && Option.SD_CS)
+		sdio_init_pins(); /* 4-bit SD mode on PIO1: all six pins are the PIO's */
+	else
+#endif
 	if (Option.SD_CS || Option.CombinedCS)
 	{
 		if (!Option.CombinedCS)
@@ -3493,6 +3515,20 @@ char *pinsearch(int pin)
 		strcpy(buff, "TOUCH CS");
 	else if (pin == Option.TOUCH_IRQ)
 		strcpy(buff, "TOUCH IRQ");
+#ifdef SDIOCARD
+	/* OPTION SDCARD SDIO: SD_CLK_PIN is CLK, SD_MOSI_PIN is CMD and SD_MISO_PIN is D0, with D1 to D3 on the three
+	   GPIOs after it (D3 is also in SD_CS). Before the SPI names below, which the same fields would otherwise get. */
+	else if (Option.SDIO && pin == Option.SD_CLK_PIN)
+		strcpy(buff, "SDIO CLK");
+	else if (Option.SDIO && pin == Option.SD_MOSI_PIN)
+		strcpy(buff, "SDIO CMD");
+	else if (Option.SDIO && !IsInvalidPin(Option.SD_MISO_PIN) && PinDef[pin].GPno >= PinDef[Option.SD_MISO_PIN].GPno &&
+			 PinDef[pin].GPno <= PinDef[Option.SD_MISO_PIN].GPno + 3)
+	{
+		strcpy(buff, "SDIO D0");
+		buff[6] += PinDef[pin].GPno - PinDef[Option.SD_MISO_PIN].GPno;
+	}
+#endif
 	else if (pin == Option.SD_CS)
 		strcpy(buff, "SD CS");
 	else if (pin == Option.SD_CLK_PIN)

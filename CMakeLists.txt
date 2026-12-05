@@ -62,6 +62,7 @@ set(COMMON_SOURCES
 	third_party_mod/ffsystem.c
 	third_party_mod/ffunicode.c
 	misc/SDCard.c
+	misc/SDIO.c
 	graphics/Draw.c
 	graphics/Draw3D.c
 	graphics/DrawFill.c
@@ -763,6 +764,9 @@ endforeach()
 # faster. MATH(C_DIV) divides in double, as __divsc3 did, so finite results are
 # bit for bit as before. Set after the loop above, whose -Os it must keep.
 set_source_files_properties(core/MATHS.c PROPERTIES COMPILE_FLAGS "-Os -fcx-fortran-rules")
+# The SD-mode card driver (OPTION SDCARD SDIO) for size: its time goes in the PIO, the DMA and the CRC, and the CRC
+# routine sets its own optimisation level.
+set_source_files_properties(misc/SDIO.c PROPERTIES COMPILE_FLAGS -Os)
 
 if(NOT USES_USB_HOST)
 	# The USB console's TinyUSB files at -Os, on every build whose console is

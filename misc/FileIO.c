@@ -5773,10 +5773,16 @@ char __not_in_flash_func(FileGetChar)(int fnbr)
     else
     {
         char *buff = SDbuffer[fnbr];
-        if (!InitSDCard())
-            return 0;
+        /* InitSDCard is called only where the card is about to be used: here for a file open for writing, which
+           has no read buffer, and below when the buffer needs filling. It used to be called for every character,
+           and most of a character's cost was that call (it resets MM.ERRNO, checks the SD pins and does an
+           f_chdrive): reading a 1.48 MB file with INPUT$(255) took 6.1 s on a card that delivers it in 0.1 s.
+           A character that is already in the buffer needs nothing from the card. If the card has gone, that is
+           found at the next fill, at most 511 characters later, exactly as before. */
         if (fmode[fnbr] & FA_WRITE)
         {
+            if (!InitSDCard())
+                return 0;
             FSerror = f_read(FileTable[fnbr].fptr, &ch, 1, &bw[fnbr]);
             ErrorCheck(fnbr);
         }
@@ -5784,6 +5790,8 @@ char __not_in_flash_func(FileGetChar)(int fnbr)
         {
             if (!BUFFERLIVE(fnbr))
             {
+                if (!InitSDCard())
+                    return 0;
                 FSerror = f_read(FileTable[fnbr].fptr, buff, SDbufferSize, &bw[fnbr]);
                 ErrorCheck(fnbr);
                 buffpointer[fnbr] = 0;
@@ -5795,6 +5803,23 @@ char __not_in_flash_func(FileGetChar)(int fnbr)
         diskchecktimer = DISKCHECKRATE;
         return ch;
     }
+}
+/* As many of the next count characters as are waiting in the read buffer, copied in one go; 0 if none are (the
+   buffer is not live, or is used up, or the file is not one that has a buffer: LittleFS, or open for writing).
+   INPUT$ takes what it can this way and goes to FileGetChar only to have the buffer filled, which leaves it the
+   same characters in the same order as asking for them one at a time, at about a twentieth of the cost each. */
+static int FileGetBuffered(int fnbr, char *dest, int count)
+{
+    int n;
+    if (!BUFFERLIVE(fnbr) || (unsigned int)buffpointer[fnbr] >= bw[fnbr])
+        return 0;
+    n = (int)bw[fnbr] - buffpointer[fnbr];
+    if (n > count)
+        n = count;
+    memcpy(dest, SDbuffer[fnbr] + buffpointer[fnbr], n);
+    buffpointer[fnbr] += n;
+    diskchecktimer = DISKCHECKRATE;
+    return n;
 }
 /* Bring FatFS's own offset up to the logical position before a bulk read.
    f_read knows nothing about the 512-byte buffer, so a read through it after a
@@ -5890,17 +5915,16 @@ int FileEOF(int fnbr)
     int i = 1;
     if (filesource[fnbr] == FATFSFILE)
     {
-        if (!InitSDCard())
-            return 0;
         /* bw is unsigned, so the old "buffpointer <= bw - 1" said there was
            data whenever a fill had returned nothing - a seek to or past the
            end - and FileGetChar then handed back whatever was in the buffer. */
+        /* Characters waiting in the read buffer answer the question without the card, so InitSDCard is left
+           until they have run out (see FileGetChar): it was being called here for every character too. */
         if (BUFFERLIVE(fnbr) && (unsigned int)buffpointer[fnbr] < bw[fnbr])
-            i = 0;
-        else
-        {
-            i = f_eof(FileTable[fnbr].fptr);
-        }
+            return 0;
+        if (!InitSDCard())
+            return 0;
+        i = f_eof(FileTable[fnbr].fptr);
     }
     else
     {
@@ -6408,6 +6432,17 @@ void A2B(unsigned char *fromfile, unsigned char *tofile, int dstfs)
 void B2B(unsigned char *fromfile, unsigned char *tofile, int srcfs, int dstfs)
 {
     char buff[1024]; // see B2A: small chunk to bound FM-copy stack depth
+    /* A 32 KB block from the heap when there is one to spare, the stack buffer when there is not. A card moves
+       many sectors in one command far faster than two at a time: measured card to card with the card in SD
+       mode (OPTION SDCARD SDIO), 32 MB took 65 s through the 1 KB buffer. GetMemoryNull returns NULL and
+       does not throw, so the handles below are still closed on a short heap. */
+#ifdef SDIOCARD
+    char *big = GetMemoryNull(32768);
+#else
+    char *big = NULL; /* the RP2040 builds have no SD-mode driver, and no flash to spare for this */
+#endif
+    char *cb = big ? big : buff;
+    unsigned int csize = big ? 32768 : sizeof(buff);
     unsigned int nbr = 0, bw;
     int fnbr1, fnbr2;
     int oldabort = OptionFileErrorAbort; // see B2A: keep handles closable on error
@@ -6424,17 +6459,19 @@ void B2B(unsigned char *fromfile, unsigned char *tofile, int srcfs, int dstfs)
         {
             while (!MMerrno && !f_eof(FileTable[fnbr1].fptr))
             {
-                FSerror = f_read(FileTable[fnbr1].fptr, buff, sizeof(buff), &nbr);
+                FSerror = f_read(FileTable[fnbr1].fptr, cb, csize, &nbr);
                 ErrorCheck(fnbr1);
                 if (MMerrno)
                     break;
-                FSerror = f_write(FileTable[fnbr2].fptr, buff, nbr, &bw);
+                FSerror = f_write(FileTable[fnbr2].fptr, cb, nbr, &bw);
                 ErrorCheck(fnbr2);
             }
             FileClose(fnbr2);
         }
         FileClose(fnbr1);
     }
+    if (big)
+        FreeMemory((unsigned char *)big);
     OptionFileErrorAbort = oldabort;
     FatFSFileSystem = FatFSFileSystemSave;
     if (MMerrno && oldabort)
@@ -7854,10 +7891,21 @@ void fun_inputstr(void)
         targ = T_STR;
         if (FileTable[fnbr].com > MAXCOMPORTS)
         {
-            for (i = 1; i <= nbr && !MMfeof(fnbr); i++)
-                sret[i] = FileGetChar(fnbr); // get the char from the SD card and save in our returned string
-            *sret = i - 1;                   // update the length of the string
-            return;                          // all done so skip the rest
+            /* Whatever is waiting in the file's read buffer is copied in one piece; FileGetChar is called only
+               when there is nothing there, which fills the buffer (and is all there is for a file on A: or one
+               open for writing). */
+            for (i = 1; i <= nbr;)
+            {
+                int n = FileGetBuffered(fnbr, (char *)&sret[i], nbr - i + 1);
+                if (n)
+                    i += n;
+                else if (MMfeof(fnbr))
+                    break;
+                else
+                    sret[i++] = FileGetChar(fnbr); // get the char from the SD card and save in our returned string
+            }
+            *sret = i - 1; // update the length of the string
+            return;        // all done so skip the rest
         }
         for (i = 1; i <= nbr && SerialRxStatus(FileTable[fnbr].com); i++)
             sret[i] = SerialGetchar(FileTable[fnbr].com); // get the char from the serial input buffer and save in our returned string

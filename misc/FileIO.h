@@ -379,9 +379,9 @@ extern "C"
                    (RADIO_BT_OFF) leaves the Bluetooth host out, so every saved
                    option set from before reads as BOTH and the MagicKey stands. */
                 uint8_t Radio;
-                unsigned char extensions[55]; // (56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
+                unsigned char extensions[54]; // (55 before SDIO, 56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
 #else
-                unsigned char extensions[56]; // (57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
+                unsigned char extensions[55]; // (56 before SDIO, 57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
 #endif
 #elif defined(PICOMITEPICOCALC)
                 /* The PicoMitePicoCalc defines both PICOMITE and PICOMITEWEB, so two slots at 60 that overlay each
@@ -390,10 +390,15 @@ extern "C"
                 /* OPTION RADIO WEB | NONE, in the PC3's encoding (0 WEB, RADIO_WIFI_OFF | RADIO_BT_OFF NONE): NONE
                    is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
                 uint8_t Radio;
-        unsigned char extensions[59]; // (60 before TimeZone)
+        unsigned char extensions[58]; // (59 before SDIO, 60 before TimeZone)
 #else
-        unsigned char extensions[64]; // 896 bytes == 7 XMODEM blocks (65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
+        unsigned char extensions[63]; // 896 bytes == 7 XMODEM blocks (64 before SDIO, 65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif
+                /* OPTION SDCARD SDIO (RP2350): 1 = the SD card is in 4-bit SD mode on PIO1, and then SD_CLK_PIN is
+                   CLK, SD_MOSI_PIN is CMD, SD_MISO_PIN is D0 and SD_CS is D3 - the same wires as in SPI mode. Taken
+                   from the end of extensions[] in each arm above, so nothing that already exists moves, and every
+                   option set saved before reads 0 (SPI). */
+                uint8_t SDIO;
                 /* OPTION TIMEZONE (the WEB builds; Peter, 3 December 2026): hours from UTC as quarters, 6:2 fixed
                    point (Nepal's 5.75 is 23), TIMEZONE_OFF for none. In every build's options, taken from the end
                    of extensions[] in each arm above, so nothing that already exists moves, and every option set

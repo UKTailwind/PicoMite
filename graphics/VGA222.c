@@ -681,6 +681,10 @@ void MIPS16 ConfigDisplay222(unsigned char *p)
         return;
     if (argc != 5)
         SyntaxError();
+#ifdef SDIOCARD
+    if (Option.SDIO)
+        error("PIO1 is in use by the SD card"); /* OPTION SDCARD SDIO (misc/SDIO.c) has PIO1 to itself */
+#endif
     int hspin, datapin;
     Option.DISPLAY_TYPE = DISPLAY_TYPE;
     Option.DISPLAY_ORIENTATION = LANDSCAPE;

@@ -93,7 +93,9 @@ extern "C"
       lives in the PSRAM reserve, which is 2.5 MB here (PSRAM_RESERVE). */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required
       during the development"): Thread.c and its hooks went 3.6 KB over 1792 KB. */
-#define FLASH_TARGET_OFFSET (1808 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      6.4 KB over 1808 KB. */
+#define FLASH_TARGET_OFFSET (1824 * 1024)
    /* 108 KB: the SRAM heap the review's budget gives with the full 153600-byte
       pool (4.2 KB of RAM margin left for the stack); the boot-time resize for
       800x600, 848x480 and 800x480 takes its pool from this, as on HDMIUSB. */
@@ -131,7 +133,9 @@ extern "C"
       polling (tinyusb-patches/hcd_rp2040.patch) went 376 bytes over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1536 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      5.8 KB over 1536 KB. */
+#define FLASH_TARGET_OFFSET (1552 * 1024)
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~5.2 KB of RAM margin left for the stack. */
    /* -12 KB (2026-10-06, bt-audio): dual-mode btstack for Bluetooth speaker
       output added ~12.6 KB of BSS (less what dropping VS1053 and PWM/SPI
@@ -233,7 +237,9 @@ extern "C"
    /* +16 KB (2026-10-25): SAVE PNG (PngEncoder.c) went 164 bytes over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1120 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      about 7.1 KB over 1120 KB. */
+#define FLASH_TARGET_OFFSET (1136 * 1024)
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 1144 bytes past the end of RAM. */
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
@@ -255,7 +261,9 @@ extern "C"
       3,292 bytes over. Moves A: and the options on the upgrade. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1136 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      about 4.1 KB over 1136 KB. */
+#define FLASH_TARGET_OFFSET (1152 * 1024)
    /* -4 KB (2026-09-07): the newlib C heap is the gap between __end__ (top of
       BSS) and __StackLimit, and TinyUSB 0.21 + CFG_TUH_TASK_QUEUE_SZ 64 pushed
       __end__ up until that gap fell well under 4096 bytes - below which
@@ -278,7 +286,9 @@ extern "C"
    /* +16 KB (2026-10-25): SAVE PNG (PngEncoder.c) went 1.1 KB over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1088 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      about 7.2 KB over 1088 KB. */
+#define FLASH_TARGET_OFFSET (1104 * 1024)
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~5.5 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~6.5 KB of RAM margin left for the stack. */
@@ -506,7 +516,9 @@ extern "C"
       BLIT went 2.6 KB over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1472 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      about 4.7 KB over 1472 KB. */
+#define FLASH_TARGET_OFFSET (1488 * 1024)
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~4.1 KB of RAM margin left for the stack. */
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4.9 KB of RAM margin left for the stack. */
@@ -556,7 +568,9 @@ extern "C"
       BLIT went 5.0 KB over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1168 * 1024)
+   /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
+      about 6.8 KB over 1168 KB. */
+#define FLASH_TARGET_OFFSET (1184 * 1024)
    /* See note above PICOUSBRP2350 HEAP_MEMORY_SIZE. */
    /* +44 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +16 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~6.0 KB of RAM margin left for the stack. */
@@ -1014,6 +1028,21 @@ extern "C"
 #define PIO_RX_DMA2 9
 #define SHARE_DMA_DATA 10
 #define SHARE_DMA_CTRL 11
+#ifdef rp2350
+/* OPTION SDCARD SDIO: the SD card in 4-bit SD mode on PIO1 (misc/SDIO.c, docs/SDIO_4bit_Design_Review.md), about
+   7.2 KB of flash and 0.9 KB of RAM. In every RP2350 build but the PicoMitePicoCalc, whose SD card is fixed and
+   so has no use for it. The two DMA channels are fixed, like the others above, and claimed at boot. */
+#ifndef PICOMITEPICOCALC
+#define SDIOCARD 1
+#define SDIO_DMA_DATA 13
+#define SDIO_DMA_CRC 14
+#define SDIO_SELECTED (Option.SDIO) /* the saved option, where the driver is there to act on it */
+// #define SDIO_DEBUG 1 /* builds in OPTION SDCARD SDIO TEST, a development aid described in misc/SDIO.c (about 1.5 KB) */
+#endif
+#endif
+#ifndef SDIO_SELECTED
+#define SDIO_SELECTED 0
+#endif
 
 /* ============================================================================
  * Timing and frequency configuration

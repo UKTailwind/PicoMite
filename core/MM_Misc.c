@@ -25,6 +25,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "SDIO.h"
 #ifdef PICOMITEWEB
 #include "WiFi.h" // setwifi() — defined in net/WiFi.c
 #endif
@@ -3421,8 +3422,20 @@ void MIPS16 printoptions(void)
     if (Option.MaxCtrls)
         PO2Int("GUI CONTROLS", Option.MaxCtrls - 1);
 #endif
+#ifdef SDIOCARD
+    if (Option.SD_CS && Option.SDIO)
+    { /* CLK, CMD, D0: D1 to D3 follow D0 */
+        PO("SDCARD SDIO");
+        MMPrintString((char *)PinDef[Option.SD_CLK_PIN].pinname);
+        MMPrintString(", ");
+        MMPrintString((char *)PinDef[Option.SD_MOSI_PIN].pinname);
+        MMPrintString(", ");
+        MMPrintString((char *)PinDef[Option.SD_MISO_PIN].pinname);
+        MMPrintString("\r\n");
+    }
+#endif
 #ifndef PICOMITEVGA
-    if (Option.SD_CS)
+    if (Option.SD_CS && !SDIO_SELECTED)
     {
         PO("SDCARD");
         MMPrintString((char *)PinDef[Option.SD_CS].pinname);
@@ -3438,7 +3451,7 @@ void MIPS16 printoptions(void)
         MMPrintString("\r\n");
     }
 #else
-    if (Option.SD_CS)
+    if (Option.SD_CS && !SDIO_SELECTED)
     {
         PO("SDCARD");
         MMPrintString((char *)PinDef[Option.SD_CS].pinname);
@@ -3789,6 +3802,19 @@ void MIPS16 disable_systemi2c(void)
 }
 void MIPS16 disable_sd(void)
 {
+#ifdef SDIOCARD
+    if (Option.SDIO && !IsInvalidPin(Option.SD_MISO_PIN))
+    { /* OPTION SDCARD SDIO: D1 and D2 too; D0 is SD_MISO_PIN and D3 is SD_CS, freed below */
+        for (int i = 1; i < 3; i++)
+        {
+            int pin = PINMAP[PinDef[Option.SD_MISO_PIN].GPno + i];
+            ExtCurrentConfig[pin] = EXT_DIG_IN;
+            ExtCfg(pin, EXT_NOT_CONFIG, 0);
+        }
+        piomap[1] = 0; /* PIO1 was the card's alone */
+    }
+    Option.SDIO = 0;
+#endif
     if (!IsInvalidPin(Option.SD_CS))
         ExtCurrentConfig[Option.SD_CS] = EXT_DIG_IN;
     if (!IsInvalidPin(Option.SD_CS))
@@ -8366,6 +8392,68 @@ void MIPS16 cmd_option(void)
             SaveOptions();
             SoftReset(SOFT_RESET);
             return;
+        }
+#endif
+#ifdef SDIOCARD
+        {
+            unsigned char *sp = checkstring(tp, (unsigned char *)"SDIO");
+            if (sp)
+            {
+                /* OPTION SDCARD SDIO CLKpin, CMDpin, D0pin: the card in 4-bit SD mode on PIO1 (misc/SDIO.c).
+                   D1, D2 and D3 are the three GPIOs after D0, which is the only run the PIO needs; CLK and CMD
+                   can be anywhere, as long as all six are inside one of PIO1's windows (GP0-31 or GP16-47). */
+                int pin[6];
+                /* Only these six pins decide the range. piomap[1] is not consulted: with this option PIO1 is the
+                   card's alone, and what is in it now is this session's (the pins of a previous OPTION SDCARD SDIO
+                   until the restart that follows, since OPTION SDCARD DISABLE does not restart). */
+                uint64_t map = 0;
+#ifdef SDIO_DEBUG
+                unsigned char *dp = checkstring(sp, (unsigned char *)"TEST");
+                if (dp)
+                {
+                    sdio_debug(dp);
+                    return;
+                }
+#endif
+                getcsargs(&sp, 5);
+                if (argc != 5)
+                    SyntaxError();
+                if (Option.SD_CS || Option.CombinedCS)
+                    error("SDcard already configured");
+#if defined(VGA222) && defined(NEXTGEN)
+                if (Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+                    error("PIO1 is in use by the display");
+#endif
+                pin[0] = getpinarg(argv[0]);
+                pin[1] = getpinarg(argv[2]);
+                pin[2] = getpinarg(argv[4]);
+                if (PinDef[pin[2]].GPno + 3 > 47)
+                    StandardError(9);
+                for (int i = 0; i < 6; i++)
+                {
+                    if (i > 2)
+                        pin[i] = PINMAP[PinDef[pin[2]].GPno + i - 2];
+                    if (IsInvalidPin(pin[i]))
+                        StandardError(9);
+                    if (ExtCurrentConfig[pin[i]] != EXT_NOT_CONFIG)
+                        StandardErrorParam2(27, pin[i], pin[i]);
+                    for (int j = 0; j < i; j++)
+                        if (pin[j] == pin[i])
+                            StandardErrorParam2(27, pin[i], pin[i]);
+                    map |= (uint64_t)1 << PinDef[pin[i]].GPno;
+                }
+                if ((map & (uint64_t)0xFFFF) && (map & (uint64_t)0xFFFF00000000))
+                    error("Attempt to define incompatible PIO pins");
+                Option.SD_CLK_PIN = pin[0];
+                Option.SD_MOSI_PIN = pin[1];
+                Option.SD_MISO_PIN = pin[2];
+                Option.SD_CS = pin[5];
+                Option.SDspeed = 12;
+                Option.SDIO = 1;
+                SaveOptions();
+                SoftReset(SOFT_RESET);
+                return;
+            }
         }
 #endif
         getcsargs(&tp, 7);
