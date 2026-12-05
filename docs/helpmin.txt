@@ -1455,7 +1455,7 @@ CPU SPEED n
 
 NOT VGA OR HDMI VERSIONS Changes the CPU clock speed to 'n' KHz immediately
 and without restarting the firmware. 'n' has the same range as OPTION CPUSPEED
-(eg, 48000 to 444000 for the PicoMite on the RP2350).
+(eg, 48000 to 504000 for the PicoMite on the RP2350).
 
 ~CSUB
 CSUB name [type  [, type]  ...]

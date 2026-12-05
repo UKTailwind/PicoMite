@@ -2024,7 +2024,7 @@ CPU SPEED n
 
 NOT VGA OR HDMI VERSIONS
 Changes the CPU clock speed to 'n' KHz immediately and without restarting the
-firmware.  'n' has the same range as OPTION CPUSPEED (eg, 48000 to 444000 for
+firmware.  'n' has the same range as OPTION CPUSPEED (eg, 48000 to 504000 for
 the PicoMite on the RP2350).  The console and COM serial ports, the ADC and
 the audio output are automatically re-timed to suit the new clock speed and
 USB is unaffected, so the USB console connection is retained.
@@ -9932,9 +9932,9 @@ OPTION CPUSPEED speed
 NOT VGA OR HDMI VERSIONS
 Change the CPU clock speed.
 'speed' is the CPU clock in KHz.  The permitted range depends on the version:
-48000 to 420000 on the PicoMite versions (48000 to 444000 on the RP2350),
-126000 to 396000 on the WebMite versions (126000 to 444000 on the RP2350), and
-200000 to 444000 on the Bluetooth versions, with or without PSRAM.  Speeds
+48000 to 420000 on the PicoMite versions (48000 to 504000 on the RP2350),
+126000 to 396000 on the WebMite versions (126000 to 504000 on the RP2350), and
+200000 to 504000 on the Bluetooth versions, with or without PSRAM.  Speeds
 above 200MHz (150MHz on the RP2350) are regarded as overclocking as those are
 the chip manufacturer's specified maximums.
 The default speed is 200000 on both the RP2040 and the RP2350.
@@ -10596,8 +10596,11 @@ Where 'nn' is:
 On the PicoMiteHDMIWEB version 1280x720 and 1024x768 are not available and the
 abbreviated form 1024 selects 1024x600, so write the resolution out in full if
 a program has to run on more than one HDMI version.  For 640x480 the display
-frequency can be set to 60Hz (252Mhz or 378MHz) or 75Hz (315MHz) by appending
-'cpuspeedinKHz' to the command (ie, 252000, 378000 or 315000).
+frequency can be set to 60Hz (252MHz, 378MHz or, on the RP2350 except the
+PicoMiteHDMIWEB and PicoMiteHDMIBTH, 504MHz) or 75Hz (315MHz) by appending
+'cpuspeedinKHz' to the command (ie, 252000, 378000, 504000 or 315000).  504MHz
+needs a core supply of about 1.6V, and it is refused on a PicoComputer 3,
+whose core supply is a fixed 1.35V.
 Each VGA and HDMI resolution can operate in a number of modes which are set
 using the MODE command.
 Note that the 800x600, 848x480 and 800x480 resolutions reduce both the maximum
@@ -12873,9 +12876,11 @@ firmware.  'nn' is one of the resolutions supported by OPTION RESOLUTION:
 1280x720 or 1280
 The CPU clock speed is automatically changed to that required by the new
 resolution and the display restarts in MODE 1 (use the MODE command to select
-another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz
-or 378MHz) or 75Hz (315MHz) by appending 'cpuspeedinKHz' to the command (ie,
-252000, 378000 or 315000) as per OPTION RESOLUTION.
+another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz,
+378MHz or, except on the PicoMiteHDMIWEB and PicoMiteHDMIBTH, 504MHz) or 75Hz
+(315MHz) by appending 'cpuspeedinKHz' to the command (ie, 252000, 378000,
+504000 or 315000) as per OPTION RESOLUTION (504MHz is refused on a
+PicoComputer 3).
 The change is not saved; on reset or power up the resolution will return to
 that set by OPTION RESOLUTION.
 The 800x600, 848x480, 800x480 and 720x576 resolutions need a larger
