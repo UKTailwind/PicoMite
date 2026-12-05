@@ -3977,15 +3977,25 @@ uint32_t testPSRAM(void)
         if (_excep_code == RESET_CLOCKSPEED)
         {
 #ifdef PICOMITEVGA
+            /* The display back to 640x480 at the default speed as a pair, as OPTION RESOLUTION 640 sets it: a
+               resolution keeps its own dividers (HSTX's, the VGA PIO's), so 640x480 at 504 or 378 MHz, or any
+               other resolution, left at the default speed gave no picture (Peter, 5 December 2026) */
 #ifdef HDMI
 #ifdef HDMICUTDOWN
             Option.Resolution = R640x480x8; // recover to the factory display defaults as a pair —
                                             // Freq480P alone is not valid for R1024x600
+#else
+            Option.Resolution = R640x480f315;
 #endif
             Option.CPU_Speed = Freq480P; // init the options if this is the very first startup
 #else
+            Option.Resolution = R640x480f252;
             Option.CPU_Speed = Freq252P; // init the options if this is the very first startup
+            Option.X_TILE = 80;
+            Option.Y_TILE = 40;
 #endif
+            Option.DefaultFont = 1;
+            Option.DISPLAY_TYPE = SCREENMODE1;
 #else
         Option.CPU_Speed = 200000; // init the options if this is the very first startup
 #endif
