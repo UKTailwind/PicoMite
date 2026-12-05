@@ -5161,7 +5161,18 @@ void cmd_resolution(void)
         newres = R640x480f252;
         if (argc == 3)
         {
+#ifdef RES640_504 /* 504000 too */
+            int i = getint(argv[2], Freq252P, Freq504P);
+            if (i == Freq504P)
+            {
+                if (PC3Refuses504())
+                    error("504 MHz is too fast for this Pico Computer 3 (1.35 V core)");
+                newres = R640x480f504;
+            }
+            else
+#else
             int i = getint(argv[2], Freq252P, Freq378P);
+#endif
             if (i == Freq480P)
                 newres = R640x480f315;
             else if (i == Freq378P)
@@ -6087,7 +6098,11 @@ void fun_getscanline(void)
             iret += 625;
         targ = T_INT;
     }
-    else if (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378)
+    else if (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378
+#ifdef RES640_504
+             || Option.Resolution == R640x480f504
+#endif
+    )
     {
         iret = v_scanline - 45;
         if (iret < 0)

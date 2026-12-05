@@ -3827,7 +3827,23 @@ uint32_t testPSRAM(void)
             configure((unsigned char *)"RP2350PC", true);
 #endif
     }
+#ifdef RES640_504
+    /* Peter, 5 December 2026: a Pico Computer 3 whose radio's clock is GP29 has its DVDD from a fixed
+       1.35 V regulator and won't run at 504 MHz, so OPTION RESOLUTION and RESOLUTION refuse 640,504000 on it.
+       The board is a Pico Computer 3 if the boot found the 32 kHz clock on GP27 (TestPicoComputer3, above,
+       which saves the platform PICO COMPUTER 3; OPTION RESET PICO COMPUTER 3 saves the same). */
+    int PC3Refuses504(void)
+    {
+        if (strcmp((char *)Option.platform, "PICO COMPUTER 3"))
+            return 0;
+#if CYW43_PIN_WL_DYNAMIC
+        return cyw43_gp[3] == 29; /* WL_CLK: OPTION CYW43 PINS's, else the board's own */
+#else
+        return 1; /* no OPTION CYW43 PINS in this build: the radio is on the board's own pins, its clock GP29 */
 #endif
+    }
+#endif /* RES640_504 */
+#endif /* rp2350 */
     int MIPS16 main()
     {
 #if defined(PICOMITEWEB) && defined(rp2350)
@@ -3944,7 +3960,11 @@ uint32_t testPSRAM(void)
         SaveOptions();
     }
 #else
-    if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480 || Option.Resolution == R720x576))
+    if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480 || Option.Resolution == R720x576
+#ifdef RES640_504
+          || Option.Resolution == R640x480f504
+#endif
+          ))
     {
         Option.CPU_Speed = Freq480P;
         SaveOptions();
@@ -4166,6 +4186,10 @@ uint32_t testPSRAM(void)
             QVGA_CLKDIV = 2;
         else if (Option.Resolution == R640x480f378)
             QVGA_CLKDIV = 3;
+#ifdef RES640_504 /* 504 MHz / 4 = 126 MHz, as 378 / 3 (VGA.c takes 640x480's 60 Hz timing at a multiple of 126 MHz) */
+        else if (Option.Resolution == R640x480f504)
+            QVGA_CLKDIV = 4;
+#endif
         else
             QVGA_CLKDIV = 1;
 #ifdef rp2350

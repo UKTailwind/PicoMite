@@ -1840,6 +1840,11 @@
         {
             uint32_t hstx_input = clock_get_hz(clk_sys);
             uint32_t hstx_target;
+#ifdef RES640_504 /* 504 MHz / 4 = 126 MHz; the 2-bit INT field takes 4 as 0, its max + 1 */
+            if (Option.Resolution == R640x480f504)
+                hstx_target = hstx_input / 4;
+            else
+#endif
             if (Option.Resolution == R640x480f378)
                 hstx_target = (uint32_t)(((uint64_t)hstx_input * 332) / 1000);
 #ifdef HDMICUTDOWN
@@ -2060,7 +2065,11 @@
         else
             HDMIloopX();
 #else
-        if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R720x400 || Option.Resolution == R720x576)
+        if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R720x400 || Option.Resolution == R720x576
+#ifdef RES640_504
+            || Option.Resolution == R640x480f504
+#endif
+        )
             HDMIloop0();
         else if (Option.Resolution == R1280x720)
             HDMIloop1();

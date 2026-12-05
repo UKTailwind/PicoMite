@@ -13,11 +13,21 @@
 #define SCREENS_H
 
 #ifdef PICOMITEVGA
+#if defined(rp2350) && !defined(HDMICUTDOWN)
+/* 640x480 at 504 MHz (Peter, 5 December 2026), on the RP2350 HDMI and VGA builds: OPTION RESOLUTION 640,504000,
+   and on HDMI RESOLUTION 640,504000, is R640x480f504, with HSTX (HDMI.c) or the VGA PIO (PicoMite.c) at clk_sys / 4,
+   126 MHz as at 252 / 2 and 378 / 3. Refused on a Pico Computer 3 with a fixed 1.35 V core (PC3Refuses504). */
+#define RES640_504
+#endif
 /* CPU frequency definitions */
 #define Freq720P 372000
 #define Freq480P 315000
 #define Freq252P 252000
 #define Freq378P 378000
+#ifdef RES640_504
+#define Freq504P 504000
+int PC3Refuses504(void); /* PicoMite.c: a Pico Computer 3 whose DVDD is a fixed 1.35 V regulator */
+#endif
 #define Freq576 404000 // 576p: 12 MHz x 101 / 3; HSTX at clk_sys / 3, the pixel clock a fifth of that: 26.93 MHz, 0.25%
                        // under CEA-861's 27 MHz (405 MHz would need the PLL's VCO at 1620 MHz, above its 1600)
 #define FreqXGA 375000
@@ -57,12 +67,25 @@ typedef enum
     /* 576p: 720x576 at 50 Hz (CEA-861's 864 x 625), the full HDMI builds: 404 MHz (Freq576) with HSTX at clk_sys / 3,
        and, as 800x600, a framebuffer pool of 360 x 288 x 2 taken from the heap at boot (OPTION RESOLUTION) */
     R720x576 = 13,
+#ifdef RES640_504
+    R640x480f504 = 14, /* 640x480 at 504 MHz (RES640_504, above) */
+#endif
 } Resolution_TypeDef;
 static const int CPUFreqs[] = {FreqDefault, Freq720P, Freq480P, Freq252P, Freq378P, FreqXGA, FreqSVGA, Freq848, Freq400, FreqY, FreqX,
-                               Freq480P /* (11, R640x480x8: its speed is its own) */, Freq400 /* (12, R720x400x8) */, Freq576};
+                               Freq480P /* (11, R640x480x8: its speed is its own) */, Freq400 /* (12, R720x400x8) */, Freq576
+#ifdef RES640_504
+                               , Freq504P /* (14, R640x480f504) */
+#endif
+};
 /* Display capability macros */
+#ifdef RES640_504 /* R640x480f504 too */
+#define FullColour (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378 || \
+                    Option.Resolution == R640x480f315 || Option.Resolution == R720x400 || Option.Resolution == R720x576 || \
+                    Option.Resolution == R640x480f504)
+#else
 #define FullColour (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378 || \
                     Option.Resolution == R640x480f315 || Option.Resolution == R720x400 || Option.Resolution == R720x576)
+#endif
 #ifdef HDMICUTDOWN
 /* R640x480x8 behaves like 1024x600 (8-bit/RGB332, tile-based) so it is
    treated as a MediumRes mode for font/tile-height selection. */
