@@ -18,6 +18,7 @@ committed - which a commit-time check alone would miss.
 """
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -113,6 +114,45 @@ missing = [f for f in wanted if f not in present]
 stale = [f for f in present if f not in wanted]
 check("all %d uf2 present for V%s" % (len(VARIANTS), version), not missing, "missing " + ", ".join(missing))
 check("no uf2 left over from another version", not stale, "stale " + ", ".join(stale))
+
+# 2b. the raw image beside each uf2, for loading through a debug probe (OpenOCD
+#     cannot read a uf2).  buildpicomite.bat copies both from one link, but
+#     nothing ties two files in a folder together: a bin left by an earlier
+#     build under the same version would be published as if it matched.  So
+#     the check is on the BYTES - the uf2's blocks, put back in address order,
+#     must be the bin, with at most the padding of the last block left over.
+def uf2_image(path):
+    data = open(path, "rb").read()
+    blocks = {}
+    for off in range(0, len(data) - 511, 512):
+        _, _, flags, addr, size, _, _, family = struct.unpack_from("<8I", data, off)
+        if flags & 1 or family == 0xE48BFF57:   # not for flash; the RP2350's extra first block
+            continue
+        blocks[addr] = data[off + 32:off + 32 + size]
+    if not blocks:
+        return None
+    first, last = min(blocks), max(blocks)
+    image = bytearray(b"\xff" * (last + len(blocks[last]) - first))
+    for addr, payload in blocks.items():
+        image[addr - first:addr - first + len(payload)] = payload
+    return first, bytes(image)
+
+bins = sorted(f for f in os.listdir(uf2dir) if f.endswith(".bin"))
+wanted_bin = [f[:-4] + ".bin" for f in wanted]
+missing = [f for f in wanted_bin if f not in bins]
+stale = [f for f in bins if f not in wanted_bin]
+check("all %d bin present for V%s" % (len(VARIANTS), version), not missing, "missing " + ", ".join(missing))
+check("no bin left over from another version", not stale, "stale " + ", ".join(stale))
+differ = []
+for f in wanted_bin:
+    b, u = os.path.join(uf2dir, f), os.path.join(uf2dir, f[:-4] + ".uf2")
+    if not (os.path.exists(b) and os.path.exists(u)):
+        continue
+    raw, img = open(b, "rb").read(), uf2_image(u)
+    if (img is None or img[0] != 0x10000000 or not raw or len(img[1]) - len(raw) not in range(512)
+            or img[1][:len(raw)] != raw or img[1][len(raw):].strip(b"\x00\xff")):
+        differ.append(f)
+check("every bin holds the same firmware as its uf2", not differ, ", ".join(differ))
 
 uf2_times = {f: os.path.getmtime(os.path.join(uf2dir, f)) for f in wanted
              if os.path.exists(os.path.join(uf2dir, f))}
@@ -262,7 +302,7 @@ print()
 if fails:
     print("PRE-FLIGHT FAILED: " + ", ".join(fails))
     sys.exit(1)
-print("PRE-FLIGHT PASSED for V%s - %d assets ready" % (version, len(VARIANTS) + 6))
-print("  %d uf2 + the manual PDF + %s" % (len(VARIANTS), zipname))
+print("PRE-FLIGHT PASSED for V%s - %d assets ready" % (version, 2 * len(VARIANTS) + 6))
+print("  %d uf2 + %d bin + the manual PDF + %s" % (len(VARIANTS), len(VARIANTS), zipname))
 print("  + docs/help.txt, docs/helpmin.txt, docs/helptiny.txt")
 print("  + %s" % supname)

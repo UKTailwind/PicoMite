@@ -12,6 +12,7 @@ set "generator=NMake Makefiles"
 set "artifact=PicoMite.uf2"
 set "mapfile=PicoMite.elf.map"
 set "hexfile=PicoMite.hex"
+set "binfile=PicoMite.bin"
 set "failed_target="
 set "active_build_dir="
 set "exit_code=0"
@@ -267,6 +268,12 @@ if not exist "..\uf2\" mkdir "..\uf2"
 if exist "%directory%%filename%%fixed_string%%extension%" del "%directory%%filename%%fixed_string%%extension%"
 copy "%artifact%" "%directory%%filename%%fixed_string%%extension%" >nul || exit /b 1
 echo "%directory%%filename%%fixed_string%%extension%"
+rem The raw image goes out beside the .uf2 under the same name. It is what a
+rem debug probe needs: OpenOCD cannot read a .uf2, and programs this file at
+rem 0x10000000. Both come from the same link, so they hold the same firmware.
+if exist "%directory%%filename%%fixed_string%.bin" del "%directory%%filename%%fixed_string%.bin"
+copy "%binfile%" "%directory%%filename%%fixed_string%.bin" >nul || exit /b 1
+echo "%directory%%filename%%fixed_string%.bin"
 echo.
 exit /b 0
 
