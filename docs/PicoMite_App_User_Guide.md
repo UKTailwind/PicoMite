@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -18,6 +18,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
+| CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
@@ -25,7 +26,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro run there. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
 <!-- widths: 50,50 -->
 | Program | Needs firmware |
@@ -36,7 +37,8 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | SQL | V8.00.00b3 or later |
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
-| All but the BBC Micro, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
+| CP/M | V8.00.00b7 or later |
+| All but the BBC Micro and CP/M, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -79,6 +81,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | NES | Ctrl+Alt+End, or Ctrl-C |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ZX Spectrum | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Spectrum |
+| CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
 | sql.app | It ends when it has run its statements |
@@ -92,7 +95,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **USB gamepads.** The NES, BBC Micro and ZX Spectrum emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Six of them need the 640x480 resolution. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum needs it for its memory:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Seven of them need the 640x480 resolution. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
@@ -102,6 +105,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | ScummVM | `OPTION RESOLUTION 640x480` (it shows its games in MODE 5, 320x240) |
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 | ZX Spectrum | `OPTION RESOLUTION 640x480`. At 720x576 the SRAM heap is too small for it (see *Memory* below) |
+| CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
@@ -109,7 +113,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, and MicroPython's network modules, use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -124,13 +128,13 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro or the ZX Spectrum. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum needs. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum or CP/M. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
 ## The PicoCalc
 
-The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro and CP/M. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
 
 ### The Firmware
 
@@ -150,6 +154,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
+| CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
 | SQL | Yes |
@@ -565,6 +570,156 @@ On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del, and F6 to F10 are Shift wit
 
 Its sound, the Spectrum's beeper and the 128K's AY chip, comes through `OPTION AUDIO`'s output. If it says *spectrum: no sound* as it starts, there was no room for its sound in the SRAM heap: restart the board and start it from the command prompt.
 
+## CP/M
+
+CP/M 2.2, the operating system of most 8-bit business computers of the late 1970s and early 1980s, with thousands of programs written for it: WordStar, dBase II, SuperCalc, Turbo Pascal, Microsoft BASIC, assemblers, compilers and the Infocom games among them. The PicoMite runs it with RunCPM, which emulates a Z80 processor and gives CP/M's programs what they ask of the system. The screen is an 80 x 24 terminal. It is the Colour Maximite 2's CP/M, built for the PicoMite.
+
+RunCPM's disks are folders on the SD card, not disk images: a CP/M program is a .COM file copied into a folder with a card reader, and a file a CP/M program writes can be read on a PC.
+
+### Installing It
+
+Copy the `cpm` folder to the root of the SD card, so that the program is `B:/cpm/cpm.app`. The folder `B:/cpm/A/0` inside it is drive A, with CP/M's own tools and a set of other programs (see below).
+
+### Starting It
+
+```
+RUN "B:/cpm/cpm.app"
+```
+
+On the PicoComputer 3 and the PicoMiteHDMIUSB it needs `OPTION RESOLUTION 640x480`, as at 720x576 the SRAM heap is too small for it (see *What the Programs Use*). It works in its own folder wherever it is started from. The screen clears and CP/M's prompt appears:
+
+```
+A0>
+```
+
+The prompt is the drive, A, and the user number, 0. Type a program's name, without .COM, to run it:
+
+```
+A0>MBASIC
+```
+
+### Drives and Users
+
+The folders beside `cpm.app` are the drives: `B:/cpm/A` is drive A, `B:/cpm/B` is drive B, and so on up to P. Each drive has a folder for each user number in use, 0 to 9 and A to F for users 10 to 15: `B:/cpm/A/0` is drive A, user 0. To make drive B, make the folders `B:/cpm/B` and `B:/cpm/B/0` (FORMAT B: does it from CP/M).
+
+Programs and files go into those folders. CP/M's names are 8 letters and a 3-letter extension, in capitals: give files names of that kind on the card. Files written by CP/M show on the card at once, as they are written out every half second and whenever CP/M waits for a key.
+
+A drive is shown as an 8 MB disk with room for 1024 files, whatever the card holds.
+
+### The CCP's Commands
+
+The command line (the CCP) has these commands of its own:
+
+<!-- widths: 27,73 -->
+| Command | What it does |
+|---|---|
+| DIR | Lists the files: DIR *.COM lists the programs |
+| TYPE name | Shows a text file |
+| LDIR | Lists the files with their sizes |
+| ERA name, DEL name | Deletes files: ERA *.BAK |
+| REN new=old | Renames a file |
+| COPY old new | Copies a file: COPY TEST.TXT B:TEST.TXT |
+| SAVE n name | Saves n pages (256 bytes each) of memory from 100H as a file |
+| USER n | Changes to user n |
+| B: | Changes to drive B |
+| CLS | Clears the screen |
+| PAGE n | Makes TYPE and LDIR stop after n lines, for a key (PAGE 0: no stops) |
+| EXIT | Leaves CP/M, back to MMBasic |
+| ? | Lists all of these, and the others RunCPM adds |
+
+SUBMIT runs a file of commands (a .SUB file), as on a real CP/M machine.
+
+### The Programs on Drive A
+
+Drive A comes with CP/M 2.2's own programs, from Digital Research, and others collected with RunCPM:
+
+<!-- widths: 27,73 -->
+| Program | What it is |
+|---|---|
+| STAT | The space left, and the files' sizes |
+| PIP | Copies files: PIP B:=A:*.TXT |
+| ED | CP/M's line editor |
+| TE | A full-screen text editor |
+| ASM, MAC, LOAD | Digital Research's 8080 assemblers, and LOAD, which makes a .COM from a .HEX |
+| Z80ASM, SLRASM | SLR Systems' Z80 assemblers |
+| DDT, ZSID | Debuggers, for the 8080 and the Z80 |
+| DUMP | Shows a file in hexadecimal |
+| SUBMIT, XSUB | Run a file of commands |
+| MBASIC | Microsoft BASIC-85 5.29 |
+| UNARC, UNCR, USQ, LU | Unpack the archives CP/M's software was passed round in |
+| ZEXDOC, ZEXALL | Test the Z80's instructions, at length: ZEXDOC takes about 14 minutes |
+| INFO | Shows RunCPM's setup |
+
+`1STREAD.ME` on drive A lists the programs with their authors (TYPE 1STREAD.ME).
+
+### The Keyboard
+
+Ctrl-C belongs to CP/M: it stops a program, as on a real machine.
+
+The terminals of CP/M's day had no arrow keys, or none a program could count on, so CP/M's programs mostly move with control keys, as WordStar does. The arrow and editing keys send those:
+
+<!-- widths: 35,65 -->
+| Key | Sends |
+|---|---|
+| Up, Down, Left, Right | Ctrl-E, Ctrl-X, Ctrl-S, Ctrl-D |
+| Page Up, Page Down | Ctrl-R, Ctrl-C |
+| Home, End | Ctrl-Q S, Ctrl-Q D |
+| Insert | Ctrl-V |
+| Delete | Ctrl-G |
+| Backspace | Ctrl-H |
+
+`-keys vt100` makes them send a VT100's codes instead, for a program installed for one, and `-keys adm3a` an ADM-3A's (a Kaypro's), whose arrows were Ctrl-K, Ctrl-J, Ctrl-H and Ctrl-L.
+
+F12 opens the program's own menu, from the keyboard or from a terminal on the serial console: Q leaves CP/M, W stops the program that is running and goes back to the CCP, and R resets the screen. Any other key goes back to CP/M. It is the way out of a program that has stopped answering.
+
+### The Screen
+
+The screen is a VT100 terminal, 80 characters by 24 lines, in the middle of a 640x480 screen in MODE 3's 16 colours. A program asking for one of the 256 colours of a later terminal gets the nearest of the 16. `-mode 1` shows it in MODE 1, in one colour.
+
+Many CP/M programs have to be told which terminal they are on, by an install program (WordStar's INSTALL, Turbo Pascal's TINST) or a setting: choose VT100 or ANSI. Some programs only came for one machine, and many were written for the Kaypro, whose screen was an ADM-3A's. For those, start it with `-term adm3a`. `-term vt52` makes it a VT52.
+
+What CP/M prints goes to the serial console as well, as it is, so CP/M can be used from a terminal program on a PC too. Keys typed there go to CP/M as the terminal sends them.
+
+### Options
+
+Options come after the program's name:
+
+```
+RUN "B:/cpm/cpm.app", "-term adm3a -colour green"
+```
+
+<!-- widths: 30,70 -->
+| Option | What it does |
+|---|---|
+| -mode n | The display mode: 3, 640x480 in 16 colours (if not given), or 1, 640x480 in one colour |
+| -font n | The size of the characters: 0 to 5 for 5x8, 6x12, 8x14, 8x16, 12x24 and 16x32. If not given, the largest that fits: 8x16. MODE 3 draws them 6 or more wide, MODE 1 8 or 16 wide |
+| -cols n, -rows n | The terminal's size (80 x 24 if not given) |
+| -term vt100, adm3a or vt52 | The terminal the screen is |
+| -keys ws, vt100 or adm3a | What the arrows and editing keys send |
+| -colour white, green or amber | The colour of the text, in MODE 3 |
+| -serial 0 | Stops the copy to the serial console |
+| -help | Lists the options |
+
+The same options can go in a file `cpm.cfg` beside `cpm.app`, which is read first: one or more to a line.
+
+### The Printer
+
+What a program prints through CP/M's printer device, LST: (PIP LST:=FILE.TXT, say), goes to the file `B:/cpm/A/0/LST.TXT`, and what goes to the punch, PUN:, to `PUN.TXT` beside it. Each is started afresh when CP/M first prints to it. Microsoft BASIC's LPRINT prints nothing: it goes straight to the BIOS's printer routine, which RunCPM leaves empty.
+
+### Speed
+
+The Z80 runs as fast as it can: on a PicoComputer 3 at 378 MHz RunCPM puts it at about 64 MHz, where a CP/M machine had 2 to 6 MHz. CP/M had no clock of its own, so few programs mind, but a game timed by loops will run too fast.
+
+### Leaving It
+
+EXIT at the A0> prompt, or F12 then Q. What was written is on the card, and MMBasic's screen comes back.
+
+### What It Does Not Do
+
+- It is CP/M 2.2. Programs that need CP/M 3 (CP/M Plus) or MP/M will not run.
+- It does not read disk images (.DSK, .IMD and the like). Files have to be taken out of an image first, on a PC (cpmtools does this) or with the emulator they came from.
+- There is no emulated hardware beyond the console, the printer and the disks: a program written for one machine's ports, graphics or sound will not run.
+
 ## ScummVM
 
 The interpreter for the LucasArts adventures, from FRANK Quest, rh1tech's port of ScummVM to the RP2350: ScummVM's SCUMM engine, versions 1 to 7. It has the games' speech, music and sound effects, and takes the USB mouse. No games are included.
@@ -976,6 +1131,12 @@ The BBC's ROMs built into `bbc.app` are not under the GPL. The Model B's OS 1.20
 `spectrum.app`: pico-spec by DnCraptor, from ESPectrum by Víctor Iborra and David Crespo, with José Luis Sánchez's Z80 emulation, the GNU GPL version 3 (`GPL-3.0.txt`). Its source is github.com/DnCraptor/pico-spec at the commit named in `apps/spectrum/make.py` of the firmware's repository, with the patches and the files in `apps/spectrum`. miniz and the WD1793 emulation in it are under the MIT licence (`spectrum-MIT.txt`). Its MP3 decoder is RealNetworks' Helix through picomp3lib, under the RealNetworks Public Source License (`Helix-MP3-LICENSE.txt`, `Helix-MP3-RPSL.txt` and `picomp3lib-LICENSE.txt`), with its source in pico-spec's `drivers/picomp3lib`.
 
 The ROMs built into `spectrum.app` are not under the GPL. Of the Sinclair and Amstrad ROMs (the 48K, 128K, +2 and their Spanish versions), Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright (Cliff Lawson of Amstrad, comp.sys.sinclair, 31 August 1999). Their copyright messages are not altered, and no one may charge for them. That permission does not cover the others: TR-DOS, Mr Gluk's reset service, Paul Farrow's ZX81 ROM and the Byte, Pentagon and Profi ROMs. They are as pico-spec has them, and belong to their authors.
+
+### CP/M
+
+`cpm.app`: RunCPM by Mockba the Borg (Marcelo Dantas), the MIT licence (`RunCPM-LICENSE.txt`). Its source is github.com/MockbaTheBorg/RunCPM at the commit named in `apps/cpm/make.py` of the firmware's repository, with the files in `apps/cpm`. Its terminal is libvterm by Paul Evans, the MIT licence (`libvterm-LICENSE.txt`), with the Spleen fonts by Frederic Cambus, the BSD 2-Clause licence (`spleen-LICENSE.txt`), which `apps/vt100` fetches and patches.
+
+CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy and pass on since 2022 by permission of DRDOS, Inc., which holds Digital Research's rights. The other programs on drive A belong to their authors, named in `1STREAD.ME`, as RunCPM passes them on.
 
 ### ScummVM
 
