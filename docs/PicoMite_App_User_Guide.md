@@ -39,7 +39,7 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
-| All but the BBC Micro and CP/M, on the PicoCalc (the Commodore 64 has not been tried there yet) | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
+| All but the BBC Micro and CP/M, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -137,7 +137,7 @@ If a program cannot find its files, you have probably started it from the wrong 
 
 ## The PicoCalc
 
-The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro and CP/M. The Commodore 64 has not been tried there yet. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro and CP/M. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
 
 ### The Firmware
 
@@ -157,7 +157,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
-| Commodore 64 | Not tried yet |
+| Commodore 64 | Yes, its 320x272 picture, all of the C64's border above and below, in the middle of the screen. F10 is Shift+F5; RUN/STOP and RESTORE cannot be pressed together (see *The Commodore 64*) |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -185,7 +185,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, where it is a key of the Spectrum: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves that.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum and the Commodore 64, where it is a key of the machine: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -585,9 +585,9 @@ DRIVE "B:" : CHDIR "/c64"
 RUN "c64.app"
 ```
 
-On the PicoComputer 3 and the PicoMiteHDMIUSB it has been tried at `OPTION RESOLUTION 640x480`, where it shows the C64's 320x200 screen with 20 lines of its border above and below, in MODE 5. Each C64 frame starts as the display starts one and is drawn faster than the display shows it, so a frame is never seen half drawn. The display shows 60 frames a second and the C64 makes 50: it makes one at five of every six.
+On the PicoComputer 3 and the PicoMiteHDMIUSB it has been tried at `OPTION RESOLUTION 640x480`, where it shows the C64's 320x200 screen with 20 lines of its border above and below, in MODE 5. On the PicoCalc there is nothing to set: its picture is 320x272, with all of the C64's border above and below. Each C64 frame starts as the display starts one and is drawn faster than the display shows it, so a frame is never seen half drawn. The display shows 60 frames a second and the C64 makes 50: it makes one at five of every six.
 
-A start screen shows for five seconds, and then the C64's BASIC is ready. On a PicoComputer 3 at 378 MHz it has about 64% of its time to spare at the BASIC prompt, and 55% with all eight sprites on the screen together. `RUN "c64.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
+A start screen shows for five seconds, and then the C64's BASIC is ready. On a PicoComputer 3 at 378 MHz it has about 64% of its time to spare at the BASIC prompt, and 55% with all eight sprites on the screen together; on the PicoCalc at 436 MHz, 74%. `RUN "c64.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
 
 The program calls its folder /c64. Started from another folder, as `RUN "B:/c64/c64.app"`, it still uses its own.
 
@@ -629,6 +629,8 @@ The other keys give what is printed on them, following `OPTION KEYBOARD`, so the
 Ctrl-C is a C64 key here, so it does not end the program, nor stop a BASIC program on the C64: Esc, its RUN/STOP, does that.
 
 What is typed on the serial console is typed on the C64 too, a key at a time.
+
+On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del, F6 to F10 are Shift with F1 to F5 (so F10, the disk menu, is Shift+F5), and F11, RESTORE, is Ctrl+Shift+F1. RUN/STOP and RESTORE cannot be pressed together there, as Shift with Esc is the PicoCalc's Break key: Esc alone stops a BASIC program, and Ctrl+Alt+Del resets the C64. With the V8.00.00RC1 firmware, two keys held together other than Shift, Ctrl and Alt (a letter while an arrow is held, say), or Alt with a letter, can reach the C64 as the wrong keys; the firmware after it gives each its own.
 
 ### Joysticks and the Mouse
 
