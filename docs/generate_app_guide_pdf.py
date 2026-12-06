@@ -27,7 +27,8 @@ FRONT = [
     ('About This Guide',
      'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB and '
      'PicoMitePicoCalc firmware: '
-     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro and ZX Spectrum emulators, CP/M, ScummVM, curl, zip, unzip, '
+     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum and Commodore 64 emulators, CP/M, ScummVM, curl, '
+     'zip, unzip, '
      'gzip, tar, '
      'and the '
      'SQLite engine of '

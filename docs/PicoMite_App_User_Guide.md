@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -18,6 +18,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
+| Commodore 64 | The Commodore 64 emulator frank-c64, with its 1541 disk drive | B:/c64 |
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
@@ -37,8 +38,8 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | SQL | V8.00.00b3 or later |
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
-| CP/M | V8.00.00b7 or later |
-| All but the BBC Micro and CP/M, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
+| CP/M, Commodore 64 | V8.00.00b7 or later |
+| All but the BBC Micro and CP/M, on the PicoCalc (the Commodore 64 has not been tried there yet) | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -81,6 +82,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | NES | Ctrl+Alt+End, or Ctrl-C |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ZX Spectrum | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Spectrum |
+| Commodore 64 | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the C64 |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
@@ -91,11 +93,11 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 ### What the Programs Use
 
-**The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM and MicroPython use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
+**The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython and the Commodore 64 use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
 
-**USB gamepads.** The NES, BBC Micro and ZX Spectrum emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
+**USB gamepads.** The NES, BBC Micro, ZX Spectrum and Commodore 64 emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Seven of them need the 640x480 resolution. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Seven of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
@@ -106,6 +108,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 | ZX Spectrum | `OPTION RESOLUTION 640x480`. At 720x576 the SRAM heap is too small for it (see *Memory* below) |
 | CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
+| Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
@@ -113,7 +116,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, and MicroPython's network modules, use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -128,13 +131,13 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum or CP/M. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64 or CP/M. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
 ## The PicoCalc
 
-The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro and CP/M. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro and CP/M. The Commodore 64 has not been tried there yet. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
 
 ### The Firmware
 
@@ -154,6 +157,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
+| Commodore 64 | Not tried yet |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -569,6 +573,74 @@ On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del, and F6 to F10 are Shift wit
 ### Sound
 
 Its sound, the Spectrum's beeper and the 128K's AY chip, comes through `OPTION AUDIO`'s output. If it says *spectrum: no sound* as it starts, there was no room for its sound in the SRAM heap: restart the board and start it from the command prompt.
+
+## The Commodore 64
+
+This is frank-c64, rh1tech's port of Christian Bauer's Frodo emulator: a PAL Commodore 64 with a 1541 disk drive, at the C64's own 50 frames a second, with its SID sound, joysticks and mouse. The C64's ROMs are built in, so it needs nothing else on the card.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/c64"
+RUN "c64.app"
+```
+
+On the PicoComputer 3 and the PicoMiteHDMIUSB it has been tried at `OPTION RESOLUTION 640x480`, where it shows the C64's 320x200 screen with 20 lines of its border above and below, in MODE 5. Each C64 frame starts as the display starts one and is drawn faster than the display shows it, so a frame is never seen half drawn. The display shows 60 frames a second and the C64 makes 50: it makes one at five of every six.
+
+A start screen shows for five seconds, and then the C64's BASIC is ready. On a PicoComputer 3 at 378 MHz it has about 64% of its time to spare at the BASIC prompt, and 55% with all eight sprites on the screen together. `RUN "c64.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
+
+The program calls its folder /c64. Started from another folder, as `RUN "B:/c64/c64.app"`, it still uses its own.
+
+### Loading Programs
+
+Put programs (.prg), disk images (.d64, .g64, .d81) and cartridges (.crt) in `B:/c64`, and press **F10**. Choose one with the arrows and Enter, and then:
+
+- **Load (Run)** runs a program or a cartridge. For a disk, it puts the disk in drive 8 and loads the first program on it, with LOAD"*",8,1: type RUN when READY. appears.
+- **Mount (Insert)** puts a disk in drive 8 and goes back to BASIC, so that you can type LOAD"$",8 and LIST to see what is on it, then LOAD"NAME",8 and RUN.
+
+Esc goes back a step. Folders inside `B:/c64` are listed too, and Enter opens one.
+
+SAVE"NAME",8 saves a BASIC program to the disk in drive 8, and the disk image on the card is changed as it is written. Cartridges have not been tried yet. Tapes (.tap, .t64) are listed, but cannot be loaded.
+
+Two examples come with it. `hello.prg` prints a line. `test.d64` is a disk of three BASIC programs: DISKTEST counts to five; CTEST shows joystick ports 2 and 1 as U, D, L, R and F, sounds a note while a fire button is held, and RUN 1000 plays a scale on each of the SID's four waveforms and then a chord through its filter; MOUSE moves a square with the mouse. Mount the disk, then LOAD"CTEST",8 and RUN.
+
+### The Keys
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| F1 to F8 | The C64's F1 to F8 (its F2, F4, F6 and F8 are Shift with F1, F3, F5 and F7) |
+| F9 | Swaps the joystick ports |
+| F10 | Programs, disks and cartridges |
+| F11 | RESTORE |
+| Ctrl+Alt+Del | Reset the C64 |
+| Ctrl+Alt+End | Back to MMBasic (or Ctrl-] on the serial console) |
+| Esc | RUN/STOP |
+| Left Ctrl, Tab | CTRL |
+| Left Alt | The Commodore key |
+| Home | CLR/HOME |
+| Insert | INST |
+| Backspace, Delete | DEL |
+| Caps Lock | SHIFT LOCK |
+| The arrows | The cursor keys |
+
+The other keys give what is printed on them, following `OPTION KEYBOARD`, so the symbols are where your keyboard has them. Shift with a letter gives the C64's graphics characters, as on a real C64, or its capitals once Shift and the Commodore key have switched it to lower case. The C64 has keys of its own for some characters: ^ gives its up arrow, _ its left arrow, and \ or £ its pound sign.
+
+Ctrl-C is a C64 key here, so it does not end the program, nor stop a BASIC program on the C64: Esc, its RUN/STOP, does that.
+
+What is typed on the serial console is typed on the C64 too, a key at a time.
+
+### Joysticks and the Mouse
+
+The first USB gamepad is joystick port 2, where most games look, and the second is port 1. **F9** swaps them. The d-pad or the left stick steers, and any of the four face buttons fires.
+
+The arrow keys are joystick port 2 as well, with the right Ctrl or right Alt as its fire button.
+
+A mouse is a Commodore 1351 mouse in port 1, for GEOS and the other programs written for one. Its left button is the fire button, and its right button is up.
+
+### Sound
+
+The SID's three voices and its filter come through `OPTION AUDIO`'s output. If it says *c64: no sound* as it starts, there was no room for its sound in the SRAM heap: restart the board and start it from the command prompt.
 
 ## CP/M
 
@@ -1131,6 +1203,14 @@ The BBC's ROMs built into `bbc.app` are not under the GPL. The Model B's OS 1.20
 `spectrum.app`: pico-spec by DnCraptor, from ESPectrum by Víctor Iborra and David Crespo, with José Luis Sánchez's Z80 emulation, the GNU GPL version 3 (`GPL-3.0.txt`). Its source is github.com/DnCraptor/pico-spec at the commit named in `apps/spectrum/make.py` of the firmware's repository, with the patches and the files in `apps/spectrum`. miniz and the WD1793 emulation in it are under the MIT licence (`spectrum-MIT.txt`). Its MP3 decoder is RealNetworks' Helix through picomp3lib, under the RealNetworks Public Source License (`Helix-MP3-LICENSE.txt`, `Helix-MP3-RPSL.txt` and `picomp3lib-LICENSE.txt`), with its source in pico-spec's `drivers/picomp3lib`.
 
 The ROMs built into `spectrum.app` are not under the GPL. Of the Sinclair and Amstrad ROMs (the 48K, 128K, +2 and their Spanish versions), Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright (Cliff Lawson of Amstrad, comp.sys.sinclair, 31 August 1999). Their copyright messages are not altered, and no one may charge for them. That permission does not cover the others: TR-DOS, Mr Gluk's reset service, Paul Farrow's ZX81 ROM and the Byte, Pentagon and Profi ROMs. They are as pico-spec has them, and belong to their authors.
+
+### The Commodore 64
+
+`c64.app`: frank-c64 by Mikhail Matveev, from Frodo by Christian Bauer, the GNU GPL version 2 or later (`GPL-2.0.txt`). Its source is github.com/rh1tech/frank-c64 at the commit named in `apps/c64/make.py` of the firmware's repository, with the patches and the files in `apps/c64`.
+
+The ROMs built into `c64.app` are not under the GPL. The C64's BASIC, KERNAL and character ROMs and the 1541's DOS ROM are copyright Commodore Business Machines and those who now hold its rights. They are built in as frank-c64 has them, as other C64 emulators include them. No permission has been obtained.
+
+`hello.prg` and `test.d64`, the examples, are the firmware's own, under the MIT licence.
 
 ### CP/M
 
