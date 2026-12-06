@@ -1447,6 +1447,50 @@ void i2c2Check(unsigned char *p)
   if (i2cret == PICO_ERROR_TIMEOUT)
     mmI2Cvalue = 2;
 }
+
+/* LIST SYSTEM I2C: the devices on OPTION SYSTEM I2C's bus, as a table of the addresses 1 to 7F. Each is probed with a
+   one-byte read, as I2C CHECK probes one, and shown if it answers; address 0, the general call, is not probed. This was a
+   tokenised BASIC program, whose function tokens were fixed bytes: they went wrong whenever the function table moved
+   (V8.00.00b7, Jan's report: MM.INFO( had become Touch(), and its variables were left behind by the error. */
+void ListSystemI2C(void)
+{
+  i2c_inst_t *bus = NULL;
+  char s[8];
+  if (I2C0locked && I2C_enabled)
+    bus = i2c0;
+  else if (I2C1locked && I2C2_enabled)
+    bus = i2c1;
+  else
+    error("System I2c not defined");
+  MMPrintString(" HEX  0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F\r\n");
+  for (int addr = 0; addr < 0x80; addr++)
+  {
+    uint8_t rxdata;
+    int found = 0;
+    if ((addr & 15) == 0)
+    {
+      sprintf(s, " %X0: ", addr >> 4);
+      MMPrintString(s);
+    }
+    if (addr)
+    {
+#if PICOCALC
+      if (bus == i2c1)
+        PicoCalcSTMTake(); // (the southbridge: a keyboard poll's pending read made first, as I2C2 CHECK does)
+#endif
+      found = i2c_read_timeout_us(bus, addr, &rxdata, 1, false, 1000) >= 0;
+    }
+    if (found)
+    {
+      sprintf(s, "%02X ", addr);
+      MMPrintString(s);
+    }
+    else
+      MMPrintString("-- ");
+    if ((addr & 15) == 15)
+      MMPrintString("\r\n");
+  }
+}
 // receive data from an I2C slave - master mode
 void i2cReceive(unsigned char *p)
 {
