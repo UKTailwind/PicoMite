@@ -199,7 +199,11 @@ struct cmm2_services {
     int      (*keys_held)(int keys[7]);        /* KEYDOWN's: [0]-[5] the keys held (MMBasic's codes), [6] the modifier
                                                   bits; how many keys are held */
     int      (*keys_raw)(uint8_t report[8]);   /* the USB (or Bluetooth) keyboard's last report: [0] its modifier bits,
-                                                  [2]-[7] the HID usage codes of the keys held; how many are held */
+                                                  [2]-[7] the HID usage codes of the keys held; how many are held. Its
+                                                  keys are keys_held's in reverse order: [2 + i] is keys_held's
+                                                  [n - 1 - i]. With no USB keyboard (the PicoCalc's) it is made from
+                                                  keys_held, each key as the usage of the key that types it on a US
+                                                  keyboard, and keys_held lists those with none (its Alt) last */
     int      (*gamepad)(int n, int *lx, int *ly);   /* the pad in USB channel n (1-4): DEVICE(GAMEPAD n, B)'s bitmap, and
                                                   its left stick (LX and LY) in lx and ly if they are not NULL, 128 on a
                                                   generic pad, which has none; -1 if no pad is there */

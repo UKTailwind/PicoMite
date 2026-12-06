@@ -925,6 +925,9 @@ static void ld_screenbody(void *a)
 #endif
 
 // the keyboard and the gamepads
+#ifndef USBKEYBOARD
+static uint8_t ld_usage(int c, int mods);
+#endif
 static int ld_keysheld(int keys[7])
 {
     int n = 0;
@@ -941,13 +944,30 @@ static int ld_keysheld(int keys[7])
     if (Option.KeyboardConfig == CONFIG_PICOCALC && (keys[6] & 0x88))
         for (int i = 0; i < 6; i++)
             keys[i] = keys[i] == PUP ? UP : keys[i] == PDOWN ? DOWN : keys[i];
+    /* The keys that have a USB usage first, in KEYDOWN's order, then those that have none (the PicoCalc's Alt, which
+       it lists as a key as well as a modifier, and its Break): keys_raw lists the first in reverse, as a USB keyboard's
+       report is to KEYDOWN, so that its key [2 + i] is keys[total - 1 - i] for either keyboard. The Colour Maximite 2's
+       programs pair them so (the C64's keys_by_character): in KEYDOWN's order, with two keys held each was given the
+       other's character, and with Alt held a letter was given Alt's (6 December 2026) */
+    {
+        int t[6], j = 0;
+        for (int i = 0; i < 6; i++)
+            if (keys[i] && ld_usage(keys[i], keys[6]))
+                t[j++] = keys[i];
+        for (int i = 0; i < 6; i++)
+            if (keys[i] && !ld_usage(keys[i], keys[6]))
+                t[j++] = keys[i];
+        for (int i = 0; i < 6; i++)
+            keys[i] = i < j ? t[i] : 0;
+    }
 #endif
     return n;
 }
 #ifndef USBKEYBOARD
 /* No USB keyboard (the PicoCalc's, or a PS/2 one): the report is made from KEYDOWN's table, each MMBasic code as the
    USB usage of the key that types it on a US keyboard (a shifted symbol as its key: '!' is 1's) and KEYDOWN(7)'s
-   modifier bits (1 Alt, 2 Ctrl, 4 GUI, 8 Shift; 16-128 the right hand's) in the USB order. */
+   modifier bits (1 Alt, 2 Ctrl, 4 GUI, 8 Shift; 16-128 the right hand's) in the USB order; the keys in the reverse of
+   keys_held's order, as a USB keyboard's are (ld_keysheld). */
 static uint8_t ld_usage(int c, int mods)
 {
     static const char sym[] = "-_=+[{]}\\|;:'\"`~,<.>/?";            // two a key: 0x2D-0x31, then 0x33-0x38
@@ -1004,12 +1024,12 @@ static uint8_t ld_usage(int c, int mods)
 static int ld_keysraw(uint8_t report[8])
 {
     int k[7], m, n = 0;
-    ld_keysheld(k);                                                  // (the PicoCalc's Shift+arrows)
+    ld_keysheld(k);                                                  // (the PicoCalc's Shift+arrows; the keys with a usage first)
     m = k[6];
     memset(report, 0, 8);
     report[0] = (m & 2 ? 1 : 0) | (m & 8 ? 2 : 0) | (m & 1 ? 4 : 0) | (m & 4 ? 8 : 0) |
                 (m & 32 ? 16 : 0) | (m & 128 ? 32 : 0) | (m & 16 ? 64 : 0) | (m & 64 ? 128 : 0);
-    for (int i = 0; i < 6; i++)
+    for (int i = 5; i >= 0; i--)                                     // (in reverse: a slot with no usage is written over)
         if (k[i] && (report[2 + n] = ld_usage(k[i], m)) != 0)
             n++;
     return n;
