@@ -1010,7 +1010,7 @@ While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) an
 
 radio.app plays internet radio stations and podcasts through the board's own sound. It finds stations in the radio-browser directory and podcasts in Apple's, keeps your favourites, and plays a podcast's episode while it downloads it to the card.
 
-It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3 and the WebMiteRP2350USB), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF), and it is worked from a USB keyboard.
+It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3 and the WebMiteRP2350USB), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF), and it is worked from a USB keyboard: it has been run there with a 320x240 ILI9341 panel.
 
 ### Installing It
 
@@ -1032,7 +1032,7 @@ RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 
 ### The Screen
 
-The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB it fills the buffered LCD panel in the same way. It is worked from the keyboard, or from a terminal on the serial console.
+The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB with a 320x240 panel it is the same picture as on a PicoComputer 3, at the panel's own size. It is worked from the keyboard, or from a terminal on the serial console.
 
 - **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed.
 - **The list** is the favourite stations, the stations a search found, the podcasts you follow or a search found, or a podcast's episodes. The arrows move the bar, and Enter plays the line or opens the podcast.
