@@ -1,8 +1,8 @@
 /* ui.c: radio.app's screens (step 4 of docs/Internet_Radio_Study.md). MIT License, as pmimg.h.
 
-   One screen, drawn on the machine's own display (screen.c) and worked from its keyboard or the serial console:
+   One screen, the same on every machine (320 pixels wide: screen.h), drawn on the machine's own display and worked
+   from its keyboard or the serial console:
 
-     the title
      Stations | Podcasts, and where one is within them (a search's results, a podcast's episodes)
      the list: the favourites, the stations found, the podcasts followed or found, a podcast's episodes
      what is playing: its state, name, title or place, format, the sound in hand and the volume
@@ -52,12 +52,19 @@ static char typed[300];
 static int playing, paused, last_st, said_format;   /* playing: 0 nothing, 1 a station or an address, 2 an episode */
 static entry now;
 
-static int list_rows(void) { return scr_rows - 13; }
-#define R_TABS  2
-#define R_LIST  4
-#define R_PANEL (scr_rows - 8)
+/* The rows of the grid (screen.h: 53 cells across; 20 rows on 320x240, 26 on the PicoCalc's 320x320):
+     0                 Stations | Podcasts, and where one is within them
+     1 ...             the list (11 rows of 20, 17 of 26)
+     rows - 8          a rule
+     rows - 7 ... - 4  what is playing: state and name; title or place; format; the sound in hand and the volume
+     rows - 3          a notice, or what is typed
+     rows - 2, - 1     the keys */
+static int list_rows(void) { return scr_rows - 9; }
+#define R_TABS  0
+#define R_LIST  1
+#define R_PANEL (scr_rows - 7)
 #define R_NOTE  (scr_rows - 3)
-#define R_KEYS  (scr_rows - 1)
+#define R_KEYS  (scr_rows - 2)
 
 static void say(int colour, const char *fmt, ...) {
     va_list ap;
@@ -75,11 +82,24 @@ static const entry *entries(int v) { return v == V_FAVS ? favs : v == V_SUBS ? s
 
 static void draw_tabs(void) {
     int podcasts = view == V_SUBS || view == V_PFOUND || view == V_EPS;
-    scr_fill(0, R_TABS, scr_cols, 1, C_BACK);
-    scr_text(1, R_TABS, 10, " Stations", podcasts ? C_DIM : C_BACK, podcasts ? C_BACK : C_ACCENT, 0);
-    scr_text(12, R_TABS, 10, " Podcasts", podcasts ? C_BACK : C_DIM, podcasts ? C_ACCENT : C_BACK, 0);
-    scr_text(24, R_TABS, scr_cols - 25, crumb[view], C_TEXT, C_BACK, 0);
-    scr_hline(R_TABS + 1, C_LINE, C_BACK);
+    scr_text(0, R_TABS, 10, " Stations", podcasts ? C_DIM : C_BACK, podcasts ? C_BAR : C_ACCENT);
+    scr_text(10, R_TABS, 10, " Podcasts", podcasts ? C_BACK : C_DIM, podcasts ? C_ACCENT : C_BAR);
+    scr_fill(20, R_TABS, 1, 1, C_BAR);
+    scr_text(21, R_TABS, scr_cols - 21, crumb[view], C_TEXT, C_BAR);
+}
+
+/* s over as many rows as it needs (three at most), broken at its spaces */
+static void wrapped(int row, const char *s, int fg) {
+    int w = scr_cols - 2;
+    for(int r = 0; r < 3 && *s; r++) {
+        char line[80];
+        int n = (int)strlen(s);
+        if(n > w) { for(n = w; n > 0 && s[n] != ' '; n--) ; if(n == 0) n = w; }
+        snprintf(line, sizeof line, "%.*s", n, s);
+        scr_text(1, row + r, w, line, fg, C_BACK);
+        s += n;
+        while(*s == ' ') s++;
+    }
 }
 
 static void draw_list(void) {
@@ -91,7 +111,7 @@ static void draw_list(void) {
         "It has no episodes that can be played." };
     if(count[view] == 0) {
         scr_fill(0, R_LIST, scr_cols, rows, C_BACK);
-        scr_text(1, R_LIST + 1, w, none[view], C_DIM, C_BACK, 0);
+        wrapped(R_LIST + 1, none[view], C_DIM);
         return;
     }
     for(int r = 0; r < rows; r++) {
@@ -99,20 +119,19 @@ static void draw_list(void) {
         if(i >= count[view]) { scr_fill(0, R_LIST + r, scr_cols, 1, C_BACK); continue; }
         scr_fill(0, R_LIST + r, 1, 1, bg);
         scr_fill(scr_cols - 1, R_LIST + r, 1, 1, bg);
-        if(view == V_EPS) {
+        if(view == V_EPS) {                     /* "07 Dec  51:47  its title" */
             const episode *e = &eps[i];
-            char len[12] = "", size[12] = "";
+            char len[12] = "";
             if(e->seconds) snprintf(len, sizeof len, "%d:%02d", e->seconds / 60, e->seconds % 60);
-            if(e->bytes) snprintf(size, sizeof size, "%lu MB", (unsigned long)(e->bytes >> 20));
-            snprintf(line, sizeof line, "%-11s %6s %7s  %s", e->date, len, size, e->title);
-            scr_text(1, R_LIST + r, w, line, fg, bg, 0);
-        } else {
+            snprintf(line, sizeof line, "%-6.6s %6s  %s", e->date, len, e->title);
+            scr_text(1, R_LIST + r, w, line, fg, bg);
+        } else {                                /* its name, and on the right "AAC 128 GB" or who makes it */
             const entry *e = &entries(view)[i];
-            int iw = e->info[0] ? 22 : 0;
-            scr_text(1, R_LIST + r, w - iw, e->name, fg, bg, 0);
+            int iw = e->info[0] ? 12 : 0;
+            scr_text(1, R_LIST + r, w - iw, e->name, fg, bg);
             if(iw) {
-                snprintf(line, sizeof line, "%21.21s", e->info);
-                scr_text(1 + w - iw, R_LIST + r, iw, line, chosen ? C_SELTEXT : C_DIM, bg, 0);
+                snprintf(line, sizeof line, "%12.11s", e->info);
+                scr_text(1 + w - iw, R_LIST + r, iw, line, chosen ? C_SELTEXT : C_DIM, bg);
             }
         }
     }
@@ -122,7 +141,7 @@ static void place(char *buf, size_t size) {     /* an episode: how far it has pl
     uint32_t have, total, at, bps = pinfo.frames_in && pinfo.rate ? (uint32_t)((uint64_t)pinfo.bytes_in * (uint32_t)pinfo.rate / pinfo.frames_in) : 0;
     buf[0] = 0;
     if(source_progress(&have, &total, &at) != 0 || bps == 0) return;
-    if(total) snprintf(buf, size, "%lu:%02lu of about %lu:%02lu   (%lu%% of it on the card)", (unsigned long)(at / bps / 60u), (unsigned long)(at / bps % 60u),
+    if(total) snprintf(buf, size, "%lu:%02lu of about %lu:%02lu  (%lu%% on the card)", (unsigned long)(at / bps / 60u), (unsigned long)(at / bps % 60u),
                        (unsigned long)(total / bps / 60u), (unsigned long)(total / bps % 60u), (unsigned long)((uint64_t)have * 100u / total));
     else snprintf(buf, size, "%lu:%02lu", (unsigned long)(at / bps / 60u), (unsigned long)(at / bps % 60u));
 }
@@ -130,7 +149,7 @@ static void place(char *buf, size_t size) {     /* an episode: how far it has pl
 static void draw_panel(void) {
     char line[300];
     const char *state = "Stopped";
-    int colour = C_DIM, w = scr_cols - 2, bw = (scr_cols - 2 - 30) / 2;
+    int colour = C_DIM, w = scr_cols - 2, bw = (w - 13) / 2;
     if(playing) {
         if(paused) state = "Paused", colour = C_WARN;
         else if(!said_format) state = last_st == SRC_WAIT ? "Rejoining" : "Opening", colour = C_WARN;
@@ -138,58 +157,53 @@ static void draw_panel(void) {
         else state = "Buffering", colour = C_WARN;
     }
     scr_hline(R_PANEL - 1, C_LINE, C_BACK);
-    scr_fill(0, R_PANEL, 1, 5, C_PANEL);
-    scr_fill(scr_cols - 1, R_PANEL, 1, 5, C_PANEL);
-    scr_text(1, R_PANEL, 10, state, colour, C_PANEL, 0);
-    scr_text(11, R_PANEL, w - 10, playing ? now.name : "", C_ACCENT, C_PANEL, 0);
+    scr_fill(0, R_PANEL, 1, 4, C_PANEL);
+    scr_fill(scr_cols - 1, R_PANEL, 1, 4, C_PANEL);
+    scr_text(1, R_PANEL, 10, state, colour, C_PANEL);
+    scr_text(11, R_PANEL, w - 10, playing ? now.name : "", C_ACCENT, C_PANEL);
     line[0] = 0;
     if(playing == 2) place(line, sizeof line);
-    else if(playing) snprintf(line, sizeof line, "%s", sinfo.title);
-    scr_text(11, R_PANEL + 1, w - 10, line, C_BRIGHT, C_PANEL, 0);
-    scr_fill(1, R_PANEL + 1, 10, 1, C_PANEL);
+    else if(playing) snprintf(line, sizeof line, "%s", sinfo.title[0] ? sinfo.title : sinfo.name);
+    scr_text(1, R_PANEL + 1, w, line, C_BRIGHT, C_PANEL);
     line[0] = 0;
     if(playing && pinfo.dec != NULL && said_format) radio_format(line, sizeof line);
     else if(playing) snprintf(line, sizeof line, "%s", sinfo.url);
-    scr_text(11, R_PANEL + 2, w - 10, line, C_TEXT, C_PANEL, 0);
-    scr_fill(1, R_PANEL + 2, 10, 1, C_PANEL);
-    line[0] = 0;
-    if(playing == 1 && sinfo.name[0]) snprintf(line, sizeof line, "%s%s%s%s", sinfo.name, sinfo.genre[0] ? "  (" : "", sinfo.genre, sinfo.genre[0] ? ")" : "");
-    scr_text(11, R_PANEL + 3, w - 10, line, C_DIM, C_PANEL, 0);
-    scr_fill(1, R_PANEL + 3, 10, 1, C_PANEL);
-    scr_text(1, R_PANEL + 4, 10, "Buffer", C_DIM, C_PANEL, 0);
-    scr_fill(11 + bw, R_PANEL + 4, 2, 1, C_PANEL);
-    scr_fill(11, R_PANEL + 4, bw, 1, C_PANEL);
-    scr_bar(11, R_PANEL + 4, bw, playing ? player_buffered_ms() / 3 : 0, playing && !player_playing() ? C_WARN : C_GOOD, C_LINE);
-    scr_text(13 + bw, R_PANEL + 4, 7, "Volume", C_DIM, C_PANEL, 0);
-    scr_fill(20 + bw, R_PANEL + 4, bw, 1, C_PANEL);
-    scr_bar(20 + bw, R_PANEL + 4, bw, muted ? 0 : *vol * 10, C_ACCENT, C_LINE);
-    if(muted) snprintf(line, sizeof line, " muted");
-    else snprintf(line, sizeof line, " %d%%", *vol);
-    scr_text(20 + 2 * bw, R_PANEL + 4, scr_cols - 1 - (20 + 2 * bw), line, C_TEXT, C_PANEL, 0);
+    scr_text(1, R_PANEL + 2, w, line, C_TEXT, C_PANEL);
+    /* "Buf ====      Vol ====   50%": 4 + bw + 5 + bw + 4 cells */
+    scr_text(1, R_PANEL + 3, 4, "Buf", C_DIM, C_PANEL);
+    scr_fill(5, R_PANEL + 3, bw, 1, C_PANEL);
+    scr_bar(5, R_PANEL + 3, bw, playing ? player_buffered_ms() / 3 : 0, playing && !player_playing() ? C_WARN : C_GOOD, C_LINE);
+    scr_text(5 + bw, R_PANEL + 3, 5, " Vol", C_DIM, C_PANEL);
+    scr_fill(10 + bw, R_PANEL + 3, bw, 1, C_PANEL);
+    scr_bar(10 + bw, R_PANEL + 3, bw, muted ? 0 : *vol * 10, C_ACCENT, C_LINE);
+    if(muted) snprintf(line, sizeof line, " off");
+    else snprintf(line, sizeof line, "%3d%%", *vol);
+    scr_text(10 + 2 * bw, R_PANEL + 3, scr_cols - 1 - (10 + 2 * bw), line, C_TEXT, C_PANEL);
 
     if(typing) {
-        static const char *const ask[] = { "", "Search for a station: ", "An address to play: ", "Search for a podcast: " };
+        static const char *const ask[] = { "", "Station: ", "Address: ", "Podcast: " };
         int room = scr_cols - 3 - (int)strlen(ask[typing]);
         snprintf(line, sizeof line, "%s%s_", ask[typing], typed_len > room ? typed + typed_len - room : typed);
-        scr_text(1, R_NOTE, scr_cols - 2, line, C_BRIGHT, C_BACK, 0);
-    } else scr_text(1, R_NOTE, scr_cols - 2, now_us() < note_until ? note : "", note_colour, C_BACK, 0);
+        scr_text(1, R_NOTE, scr_cols - 2, line, C_BRIGHT, C_BACK);
+    } else scr_text(1, R_NOTE, scr_cols - 2, now_us() < note_until ? note : "", note_colour, C_BACK);
+    scr_fill(0, R_NOTE, 1, 1, C_BACK);
+    scr_fill(scr_cols - 1, R_NOTE, 1, 1, C_BACK);
 }
 
 static void draw_keys(void) {
-    static const char *const keys[VIEWS] = {         /* (78 characters at most: the PicoMite's 80 columns) */
-        "Enter play  S search  A address  D drop  Tab podcasts  X stop  +-M vol  Q quit",
-        "Enter play  F keep  Esc back  S search  X stop  +-M vol  Q quit",
-        "Enter episodes  S search  D drop  Tab stations  X stop  +-M vol  Q quit",
-        "Enter episodes  F follow  Esc back  S search  X stop  +-M vol  Q quit",
-        "Enter play  Esc back  Space pause  , . 30 s  X stop  +-M vol  Q quit" };
-    scr_fill(0, R_KEYS - 1, scr_cols, 1, C_BACK);
-    scr_fill(0, R_KEYS, 1, 1, C_BAR);
-    scr_text(1, R_KEYS, scr_cols - 1, keys[view], C_TEXT, C_BAR, 0);
+    static const char *const keys[VIEWS][2] = {     /* (51 characters at most) */
+        { "Enter play   S search   A address   D drop",     "Tab podcasts   X stop   + - M volume   Q quit" },
+        { "Enter play   F keep it   Esc back   S search",   "X stop   + - M volume   Q quit" },
+        { "Enter episodes   S search   D drop",             "Tab stations   X stop   + - M volume   Q quit" },
+        { "Enter episodes   F follow it   Esc back",        "S search   X stop   + - M volume   Q quit" },
+        { "Enter play   Esc back   Space pause   , . 30 s", "X stop   + - M volume   Q quit" } };
+    for(int r = 0; r < 2; r++) {
+        scr_fill(0, R_KEYS + r, 1, 1, C_BAR);
+        scr_text(1, R_KEYS + r, scr_cols - 1, keys[view][r], C_TEXT, C_BAR);
+    }
 }
 
 static void draw_all(void) {
-    scr_fill(0, 0, scr_cols, 2, C_BAR);
-    scr_text(1, 0, scr_cols - 2, "Internet Radio", C_TITLE, C_BAR, 1);
     draw_tabs();
     draw_list();
     draw_panel();
@@ -296,6 +310,7 @@ static void pump(void) {
 static void waiting(const char *what) {         /* a notice shown now: the next thing waits on the network */
     say(C_WARN, "%s", what);
     draw_panel();
+    cmm2->poll();                               /* (a buffered panel's frame is sent from there) */
 }
 
 static void search(int what, const char *words) {
@@ -435,7 +450,7 @@ static void key(int c) {
     case 'q': case 'Q': quit = 1; break;
     case K_F12: case K_CTRLP:
         snprintf(path, sizeof path, "%sshot%02d.bmp", dir, ++shots);
-        if(scr_save(path) == 0) say(C_TEXT, "The screen is in %s", path);
+        if(scr_save(path) == 0) printf("The screen is in %s\n", path);  /* (not on the screen: the next picture would show it) */
         else say(C_BAD, "The screen could not be written to %s", path);
         break;
     default: break;

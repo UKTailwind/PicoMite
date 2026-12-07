@@ -4,8 +4,8 @@ A loadable program for the PicoMite (the PicoMitePC3 and PicoMitePicoCalc builds
 Wi-Fi module. It plays internet radio stations and podcasts through the machine's own sound output. The design is in
 `docs/Internet_Radio_Study.md`.
 
-**State, 7 December 2026:** on a Colour Maximite 2 (G2 and G3) and on a PicoMitePC3 everything here works: stations,
-plain and HLS, over HTTP and HTTPS, the screens, the searches, favourites and podcasts.
+**State, 7 December 2026:** on a Colour Maximite 2 (G2 and G3), a PicoMitePC3 and a PicoMitePicoCalc everything here
+works: stations, plain and HLS, over HTTP and HTTPS, the screens, the searches, favourites and podcasts.
 `docs/Internet_Radio_Study.md` has the results.
 
 **Sound** goes to the machine's own output: PWM, an SPI DAC or I2S on the PicoMite; the DACs (and a G3's HDMI) on
@@ -32,9 +32,10 @@ RUN "A:/radio/radio.app", http://stream.example.com/live.mp3    a station at onc
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"  (the PicoMite: the arguments are one string)
 ```
 
-With no address it shows its screen, on the machine's own display (640x480 on the PicoMite, 800x600 on the CMM2),
-worked from the machine's keyboard or from the serial console (`docs/radio_screen_pc3.png` and
-`docs/radio_screen_cmm2.png` are pictures of it, saved by the program itself):
+With no address it shows its screen, worked from the machine's keyboard or from the serial console. The screen is
+the same on every machine, 320 pixels wide with 53 characters to a line: 320x240 on the PicoMitePC3 and the Colour
+Maximite 2 (their 320x240 modes, so the monitor shows it large), and the PicoMitePicoCalc's own 320x320, whose
+list is longer. `docs/radio_screens` has pictures of it, saved by the program itself.
 
 - **Stations** lists the favourites. `S` and some words searches the radio-browser directory; Enter plays the line
   chosen; `F` keeps a station found (or the one playing) as a favourite; `A` plays an address typed in; `D` drops a

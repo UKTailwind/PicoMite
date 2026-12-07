@@ -989,6 +989,21 @@ like BBC RADIO 3 in full stereo at as high a bandwidth as possible."
     the volume changed, the podcasts, a podcast's episodes read while the station played. Nobody has yet used it
     from a keyboard on the machine.
   - `-text` keeps the questions-and-answers menus, which is also what a PC build has.
+- **One screen for every machine, 320 pixels wide** (Peter, later the same day: "If you ran the PC3 and CMM2 in
+  320x240 modes then the same screens could be used for all versions. It would also in future allow a dedicated
+  player with a ILI9341 screen"). The grid is now 6x12 cells in Spleen's 6x12, 53 across: 20 rows on 320x240 (the
+  PC3's MODE 2 in 16 colours; the CMM2's MODE 7) and 26 on the PicoMitePicoCalc's 320x320 buffered panel (the
+  loader's MODE 5, sent to the glass from the poll service), where the list is simply longer. The 640x480 and
+  800x600 layouts described above were replaced by it.
+  - **The PicoMitePicoCalc** (RP2350B at 436 MHz, WiFi, PWM sound, the card on SPI): its firmware was built from
+    the tree and put on by `UPDATE FIRMWARE` and the UF2 copied to the drive that appears (RC1 to RC2; its options
+    and the BASIC program in its memory were kept, the program saved to the card first). radio.app then ran as
+    built for the PC3, with no change for the machine: the directory searched, BBC Radio 3 at 320 kbit/s with no
+    underrun, favourites kept, a podcast followed and its episodes read while the station played.
+  - **The PC3** in MODE 2: the same, a station playing through a search and a podcast's feed.
+  - **The CMM2 (a G3) in MODE 7:** the same again.
+  - `docs/radio_screens` has the screens of all three, saved by the program (Ctrl-P) and doubled in size:
+    the favourites with a station playing, a search's results, a podcast's episodes.
 - **The volume** is the first line of `stations.txt` (`volume=NN`), read at the start and written when it has
   changed. It is 50 the first time, not 100.
 - **The best rate.** The BBC's HLS has a master playlist with 48 and 96 kbit/s HE-AAC and 128 and 320 kbit/s
@@ -1009,13 +1024,13 @@ like BBC RADIO 3 in full stereo at as high a bandwidth as possible."
 **How many stations play?** The PC build, 8 s each, 7 December (the same decoders and source code as the boards;
 the home network was congested for part of the run, which is most of the "slow" ones):
 
-| | The 200 most clicked | 116 at random |
+| | The 200 most clicked | 200 at random |
 |---|---|---|
-| Played | 172 (86%) | 94 (81%) |
-| Recognised and playing, but under 5 s of sound in the 8 s | 9 (4.5%) | 12 (10%) |
-| The server refused, or the address has gone (401, 403, 404) | 8 (4%) | 4 (3%) |
-| No connection or no answer in 8 s | 8 (4%) | 5 (4%) |
-| Ogg, Opus or FLAC: not played | 2 (1%) | 1 (1%) |
+| Played | 172 (86%) | 173 (87%) |
+| Recognised and playing, but under 5 s of sound in the 8 s | 9 (4.5%) | 13 (6.5%) |
+| The server refused, or the address has gone (401, 403, 404) | 8 (4%) | 5 (2.5%) |
+| No connection or no answer in 8 s | 8 (4%) | 7 (3.5%) |
+| Ogg, Opus or FLAC: not played | 2 (1%) | 1 (0.5%) |
 | Connected, nothing recognised | 1 | 0 |
 
 So about nine stations in ten play. Of the rest, most are the station's own doing (gone, refusing, or slow to

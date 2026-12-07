@@ -39,17 +39,17 @@ def load(name, path):
 
 
 def font(work):
-    """radio_font.h: Spleen's 8x16 characters 32 to 126, a byte a row, from apps/vt100's copy of the font (fetched by
-    its make.py the first time)"""
+    """radio_font.h: Spleen's 6x12 characters 32 to 126, a byte a row with the left pixel its top bit, from
+    apps/vt100's copy of the font (fetched by its make.py the first time)"""
     vt = load('vt100_make', os.path.join(REPO, 'apps', 'vt100', 'make.py'))
-    bdf = os.path.join(vt.SPLEEN, 'spleen-8x16.bdf')
+    bdf = os.path.join(vt.SPLEEN, 'spleen-6x12.bdf')
     if not os.path.exists(bdf):
         vt.fetch()
-    g = vt.read_bdf(bdf, 8, 16)
-    rows = ['    { ' + ', '.join('0x%02X' % r for r in g[c]) + ' },   /* %s */' % (chr(c) if c not in (47, 92) else 'slash' if c == 47 else 'backslash')
+    g = vt.read_bdf(bdf, 6, 12)
+    rows = ['    { ' + ', '.join('0x%02X' % (r << 2) for r in g[c]) + ' },   /* %s */' % (chr(c) if c not in (47, 92) else 'slash' if c == 47 else 'backslash')
             for c in range(32, 127)]
-    text = ('/* made by apps/radio/make.py from Spleen 8x16 (Frederic Cambus, BSD-2-Clause) */\n'
-            'static const uint8_t font8x16[95][16] = {\n' + '\n'.join(rows) + '\n};\n')
+    text = ('/* made by apps/radio/make.py from Spleen 6x12 (Frederic Cambus, BSD-2-Clause) */\n'
+            'static const uint8_t font6x12[95][12] = {\n' + '\n'.join(rows) + '\n};\n')
     p = os.path.join(work, 'radio_font.h')
     if not os.path.exists(p) or open(p).read() != text:
         open(p, 'w').write(text)
