@@ -484,6 +484,10 @@ NOT_A_MANUAL = (
     # the programs that come with the firmware (PicoMite_App_User_Guide.md),
     # not MMBasic: Hexen's "As Heretic's, with these:" became the topic ~AS
     "app_user_guide",
+    # studies and measurements of an app (Internet_Radio_Study.md): its
+    # "Step 1: the decoders timed" became the topic ~STEP, its Bluetooth
+    # review ~BLUETOOTH
+    "study",
 )
 EXTRA_SOURCES = ["generate_stepper_pdf.py", "Advanced Graphics Functions.docx"]
 
