@@ -9653,8 +9653,10 @@ OPEN comspec$ AS [#]fnbr
 Will open a serial communications port for reading and writing.  Two ports are
 available (COM1: and COM2:) and both can be open simultaneously; the versions
 with USB host support add COM3: to COM6: for USB serial devices and the
-Bluetooth host versions COM7: for a Bluetooth serial device.   For a full
-description with examples see Appendix A.
+Bluetooth host versions COM7: for a Bluetooth serial device.   An interrupt
+subroutine can be called when a given number of characters, or a particular
+character such as a line feed, has been received.   For a full description
+with examples see Appendix A.
 Using 'fnbr' the port can be written to and read from using any command or
 function that uses a file number.
 
