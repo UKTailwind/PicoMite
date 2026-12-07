@@ -99,6 +99,7 @@ typedef struct {
     char errmsg[MAXERRMSG];                                         // io_error()'s
     int screen;                                                     // the console's output drawn on the screen too
     int vmode, palette;                                             // it set a mode; it changed MAP's colours
+    int needpanel;                                                  // video_mode refused it: no buffered panel
     int oldmode, oldfont, oldfc, oldbc;                             // the screen as BASIC had it
 #ifdef HDMI
     uint16_t oldmap[256];
@@ -869,7 +870,13 @@ static void ld_vmodebody(void *a)
 static __attribute__((used, noinline)) int ld_vmode(int mode, int depth, cmm2_video *v)
 {
     ldvid_t o = {mode, depth, v};
-    if (mode != 5 || depth != 8 || v == NULL || Option.DISPLAY_TYPE < NEXTGEN)
+    if (Option.DISPLAY_TYPE < NEXTGEN)
+    { // no buffered panel: the loader says so when the program ends, if it never had the screen (its own message
+      // may be another machine's advice, as "OPTION RESOLUTION 640x480")
+        ld->needpanel = 1;
+        return -1;
+    }
+    if (mode != 5 || depth != 8 || v == NULL)
         return -1;
     return ld_try(ld_vmodebody, &o) < 0 ? -4 : 0;
 }
@@ -2014,7 +2021,7 @@ void LoaderRun(char *fname, char *args)
     ldstate_t *was = ld;                                            // a USER module's, kept while the program runs
     char *p, *s, name[STRINGSIZE];
     unsigned char *area, *stack, *sram;
-    int argc, len, code;
+    int argc, len, code, needpanel;
     unsigned int wd;
     if (LoaderActive)
         error("A loadable program is running");
@@ -2092,6 +2099,7 @@ void LoaderRun(char *fname, char *args)
     LoaderActive = 1;
     code = LoaderCall(L->base + L->h.entry, &ld->start, L->psp, L->psplim);
     LoaderActive = 0;
+    needpanel = ld->needpanel && !ld->vmode;                        // (it asked for the screen and never had it)
 
     // what it left: its sound, I/O, files and blocks, the memory it borrowed, the keys it had (not typed into BASIC).
     // A Ctrl-C stays: the BASIC program that ran it stops next.
@@ -2110,6 +2118,12 @@ void LoaderRun(char *fname, char *args)
         snprintf(b, sizeof(b), "%s ended with code %d\r\n", name, code);
         MMPrintString(b);
     }
+#if !defined(HDMI) && PICOMITERP2350
+    if (needpanel)
+        MMPrintString("Its screen needs a buffered LCD panel (OPTION LCDPANEL ...BUFF)\r\n");
+#else
+    (void)needpanel;
+#endif
 }
 
 /*******************************************************************************************
