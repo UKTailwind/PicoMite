@@ -1,12 +1,14 @@
 # radio.app: internet radio and podcasts
 
-A loadable program for the PicoMite (the PicoMitePC3 and PicoMitePicoCalc builds) and the Colour Maximite 2 with its
-Wi-Fi module. It plays internet radio stations and podcasts through the machine's own sound output. The design is in
-`docs/Internet_Radio_Study.md`.
+A loadable program for the PicoMite (the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB builds) and the Colour
+Maximite 2 with its Wi-Fi module. It plays internet radio stations and podcasts through the machine's own sound
+output. The design is in `docs/Internet_Radio_Study.md`.
 
 **State, 7 December 2026:** on a Colour Maximite 2 (G2 and G3), a PicoMitePC3 and a PicoMitePicoCalc everything here
 works: stations, plain and HLS, over HTTP and HTTPS, the screens, the searches, favourites and podcasts.
-`docs/Internet_Radio_Study.md` has the results.
+`docs/Internet_Radio_Study.md` has the results. On the WebMiteRP2350USB build (new that day: Wi-Fi, USB host and the
+loader with an LCD panel, where the screen needs a buffered panel) Peter ran it from a USB keyboard, going back to a
+time of day on a BBC station included: its first use from a keyboard on the machine.
 
 **Sound** goes to the machine's own output: PWM, an SPI DAC or I2S on the PicoMite; the DACs (and a G3's HDMI) on
 the CMM2. It does not play through a VS1053 or through `OPTION AUDIO BLUETOOTH`: the firmware's sound service for

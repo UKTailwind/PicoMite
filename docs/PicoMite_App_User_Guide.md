@@ -28,7 +28,11 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl and the internet radio also need Wi-Fi, so they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
+
+The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio has been run on it; this guide's other chapters were written on the other boards.
+
+The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
 <!-- widths: 50,50 -->
 | Program | Needs firmware |
@@ -40,7 +44,7 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
-| Internet Radio | V8.00.00RC2 or later, PicoMitePC3 or PicoMitePicoCalc |
+| Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | All but the BBC Micro and CP/M, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -128,7 +132,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Message | What it means |
 |---|---|
 | Loadable programs need PSRAM, enabled with OPTION PSRAM PIN | A PicoMiteHDMIUSB without its PSRAM enabled. Enable it with `OPTION PSRAM PIN`. |
-| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB or PicoMitePicoCalc firmware. |
+| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB, PicoMitePicoCalc or WebMiteRP2350USB firmware. |
 | Needs a newer firmware | The program needs a later version of the firmware than you have. Update it. |
 | Not a loadable program | The file is not a program, or is not the one you meant. |
 | Not a program this firmware can load | The file is a program, but not one built for this firmware. Use the copy from the PicoMite's programs zip. |
@@ -1006,7 +1010,7 @@ While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) an
 
 radio.app plays internet radio stations and podcasts through the board's own sound. It finds stations in the radio-browser directory and podcasts in Apple's, keeps your favourites, and plays a podcast's episode while it downloads it to the card.
 
-It runs on the PicoMitePC3 and the PicoMitePicoCalc, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set.
+It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3 and the WebMiteRP2350USB), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF), and it is worked from a USB keyboard.
 
 ### Installing It
 
@@ -1028,7 +1032,7 @@ RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 
 ### The Screen
 
-The screen is the same on both boards, 53 characters across. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer. It is worked from the keyboard, or from a terminal on the serial console.
+The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB it fills the buffered LCD panel in the same way. It is worked from the keyboard, or from a terminal on the serial console.
 
 - **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed.
 - **The list** is the favourite stations, the stations a search found, the podcasts you follow or a search found, or a podcast's episodes. The arrows move the bar, and Enter plays the line or opens the podcast.
