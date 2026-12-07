@@ -33,7 +33,7 @@ VARIANTS = [
     "PicoMiteRP2350BT", "PicoMiteRP2350BTH",
     "PicoMiteHDMI", "PicoMiteHDMIUSB", "PicoMiteHDMIWEB", "PicoMiteHDMIBTH",
     "PicoMitePC3", "PicoMitePicoCalc",
-    "WebMiteRP2040", "WebMiteRP2350",
+    "WebMiteRP2040", "WebMiteRP2350", "WebMiteRP2350USB",
 ]
 
 # Everything a firmware binary is built from.  Bas/, Testfiles/, docs/ and
