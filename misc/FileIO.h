@@ -391,6 +391,13 @@ extern "C"
                    is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
                 uint8_t Radio;
         unsigned char extensions[58]; // (59 before SDIO, 60 before TimeZone)
+#elif defined(PICOMITEWEBUSB)
+                /* The WebMite USB RP2350 defines PICOMITE and PICOMITEWEB, so the two slots at 60 coexist as on the
+                   PicoMitePicoCalc (4 bytes), and it has a USB mouse, so mousespeed, which the plain WebMite keeps in
+                   the network overlay, is here as on HDMIWEB (4 bytes): both taken from extensions[] so the struct
+                   stays 896 bytes. */
+                float mousespeed;
+        unsigned char extensions[55];
 #else
         unsigned char extensions[63]; // 896 bytes == 7 XMODEM blocks (64 before SDIO, 65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif

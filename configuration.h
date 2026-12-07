@@ -367,9 +367,9 @@ extern "C"
    block above already owns MAX_CPU/MIN_CPU, MAXSUBFUN/MAXVARS, MagicKey,
    HEAP_MEMORY_SIZE and FLASH_TARGET_OFFSET. Skip the WebMite budget here
    so the two definitions don't collide; MaxPcb and the lwipopts include
-   below are still shared. The PicoMitePicoCalc likewise: it is a PICOMITE build too, and its budget is in the
-   PICOMITE block. */
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
+   below are still shared. The PicoMitePicoCalc and the WebMite USB likewise: they are PICOMITE builds too, and their
+   budgets are in the PICOMITE block. */
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
 #ifdef rp2350
 #define MAX_CPU 504000 // (see the PICOMITE block)
 #else
@@ -428,7 +428,7 @@ extern "C"
       development"): Thread.c and its hooks, about 13 KB. */
 #define FLASH_TARGET_OFFSET (1344 * 1024)
 #endif
-#endif /* !PICOMITEHDMIWEB && !PICOMITEPICOCALC */
+#endif /* !PICOMITEHDMIWEB && !PICOMITEPICOCALC && !PICOMITEWEBUSB */
 
 #include "lwipopts_examples_common.h"
 
@@ -456,7 +456,19 @@ extern "C"
 #define MAX_CPU 504000
 #define MAXSUBFUN 512
 
-#ifdef USBKEYBOARD
+#if defined(PICOMITEWEBUSB)
+   /* WebMite USB RP2350 (7 December 2026, docs/Loader_More_Builds_Review.md): the PicoMite USB RP2350 with WebMite's
+      WiFi, lwIP and TLS and the loadable programs, as the PC3 is with HDMI. Peter: the PC3's 256 KB program, and so
+      its 2.5 MB PSRAM reserve and no Route B flash stream (below). MIN_CPU as the WebMite's. The flash offset and the
+      heap from the first build: 1666.9 KB used, so 1680 KB (13.2 KB spare); a 292 KB heap left 872 bytes of RAM for
+      the stack, so 288 KB (about 4.9 KB). */
+#undef MIN_CPU
+#define MIN_CPU 126000
+#define MagicKey 0x5EB0A35C
+#define FLASH_TARGET_OFFSET (1680 * 1024)
+#define HEAP_MEMORY_SIZE (288 * 1024)
+#define MAX_PROG_SIZE (256 * 1024)
+#elif defined(USBKEYBOARD)
 #define MagicKey 0x3F42F5D6
    /* +48 KB (2026-09-29): Route B (P1-P5) went 30.7 KB over. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
@@ -854,7 +866,7 @@ extern "C"
    and the stream.  2 MB everywhere; 2.5 MB on the PC3 (Peter, 2026-10-11),
    whose 256 KB program needs 384 KB + 8 x 256 KB = 2432 KB of it.  Used by
    PicoMite.c (PSRAMsize), FileIO.c (the assertions) and psram.c (the clear). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #define PSRAM_RESERVE (2560 * 1024)
 #else
 #define PSRAM_RESERVE (2 * 1024 * 1024)
@@ -890,7 +902,7 @@ extern "C"
 #define FNV_prime 16777619
 #define FNV_offset_basis 2166136261
 #define DISKCHECKRATE 500 // Check for SD card removal every 500ms
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(HEAPKB)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(HEAPKB)
    /* PC3: the program-text buffer (EDIT, LOAD, AUTOSAVE, LIBRARY LOAD and SAVE,
       the X/Y/ZMODEM program transfers) is 512 KB from PSRAM, room for a 256 KB
       program's source: GetTempMemory's SRAM search fails on it and falls
@@ -1072,7 +1084,7 @@ extern "C"
 /* The PC3 has PSRAM by definition, so it keeps no flash stream: the area is
    empty and the system flash ends at the program (a board whose PSRAM does
    not answer runs its programs as text - RBSlotSize() is 0). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #define RB_STREAM_FLASH_SLOTS 0
 #else
 #define RB_STREAM_FLASH_SLOTS RB_STREAM_SLOTS

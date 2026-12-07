@@ -63,7 +63,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Connect.h"
 #include "Remove.h"
 #endif
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "pico/multicore.h"
 #endif
 #ifdef PICOMITE
@@ -412,7 +412,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 {
 	static int repeatcount = 1;
 	// play a tone
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 	__dsb();
 #endif
 	pwm_clear_irq(AUDIO_SLICE);

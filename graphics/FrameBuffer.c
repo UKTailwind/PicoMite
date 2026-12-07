@@ -48,7 +48,7 @@ static int BufferLetter(unsigned char *p, const char *letter)
     unsigned char *tp = checkstring(p, (unsigned char *)letter);
     return tp != NULL && (*tp == 0 || *tp == '\'');
 }
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -535,7 +535,7 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
 {
     if (!framebuffer_display()) // (before any pin is touched: see framebuffer_display. Core 1's merges never get here
         StandardError(1);       // with another display: MERGE and COPY's B refuse them first)
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #if PICOMITERP2350
     if (Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
     {

@@ -239,7 +239,7 @@ uint8_t PSRAMpin;
 
 #endif
 #ifdef PICOMITEWEB
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
 /* HDMIWEB also defines PICOMITEWEB but is an HDMI build — its MES_SIGNON
    was already set in the HDMI block above ("PicoMiteHDMIWEB"). Only the
    WiFi globals below are shared; don't redefine the WebMite banner. */
@@ -259,7 +259,11 @@ uint8_t PSRAMpin;
 #ifdef USBKEYBOARD
 #include "tusb.h"
 #include "host/hcd.h"
+#if defined(PICOMITEWEBUSB)
+#define MES_SIGNON "\rWebMite MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#else
 #define MES_SIGNON "\rPicoMite MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#endif
     extern void hid_app_task(void);
     /* keytimer now lives in KeyboardMap.c (shared with the BLE-HID-host
        build) -- previously defined here too. */
@@ -283,7 +287,7 @@ uint8_t PSRAMpin;
 #include "pico/multicore.h"
     mutex_t frameBufferMutex; // mutex to lock frame buffer
 #endif
-#ifndef PICOMITEPICOCALC // (the PicoMitePicoCalc has it from the PICOMITEWEB block above)
+#if !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) // (they have it from the PICOMITEWEB block above)
     char LCDAttrib = 0;
 #endif
 #endif
@@ -4505,7 +4509,10 @@ uint32_t testPSRAM(void)
 #endif
 #endif
 #else
-#ifdef USBKEYBOARD
+#if defined(PICOMITEWEBUSB)
+        /* "WebMite" is a char shorter than "PicoMite": banner[27] is the space after "RP2350". */
+        banner[27] = (rp2350a ? 'A' : 'B');
+#elif defined(USBKEYBOARD)
         banner[28] = (rp2350a ? 'A' : 'B');
 #else
 #if defined(PICOMITEPICOCALC)

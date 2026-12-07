@@ -5226,8 +5226,8 @@ static const struct optmap_s OptionMap[] = {
     OPT(Multi, OPT_U8),
     OPT(Compile, OPT_U8),
     OPT(PrintScreenFormat, OPT_U8),
-#ifdef PICOMITEHDMIWEB
-    OPT(mousespeed, OPT_FLT), // HDMIWEB (and the PC3) keep it here, not in the network overlay
+#if defined(PICOMITEHDMIWEB) || defined(PICOMITEWEBUSB)
+    OPT(mousespeed, OPT_FLT), // HDMIWEB (and the PC3) and the WebMite USB keep it here, not in the network overlay
 #endif
 #ifdef PICOMITEPC3
     OPT(Radio, OPT_U8),
@@ -8662,7 +8662,9 @@ void MIPS16 fun_device(void)
 #endif
 #endif
 #ifdef PICOMITE
-#ifdef USBKEYBOARD
+#if defined(PICOMITEWEBUSB)
+    strcpy((char *)sret, "WebMite USB"); // (then " RP2350B", below)
+#elif defined(USBKEYBOARD)
     strcpy((char *)sret, "PicoMiteUSB");
 #elif defined(PICOMITEBT)
     strcpy((char *)sret, "PicoMiteBT");
@@ -8675,7 +8677,7 @@ void MIPS16 fun_device(void)
 #endif
 #endif
 #ifdef PICOMITEWEB
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
     /* HDMIWEB also defines PICOMITEWEB but is an HDMI build, and the HDMI
        block above has already set "PicoMiteHDMIWEB".  Without this guard
        that gets overwritten here and MM.DEVICE$ answers "WebMite".  Same

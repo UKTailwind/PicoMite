@@ -107,8 +107,9 @@ int dma_tx_pio;
 int dma_tx_sm;
 int dma_rx_pio;
 int dma_rx_sm;
-/* The PicoMitePicoCalc defines PICOMITE too, but its PIO flags are the WebMite's (below): the CYW43 radio is on PIO2. */
-#if defined(PICOMITE) && !defined(PICOMITEPICOCALC)
+/* The PicoMitePicoCalc and the WebMite USB define PICOMITE too, but their PIO flags are the WebMite's (below): the
+   CYW43 radio is on PIO2. */
+#if defined(PICOMITE) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
 #ifdef rp2350
 bool PIO0 = true;
 bool PIO1 = true;
