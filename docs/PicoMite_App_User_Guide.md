@@ -30,7 +30,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
 
-The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio has been run on it; this guide's other chapters were written on the other boards.
+The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. Like the PicoCalc, it cannot run the BBC Micro or CP/M, which need MODE 3, 640 pixels across.
 
 The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
@@ -594,9 +594,9 @@ DRIVE "B:" : CHDIR "/c64"
 RUN "c64.app"
 ```
 
-On the PicoComputer 3 and the PicoMiteHDMIUSB it has been tried at `OPTION RESOLUTION 640x480`, where it shows the C64's 320x200 screen with 20 lines of its border above and below, in MODE 5. On the PicoCalc there is nothing to set: its picture is 320x272, with all of the C64's border above and below. Each C64 frame starts as the display starts one and is drawn faster than the display shows it, so a frame is never seen half drawn. The display shows 60 frames a second and the C64 makes 50: it makes one at five of every six.
+On the PicoComputer 3 and the PicoMiteHDMIUSB it has been tried at `OPTION RESOLUTION 640x480`, where it shows the C64's 320x200 screen with 20 lines of its border above and below, in MODE 5. On the PicoCalc there is nothing to set: its picture is 320x272, with all of the C64's border above and below. On the WebMiteRP2350USB it needs a buffered LCD panel (an `OPTION LCDPANEL` type whose name ends in `BUFF`) at least 320x240: on a 320x240 panel it shows the C64's 320x200 screen with 20 lines of its border above and below, as at 640x480. On the PicoCalc and the WebMiteRP2350USB the C64 keeps its 50 frames a second by its own clock, as a panel has no frame of its own to start with. Each C64 frame starts as the display starts one and is drawn faster than the display shows it, so a frame is never seen half drawn. The display shows 60 frames a second and the C64 makes 50: it makes one at five of every six.
 
-A start screen shows for five seconds, and then the C64's BASIC is ready. On a PicoComputer 3 at 378 MHz it has about 64% of its time to spare at the BASIC prompt, and 55% with all eight sprites on the screen together; on the PicoCalc at 436 MHz, 74%. `RUN "c64.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
+A start screen shows for five seconds, and then the C64's BASIC is ready. On a PicoComputer 3 at 378 MHz it has about 64% of its time to spare at the BASIC prompt, and 55% with all eight sprites on the screen together; on the PicoCalc at 436 MHz, 74%; on the WebMiteRP2350USB, on a Pico Plus 2 W at 200 MHz with an ILI9341BUFF panel, 57% with no sound output and 48% with its sound. `RUN "c64.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
 
 The program calls its folder /c64. Started from another folder, as `RUN "B:/c64/c64.app"`, it still uses its own.
 
@@ -651,7 +651,7 @@ A mouse is a Commodore 1351 mouse in port 1, for GEOS and the other programs wri
 
 ### Sound
 
-The SID's three voices and its filter come through `OPTION AUDIO`'s output. If it says *c64: no sound* as it starts, there was no room for its sound in the SRAM heap: restart the board and start it from the command prompt.
+The SID's three voices and its filter come through `OPTION AUDIO`'s output. If it says *c64: no sound* as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3): restart the board and start it from the command prompt.
 
 ## CP/M
 
