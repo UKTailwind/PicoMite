@@ -10097,8 +10097,8 @@ chip.
 NOT WEBMITE VERSION
 By default, for RP2350A chips the heartbeat is enabled on GP25.
 If it is disabled the program can control the LED via GP25.
-For RP2350B chips the heartbeat is not enabled except for WebMiteRP2350 and
-HDMIWEB firmware.
+For RP2350B chips the heartbeat is not enabled except for WebMiteRP2350,
+WebMiteRP2350USB, PicoMitePicoCalc and HDMIWEB firmware.
 If the heartbeat is disabled then the command can be used both to enable it
 and optionally specify the pin to use (default GP25)
 
@@ -14161,31 +14161,31 @@ Full details: SPRITE_User_Manual.pdf
 ~SQL
 SQL
 
-PICOMITEPC3 AND PICOMITEHDMIUSB ONLY Keeps data in an SQL database (SQLite), a
-file on the SD card (B:) or a USB drive (C:). SQL OPEN file$ [,poolKB
-[,cacheKB]] opens it (made if it is not there) and SQL CLOSE [QUERY] closes it
-(or ends a query early); SQL EXEC sql$ [,value ...] runs statements, the
-values given to their ? parameters; SQL QUERY sql$ [,value ...] starts a
-query, whose rows SQL( reads; SQL CREATE type [,table$] makes a table from a
-TYPE and SQL INSERT var [,table$] adds a structure, or an array of them, as
-rows. SQLite is a module, sql.mod, which SQL OPEN loads from A:/sql/sql.mod or
-B:/sql/sql.mod and SQL CLOSE unloads. The commands are the Colour Maximite
-2's.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Keeps
+data in an SQL database (SQLite), a file on the SD card (B:) or a USB drive
+(C:). SQL OPEN file$ [,poolKB [,cacheKB]] opens it (made if it is not there)
+and SQL CLOSE [QUERY] closes it (or ends a query early); SQL EXEC sql$ [,value
+...] runs statements, the values given to their ? parameters; SQL QUERY sql$
+[,value ...] starts a query, whose rows SQL( reads; SQL CREATE type [,table$]
+makes a table from a TYPE and SQL INSERT var [,table$] adds a structure, or an
+array of them, as rows. SQLite is a module, sql.mod, which SQL OPEN loads from
+A:/sql/sql.mod or B:/sql/sql.mod and SQL CLOSE unloads. The commands are the
+Colour Maximite 2's.
 This is described in detail in the file SQL_Databases.pdf included in the
 firmware download zip file, with an example; the module sql.mod, the example
 and its sample database are in the sql folder of the programs zip.
 
 SQL( ... )
 
-PICOMITEPC3 AND PICOMITEHDMIUSB ONLY Reads the database the SQL command
-opened: SQL(NEXT) moves the query to its next row (1, or 0 when there are no
-more), SQL(n) is column n of the row, SQL(FETCH var) puts the next row into a
-structure by its members' names, and SQL(SELECT sql$, array() [,value ...])
-puts the rows of a query into an array and returns how many. SQL(COLUMNS),
-SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS), SQL(ID) and SQL(LONGSTRING
-n, a%()) give the query's columns and their names, whether a value is null,
-its type, the rows the last change changed, the last key inserted, and text of
-any length.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Reads
+the database the SQL command opened: SQL(NEXT) moves the query to its next row
+(1, or 0 when there are no more), SQL(n) is column n of the row, SQL(FETCH
+var) puts the next row into a structure by its members' names, and SQL(SELECT
+sql$, array() [,value ...]) puts the rows of a query into an array and returns
+how many. SQL(COLUMNS), SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS),
+SQL(ID) and SQL(LONGSTRING n, a%()) give the query's columns and their names,
+whether a value is null, its type, the rows the last change changed, the last
+key inserted, and text of any length.
 This is described in detail in the file SQL_Databases.pdf included in the
 firmware download zip file, with an example; the module sql.mod, the example
 and its sample database are in the sql folder of the programs zip.

@@ -8199,23 +8199,23 @@ Returns the Y position of sprite #n. Returns 10000 if sprite not displayed.
 ~SQL
 SQL
 
-PICOMITEPC3 AND PICOMITEHDMIUSB ONLY Keeps data in an SQL database (SQLite), a
-file on the SD card (B:) or a USB drive (C:). SQL OPEN file$ [,poolKB
-[,cacheKB]] opens it (made if it is not there) and SQL CLOSE [QUERY] closes it
-(or ends a query early); SQL EXEC sql$ [,value ...] runs statements, the
-values given to their ?
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Keeps
+data in an SQL database (SQLite), a file on the SD card (B:) or a USB drive
+(C:). SQL OPEN file$ [,poolKB [,cacheKB]] opens it (made if it is not there)
+and SQL CLOSE [QUERY] closes it (or ends a query early); SQL EXEC sql$ [,value
+...] runs statements, the values given to their ?
 
 SQL( ... )
 
-PICOMITEPC3 AND PICOMITEHDMIUSB ONLY Reads the database the SQL command
-opened: SQL(NEXT) moves the query to its next row (1, or 0 when there are no
-more), SQL(n) is column n of the row, SQL(FETCH var) puts the next row into a
-structure by its members' names, and SQL(SELECT sql$, array() [,value ...])
-puts the rows of a query into an array and returns how many. SQL(COLUMNS),
-SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS), SQL(ID) and SQL(LONGSTRING
-n, a%()) give the query's columns and their names, whether a value is null,
-its type, the rows the last change changed, the last key inserted, and text of
-any length.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Reads
+the database the SQL command opened: SQL(NEXT) moves the query to its next row
+(1, or 0 when there are no more), SQL(n) is column n of the row, SQL(FETCH
+var) puts the next row into a structure by its members' names, and SQL(SELECT
+sql$, array() [,value ...]) puts the rows of a query into an array and returns
+how many. SQL(COLUMNS), SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS),
+SQL(ID) and SQL(LONGSTRING n, a%()) give the query's columns and their names,
+whether a value is null, its type, the rows the last change changed, the last
+key inserted, and text of any length.
 
 ~SQL CREATE
 SQL CREATE Member
