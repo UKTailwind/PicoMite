@@ -1036,6 +1036,55 @@ the home network was congested for part of the run, which is most of the "slow" 
 So about nine stations in ten play. Of the rest, most are the station's own doing (gone, refusing, or slow to
 answer); the formats the app does not play are about one in a hundred of what the directory lists as working.
 
+### The guides and the announcement (7 December)
+
+- **The PicoMite App User Guide** (`docs/PicoMite_App_User_Guide.md`, and its PDF) has a chapter, Internet Radio,
+  and the program's lines in its Introduction, its PicoCalc chapter and its licences.
+- **The Colour Maximite 2 App User Guide** (the CMM2 tree's `docs/apps/text/16_radio.md`, and its Word document
+  and PDF) has the same chapter for that machine.
+- **The announcement for the Back Shed forum** is `docs/Internet_Radio_Forum_Announcement.txt`, in the forum's
+  markup, with the pictures of `docs/radio_screens` named where they go.
+- **Not done:** the radio folder (radio.app, cacert.pem and the licences' texts) is not yet in either machine's
+  programs zip.
+
+### Going back: a concert from its start (7 December)
+
+Peter: "The use case is to start a radio 3 concert from the beginning when I can only start listening half way
+through ... it is 19:30 and I want to start playback from 19:00." He proposed recording a two-hour loop to the card.
+
+- **For the BBC no recording is needed.** The playlist the app already reads for a BBC station
+  (`.../bbc_radio_three-audio=320000.m3u8`, the one its master lists) names every segment the BBC still keeps:
+  3,375 of them, 6.4 s each, 5.9 hours, at the full 320 kbit/s, each with its time of day. The app had only ever
+  begun three segments from the end. So half past seven can go back to seven whether or not the radio was on.
+- **What was added** (`source.c`): `hls_seek` moves the next segment to fetch back or on within what the playlist
+  lists, and drops what was waiting to be played; `source_behind` gives how far behind the live end the sound is and
+  how much is kept; `-back MINUTES` begins a station behind. In the screens `B` asks for minutes or a time of day,
+  `,` and `.` move 30 s, `[` and `]` five minutes, `L` goes to the live end, and the line under the station's name
+  says how far behind it is. The playlist is read again only when the next segment is not in it, so a station
+  played behind costs no more than one played live.
+- **The app knows from the playlist alone:** how much a station keeps is the sum of its segments' lengths. Nothing
+  is listed by hand.
+- **Who keeps what** (`tools/hlswindow.py`, the directory's 76 most clicked HLS stations that answered): 10 keep an
+  hour or more, all of them the BBC's (its radio stations 5.9 to 6.0 hours); 9 keep one to ten minutes; 57 keep
+  under a minute. A plain stream keeps nothing.
+- **Tested** on the PC build: Radio 3 from the live end, from 30 minutes back ("30:17 behind the live end (it keeps
+  6:00:00)") and from 5 hours back, with no decoder error; a station that keeps nothing, and a plain stream, play
+  as before.
+- **And on the three machines:** Radio 3 begun 30 minutes back on the PC3, 60 on the PicoCalc and 120 on the G3,
+  each with no underrun. From the PC3's screen: `B` and 30 ("0:29:51 behind live (of 6:00 kept)"), `B` and a time
+  of day 45 minutes before the board's clock (0:45:53), `]` (0:41:02) and `L`. `docs/radio_screens` has the first.
+- **Half an hour without a break,** the same day, before this was added: Radio 3 at 320 kbit/s on the PC3 (24% of
+  the processor), an MP3 station at 128 on the PicoCalc and an HE-AAC station over HTTPS on the G3, each 1800 s with
+  no underrun, no decoder error, one connection and no drop.
+- **A fault of the same morning's found by it.** That long playlist is 217 KB, and at the live end it is read again
+  every six seconds: 34 KB/s on top of Radio 3's 40, since the BBC's stations were first opened from their master.
+  Playlists are now asked for compressed (it is 9.5 KB so), and the buffer for one is 768 KB, not 256.
+- **A loop on the card, for the stations that keep nothing, was not built.** It is practical: the stream as it
+  arrives written round a file of a set size, an index of time against place kept in memory, and the player
+  reading from the file behind the writer, as an episode is already played while it downloads. Two hours is 58 MB
+  at 64 kbit/s, 115 MB at 128 and 288 MB at 320; a card takes that many times faster than it arrives. It can only
+  go back to when the station was tuned in, where the BBC's goes back six hours regardless.
+
 ### Decisions made in Peter's absence
 
 Each can be undone; none changed the firmware or a board's options.

@@ -87,7 +87,11 @@ int  source_open(const char *url);
 /* An episode: url downloaded to the file path (taken up again where an earlier download stopped) and played from
    it as it arrives; with url NULL, or the file already whole, it is played from the card alone. */
 int  source_open_episode(const char *url, const char *path);
-int  source_seek(int seconds);                  /* an episode moved on or back: 0, or -1 if it is not a file */
+int  source_seek(int seconds);                  /* an episode, or a live HLS station within what it still keeps (the
+                                                   BBC's: six hours), moved on or back: 0, or -1 if it cannot be */
+int  source_behind(int *kept);                  /* a live HLS station: seconds behind its live end, and how many it keeps
+                                                   (kept may be NULL); -1 for anything else */
+extern int hls_back;                            /* a station is begun this many seconds behind its live end (-back) */
 int  source_progress(uint32_t *have, uint32_t *total, uint32_t *at);   /* an episode's bytes on the card, in all, and played to */
 /* A page read whole (blocking: nothing is playing), each piece handed to sink, which returns non-zero to stop it
    there. 0, or -1 with why in err. */

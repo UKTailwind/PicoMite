@@ -5,7 +5,7 @@
      RUN "radio.app", "http://stream.example.com/live.mp3"         (the PicoMite: the arguments are one string)
      RUN "radio.app", https://example.com/station.pls -vol 60      (the CMM2: as typed)
 
-     radio [ADDRESS|FILE] [-vol 0-100] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
+     radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
 
    ADDRESS is a station's stream (MP3 or AAC, over HTTP or HTTPS, with or without ICY titles; or HLS), a .m3u or
    .pls playlist that leads to one, or an MP3 or AAC file on a server; FILE is one on the card. With neither, the
@@ -20,6 +20,9 @@
      -ca FILE  the CA bundle (default: cacert.pem beside the app, then A:/, B:/, A:/curl/, B:/curl/); with none
                found, certificates are not checked, and it says so
      -bw BITS  the highest bit rate taken from an HLS station that offers several (default 400000)
+     -back N   an HLS station that keeps what it has sent (the BBC's keep six hours) is begun N minutes behind its
+               live end: a concert from its start. While it plays, , and . go back and on 30 s, [ and ] five minutes,
+               and L goes to the live end
      -t N      stops after N seconds, with the totals: for tests
      -n        no sound, but the stream taken at the rate sound would take it; -f as fast as it comes (a file)
      -w FILE   what is played is also written as a WAV */
@@ -119,6 +122,11 @@ const char *radio_format(char *buf, size_t size) {
 /* how far an episode has got: played, in all (from the bytes and the mean bit rate), and how much is on the card */
 static void progress(void) {
     uint32_t have, total, at, bps = pinfo.frames_in && pinfo.rate ? (uint32_t)((uint64_t)pinfo.bytes_in * (uint32_t)pinfo.rate / pinfo.frames_in) : 0;
+    int kept, behind = source_behind(&kept);
+    if(behind >= 0) {                           /* a live HLS station: how far behind its live end, of what it keeps */
+        printf("%d:%02d behind the live end (it keeps %d:%02d:%02d)\n", behind / 60, behind % 60, kept / 3600, kept / 60 % 60, kept % 60);
+        return;
+    }
     if(source_progress(&have, &total, &at) != 0 || bps == 0) return;
     printf("%lu:%02lu played", (unsigned long)(at / bps / 60u), (unsigned long)(at / bps % 60u));
     if(total) printf(" of about %lu:%02lu, %lu%% of it on the card", (unsigned long)(total / bps / 60u), (unsigned long)(total / bps % 60u), (unsigned long)((uint64_t)have * 100u / total));
@@ -160,7 +168,7 @@ static int play(const char *url, const char *path, const entry *fav) {
             else if(st == SRC_FAILED) { printf("Cannot play it: %s\n", sinfo.error); failed = 1; break; }
             last_st = st;
         }
-        if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) { printf("%s\n", radio_format(buf, sizeof buf)); said_format = 1; if(path) progress(); }
+        if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) { printf("%s\n", radio_format(buf, sizeof buf)); said_format = 1; if(path || source_behind(NULL) >= 90) progress(); }
         if(sinfo.title_changed) { sinfo.title_changed = 0; printf("Title: %s\n", sinfo.title); }
         if(sinfo.stepped) { printf("The link is too slow for it: its %d kbit/s stream now\n", sinfo.stepped); sinfo.stepped = 0; }
         if(out != OUT_NONE && player_playing() != said_playing && said_format) {
@@ -180,6 +188,9 @@ static int play(const char *url, const char *path, const entry *fav) {
                 else if(c == ' ' && !sinfo.live) { player_pause(pause = !pause); puts(pause ? "Paused" : "Playing"); continue; }
                 else if((c == ',' || c == '<' || c == 0x82) && source_seek(-30) == 0) { progress(); continue; }
                 else if((c == '.' || c == '>' || c == 0x83) && source_seek(30) == 0) { progress(); continue; }
+                else if(c == '[' && source_seek(-300) == 0) { progress(); continue; }
+                else if(c == ']' && source_seek(300) == 0) { progress(); continue; }
+                else if((c == 'l' || c == 'L') && source_seek(100000) == 0) { progress(); continue; }
                 else if((c == 'f' || c == 'F') && fav != NULL) { keep(fav); continue; }
                 else if(c == 'i' || c == 'I') {
                     if(sinfo.name[0]) printf("Station: %s\n", sinfo.name);
@@ -357,6 +368,7 @@ int main(int argc, char **argv) {
         else if(!strcmp(argv[i], "-t") && i + 1 < argc) limit = atoi(argv[++i]);
         else if(!strcmp(argv[i], "-w") && i + 1 < argc) wav = argv[++i];
         else if(!strcmp(argv[i], "-bw") && i + 1 < argc) hls_max = atoi(argv[++i]);
+        else if(!strcmp(argv[i], "-back") && i + 1 < argc) hls_back = atoi(argv[++i]) * 60;
         else if(!strcmp(argv[i], "-v")) verbose++;
         else if(!strcmp(argv[i], "-text")) text_only = 1;
         else if(!strcmp(argv[i], "-k")) verify = 0;
@@ -366,7 +378,7 @@ int main(int argc, char **argv) {
         else bad = 1;
     }
     if(bad) {
-        puts("radio [ADDRESS|FILE] [-vol 0-100] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
+        puts("radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
         return 2;
     }
 #ifdef HOST

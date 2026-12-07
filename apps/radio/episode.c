@@ -142,9 +142,12 @@ static uint32_t played_to(void) {
     return rd > held ? rd - held : 0;
 }
 
+int hls_seek(int seconds);                      /* source.c: a live HLS station, within what it keeps */
+
 int source_seek(int seconds) {
     int64_t to;
-    if(!active || pinfo.frames_in == 0 || pinfo.rate == 0) return -1;
+    if(!active) return hls_seek(seconds);
+    if(pinfo.frames_in == 0 || pinfo.rate == 0) return -1;
     to = (int64_t)played_to() + (int64_t)seconds * (int64_t)((uint64_t)pinfo.bytes_in * (uint32_t)pinfo.rate / pinfo.frames_in);
     rd = to < 0 ? 0 : to > (int64_t)have ? have : (uint32_t)to;
     player_flush();

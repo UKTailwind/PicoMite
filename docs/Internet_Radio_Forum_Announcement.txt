@@ -1,0 +1,103 @@
+[CENTER][SIZE=5][COLOR=BLUE][B]Internet radio and podcasts for the PicoMite and the Colour Maximite 2[/B][/COLOR][/SIZE][/CENTER]
+A new loadable program, [FONT=Courier]radio.app[/FONT], plays internet radio stations and podcasts through the machine's own sound. It is one program from one set of sources, and it runs on three machines:
+
+• the [B]PicoComputer 3[/B] (PicoMitePC3 firmware, with its PSRAM and Wi-Fi)
+• the [B]PicoCalc[/B] (PicoMitePicoCalc firmware)
+• the [B]Colour Maximite 2[/B] with the Wi-Fi module (Generation 2 and Generation 3 tried)
+
+[IMG]picocalc_stations.png[/IMG]
+[I]The PicoCalc: the favourites, with a station playing and the title it sends[/I]
+
+[IMG]pc3_search.png[/IMG]
+[I]The PicoComputer 3: a search of the station directory[/I]
+
+[IMG]cmm2_podcast.png[/IMG]
+[I]The Colour Maximite 2: a podcast's episodes, while a station plays[/I]
+
+[IMG]pc3_going_back.png[/IMG]
+[I]BBC Radio 3 from half an hour ago[/I]
+
+
+[SIZE=4][COLOR=BLUE][B]What it does[/B][/COLOR][/SIZE]
+• [B]Finds stations[/B] by name in the radio-browser directory, and plays the one you choose. [B]F[/B] keeps it as a favourite.
+• [B]Finds podcasts[/B] in Apple's podcast directory, lists a podcast's newest 20 episodes, and plays an episode while it downloads it to the SD card. Stop one part way through and it goes on from the same place next time.
+• [B]Keeps playing[/B] while you look through the lists, search, or read a podcast's episodes.
+• [B]Shows what is playing:[/B] its name, the track title the station sends, its format, how much sound is in hand, and the volume, which it remembers.
+• [B]Goes back in time on the BBC's stations.[/B] The BBC keeps the last six hours of each of its stations, and the radio can play any of it. Arrive at 19:30 for a Radio 3 concert that began at 19:00: press [B]B[/B], type 19:00 (or 30, for minutes), and hear it from the start, at full quality, whether or not the radio was switched on at 19:00.
+• [B]Takes the best sound a station has.[/B] A station on HLS often offers several bit rates: the radio takes the highest, and steps down by itself if your link cannot keep up. BBC Radio 3 plays at the BBC's best rate, 320 kbit/s AAC in stereo.
+
+The screen is the same on all three machines: 320 pixels wide, 53 characters to a line. On the PicoComputer 3 and the Colour Maximite 2 it uses their 320x240 modes, so a monitor shows it large; on the PicoCalc it fills the 320x320 panel and the list is longer. It is worked from the machine's keyboard, or from a terminal on the serial console.
+
+
+[SIZE=4][COLOR=BLUE][B]What it plays[/B][/COLOR][/SIZE]
+• Stations in [B]MP3[/B] and [B]AAC[/B] (AAC-LC and HE-AAC), sent as a plain stream or as HLS, over HTTP or HTTPS, with or without titles. .m3u and .pls playlists are followed.
+• Podcasts whose episodes are MP3, as nearly all are.
+• Not Ogg, Opus or FLAC, HLS in fragmented MP4, or anything behind a sign-in. HE-AAC v2, which a few low bit rate stations use, plays in mono.
+
+I played the directory's 200 most listened-to stations, and 200 more picked at random, for 8 seconds each on a PC build of the same code. About nine in ten played. Most of the rest had gone, refused the request or did not answer; Ogg, Opus and FLAC were about one in a hundred.
+
+
+[SIZE=4][COLOR=BLUE][B]What you need[/B][/COLOR][/SIZE]
+[B]PicoComputer 3 and PicoCalc[/B]
+• Firmware [B]V8.00.00RC2[/B] or later.
+• Wi-Fi joined to your network with [FONT=Courier]OPTION WIFI[/FONT].
+• [FONT=Courier]OPTION AUDIO[/FONT] set to PWM, an SPI DAC or I2S (nothing to set on a PicoCalc). A program's sound does not go to a VS1053 or to a Bluetooth speaker.
+• On a PicoComputer 3 at [FONT=Courier]OPTION RESOLUTION 640x480[/FONT].
+• On a PicoComputer 3, turn the radio chip's Bluetooth half off: [FONT=Courier]OPTION RADIO WEB[/FONT]. With it on, my test board's Wi-Fi brought only a small part of what it does with it off, and the radio kept buffering.
+
+[B]Colour Maximite 2[/B]
+• Firmware [B]8.00.00b7[/B] or later, and the Wi-Fi module, joined with [FONT=Courier]OPTION WIFI[/FONT].
+• The sound comes from the audio socket, and on a Generation 3 through HDMI as well.
+• If you have a Bluetooth speaker set up but switched off, use [FONT=Courier]OPTION AUDIO DAC[/FONT] first: while the Colour Maximite 2 looks for the speaker its Wi-Fi stops for several seconds in each minute.
+
+
+[SIZE=4][COLOR=BLUE][B]Installing and starting it[/B][/COLOR][/SIZE]
+Copy the [FONT=Courier]radio[/FONT] folder from the programs zip to the root of the SD card. It holds radio.app and cacert.pem. Then:
+
+[CODE]RUN "B:/radio/radio.app"[/CODE]
+on a PicoMite, or
+
+[CODE]RUN "A:/radio/radio.app"[/CODE]
+on a Colour Maximite 2. Press [B]S[/B], type part of a station's name and press Enter; then Enter on a station plays it.
+
+
+[SIZE=4][COLOR=BLUE][B]The keys[/B][/COLOR][/SIZE]
+[FONT=Courier]Arrows, PgUp, PgDn   move in the list
+Enter                play the station or episode; open the podcast
+Tab                  Stations or Podcasts
+Esc                  back from a search or a podcast's episodes
+S                    search
+A                    play an address that you type
+F                    keep as a favourite; follow the podcast
+D                    drop the favourite or the podcast
+X                    stop
++  -  M              volume up and down; mute
+Space  ,  .          pause; back and on 30 seconds (an episode)
+B  [  ]  L           a BBC station: back by minutes or to a time; back and on 5 minutes; live again
+Q or Ctrl-C          leave[/FONT]
+
+The App User Guide of each machine has a chapter on it, [I]Internet Radio[/I], with the rest: the options, what the messages mean, and what to do if a station will not play.
+
+
+[SIZE=4][COLOR=BLUE][B]How much of the processor it takes[/B][/COLOR][/SIZE]
+• PicoComputer 3 at 315 MHz: MP3 about 15%, AAC about 20%, HE-AAC about 40%. BBC Radio 3 at 320 kbit/s takes 24%.
+• Colour Maximite 2 Generation 2 at 480 MHz: MP3 about 7%, AAC about 9%, HE-AAC about 15%.
+
+
+[SIZE=4][COLOR=BLUE][B]Found on the way[/B][/COLOR][/SIZE]
+Writing it turned up two faults in the PicoMite's firmware, both put right in V8.00.00RC2:
+
+• With the SD card on [FONT=Courier]OPTION SDCARD SDIO[/FONT], a program that read a file straight into PSRAM got an I/O error, and one that wrote from PSRAM could lose the HDMI picture until the resolution was set again. The SDIO driver now keeps its DMA away from PSRAM.
+• The HDMI scan-out now puts itself right if its interrupt is ever held off for too long, where before the monitor showed "no signal" until the resolution was set again.
+
+
+[SIZE=4][COLOR=BLUE][B]What it does not do yet[/B][/COLOR][/SIZE]
+• No sound to a Bluetooth speaker. Wi-Fi and Bluetooth share one radio chip, and when I tried it a live station could not get enough of the air to play.
+• It has not been tried on a Colour Maximite 2 Generation 1.
+• It has played for half an hour without a break on each of the three machines, but has not been left running for a day, so please say if it stops after some hours.
+
+Reports of stations that will not play are welcome: the name you searched for and the message the radio gave are what I need.
+
+
+[SIZE=4][COLOR=BLUE][B]Thanks and licences[/B][/COLOR][/SIZE]
+The radio's own code is under the MIT licence, in [FONT=Courier]apps/radio[/FONT] and [FONT=Courier]apps/codecbench[/FONT] of the PicoMite's repository. It uses dr_mp3 by David Reid, RealNetworks' Helix AAC decoder as Earle Philhower's BackgroundAudio carries it (the RealNetworks Public Source License), curl, Mbed TLS and zlib, and the Spleen font by Frederic Cambus. The station directory is radio-browser.info, a free community service.

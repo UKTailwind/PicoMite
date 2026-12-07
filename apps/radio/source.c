@@ -31,7 +31,7 @@ void ca_apply(CURL *handle, const char *bundle);                /* ca.c */
 #endif
 
 #define AGENT    "radio.app/0.1"
-#define TEXT_MAX (256 << 10)
+#define TEXT_MAX (768 << 10)                    /* (the BBC's playlist of six hours is 217 KB) */
 
 int episode_active(void);                       /* episode.c */
 int episode_pump(void);
@@ -39,6 +39,11 @@ void episode_close(void);
 
 source_info sinfo;
 int hls_max = 400000;                           /* the highest BANDWIDTH taken from an HLS master playlist (-bw) */
+int hls_back;                                   /* -back: a station is begun this many seconds behind its live end */
+#ifndef WITH_NET
+int hls_seek(int seconds) { (void)seconds; return -1; }
+int source_behind(int *kept) { (void)kept; return -1; }
+#endif
 static int state, verbose, verify, depth, fails, retry_s;
 static const char *ca_file;
 static uint64_t retry_at, stream_t;
@@ -201,6 +206,7 @@ static uint64_t hls_hold;                       /* no segment asked for before t
 static char *pl, pl_url[sizeof sinfo.url];      /* the media playlist, and where it came from */
 static long hls_first, hls_count, hls_next = -1, hls_target;
 static uint64_t hls_loaded;
+static long seg_ms = 6000;                      /* a segment's length, from the playlist's first #EXTINF */
 static uint32_t seg_got, seg_size;
 /* an attribute's value in a tag's line: BANDWIDTH=128000, or NULL */
 static const char *attr(const char *line, const char *name) {
@@ -302,11 +308,17 @@ static void hls_playlist(const char *from) {
             p = e + strspn(e, "\r\n");
         }
         if(count == 0) { hls_fail("an HLS playlist with no segments"); return; }
+        if((p = strstr(pl, "#EXTINF:")) != NULL && atof(p + 8) > 0.5) seg_ms = (long)(atof(p + 8) * 1000.0);
+        else seg_ms = hls_target * 1000;
         hls_changed = hls_next < 0 || first + count != old_end;
         hls_first = first;
         hls_count = count;
         if(hls_next < 0) {                      /* the start: a live one three segments from its end */
             hls_next = hls_endlist || count <= 3 ? first : first + count - 3;
+            if(hls_back > 0 && !hls_endlist) {  /* (begun behind: as far back as asked, or as the playlist goes) */
+                hls_next -= (long)hls_back * 1000 / seg_ms;
+                if(hls_next < first) hls_next = first;
+            }
             sinfo.live = !hls_endlist;
             player_live(0);                     /* (the rings' level is ours to set here: no trim) */
             sinfo.connects++;
@@ -319,6 +331,48 @@ static void hls_playlist(const char *from) {
         hls = H_IDLE;
         state = SRC_STREAM;
     }
+}
+
+/* ---- going back: a live HLS playlist lists what the station still keeps (the BBC's: six hours), and any of it
+   can be played. The segment being heard is taken as the one before the next to fetch, less what the stream ring
+   holds; the playlist is read again only when the next one is not in it, so its end is older than the live end by
+   the time since it was read. ---- */
+static long hls_heard(void) {
+    long behind = seg_size ? (long)((uint32_t)player_stream_bytes() / seg_size) : 0;
+    long at = hls_next - 1 - behind;
+    return at < hls_first ? hls_first : at;
+}
+
+/* seconds behind the live end, and (kept) how far back the station goes; -1 if it is not a live HLS station */
+int source_behind(int *kept) {
+    long end = hls_first + hls_count - 1;
+    if(hls == H_OFF || pl == NULL || hls_next < 0 || hls_endlist) return -1;
+    if(kept) *kept = (int)(hls_count * seg_ms / 1000);
+    return (int)((end - hls_heard()) * seg_ms / 1000 + (long)((now_us() - hls_loaded) / 1000000u));
+}
+
+/* back (negative) or on by so many seconds, within what the playlist lists; to its live end if that is nearer:
+   0, or -1 if this is not a live HLS station */
+int hls_seek(int seconds) {
+    long to, live = hls_first + hls_count - 3;
+    if(hls == H_OFF || pl == NULL || hls_next < 0 || hls_endlist) return -1;
+    to = hls_heard() + (long)seconds * 1000 / seg_ms;
+    if(to > live) to = live;
+    if(to < hls_first) to = hls_first;
+    if(hls == H_SEGMENT && easy != NULL) {      /* (the segment on its way is not wanted) */
+        curl_multi_remove_handle(multi, easy);
+        curl_easy_cleanup(easy);
+        easy = NULL;
+        hls = H_IDLE;
+    }
+    demux_end();
+    player_flush();
+    hls_next = to;
+    hls_tries = hls_missed = 0;
+    hls_hold = 0;
+    dry_count = 0;
+    if(state == SRC_DONE) state = SRC_STREAM;
+    return 0;
 }
 
 /* the link has proved too slow for the variant playing: the master again, for the next one down */
@@ -617,6 +671,9 @@ static int start(const char *url, int what) {
     curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, write_cb);
     curl_easy_setopt(easy, CURLOPT_HEADERFUNCTION, header_cb);
     curl_easy_setopt(easy, CURLOPT_ERRORBUFFER, errbuf);
+    if(what == 2 || strstr(url, ".m3u8") != NULL)   /* a playlist is asked for compressed: the BBC's long one is 217 KB
+                                                       plain and 10 KB so, every six seconds */
+        curl_easy_setopt(easy, CURLOPT_ACCEPT_ENCODING, "");
     curl_multi_add_handle(multi, easy);
     if(what != 3 && hls != H_IDLE && !(hls == H_PLAYLIST && pl != NULL)) state = SRC_OPENING;
     return 0;

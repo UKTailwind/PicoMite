@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -22,12 +22,13 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
+| Internet Radio | Plays internet radio stations and podcasts through the board's own sound | B:/radio |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl also needs Wi-Fi, so it runs only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl and the internet radio also need Wi-Fi, so they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, the builds with both loadable programs and Wi-Fi, with `OPTION WIFI` set. The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
 <!-- widths: 50,50 -->
 | Program | Needs firmware |
@@ -39,6 +40,7 @@ The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 
 | curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
+| Internet Radio | V8.00.00RC2 or later, PicoMitePC3 or PicoMitePicoCalc |
 | All but the BBC Micro and CP/M, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -86,6 +88,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
+| Internet Radio | Q, or Ctrl-C |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 
@@ -109,14 +112,15 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | ZX Spectrum | `OPTION RESOLUTION 640x480`. At 720x576 the SRAM heap is too small for it (see *Memory* below) |
 | CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
 | Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
+| Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
-**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does.
+**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S. A program's sound does not go to a VS1053 or to a Bluetooth speaker.
 
-**The network.** curl, and MicroPython's network modules, use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
+**The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -131,7 +135,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64 or CP/M. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -161,6 +165,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
+| Internet Radio | Yes, with Wi-Fi. Its screen fills the 320x320 panel, with a longer list (see *Internet Radio*) |
 | SQL | Yes |
 | zip, unzip, gzip, tar | Yes |
 
@@ -997,6 +1002,150 @@ On a PicoComputer 3, saving to the SD card, curl downloads at about 400 to 500KB
 
 While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) and up to 470KB of memory for its work. It gives it all back when it ends.
 
+## Internet Radio
+
+radio.app plays internet radio stations and podcasts through the board's own sound. It finds stations in the radio-browser directory and podcasts in Apple's, keeps your favourites, and plays a podcast's episode while it downloads it to the card.
+
+It runs on the PicoMitePC3 and the PicoMitePicoCalc, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set.
+
+### Installing It
+
+Copy the radio folder from the programs zip to the root of the SD card (B:/radio). It holds radio.app and cacert.pem, the list of the certificate authorities that HTTPS stations are checked against. The radio keeps its lists in the same folder, and the episodes it downloads in a folder pod inside it, so the SD card is the place for it.
+
+### Starting It
+
+```
+RUN "B:/radio/radio.app"
+```
+
+shows its screen. Run it from any folder.
+
+A station's address in a string after a comma plays that station at once, without the screen: what it is doing is printed at the console, and the keys in *The Keys* below that deal with playing still work.
+
+```
+RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
+```
+
+### The Screen
+
+The screen is the same on both boards, 53 characters across. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer. It is worked from the keyboard, or from a terminal on the serial console.
+
+- **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed.
+- **The list** is the favourite stations, the stations a search found, the podcasts you follow or a search found, or a podcast's episodes. The arrows move the bar, and Enter plays the line or opens the podcast.
+- **What is playing** is below the list: Playing, Buffering, Opening or Paused, then its name; the title the station sends, or how far through an episode you are; its format; and two bars, for the sound in hand and the volume.
+- **A line for messages**, which is also where you type a search.
+- **The keys** that do something where you are.
+
+What is playing goes on playing while you look through the lists, search, or read a podcast's episodes.
+
+### Stations
+
+Press S, type some words of a station's name and press Enter. The radio lists up to 20 stations from the directory, the most listened to first, each with its kind, its bit rate and its country. Enter plays the one on the bar. F keeps it as a favourite, and Esc goes back to your favourites.
+
+A plays an address that you type: a station's stream, a .m3u or .pls playlist that leads to one, or an MP3 or AAC file on a web server or on the card. F then keeps it.
+
+D drops the favourite on the bar. The favourites are in stations.txt in the radio's folder, a line each of the name, a | and the address: you can edit it.
+
+### Podcasts
+
+Tab goes to the podcasts you follow. S searches Apple's podcast directory; on a podcast it has found, F follows it and Enter lists its episodes. D drops one you follow.
+
+Enter on a podcast lists its newest 20 episodes, with their dates and lengths, and Enter on an episode plays it. The episode is downloaded to the card and played as it arrives, so it starts within a few seconds. Space pauses it, and the comma and full stop keys go back and on 30 seconds within what has arrived.
+
+If you stop an episode before its end, the radio remembers the place: the next time you play it, it goes on from there, and the download carries on from where it stopped. The episodes are kept in B:/radio/pod, about 1 MB for each minute, and the radio does not delete them: delete them from there when the card fills.
+
+### The Keys
+
+<!-- widths: 40,60 -->
+| Key | What it does |
+|---|---|
+| Up, Down, Page Up, Page Down, Home, End | Move the bar in the list |
+| Enter | Plays the station or the episode; opens the podcast |
+| Tab, Left, Right | Stations or Podcasts |
+| Esc | Back from a search's results, or from a podcast's episodes |
+| S | Searches, for stations or for podcasts |
+| A | Plays an address that you type |
+| F | Keeps the station as a favourite; follows the podcast |
+| D | Drops the favourite, or the podcast, on the bar |
+| X | Stops what is playing |
+| + and - | The volume, up and down |
+| M | Mute |
+| Space | Pauses an episode or a file |
+| , and . | Back and on 30 seconds in an episode, or in a station that keeps what it has sent |
+| B, [ and ], L | Go back in such a station (see *Going Back* below) |
+| F12, or Ctrl-P | Saves the screen as a picture, shotNN.bmp in the radio's folder |
+| Q, or Ctrl-C | Leaves the radio |
+
+The volume is remembered from one run to the next. It is 50 the first time.
+
+### What It Plays
+
+- **Stations** in MP3 and AAC (AAC-LC and HE-AAC), sent as a plain stream over HTTP or HTTPS, with or without titles, or as HLS, which the BBC and many others use.
+- **Podcasts** whose episodes are MP3, as nearly all are.
+- **Not** Ogg, Opus or FLAC, HLS in fragmented MP4, encrypted HLS, or anything behind a sign-in. A station in HE-AAC v2, which a few low bit rate stations use, plays in mono.
+
+About nine in ten of the directory's stations play. Most of the rest have gone, or refuse the request: the radio says which, with the web server's answer, such as *the server answered 404*.
+
+**The best sound a station has.** A station on HLS often offers several bit rates. The radio takes the highest of them, and if your link proves too slow for it (the sound runs dry twice in a minute and a half) it takes the next one down, and says so. The BBC's stations are always opened this way, whichever of their entries in the directory you choose, so BBC Radio 3 plays at its best rate, 320 kbit/s in stereo, where your link allows.
+
+### Going Back: a Concert from Its Start
+
+Some stations keep what they have sent for a while, and the radio can play any of it. The BBC's stations keep about six hours. So if a concert on BBC Radio 3 began at 19:00 and you sit down at 19:30, you can hear it from its start, at the same quality as the live broadcast, whether or not the radio was on at 19:00.
+
+While the station plays, press **B** and type how far back to go: a number of minutes, such as 30, or a time of day, such as 19:00, which the radio works out from the PicoMite's clock. The line under the station's name then shows how far behind the live broadcast you are, and how much the station keeps. The station goes on from there, staying that far behind.
+
+<!-- widths: 25,75 -->
+| Key | What it does |
+|---|---|
+| B | Asks how far back to go: minutes, or a time of day |
+| , and . | Back and on 30 seconds |
+| [ and ] | Back and on five minutes |
+| L | The live broadcast again |
+
+Most other stations keep less than a minute, and plain streams keep nothing: there B says so, or goes back as far as there is. Of the directory's 76 most listened-to HLS stations, the ten that kept an hour or more were all the BBC's.
+
+To start a station already behind, give -back and the minutes after its address:
+
+```
+RUN "B:/radio/radio.app", "http://stream.example.com/station.m3u8 -back 30"
+```
+
+### Certificates and the Clock
+
+Stations over HTTPS are checked as curl checks a web site (see *Certificates and the Clock* in the curl chapter): cacert.pem must be beside radio.app, or in A:/ or B:/ or their curl folders, and the PicoMite's clock must be right. With no cacert.pem to be found the radio plays without checking, and says so on the console.
+
+### If It Will Not Play
+
+<!-- widths: 40,60 -->
+| What happens | What to do |
+|---|---|
+| Buffering, again and again | The link is too slow for the station, or the Wi-Fi is weak. Try a station with a lower bit rate |
+| The same, on a PicoMitePC3 | Turn the radio chip's Bluetooth half off with `OPTION RADIO WEB` (it restarts the board). With it on, the Wi-Fi of the test board brought a small part of what it does with it off, and nothing for seconds at a time |
+| *Cannot play it: the server answered 403* (or 401, 404) | The station refuses, or has gone. Search for it again: the directory often has another address for it |
+| *The sound could not start* | There is not enough of the SRAM heap left for the sound. Start the radio from the command prompt, after NEW or CLEAR |
+| *No sound output for a program* | `OPTION AUDIO` is not set, or is a VS1053 or a Bluetooth speaker |
+
+### Options
+
+After the address, or in place of it, the string can have:
+
+<!-- widths: 25,75 -->
+| Option | What it does |
+|---|---|
+| -vol n | The volume, 0 to 100, for this run |
+| -bw n | The highest bit rate, in bits a second, taken from an HLS station that offers several. It is 400000 unless you give it |
+| -back n | Starts a station n minutes behind its live broadcast, if it keeps that much (see *Going Back*) |
+| -text | Questions and answers at the console in place of the screen |
+| -k | HTTPS stations are not checked against cacert.pem |
+
+```
+RUN "B:/radio/radio.app", "-vol 30"
+```
+
+### Speed
+
+On a PicoComputer 3 at 315 MHz an MP3 station takes about 15% of the processor, AAC about 20%, and HE-AAC about 40%. BBC Radio 3 at 320 kbit/s takes 24%.
+
 ## Archives: zip, unzip, gzip and tar
 
 Four programs for archives and compressed files, named after the tools they copy and taking the commonest of those tools' options: zip and unzip for .zip files, gzip for .gz, and tar for .tar and .tar.gz (or .tgz). With them you can unpack a .zip or .tar.gz you have downloaded (with curl, say), put a whole drive into one file as a backup, or squeeze a big log file.
@@ -1227,6 +1376,10 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 ### curl
 
 `curl.app`: curl 8.23.0, under the curl licence, an MIT-style licence (`curl-COPYING.txt`); Mbed TLS 3.6.8, under the Apache 2.0 licence or the GNU GPL version 2 or later (`MbedTLS-LICENSE.txt`); and zlib 1.3.1, under the zlib licence (`zlib-LICENSE.txt`). `cacert.pem`, from Mozilla's list of certificate authorities: the Mozilla Public License 2.0 (`MPL-2.0.txt`). Its source is `apps/curl` in the firmware's repository, which fetches curl, Mbed TLS and zlib from their own sites and `cacert.pem` from curl.se.
+
+### Internet Radio
+
+`radio.app`: the radio itself, under the MIT licence, with its source in `apps/radio` and `apps/codecbench` of the firmware's repository. Its MP3 decoder is dr_mp3 by David Reid, public domain or MIT No Attribution. Its AAC decoder is RealNetworks' Helix through Earle F. Philhower's BackgroundAudio, under the RealNetworks Public Source License (the licence whose text is `Helix-MP3-RPSL.txt`), fetched at the commit named in `apps/codecbench/make.py`. It has curl, Mbed TLS and zlib in it, under their licences as for curl above, and its characters are the Spleen font by Frederic Cambus, the BSD 2-Clause licence (`spleen-LICENSE.txt`). `cacert.pem` is curl's.
 
 ### zip, unzip, gzip and tar
 

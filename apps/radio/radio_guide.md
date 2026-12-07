@@ -64,6 +64,13 @@ list is longer. `docs/radio_screens` has pictures of it, saved by the program it
 
 The volume is kept: it starts as it was left (50 the first time), unless `-vol` gives one.
 
+**Going back.** An HLS station's playlist lists what the station still keeps, and any of it can be played: the BBC's
+stations keep about six hours, so a concert can be heard from its start by someone who arrives half way through,
+whether or not the radio was on. `B` asks how far back to go (minutes, or a time of day such as 19:00); `,` and
+`.` go back and on 30 s, `[` and `]` five minutes, and `L` goes to the live broadcast again. `-back MINUTES` starts
+a station that far behind. Most other stations keep under a minute (`tools/hlswindow.py` measures the directory's),
+and a plain stream keeps nothing.
+
 **The best rate a station has.** An HLS station that offers several rates is played at the highest within `-bw`
 (400 kbit/s by default). If the sound then runs dry twice in a minute and a half, the link is too slow for it, and
 the next rate down is taken. The BBC's stations are always opened from their list of rates, whichever of them the

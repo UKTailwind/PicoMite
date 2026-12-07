@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "radio.h"
 #include "screen.h"
 
@@ -33,7 +34,7 @@
 #define K_CTRLP 0x10                            /* the screen to a file, as F12: one a terminal can send */
 
 enum { V_FAVS, V_FOUND, V_SUBS, V_PFOUND, V_EPS, VIEWS };
-enum { T_NONE, T_STATIONS, T_ADDRESS, T_PODCASTS };
+enum { T_NONE, T_STATIONS, T_ADDRESS, T_PODCASTS, T_BACK };
 #define D_LIST  1
 #define D_PANEL 2
 #define D_ALL   4
@@ -163,7 +164,12 @@ static void draw_panel(void) {
     scr_text(11, R_PANEL, w - 10, playing ? now.name : "", C_ACCENT, C_PANEL);
     line[0] = 0;
     if(playing == 2) place(line, sizeof line);
-    else if(playing) snprintf(line, sizeof line, "%s", sinfo.title[0] ? sinfo.title : sinfo.name);
+    else if(playing) {                          /* a station: its title; and how far behind its live end, if it is */
+        int kept, behind = source_behind(&kept);
+        if(behind >= 90) snprintf(line, sizeof line, "%d:%02d:%02d behind live (of %d:%02d kept)  %s", behind / 3600, behind / 60 % 60, behind % 60,
+                                  kept / 3600, kept / 60 % 60, sinfo.title);
+        else snprintf(line, sizeof line, "%s", sinfo.title[0] ? sinfo.title : sinfo.name);
+    }
     scr_text(1, R_PANEL + 1, w, line, C_BRIGHT, C_PANEL);
     line[0] = 0;
     if(playing && pinfo.dec != NULL && said_format) radio_format(line, sizeof line);
@@ -181,7 +187,7 @@ static void draw_panel(void) {
     scr_text(10 + 2 * bw, R_PANEL + 3, scr_cols - 1 - (10 + 2 * bw), line, C_TEXT, C_PANEL);
 
     if(typing) {
-        static const char *const ask[] = { "", "Station: ", "Address: ", "Podcast: " };
+        static const char *const ask[] = { "", "Station: ", "Address: ", "Podcast: ", "Back (minutes, or a time 19:00): " };
         int room = scr_cols - 3 - (int)strlen(ask[typing]);
         snprintf(line, sizeof line, "%s%s_", ask[typing], typed_len > room ? typed + typed_len - room : typed);
         scr_text(1, R_NOTE, scr_cols - 2, line, C_BRIGHT, C_BACK);
@@ -192,10 +198,10 @@ static void draw_panel(void) {
 
 static void draw_keys(void) {
     static const char *const keys[VIEWS][2] = {     /* (51 characters at most) */
-        { "Enter play   S search   A address   D drop",     "Tab podcasts   X stop   + - M volume   Q quit" },
-        { "Enter play   F keep it   Esc back   S search",   "X stop   + - M volume   Q quit" },
-        { "Enter episodes   S search   D drop",             "Tab stations   X stop   + - M volume   Q quit" },
-        { "Enter episodes   F follow it   Esc back",        "S search   X stop   + - M volume   Q quit" },
+        { "Enter play   S search   A address   D drop",     "Tab podcasts  X stop  +-M vol  B back  L live  Q" },
+        { "Enter play   F keep it   Esc back   S search",   "X stop  +-M vol  B back  L live  Q quit" },
+        { "Enter episodes   S search   D drop",             "Tab stations  X stop  +-M vol  B back  L live  Q" },
+        { "Enter episodes   F follow it   Esc back",        "S search  X stop  +-M vol  B back  L live  Q quit" },
         { "Enter play   Esc back   Space pause   , . 30 s", "X stop   + - M volume   Q quit" } };
     for(int r = 0; r < 2; r++) {
         scr_fill(0, R_KEYS + r, 1, 1, C_BAR);
@@ -397,12 +403,30 @@ static void volume(int by) {
     dirty |= D_PANEL;
 }
 
+/* B's answer: so many minutes behind the live end, or the time of day (19:00, by this machine's clock) to go to */
+static void go_back(const char *s) {
+    int kept, behind = source_behind(&kept), want;
+    const char *colon = strchr(s, ':');
+    if(behind < 0) return;
+    if(colon != NULL) {
+        time_t t = time(NULL);
+        struct tm *tm = localtime(&t);
+        int now_s = tm ? tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec : 0;
+        want = now_s - (atoi(s) * 3600 + atoi(colon + 1) * 60);
+        if(want < 0) want += 86400;             /* (a time before midnight, asked for after it) */
+    } else want = atoi(s) * 60;
+    if(want > kept) { say(C_WARN, "It keeps only %d:%02d: going back as far as that", kept / 3600, kept / 60 % 60); want = kept; }
+    source_seek(behind - want);
+    dirty |= D_PANEL;
+}
+
 static void typed_key(int c) {
     if(c == 27) typing = T_NONE;
     else if(c == '\r' || c == '\n') {
         int what = typing;
         typing = T_NONE;
         if(typed_len == 0) ;
+        else if(what == T_BACK) go_back(typed);
         else if(what == T_ADDRESS) {
             entry e;
             memset(&e, 0, sizeof e);
@@ -447,6 +471,15 @@ static void key(int c) {
         break;
     case ',': case '<': if(playing && source_seek(-30) == 0) dirty |= D_PANEL; break;
     case '.': case '>': if(playing && source_seek(30) == 0) dirty |= D_PANEL; break;
+    case '[': if(playing && source_seek(-300) == 0) dirty |= D_PANEL; break;
+    case ']': if(playing && source_seek(300) == 0) dirty |= D_PANEL; break;
+    case 'l': case 'L':                         /* a station that was gone back in: its live end again */
+        if(playing && source_behind(NULL) >= 0 && source_seek(100000) == 0) { say(C_TEXT, "At the live end"); dirty |= D_PANEL; }
+        break;
+    case 'b': case 'B':                         /* back by minutes, or to a time of day */
+        if(playing && source_behind(NULL) >= 0) { typing = T_BACK; typed[typed_len = 0] = 0; dirty |= D_PANEL; }
+        else say(C_DIM, "Only a station that keeps what it has sent can be gone back in");
+        break;
     case 'q': case 'Q': quit = 1; break;
     case K_F12: case K_CTRLP:
         snprintf(path, sizeof path, "%sshot%02d.bmp", dir, ++shots);
