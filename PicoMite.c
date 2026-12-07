@@ -3499,8 +3499,21 @@ uint32_t testPSRAM(void)
        core1 then tears down its own DMA/HSTX and rebuilds for the new
        resolution. Call from core0; the caller does the subsequent
        setmode()/redraw. */
+    /* The handler's own rebuilds (graphics/HDMI.c, hdmi_resync) held off for a switch: none starts from now on,
+       and one already under way is waited for, so that core1 is not at HSTX while clk_sys moves. Called before
+       clk_sys is touched (CPUSpeedRuntime) and again here; restartHDMI lets go at its end. */
+    extern volatile bool hdmi_resync, hdmi_resync_hold, hdmi_rebuilding;
+    void HDMIHoldResync(void)
+    {
+        hdmi_resync_hold = true;
+        __dmb();
+        uint64_t deadline = time_us_64() + HDMI_BLANK_US + 300000;
+        while ((hdmi_resync || hdmi_rebuilding) && time_us_64() < deadline)
+            tight_loop_contents();
+    }
     void restartHDMI(int newres)
     {
+        HDMIHoldResync();
         HDMIres = newres;           // canonical live value, survives LoadOptions
         Option.Resolution = newres; // read by HDMICore once it re-enters setup
         __dmb();
@@ -3512,6 +3525,7 @@ uint32_t testPSRAM(void)
         uint64_t deadline = time_us_64() + HDMI_BLANK_US + 300000;
         while (hdmi_switch_pending && time_us_64() < deadline)
             tight_loop_contents();
+        hdmi_resync_hold = false;
         uSec(3000); // small settle before setmode() repaints
     }
 #endif
@@ -3631,6 +3645,12 @@ uint32_t testPSRAM(void)
         if (speed == old)
             return 0;
         int raising = (speed > old);
+#ifdef HDMI
+        {
+            extern void HDMIHoldResync(void);
+            HDMIHoldResync(); /* (clk_sys is about to move: restartHDMI, which must follow, lets go) */
+        }
+#endif
 
         /* Target core voltage for the new speed (same thresholds as boot). */
         enum vreg_voltage v;
