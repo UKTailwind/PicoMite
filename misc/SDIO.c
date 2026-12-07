@@ -91,6 +91,15 @@ static bool stream_open;     /* a CMD18 read is in progress with the clock stopp
 static uint32_t stream_next; /* the sector it will deliver next */
 static uint8_t crcbuf[8 * SDIO_CHUNK];
 static uint8_t tmpblk[512];
+
+/* A buffer that is not in the SRAM: PSRAM (a loadable program's heap, its .bss and often its stack; MMBasic's own
+   heap once the SRAM's is full) or flash, both behind the XIP cache. The DMA is never given such an address: a
+   block goes by way of tmpblk and memcpy. Measured on a PicoMitePC3 at 315 MHz with HDMI (7 December 2026,
+   docs/Internet_Radio_Study.md): whole sectors read straight into PSRAM failed their CRC (a write there that misses
+   the cache takes longer than the 44 ns a byte has at 45 MHz), and sectors written straight from PSRAM, though
+   stored right, held the DMA long enough to put the HDMI scan-out's two channels out of step, which lost the
+   picture until the resolution was set again. */
+#define NOT_SRAM(p) ((uintptr_t)(p) < 0x20000000u)
 static bool calibrating; /* errors are expected, and not counted */
 static uint8_t crc_since_cal; /* CRC errors since the timing was last settled */
 #define COUNT(x)           \
@@ -596,7 +605,14 @@ static int read_once(uint8_t *buf, uint32_t sector, uint count, uint ms)
     while (count)
     {
         uint n = count > SDIO_CHUNK ? SDIO_CHUNK : count;
-        if ((e = sdio_rx(buf, 512, n, ms)))
+        if (NOT_SRAM(buf))
+        {
+            n = 1; /* a block at a time, by way of tmpblk (see NOT_SRAM) */
+            if ((e = sdio_rx(tmpblk, 512, 1, ms)))
+                return e;
+            memcpy(buf, tmpblk, 512);
+        }
+        else if ((e = sdio_rx(buf, 512, n, ms)))
             return e;
         buf += n * 512;
         sector += n;
@@ -626,7 +642,13 @@ static int write_once(const uint8_t *buf, uint32_t sector, uint count)
     crc = crc16x4(buf, 512);
     for (uint i = 0; i < count && !e; i++)
     {
-        e = sdio_tx_block(buf + i * 512, crc, i + 1 < count ? buf + (i + 1) * 512 : NULL, &nextcrc);
+        const uint8_t *b = buf + i * 512;
+        if (NOT_SRAM(b)) /* sent from tmpblk (see NOT_SRAM); the next block's CRC is worked out where it lies */
+        {
+            memcpy(tmpblk, b, 512);
+            b = tmpblk;
+        }
+        e = sdio_tx_block(b, crc, i + 1 < count ? buf + (i + 1) * 512 : NULL, &nextcrc);
         crc = nextcrc;
     }
     if (!e && count > 1)
