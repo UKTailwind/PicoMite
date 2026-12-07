@@ -1,0 +1,97 @@
+# radio.app: internet radio and podcasts
+
+A loadable program for the PicoMite (the PicoMitePC3 and PicoMitePicoCalc builds) and the Colour Maximite 2 with its
+Wi-Fi module. It plays internet radio stations and podcasts through the machine's own sound output. The design is in
+`docs/Internet_Radio_Study.md`.
+
+**State, 7 December 2026:** on a Colour Maximite 2 G2 and on a PicoMitePC3 everything here works: stations, plain
+and HLS, over HTTP and HTTPS, the menus, the searches, favourites and podcasts. The menus are text at the console;
+there are no graphic screens yet. `docs/Internet_Radio_Study.md` has the results.
+
+**Sound** goes to the machine's own output: PWM, an SPI DAC or I2S on the PicoMite; the DACs (and a G3's HDMI) on
+the CMM2. It does not play through a VS1053 or through `OPTION AUDIO BLUETOOTH`: the firmware's sound service for
+programs does not feed either.
+
+## What it plays
+
+- **Stations:** MP3 and AAC (AAC-LC and HE-AAC), sent as a plain stream over HTTP or HTTPS, with or without titles, or
+  as HLS (the BBC's stations and others). An address may be a `.m3u` or `.pls` playlist that leads to the stream.
+- **Podcasts:** MP3 episodes (and AAC in ADTS). An episode is downloaded to the card and played as it arrives.
+- **Files:** an MP3 or `.aac` file on the card or on a web server.
+- **Not played:** Ogg (Vorbis, Opus), FLAC, HLS in fragmented MP4, encrypted HLS, and anything behind a sign-in.
+  HE-AAC v2 stations play in mono with the Helix decoder (see `aac=faad` below).
+
+## Running it
+
+Copy `radio.app` to a folder on the card (and `cacert.pem` beside it, or have curl's in `A:/curl`), join the Wi-Fi
+with OPTION WIFI, then:
+
+```
+RUN "A:/radio/radio.app"                                        the menus
+RUN "A:/radio/radio.app", http://stream.example.com/live.mp3    a station at once (the CMM2)
+RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"  (the PicoMite: the arguments are one string)
+```
+
+The menus:
+
+- **Radio:** the favourite stations, numbered. A number plays one. `S words` searches the radio-browser directory by
+  name; a number then plays a station found, and `F` while it plays keeps it as a favourite. `A address` plays an
+  address typed in. `D number` drops a favourite. `P` goes to the podcasts. `Q` ends the program.
+- **Podcasts:** those followed, numbered. A number lists its newest 20 episodes; a number there plays one.
+  `S words` searches Apple's podcast directory; `+number` follows one found. `D number` drops one.
+
+While something plays:
+
+| Key | Does |
+|---|---|
+| `+` `-` | Volume up and down |
+| `M` | Mute |
+| `Space` | Pause (a file or an episode) |
+| `,` `.` | Back and on 30 s (an episode) |
+| `F` | Keep the station as a favourite |
+| `I` | What is playing |
+| `Q` or Esc | Stop, back to the menu |
+| Ctrl-C | End the program |
+
+Options: `-vol 0-100`, `-k` (certificates not checked), `-ca FILE`, `-bw BITS` (the highest bit rate taken from an
+HLS station that offers several, default 400000), `-v` (a line of figures each second), and for tests `-t SECONDS`,
+`-n`, `-f` and `-w OUT.WAV` (see the top of `radio.c`).
+
+## Files it keeps
+
+All in the app's own folder:
+
+| File | Holds |
+|---|---|
+| `stations.txt` | The favourites, a line each: `name|address`. It can be edited by hand |
+| `podcasts.txt` | The podcasts followed: `name|feed address` |
+| `pod/XXXXXXXX.mp3` | An episode downloaded whole |
+| `pod/XXXXXXXX.mp3.part` | One not yet whole: the next run takes the download up where it stopped |
+| `pod/XXXXXXXX.mp3.pos` | How far an episode had been played, when it was stopped before its end |
+
+Episodes are not deleted by the program: delete them from `pod` when the card fills.
+
+## Building
+
+```
+python apps/radio/make.py                 the PicoMite: apps/radio/out/radio.app
+python apps/radio/make.py cmm2            the CMM2: apps/radio/out/cmm2/radio.app (CMM2_TREE names its tree)
+python apps/radio/make.py host            a PC (Linux or WSL): files only, for testing the player
+```
+
+On the PicoMite the program takes 55 KB of the SRAM heap in one block (the decoder's working memory is far quicker
+there than in PSRAM), and the firmware's sound needs 8 KB more: a BASIC program that runs it must leave that much
+free. `arena=80000` builds it with all of Helix's state in SRAM (HE-AAC then takes 23% of a PC3 for 32%), for a
+board whose heap has the room. On a board with the card on SDIO it needs
+V8.00.00RC2 or later: before that the card driver could not transfer straight to or from PSRAM.
+
+`aac=faad` builds it with libfaad3 in place of Helix for AAC: HE-AAC v2 then plays in stereo, at more processor time,
+and the program as a whole is then under the LGPL. The decoders are fetched by `apps/codecbench/make.py`'s rules, and
+libcurl, mbedTLS and zlib are apps/curl's.
+
+`apps/radio/tools/stations.py` plays a list of the directory's stations on a board and reports on each.
+
+## Licences
+
+radio.app's own sources are MIT. It is built with dr_mp3 (public domain or MIT-0), Helix AAC (RPSL) or libfaad3
+(LGPL-2.1-or-later), curl (its MIT-style licence), mbedTLS (Apache-2.0) and zlib.

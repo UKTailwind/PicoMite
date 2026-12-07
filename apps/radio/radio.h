@@ -1,0 +1,105 @@
+/* radio.h: radio.app's parts (docs/Internet_Radio_Study.md). MIT License, as pmimg.h.
+
+     source.c   where the bytes come from: a station or a file over HTTP or HTTPS (libcurl), or a file on the card;
+                ICY titles taken out, playlists followed, a dropped station joined again
+     player.c   the stream ring, the frames found in it, the decoder, the resampler, the sound ring and fill
+     radio.c    main: the arguments, the loop, the keys and what is printed */
+#ifndef RADIO_H
+#define RADIO_H
+#include <stdint.h>
+#include <stddef.h>
+#include "codecbench.h"                         /* the decoders' interface (apps/codecbench) */
+
+#ifdef HOST
+#include <time.h>
+static inline uint64_t now_us(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000u + (uint64_t)(t.tv_nsec / 1000);
+}
+#else
+#include "cmm2.h"
+static inline uint64_t now_us(void) { return cmm2->micros(); }
+#endif
+
+/* ---- player.c ---- */
+#define OUT_NONE   0                            /* no sound: decoded as fast as the bytes come (a test, a PC) */
+#define OUT_PACED  1                            /* no sound, but taken at the rate a sound output would take it */
+#define OUT_SOUND  2                            /* audio_start's stream */
+
+typedef struct {
+    const codec *dec;                           /* NULL until the stream's kind is known */
+    int rate, channels, flags;                  /* the last frame's */
+    int out_rate;                               /* the sound's */
+    uint32_t bytes_in;                          /* taken from the stream ring by the decoder */
+    uint32_t frames_in, frames_out;             /* decoded (at rate), and put in the sound ring (at out_rate) */
+    uint32_t decoded;                           /* decoder calls that made sound */
+    uint32_t errors, junk;                      /* frames the decoder refused, bytes passed over looking for a frame */
+    uint32_t underruns, fills;                  /* fill found the ring short; fill's calls */
+    uint64_t decode_us;                         /* in the decoder and the resampler */
+    int trim_ppm;                               /* the resampler's correction for the station's clock */
+    int ended;                                  /* the source ended and all it sent has been played */
+    const char *why;                            /* why it cannot be played, or NULL */
+} player_info;
+extern player_info pinfo;
+
+int  player_init(int out, uint32_t stream_bytes, uint32_t sound_frames);   /* the sound's rate, or negative */
+void player_close(void);
+void player_new_stream(void);                   /* what follows is another stream: framing and decoder start again */
+void player_flush(void);                        /* what is not yet played is dropped: a jump within a file */
+void player_reset(void);                        /* a new station or file */
+int  player_room(void);                         /* the bytes the stream ring can take */
+void player_feed(const uint8_t *d, int n);      /* (n <= player_room()) */
+void player_eof(void);                          /* the source has no more */
+void player_live(int on);                       /* a station (its clock followed by the trim), not a file */
+int  player_step(void);                         /* decodes while there is room, for 15 ms at most: 1 if it did any */
+int  player_buffered_ms(void);                  /* sound decoded and not yet played */
+int  player_stream_bytes(void);                 /* in the stream ring and the frame buffer */
+void player_volume(int percent);
+int  player_wav(const char *name);              /* what is played also to a WAV file: 0, or -1 */
+int  player_playing(void);
+void player_pause(int on);                      /* silence, and nothing lost, until it is taken off */
+
+/* ---- source.c ---- */
+#define SRC_IDLE     0
+#define SRC_OPENING  1                          /* connecting, redirects, a playlist being read */
+#define SRC_STREAM   2                          /* bytes arriving */
+#define SRC_WAIT     3                          /* dropped: joining again shortly */
+#define SRC_DONE     4                          /* a file's end */
+#define SRC_FAILED   5
+
+typedef struct {
+    char url[1024];                             /* the address in use now, after playlists */
+    char name[128], genre[64], title[256];      /* icy-name, icy-genre, StreamTitle */
+    char ctype[64];
+    int icy_br, metaint, live;                  /* live: no Content-Length */
+    uint32_t bytes;                             /* received, titles and all */
+    uint32_t connects, drops;
+    int title_changed;                          /* set with each new title: radio.c prints it and clears this */
+    char error[256];
+} source_info;
+extern source_info sinfo;
+
+int  source_init(const char *ca_file, int verify, int verbose);
+int  source_open(const char *url);
+/* An episode: url downloaded to the file path (taken up again where an earlier download stopped) and played from
+   it as it arrives; with url NULL, or the file already whole, it is played from the card alone. */
+int  source_open_episode(const char *url, const char *path);
+int  source_seek(int seconds);                  /* an episode moved on or back: 0, or -1 if it is not a file */
+int  source_progress(uint32_t *have, uint32_t *total, uint32_t *at);   /* an episode's bytes on the card, in all, and played to */
+/* A page read whole (blocking: nothing is playing), each piece handed to sink, which returns non-zero to stop it
+   there. 0, or -1 with why in err. */
+int  source_fetch(const char *url, int (*sink)(const char *p, int n, void *user), void *user, char *err, size_t errsize);
+int  source_pump(void);                         /* the SRC_ state */
+void source_close(void);
+/* ---- library.c ---- */
+typedef struct { char name[96], url[512], info[48]; } entry;       /* a station or a podcast: info is "AAC 128 GB", or
+                                                                      who makes the podcast */
+typedef struct { char title[128], date[16], url[1024]; uint32_t bytes; int seconds; } episode;
+
+int  lib_stations(const char *words, entry *out, int max, char *err, size_t errsize);   /* how many, or -1 */
+int  lib_podcasts(const char *words, entry *out, int max, char *err, size_t errsize);
+int  lib_feed(const char *url, episode *out, int max, char *title, size_t tsize, char *err, size_t errsize);
+int  lib_load(const char *file, entry *out, int max);              /* a list on the card, "name|address" a line */
+int  lib_save(const char *file, const entry *e, int n);
+#endif
