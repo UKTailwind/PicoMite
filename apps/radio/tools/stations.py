@@ -7,7 +7,8 @@ radio.app against the directory's stations (docs/Internet_Radio_Study.md, steps 
 host runs the PC build (apps/radio/out/host/radio, under Linux or WSL) with no sound, taking each stream at the rate
 sound would.
 
-The directory's most clicked working stations are taken (hls: those it marks as HLS; plain: the rest). The board is
+The directory's most clicked working stations are taken (hls: those it marks as HLS; plain: the rest), or with
+RB_ORDER=random in the environment a random sample of its working stations. The board is
 driven through apps/codecbench/tools/cm.py or pm.py; the app is A:/radio/radio.app (CMM2) or B:/radio/radio.app."""
 import json, os, re, sys, urllib.parse, urllib.request
 
@@ -19,7 +20,9 @@ sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 
 def directory(kind, count, offset):
-    q = dict(hidebroken='true', order='clickcount', reverse='true', limit=str(count * (40 if kind == 'hls' else 2)), offset=str(offset))
+    order = os.environ.get('RB_ORDER', 'clickcount')               # (RB_ORDER=random: a sample of the whole directory)
+    q = dict(hidebroken='true', order=order, reverse='false' if order == 'random' else 'true',
+             limit=str(count * (40 if kind == 'hls' else 2)), offset=str(offset))
     for s in ('de1', 'de2', 'fi1', 'nl1', 'at1'):
         try:
             r = urllib.request.Request('https://%s.api.radio-browser.info/json/stations/search?%s' % (s, urllib.parse.urlencode(q)),

@@ -877,6 +877,150 @@ has. From the sources (`io/Audio.c` and `misc/Loader.c` here; `Src/Loader.c` on 
 - **Two things that would help, neither needed:** a block of the SRAM heap asked for while running (the PicoMite
   build takes its 52 KB whether or not a station needs it, and cannot take 80 KB when the heap happens to have it), and the SDIO driver's fix above.
 
+### Bluetooth sound: what it would take (a review, 7 December; nothing built)
+
+Peter asked for two things: Bluetooth sound for loadable programs in general, and whether this app could use it at
+all, given that the WiFi and Bluetooth share one CYW43439.
+
+**For programs in general it is a small firmware change on each machine, with no change to the services table.**
+Both firmwares already play every PLAY source to a speaker; a program's stream is the one source left out.
+
+| Machine | Why a program's stream is not heard | The change |
+|---|---|---|
+| PicoMite (the builds with the Bluetooth host: PicoMiteBTH, HDMIBTH, PC3) | `AppSoundStart` (`io/Audio.c`) refuses when `OPTION AUDIO BLUETOOTH` is set, and `bt_audio_playing` (`misc/SDCard.c`) does not list `P_APP` | Allow it, and list `P_APP`. The speaker's encoder already takes its samples through `advance_swing_buffer`, which is what pends the program's refill. The swing buffers want to be 2048 frames with Bluetooth, as MOD's are (the encoder takes up to 1024 at once), and need not be in SRAM then. A few tens of lines |
+| CMM2 | The stream goes to the DACs by DMA with no audio interrupt, and only that interrupt feeds Bluetooth's ring (`BtPut`). `BTMite_cmm2.c` says so: "A loadable program's stream ... is not heard" | In `ld_make_dma` (`Src/Loader.c`), put each half-buffer's 1024 frames in the ring as well, and list `P_STREAM` in `bt_audio_playing`. The ring holds 4096 and plays 1536 behind, which takes a 1024-frame burst. About a dozen lines |
+
+- **What a program sees:** nothing new. `audio_start` returns a rate as now, and the firmware resamples to the
+  speaker's 44.1 kHz. The sound is 150 to 250 ms late (the speaker's own buffering), which is nothing to a radio
+  and noticeable in a game.
+- **Cost:** the SBC encoder and resampler took 12 to 14% of an RP2350 at 200 MHz (`docs/Bluetooth_Audio_Plan.md`),
+  on top of the program.
+- **A G3's HDMI needs nothing more:** a program's stream already reaches it (`ld_astart` gives it `hdmistream`, and
+  `HdmiAudio.c` takes that at the DACs' position). Not tried with radio.app: the test board is a G2.
+
+**For this app the radio is the problem, and it was measured before** (`docs/PC3_All_In_Build_Design_Review.md`,
+11 October 2026, a PC3 and Peter's speaker, a tone playing, a TFTP transfer for the WiFi):
+
+| The chip's `btc_mode` | The speaker's sound | WiFi during it (TFTP) |
+|---|---|---|
+| 1, the default: time division | Broken: 8 to 19% of the samples dropped | 21 KB/s |
+| 3, Bluetooth pre-empts: what the firmware sets while a stream runs | Clean | None: no reply |
+| 4, partial | Clean | 2 KB/s |
+| 5, hybrid | Clean | 6 KB/s |
+
+- **As the firmware stands, a live station cannot play to a speaker** (and did not, when tried: below)**.** `BTAudio.c` sets mode 3 for as long as the
+  speaker's stream runs, and the WiFi then gets nothing. The app's rings hold a few seconds; after that it is
+  silence, and because a program's stream never ends (it sends silence), the mode would not go back.
+- **A station needs 4 KB/s (HE-AAC v2 at 32 kbit/s) to 40 KB/s (AAC at 320); the usual MP3 at 128 kbit/s needs 16.**
+  Mode 5's 6 KB/s would carry only the low-rate HE-AAC stations. But TFTP waits for each packet's answer, so its
+  figure is set by delay as much as by air time, and a TCP stream may do better. That has not been measured, and it
+  decides the matter.
+- **What could make room:** mode 5 (or 4) while a program has a socket open; a lower SBC bitpool, which takes less
+  air (the encoder already steps it down to half under load); the WiFi's power save, which lets the access point
+  hold frames while Bluetooth has the air (not tried: it has given trouble before); and in the app, the lowest
+  rate a station offers (`-bw`).
+- **Podcasts can work whatever the radio does,** if the episode is downloaded first and then played: while the
+  speaker is silent the chip is in mode 1 and the WiFi has the air (an episode came at 150 to 250 KB/s in these
+  tests). The app plays an episode as it arrives now, so it would need a "fetch, then play" way of working when
+  the sound goes to a speaker.
+- **A speaker that is remembered but switched off** already costs the WiFi 5 to 40 s in every minute (above), with
+  the sound on the DACs. That wants a rule of its own: no paging while a program has a socket open.
+- **The test that would settle it** was run the same day: next.
+
+### Bluetooth sound tried: a program's sound works, a live station does not (7 December)
+
+On a Colour Maximite 2 G3 with the WiFi module, Peter's speaker connected, `OPTION RADIO BOTH` and
+`OPTION AUDIO BLUETOOTH 60`. The G3 was first brought from 8.00.00b2 to the tree's 8.00.00b7 (its options saved to
+the card and loaded back, as a flash resets them).
+
+**HDMI sound on the G3 works with the firmware as it is:** radio.app played a file and a station through the
+monitor (Peter, by ear), at the rate `audio_start` gave it, 44,117 Hz.
+
+**With the firmware as it is** (a program's stream not sent to the speaker), the WiFi's rate measured by radio.app
+fetching a 50 MB file with no sound:
+
+| The speaker | WiFi, each second | Average |
+|---|---|---|
+| Connected, silent | 0 to 50 KB/s for 14 s, then 190 to 440 | 140 KB/s over 30 s |
+| A tone playing to it (PLAY TONE, started at the prompt) | 99, 125, 85, then 15 to 80, then nothing for the last 8 s | 25 KB/s over 25 s; the speaker dropped 0.4% of its samples |
+
+**Then a test build** (four files of the CMM2's tree, 20 lines, not committed and since taken off the board):
+
+- `ld_make_dma` (`Src/Loader.c`) puts the stream's frames in Bluetooth's ring, and `bt_audio_playing` lists
+  `P_STREAM`, as the review above proposed.
+- `LoaderNetPoll` (`Src/net/LoaderNet.c`) calls `bt_audio_service`. The review missed this: `BtPoll` is not called
+  while a loadable program runs (main.c), so nothing started the speaker's stream again once it had paused, or set
+  the chip's mode. Without it the first station was silent while the app played happily to the DACs.
+- `btc_mode` while the speaker streams taken from a variable that BASIC can POKE (`WEB IOVAR` is not in the CMM2's
+  build of WiFi.c).
+
+| Test, with the test build | Result |
+|---|---|
+| An MP3 file from the card through radio.app | Heard from the speaker (Peter). The ring ran empty 28 times in 20 s and 0.9% of the samples were dropped: a stream's frames come 1024 at a time, and the ring's 1536 behind is not enough |
+| A 128 kbit/s MP3 station over HTTPS, the firmware's mode 3 while the speaker streams | Silent. The WiFi brought 43 KB in 60 s where the station sends 960, so the app never had enough to start. The stream never stops (a program's is silence when it has nothing), so the mode never goes back |
+| The same station, mode 5 | A short burst of sound, then buffering, over and over (Peter, by ear). No figures: the run was stopped |
+
+- **A program's sound to a speaker works,** and is worth having for programs that do not use the network: Peter
+  would look at it again later. It needs the three things above done properly (the ring deeper for a stream; the
+  stream's service called while a program runs), and the same on the PicoMite.
+- **A live station to a speaker does not work, and no setting tried makes it:** with the air given to Bluetooth
+  the WiFi gets nothing, and shared, it does not get a steady 16 KB/s. It is the device's limit, one radio, as
+  Peter suspected. Modes 4 and 1, a lower SBC bitpool and a low-rate station were not tried.
+- **Podcasts fetched first and then played** remain possible, since nothing needs the WiFi while they play.
+- **To try when the new G3 arrives (Peter's idea):** two CYW43s on different pins, one for the WiFi and one for
+  Bluetooth, each with the air to itself. The driver and BTstack's transport each assume one chip today.
+
+### The screens, the volume kept, and the best rate a station has (7 December)
+
+Peter: "carry on with the menu screens, add memory of volume into the station config file ... Important is things
+like BBC RADIO 3 in full stereo at as high a bandwidth as possible."
+
+- **Step 4, the screens** (`ui.c`, `screen.c`): one screen, with the title, Stations and Podcasts, the list, what is
+  playing (state, name, title or place, format, the sound in hand, the volume), a line for notices and typing, and
+  the keys. It is drawn on the frame buffer the loader gives (the PicoMite has no drawing services for a program),
+  in Spleen's 8x16 characters: 80 x 30 cells on the PC3 (MODE 3, 16 colours), 100 x 37 on the CMM2 (MODE 1).
+  - **What plays goes on while the lists are looked through:** one loop pumps the source and the player, takes the
+    keys and draws what has changed; a search or a feed is read by `source_fetch`, whose idle hook pumps the sound
+    while it waits.
+  - **Keys** come from the machine's keyboard as MMBasic's codes and from the serial console as escape sequences,
+    which the program reads itself. What the text menus printed still goes to the serial console only.
+  - **Tested** on the PC3 and the G3 from a script (`tools/session.py`), each screen saved to a file by the program
+    (Ctrl-P) and fetched back to look at: the favourites, a search of the directory, BBC Radio 3 played and kept,
+    the volume changed, the podcasts, a podcast's episodes read while the station played. Nobody has yet used it
+    from a keyboard on the machine.
+  - `-text` keeps the questions-and-answers menus, which is also what a PC build has.
+- **The volume** is the first line of `stations.txt` (`volume=NN`), read at the start and written when it has
+  changed. It is 50 the first time, not 100.
+- **The best rate.** The BBC's HLS has a master playlist with 48 and 96 kbit/s HE-AAC and 128 and 320 kbit/s
+  AAC-LC, all 48 kHz stereo; there is nothing higher in HLS. The directory's entries each name one of those rates.
+  - A media playlist of that kind (a Unified Streaming origin: `.../name.isml/name-audio=96000.norewind.m3u8`) is
+    now opened from its master (`.../name.isml/.m3u8`), so the highest rate within `-bw` plays whichever entry was
+    chosen. If the master is not there, the address as given is used.
+  - **A link too slow for the rate** shows as the sound running dry: twice in 90 s, and the next rate down is
+    taken from the master, and so on down. Seen working on the PC3 while its WiFi was poor: 320, then 128, then 96.
+  - **BBC Radio 3 on the PC3:** AAC-LC, 48 kHz stereo, 322 kbit/s, a minute with no underrun, 24% of the
+    processor, opened from the directory's 96 kbit/s entry.
+- **The PC3's own Bluetooth cost it its WiFi** (Peter's question, and right). With `OPTION RADIO` at its default
+  the WiFi brought 20 to 40 KB/s at best and often nothing for seconds, once a Bluetooth speaker was switched on
+  in the room; with `OPTION RADIO WEB` it was steady again (100 KB/s into the decoder, which is the decoder's
+  limit). It had been fast that morning with Bluetooth on, so what the chip's Bluetooth half was doing is not known.
+- **The directory's HLS entries** are now listed as "HLS" with the rate their address names, in place of "UNKNOWN".
+
+**How many stations play?** The PC build, 8 s each, 7 December (the same decoders and source code as the boards;
+the home network was congested for part of the run, which is most of the "slow" ones):
+
+| | The 200 most clicked | 116 at random |
+|---|---|---|
+| Played | 172 (86%) | 94 (81%) |
+| Recognised and playing, but under 5 s of sound in the 8 s | 9 (4.5%) | 12 (10%) |
+| The server refused, or the address has gone (401, 403, 404) | 8 (4%) | 4 (3%) |
+| No connection or no answer in 8 s | 8 (4%) | 5 (4%) |
+| Ogg, Opus or FLAC: not played | 2 (1%) | 1 (1%) |
+| Connected, nothing recognised | 1 | 0 |
+
+So about nine stations in ten play. Of the rest, most are the station's own doing (gone, refusing, or slow to
+answer); the formats the app does not play are about one in a hundred of what the directory lists as working.
+
 ### Decisions made in Peter's absence
 
 Each can be undone; none changed the firmware or a board's options.
@@ -897,7 +1041,8 @@ Each can be undone; none changed the firmware or a board's options.
 ### What is left
 
 - **The PicoCalc,** and a PC3 at other resolutions (the SRAM heap is smaller at some).
-- **Bluetooth sound** (below): a firmware change on each machine.
+- **Bluetooth sound** (below): for programs without the network, a firmware change on each machine; not for a
+  live station, on one radio.
 - **The app now needs V8.00.00RC2 or later on a board with the card on SDIO:** its work-round (`bounce.c`) was
   taken out on 7 Dec, at Peter's instruction, once the driver was fixed. A program cannot ask the firmware its
   version (the services table is at version 1 either side), so it does not check. The other variants with the
@@ -907,7 +1052,8 @@ Each can be undone; none changed the firmware or a board's options.
 - **Listening:** every test so far was by the numbers (frames decoded, samples compared, underruns counted). Nobody
   has heard it.
 - **Podcasts' wider test:** the UK's top 20, an episode over 100 MB.
-- **Step 4's screens, and step 6** (Ogg, FLAC, MP4, recording, the sleep timer, the guide's chapter).
+- **Step 6** (Ogg, FLAC, MP4, recording, the sleep timer, the guide's chapter); the screens used from a keyboard
+  on the machine, and a mouse.
 
 Left on the CMM2's card by the tests, in `A:/radio`: `stations.txt` (one favourite), `podcasts.txt` (one podcast)
 and `pod/794a8bbd.mp3.part` (17 MB of an episode, with its `.pos`).

@@ -4,6 +4,7 @@ default COM59, 115200).
     python pm.py cmd "PRINT MM.VER" [...]          commands at the prompt, their output printed
     python pm.py put LOCAL B:/name [...]           files to the card, by XMODEM, each cut back to its exact length
     python pm.py run TIMEOUT 'RUN "x.app", "..."'  one command that may take a while
+    python pm.py get B:/name LOCAL [...]           files from the card, by XMODEM
 
 XMODEM pads a file to 128 bytes, and RUN refuses a padded .app, so put sends to a temporary name and has BASIC copy
 the exact length."""
@@ -103,6 +104,49 @@ class PM:
                 break
         return self.prompt(30)
 
+    def xrecv(self, dev):
+        """a file from the card by XMODEM (CRC): its bytes, padded to 128 as XMODEM leaves them"""
+        SOH, STX, EOT, ACK, NAK, CAN = 1, 2, 4, 6, 0x15, 0x18
+        self.s.reset_input_buffer()
+        self.line('XMODEM S "%s"' % dev)
+        time.sleep(0.6)
+        self.s.reset_input_buffer()
+        data, blk, tries = b'', 1, 0
+        self.s.timeout = 3
+        self.s.write(b'C')
+        try:
+            while True:
+                h = self.s.read(1)
+                if not h:
+                    tries += 1
+                    if tries > 10:
+                        raise IOError('the board sent nothing')
+                    self.s.write(b'C' if blk == 1 else bytes([NAK]))
+                    continue
+                if h[0] == EOT:
+                    self.s.write(bytes([ACK]))
+                    break
+                if h[0] == CAN:
+                    raise IOError('the board cancelled the transfer')
+                if h[0] not in (SOH, STX):
+                    continue
+                n = 128 if h[0] == SOH else 1024
+                pkt = self.s.read(2 + n + 2)
+                if len(pkt) == 2 + n + 2 and pkt[0] == (blk & 0xFF) and crc16(pkt[2:2 + n]) == (pkt[-2] << 8 | pkt[-1]):
+                    data += pkt[2:2 + n]
+                    blk += 1
+                    tries = 0
+                    self.s.write(bytes([ACK]))
+                elif len(pkt) == 2 + n + 2 and pkt[0] == ((blk - 1) & 0xFF):
+                    self.s.write(bytes([ACK]))                     # (a block sent again: had already)
+                else:
+                    self.s.reset_input_buffer()
+                    self.s.write(bytes([NAK]))
+        finally:
+            self.s.timeout = 0.05
+        self.prompt(20)
+        return data
+
     def put(self, local, dev):
         data = open(local, 'rb').read()
         t0 = time.time()
@@ -130,6 +174,13 @@ def main():
                 sys.exit(1)
     elif what == 'run':
         print(pm.cmd(sys.argv[3], float(sys.argv[2])))
+    elif what == 'get':                                             # get B:/name LOCAL [...]
+        for i in range(2, len(sys.argv), 2):
+            n = int(pm.cmd('PRINT MM.INFO(FILESIZE "%s")' % sys.argv[i]).strip().split()[-1])
+            t0 = time.time()
+            data = pm.xrecv(sys.argv[i])[:n]
+            open(sys.argv[i + 1], 'wb').write(data)
+            print('%s -> %s: %d bytes in %.0f s' % (sys.argv[i], sys.argv[i + 1], len(data), time.time() - t0), flush=True)
 
 
 if __name__ == '__main__':

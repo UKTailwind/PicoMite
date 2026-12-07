@@ -52,8 +52,8 @@ def main():
         pump(0.3)
         if typed.startswith('~'):
             pump(float(typed[1:]))
-        elif typed.endswith('\\'):
-            s.write(typed[:-1].encode('latin-1'))
+        elif typed.endswith('\\'):                                  # keys: \x1b[A an arrow up, \t Tab, \r Enter, \x10 Ctrl-P
+            s.write(typed[:-1].encode('latin-1').decode('unicode_escape').encode('latin-1'))
         elif typed or '=>' in step:
             for ch in typed + '\r':
                 s.write(ch.encode('latin-1'))

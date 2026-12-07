@@ -5,11 +5,12 @@
      RUN "radio.app", "http://stream.example.com/live.mp3"         (the PicoMite: the arguments are one string)
      RUN "radio.app", https://example.com/station.pls -vol 60      (the CMM2: as typed)
 
-     radio [ADDRESS|FILE] [-vol 0-100] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
+     radio [ADDRESS|FILE] [-vol 0-100] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
 
    ADDRESS is a station's stream (MP3 or AAC, over HTTP or HTTPS, with or without ICY titles; or HLS), a .m3u or
    .pls playlist that leads to one, or an MP3 or AAC file on a server; FILE is one on the card. With neither, the
-   menus: the favourite stations (stations.txt beside the app), the directory's search, and podcasts (those followed
+   screens (ui.c; -text: the same as questions at the console, which is all a PC build has): the favourite stations
+   (stations.txt beside the app, with the volume as it was left), the directory's search, and podcasts (those followed
    in podcasts.txt; an episode is downloaded to the folder pod beside the app and played as it arrives).
    While it plays:  + and -  the volume      M  mute       Space  pause (a file or an episode)
                     , and .  back and on 30 s (an episode)  F  keep the station as a favourite
@@ -63,14 +64,11 @@ static unsigned stack_used(void) {
     return (unsigned)(stack_top - (uintptr_t)p);
 }
 
-#define FAVS  40
-#define FOUND 20
-#define EPS   20
-
-static int volume = 100, muted, verbose, limit, out = OUT_SOUND, ended_program;
+#define VOLUME_FIRST 50                         /* the volume before any is kept in stations.txt */
+static int volume = -1, muted, verbose, limit, out = OUT_SOUND, ended_program, text_only;
 static char datadir[200], stations_txt[220], podcasts_txt[220];
-static entry favs[FAVS], subs[FAVS], found[FOUND];
-static episode eps[EPS];
+entry favs[FAVS], subs[FAVS], found[FOUND];     /* (ui.c's too) */
+episode eps[EPS];
 
 static const char *find_ca(const char *given) {
     static char path[300];
@@ -110,7 +108,7 @@ static int readline(const char *prompt, char *buf, int size) {
     return n;
 }
 
-static const char *format(char *buf, size_t size) {
+const char *radio_format(char *buf, size_t size) {
     int kbps = pinfo.frames_in > 0 && pinfo.rate > 0 ? (int)((uint64_t)pinfo.bytes_in * 8u * (uint32_t)pinfo.rate / pinfo.frames_in / 1000u) : 0;
     const char *what = pinfo.dec->kind == KIND_MP3 ? "MP3" : (pinfo.flags & FLAG_PS) ? "HE-AAC v2" : (pinfo.flags & FLAG_SBR) ? "HE-AAC" : "AAC";
     snprintf(buf, size, "%s, %d Hz %s, %d kbit/s (%s)", what, pinfo.rate, pinfo.channels == 1 ? "mono" : "stereo",
@@ -132,7 +130,7 @@ static void keep(const entry *e) {
     for(int i = 0; i < n; i++) if(!strcmp(favs[i].url, e->url)) { puts("It is a favourite already"); return; }
     if(n >= FAVS) { puts("The favourites are full"); return; }
     favs[n] = *e;
-    puts(lib_save(stations_txt, favs, n + 1) == 0 ? "Kept as a favourite" : "The favourites could not be written");
+    puts(lib_save(stations_txt, favs, n + 1, volume) == 0 ? "Kept as a favourite" : "The favourites could not be written");
 }
 
 /* Plays an address or a file (path NULL), or an episode (its address downloaded to path), until it ends, fails or
@@ -162,8 +160,9 @@ static int play(const char *url, const char *path, const entry *fav) {
             else if(st == SRC_FAILED) { printf("Cannot play it: %s\n", sinfo.error); failed = 1; break; }
             last_st = st;
         }
-        if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) { printf("%s\n", format(buf, sizeof buf)); said_format = 1; if(path) progress(); }
+        if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) { printf("%s\n", radio_format(buf, sizeof buf)); said_format = 1; if(path) progress(); }
         if(sinfo.title_changed) { sinfo.title_changed = 0; printf("Title: %s\n", sinfo.title); }
+        if(sinfo.stepped) { printf("The link is too slow for it: its %d kbit/s stream now\n", sinfo.stepped); sinfo.stepped = 0; }
         if(out != OUT_NONE && player_playing() != said_playing && said_format) {
             if(verbose || (said_playing == 1 && !pinfo.ended)) puts(player_playing() ? "Playing" : "Buffering");   /* (not the first wait) */
             said_playing = player_playing();
@@ -185,7 +184,7 @@ static int play(const char *url, const char *path, const entry *fav) {
                 else if(c == 'i' || c == 'I') {
                     if(sinfo.name[0]) printf("Station: %s\n", sinfo.name);
                     if(sinfo.title[0]) printf("Title: %s\n", sinfo.title);
-                    if(pinfo.dec != NULL) printf("%s\n", format(buf, sizeof buf));
+                    if(pinfo.dec != NULL) printf("%s\n", radio_format(buf, sizeof buf));
                     progress();
                     continue;
                 } else continue;
@@ -239,10 +238,25 @@ static int pick(const char *s, int n) {
     return i >= 1 && i <= n ? i - 1 : -1;
 }
 
-static void drop(const char *file, entry *e, int n, int i) {
+static void drop(const char *file, entry *e, int n, int i, int vol) {
     if(i < 0) { puts("No such number"); return; }
     memmove(&e[i], &e[i + 1], sizeof(entry) * (size_t)(n - i - 1));
-    lib_save(file, e, n - 1);
+    lib_save(file, e, n - 1, vol);
+}
+
+/* an episode's file: the folder pod beside the app, named by its address's hash (the part before any ?) */
+void radio_episode_path(const char *url, const char *dir, char *path, size_t size) {
+    uint32_t h = 2166136261u;
+    for(const char *p = url; *p && *p != '?'; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    snprintf(path, size, "%spod", dir);
+    mkdir(path, 0777);
+    snprintf(path, size, "%spod/%08lx.mp3", dir, (unsigned long)h);
+}
+
+/* the volume kept in stations.txt, if it has changed */
+static void keep_volume(void) {
+    int n = lib_load(stations_txt, favs, FAVS);
+    if(lib_volume != volume) lib_save(stations_txt, favs, n, volume);
 }
 
 static void episodes(const entry *pod) {
@@ -260,13 +274,7 @@ static void episodes(const entry *pod) {
         }
         if(readline("A number to play it, or Enter to go back: ", line, sizeof line) <= 0) return;
         if((i = pick(line, n)) < 0) { puts("No such number"); continue; }
-        {   /* its file: the folder pod, named by its address's hash (the part before any ?) */
-            uint32_t h = 2166136261u;
-            for(const char *p = eps[i].url; *p && *p != '?'; p++) h = (h ^ (uint8_t)*p) * 16777619u;
-            snprintf(path, sizeof path, "%spod", datadir);
-            mkdir(path, 0777);
-            snprintf(path, sizeof path, "%spod/%08lx.mp3", datadir, (unsigned long)h);
-        }
+        radio_episode_path(eps[i].url, datadir, path, sizeof path);
         printf("\n%s\n", eps[i].title);
         play(eps[i].url, path, NULL);
     }
@@ -280,7 +288,7 @@ static void podcasts(void) {
         puts("\nPodcasts");
         list(subs, n, "(none followed yet: S and some words finds them)");
         if(readline("A number for its episodes, S words to search, D number to drop one, Enter to go back: ", line, sizeof line) <= 0) return;
-        if((line[0] == 'd' || line[0] == 'D') && (line[1] == ' ' || (line[1] >= '0' && line[1] <= '9'))) drop(podcasts_txt, subs, n, pick(line + 1, n));
+        if((line[0] == 'd' || line[0] == 'D') && (line[1] == ' ' || (line[1] >= '0' && line[1] <= '9'))) drop(podcasts_txt, subs, n, pick(line + 1, n), -1);
         else if((line[0] == 's' || line[0] == 'S') && line[1] == ' ') {
             if((m = lib_podcasts(line + 2, found, FOUND, err, sizeof err)) < 0) { printf("The search failed: %s\n", err); continue; }
             while(!ended_program) {
@@ -290,7 +298,7 @@ static void podcasts(void) {
                 if((i = pick(line + (line[0] == '+'), m)) < 0) { puts("No such number"); continue; }
                 if(line[0] != '+') { episodes(&found[i]); continue; }
                 n = lib_load(podcasts_txt, subs, FAVS);
-                if(n < FAVS) { subs[n] = found[i]; puts(lib_save(podcasts_txt, subs, n + 1) == 0 ? "Followed" : "The list could not be written"); }
+                if(n < FAVS) { subs[n] = found[i]; puts(lib_save(podcasts_txt, subs, n + 1, -1) == 0 ? "Followed" : "The list could not be written"); }
             }
         } else if((i = pick(line, n)) >= 0) episodes(&subs[i]);
         else puts("No such number");
@@ -308,7 +316,7 @@ static void menu(void) {
         if(readline("A number to play, S words to search, P for podcasts, A address, D number to drop one, Q to end: ", line, sizeof line) < 0) return;
         if(!strcasecmp(line, "q")) return;
         if(!strcasecmp(line, "p")) podcasts();
-        else if((line[0] == 'd' || line[0] == 'D') && (line[1] == ' ' || (line[1] >= '0' && line[1] <= '9'))) drop(stations_txt, favs, n, pick(line + 1, n));
+        else if((line[0] == 'd' || line[0] == 'D') && (line[1] == ' ' || (line[1] >= '0' && line[1] <= '9'))) drop(stations_txt, favs, n, pick(line + 1, n), volume);
         else if((line[0] == 'a' || line[0] == 'A') && line[1] == ' ') {
             memset(&typed, 0, sizeof typed);
             snprintf(typed.url, sizeof typed.url, "%s", line + 2);
@@ -350,6 +358,7 @@ int main(int argc, char **argv) {
         else if(!strcmp(argv[i], "-w") && i + 1 < argc) wav = argv[++i];
         else if(!strcmp(argv[i], "-bw") && i + 1 < argc) hls_max = atoi(argv[++i]);
         else if(!strcmp(argv[i], "-v")) verbose++;
+        else if(!strcmp(argv[i], "-text")) text_only = 1;
         else if(!strcmp(argv[i], "-k")) verify = 0;
         else if(!strcmp(argv[i], "-n")) out = OUT_PACED;
         else if(!strcmp(argv[i], "-f")) out = OUT_NONE;
@@ -357,7 +366,7 @@ int main(int argc, char **argv) {
         else bad = 1;
     }
     if(bad) {
-        puts("radio [ADDRESS|FILE] [-vol 0-100] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
+        puts("radio [ADDRESS|FILE] [-vol 0-100] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
         return 2;
     }
 #ifdef HOST
@@ -367,6 +376,11 @@ int main(int argc, char **argv) {
     if(slash != NULL && (size_t)(slash - argv[0]) + 2 < sizeof datadir) snprintf(datadir, sizeof datadir, "%.*s", (int)(slash - argv[0] + 1), argv[0]);
     snprintf(stations_txt, sizeof stations_txt, "%sstations.txt", datadir);
     snprintf(podcasts_txt, sizeof podcasts_txt, "%spodcasts.txt", datadir);
+    if(volume < 0) {                                                /* (no -vol: as it was left, kept in stations.txt) */
+        lib_load(stations_txt, favs, FAVS);
+        volume = lib_volume >= 0 ? lib_volume : VOLUME_FIRST;
+    }
+    volume = volume > 100 ? 100 : volume;
 #ifndef HOST                                                         /* (a PC checks against its system's own) */
     if(verify && (ca = find_ca(ca)) == NULL) {
         verify = 0;
@@ -381,7 +395,11 @@ int main(int argc, char **argv) {
     if(wav != NULL && player_wav(wav) != 0) printf("%s: cannot write\n", wav);
     if(source_init(ca, verify, verbose) != 0) { puts("The network library could not start"); return 1; }
     if(url != NULL) r = play(url, NULL, NULL);
+#ifndef HOST
+    else if(!text_only && out == OUT_SOUND && ui_run(datadir, &volume, verbose) >= 0) ;    /* the screens (ui.c) */
+#endif
     else menu();
+    if(url == NULL) keep_volume();
     source_close();
     player_close();
     return r;

@@ -140,7 +140,16 @@ int lib_stations(const char *words, entry *out, int max, char *err, size_t errsi
         member(p, end, "codec", codec, sizeof codec);
         member(p, end, "bitrate", br, sizeof br);
         member(p, end, "countrycode", cc, sizeof cc);
-        snprintf(e->info, sizeof e->info, "%s %s %s", codec, strcmp(br, "0") ? br : "", cc);
+        {   /* the directory knows nothing of an HLS station's sound ("UNKNOWN", 0): it is called HLS here, with the
+               rate its address names if it names one (the BBC's and others': ...audio=320000...) */
+            const char *a = strstr(e->url, "audio=");
+            int rate = atoi(br);
+            if(a == NULL && (a = strstr(e->url, "audio%3d")) != NULL) a += 2;
+            if(rate == 0 && a != NULL) rate = atoi(a + 6) / 1000;
+            if(!strcmp(codec, "UNKNOWN")) snprintf(codec, sizeof codec, "%s", strstr(e->url, ".m3u8") ? "HLS" : "");
+            if(rate > 0) snprintf(e->info, sizeof e->info, "%s %d %s", codec, rate, cc);
+            else snprintf(e->info, sizeof e->info, "%s %s", codec, cc);
+        }
         tidy(e->name);
         tidy(e->info);
         if(e->url[0] && e->name[0]) n++;
@@ -300,6 +309,9 @@ int lib_feed(const char *url, episode *out, int max, char *title, size_t tsize, 
 }
 
 /* ---- the lists ---- */
+/* stations.txt's "volume=NN" line: what the last lib_load found (-1: none) */
+int lib_volume = -1;
+
 int lib_load(const char *file, entry *out, int max) {
     char line[sizeof out->name + sizeof out->url + 8], *bar;
     FILE *f = fopen(file, "r");
@@ -307,6 +319,7 @@ int lib_load(const char *file, entry *out, int max) {
     if(f == NULL) return 0;
     while(n < max && fgets(line, sizeof line, f) != NULL) {
         line[strcspn(line, "\r\n")] = 0;
+        if(!strncmp(line, "volume=", 7)) { int v = atoi(line + 7); lib_volume = v < 0 ? 0 : v > 100 ? 100 : v; continue; }
         if((bar = strchr(line, '|')) == NULL || bar == line || bar[1] == 0) continue;
         *bar = 0;
         memset(&out[n], 0, sizeof out[n]);
@@ -318,9 +331,10 @@ int lib_load(const char *file, entry *out, int max) {
     return n;
 }
 
-int lib_save(const char *file, const entry *e, int n) {
+int lib_save(const char *file, const entry *e, int n, int volume) {
     FILE *f = fopen(file, "w");
     if(f == NULL) return -1;
+    if(volume >= 0) fprintf(f, "volume=%d\n", volume);
     for(int i = 0; i < n; i++) fprintf(f, "%s|%s\n", e[i].name, e[i].url);
     return fclose(f);
 }

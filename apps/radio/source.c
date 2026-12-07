@@ -183,6 +183,20 @@ static int start(const char *url, int what);
 /* ---- HLS ---- */
 enum { H_OFF, H_PLAYLIST, H_SEGMENT, H_IDLE };
 static int hls, hls_endlist, hls_changed, hls_tries, hls_missed;
+/* The rate of an HLS station that offers several. Its master playlist lists them: the highest within hls_max is
+   taken, and if the sound then runs dry twice in a minute and a half the next one down is (the link, not the
+   station, is what is short), and so on down. A media playlist of a Unified Streaming origin (the BBC's:
+   .../name.isml/name-audio=96000.norewind.m3u8) has its master beside it (.../name.isml/.m3u8): that is tried in
+   its place, so that the highest rate is what plays whichever of them the directory named. */
+static char given[sizeof sinfo.url];            /* the address asked for, while its master is tried in its place */
+static char master[sizeof sinfo.url];           /* the master the variant playing came from, or "" */
+static int trying_master, no_lower;
+static long cur_bw, hls_cap, stepping;          /* the variant's BANDWIDTH; the most to take now (0: hls_max); and the
+                                                   one stepped down from, until the next is chosen */
+static uint32_t dry_seen;
+static int dry_count;
+static uint64_t dry_first;
+static int start(const char *url, int what);
 static uint64_t hls_hold;                       /* no segment asked for before then: a second after one failed */
 static char *pl, pl_url[sizeof sinfo.url];      /* the media playlist, and where it came from */
 static long hls_first, hls_count, hls_next = -1, hls_target;
@@ -219,6 +233,13 @@ static int hls_find(long seq, char *url, size_t size) {
 }
 
 static void hls_fail(const char *why) {
+    if(trying_master) {                         /* (no master there after all: the address as it was given) */
+        trying_master = 0;
+        hls = H_OFF;
+        depth = 0;
+        start(given, 0);
+        return;
+    }
     snprintf(sinfo.error, sizeof sinfo.error, "%s", why);
     hls = H_OFF;
     state = SRC_FAILED;
@@ -229,7 +250,7 @@ static void hls_playlist(const char *from) {
     char *line, *save = NULL;
     if(strstr(text, "#EXT-X-STREAM-INF") != NULL) {
         char best[sizeof sinfo.url] = "", next[sizeof sinfo.url];
-        long bw = 0, best_bw = -1;
+        long bw = 0, best_bw = -1, most = hls_cap > 0 && hls_cap < hls_max ? hls_cap : hls_max;
         int video = 0, best_video = 1, pending = 0;
         for(line = strtok_r(text, "\r\n", &save); line != NULL; line = strtok_r(NULL, "\r\n", &save)) {
             if(!strncmp(line, "#EXT-X-STREAM-INF", 17)) {
@@ -238,9 +259,9 @@ static void hls_playlist(const char *from) {
                 video = attr(line, "RESOLUTION") != NULL;
                 pending = 1;
             } else if(*line != '#' && *line && pending) {
-                /* better: no video over video; then within hls_max the highest, over it the lowest */
+                /* better: no video over video; then within the most to take the highest, over it the lowest */
                 int better = best_bw < 0 || video < best_video ||
-                             (video == best_video && (bw <= hls_max ? (best_bw > hls_max || bw > best_bw) : (best_bw > hls_max && bw < best_bw)));
+                             (video == best_video && (bw <= most ? (best_bw > most || bw > best_bw) : (best_bw > most && bw < best_bw)));
                 if(better) { best_bw = bw; best_video = video; snprintf(best, sizeof best, "%s", line); }
                 pending = 0;
             }
@@ -248,6 +269,14 @@ static void hls_playlist(const char *from) {
         if(!best[0]) { hls_fail("an HLS playlist with no stream in it"); return; }
         if(++depth > 5) { hls_fail("playlists within playlists"); return; }
         url_join(next, sizeof next, from, best);
+        trying_master = 0;
+        snprintf(master, sizeof master, "%s", from);
+        if(stepping) {                          /* (stepped down: to this, or there is none lower) */
+            if(best_bw >= stepping) no_lower = 1;
+            else sinfo.stepped = (int)(best_bw / 1000);
+            stepping = 0;
+        }
+        cur_bw = best_bw;
         sinfo.icy_br = (int)(best_bw / 1000);
         hls = H_PLAYLIST;
         start(next, 2);
@@ -290,6 +319,22 @@ static void hls_playlist(const char *from) {
         hls = H_IDLE;
         state = SRC_STREAM;
     }
+}
+
+/* the link has proved too slow for the variant playing: the master again, for the next one down */
+static void step_down(void) {
+    if(easy != NULL) {
+        curl_multi_remove_handle(multi, easy);
+        curl_easy_cleanup(easy);
+        easy = NULL;
+    }
+    stepping = cur_bw;
+    hls_cap = cur_bw - 1;
+    hls = H_OFF;
+    depth = 0;
+    dry_count = 0;
+    player_new_stream();                        /* (another stream's frames follow: the decoder starts again) */
+    start(master, 0);
 }
 
 /* between transfers: the next segment if the playlist has it and the stream ring has room for one, the playlist
@@ -508,6 +553,13 @@ static void finished(CURLcode result) {
     curl_multi_remove_handle(multi, easy);
     curl_easy_cleanup(easy);
     easy = NULL;
+    if(trying_master && (result != CURLE_OK || was != 2)) {         /* no master there: the address as it was given */
+        trying_master = 0;
+        hls = H_OFF;
+        depth = 0;
+        start(given, 0);
+        return;
+    }
     if(hls != H_OFF) {
         char why[sizeof sinfo.error];
         if(result == CURLE_HTTP_RETURNED_ERROR) snprintf(why, sizeof why, "the server answered %ld", code);
@@ -596,6 +648,19 @@ int source_open(const char *url) {
     }
 #ifdef WITH_NET
     hls = H_OFF;
+    master[0] = 0;
+    trying_master = no_lower = dry_count = 0;
+    cur_bw = hls_cap = stepping = 0;
+    dry_seen = 0;
+    {   /* (a Unified Streaming media playlist: its master first, see above) */
+        const char *p = strstr(sinfo.url, ".isml/");
+        size_t n = strlen(sinfo.url);
+        if(p != NULL && n > 5 && !strcasecmp(sinfo.url + n - 5, ".m3u8") && strcmp(p + 6, ".m3u8") != 0 && strchr(p + 6, '/') == NULL) {
+            snprintf(given, sizeof given, "%s", sinfo.url);
+            snprintf(sinfo.url + (p + 6 - sinfo.url), sizeof sinfo.url - (size_t)(p + 6 - sinfo.url), ".m3u8");
+            trying_master = 1;
+        }
+    }
     start(sinfo.url, 0);
     return state;
 #else
@@ -619,6 +684,12 @@ int source_pump(void) {
     }
 #ifdef WITH_NET
     if(state == SRC_WAIT && now_us() >= retry_at) start(sinfo.url, 0);
+    if(master[0] && hls != H_OFF && pinfo.underruns != dry_seen) {  /* the sound ran dry: twice in 90 s is the link */
+        uint64_t t = now_us();
+        dry_seen = pinfo.underruns;
+        if(dry_count == 0 || t - dry_first > 90000000u) { dry_count = 1; dry_first = t; }
+        else if(++dry_count >= 2 && !no_lower) step_down();
+    }
     if(hls == H_IDLE && easy == NULL) hls_step();
     if(easy != NULL) {
         CURLMsg *m;

@@ -76,6 +76,8 @@ typedef struct {
     uint32_t bytes;                             /* received, titles and all */
     uint32_t connects, drops;
     int title_changed;                          /* set with each new title: radio.c prints it and clears this */
+    int stepped;                                /* set to the new rate (kbit/s) when an HLS station is taken at a lower one,
+                                                   the link having proved too slow: said and cleared likewise */
     char error[256];
 } source_info;
 extern source_info sinfo;
@@ -101,5 +103,20 @@ int  lib_stations(const char *words, entry *out, int max, char *err, size_t errs
 int  lib_podcasts(const char *words, entry *out, int max, char *err, size_t errsize);
 int  lib_feed(const char *url, episode *out, int max, char *title, size_t tsize, char *err, size_t errsize);
 int  lib_load(const char *file, entry *out, int max);              /* a list on the card, "name|address" a line */
-int  lib_save(const char *file, const entry *e, int n);
+extern int lib_volume;                                             /* and the last one read's "volume=NN" line, or -1 */
+int  lib_save(const char *file, const entry *e, int n, int volume);   /* volume: that line written first, or -1 for none */
+
+/* ---- radio.c, for the screens (ui.c) ---- */
+#define FAVS  40
+#define FOUND 20
+#define EPS   20
+extern entry favs[FAVS], subs[FAVS], found[FOUND];
+extern episode eps[EPS];
+const char *radio_format(char *buf, size_t size);                  /* "AAC, 48000 Hz stereo, 320 kbit/s (Helix AAC)" */
+void radio_episode_path(const char *url, const char *datadir, char *path, size_t size);   /* its file in the folder pod */
+/* the screens: 0 when the user leaves, 1 if Ctrl-C ended the program; volume is kept in stations.txt */
+int  ui_run(const char *datadir, int *volume, int verbose);
+/* A page read whole, each piece handed to sink, which returns non-zero to stop it there. 0, or -1 with why in err.
+   It waits; while it does, source_fetch_idle (if set) is called often, so that what is playing can go on. */
+extern void (*source_fetch_idle)(void);
 #endif

@@ -38,6 +38,23 @@ def load(name, path):
     return mod
 
 
+def font(work):
+    """radio_font.h: Spleen's 8x16 characters 32 to 126, a byte a row, from apps/vt100's copy of the font (fetched by
+    its make.py the first time)"""
+    vt = load('vt100_make', os.path.join(REPO, 'apps', 'vt100', 'make.py'))
+    bdf = os.path.join(vt.SPLEEN, 'spleen-8x16.bdf')
+    if not os.path.exists(bdf):
+        vt.fetch()
+    g = vt.read_bdf(bdf, 8, 16)
+    rows = ['    { ' + ', '.join('0x%02X' % r for r in g[c]) + ' },   /* %s */' % (chr(c) if c not in (47, 92) else 'slash' if c == 47 else 'backslash')
+            for c in range(32, 127)]
+    text = ('/* made by apps/radio/make.py from Spleen 8x16 (Frederic Cambus, BSD-2-Clause) */\n'
+            'static const uint8_t font8x16[95][16] = {\n' + '\n'.join(rows) + '\n};\n')
+    p = os.path.join(work, 'radio_font.h')
+    if not os.path.exists(p) or open(p).read() != text:
+        open(p, 'w').write(text)
+
+
 def main():
     cb = load('codecbench_make', os.path.join(CB, 'make.py'))
     target, opt, flags = 'pico', {}, []
@@ -83,6 +100,9 @@ def main():
         if aac == 'helix':
             hot.append(os.path.join(cb.HELIX, 'sbrqmf.c'))
     os.makedirs(out, exist_ok=True)
+    if target != 'host':                                            # the screens: ui.c, screen.c and the font they draw with
+        mine += [os.path.join(HERE, 'ui.c'), os.path.join(HERE, 'screen.c')]
+        font(work)
 
     if target == 'host':
         cc = shutil.which('cc') or shutil.which('gcc') or sys.exit('host: no cc on the PATH (run it under Linux or WSL)')

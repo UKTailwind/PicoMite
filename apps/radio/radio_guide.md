@@ -4,9 +4,9 @@ A loadable program for the PicoMite (the PicoMitePC3 and PicoMitePicoCalc builds
 Wi-Fi module. It plays internet radio stations and podcasts through the machine's own sound output. The design is in
 `docs/Internet_Radio_Study.md`.
 
-**State, 7 December 2026:** on a Colour Maximite 2 G2 and on a PicoMitePC3 everything here works: stations, plain
-and HLS, over HTTP and HTTPS, the menus, the searches, favourites and podcasts. The menus are text at the console;
-there are no graphic screens yet. `docs/Internet_Radio_Study.md` has the results.
+**State, 7 December 2026:** on a Colour Maximite 2 (G2 and G3) and on a PicoMitePC3 everything here works: stations,
+plain and HLS, over HTTP and HTTPS, the screens, the searches, favourites and podcasts.
+`docs/Internet_Radio_Study.md` has the results.
 
 **Sound** goes to the machine's own output: PWM, an SPI DAC or I2S on the PicoMite; the DACs (and a G3's HDMI) on
 the CMM2. It does not play through a VS1053 or through `OPTION AUDIO BLUETOOTH`: the firmware's sound service for
@@ -32,28 +32,48 @@ RUN "A:/radio/radio.app", http://stream.example.com/live.mp3    a station at onc
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"  (the PicoMite: the arguments are one string)
 ```
 
-The menus:
+With no address it shows its screen, on the machine's own display (640x480 on the PicoMite, 800x600 on the CMM2),
+worked from the machine's keyboard or from the serial console (`docs/radio_screen_pc3.png` and
+`docs/radio_screen_cmm2.png` are pictures of it, saved by the program itself):
 
-- **Radio:** the favourite stations, numbered. A number plays one. `S words` searches the radio-browser directory by
-  name; a number then plays a station found, and `F` while it plays keeps it as a favourite. `A address` plays an
-  address typed in. `D number` drops a favourite. `P` goes to the podcasts. `Q` ends the program.
-- **Podcasts:** those followed, numbered. A number lists its newest 20 episodes; a number there plays one.
-  `S words` searches Apple's podcast directory; `+number` follows one found. `D number` drops one.
-
-While something plays:
+- **Stations** lists the favourites. `S` and some words searches the radio-browser directory; Enter plays the line
+  chosen; `F` keeps a station found (or the one playing) as a favourite; `A` plays an address typed in; `D` drops a
+  favourite.
+- **Podcasts** (Tab, or the left and right arrows, changes between the two) lists those followed. Enter shows a
+  podcast's newest 20 episodes, and Enter there plays one. `S` searches Apple's podcast directory; `F` follows one
+  found; `D` drops one.
+- **What is playing** is shown below the list, and goes on playing while the lists are looked through: its state, its
+  name, the title the station sends (or how far an episode has got), its format, how much sound is in hand, and
+  the volume.
 
 | Key | Does |
 |---|---|
-| `+` `-` | Volume up and down |
-| `M` | Mute |
+| Up, Down, PgUp, PgDn, Home, End | Move in the list |
+| Enter | Play the station or episode; open the podcast |
+| Tab, Left, Right | Stations or Podcasts |
+| Esc | Back from a search's results or a podcast's episodes |
+| `S`, `A` | Search; an address to play |
+| `F`, `D` | Keep or follow; drop |
+| `X` | Stop what is playing |
+| `+` `-` `M` | Volume up and down; mute |
 | `Space` | Pause (a file or an episode) |
 | `,` `.` | Back and on 30 s (an episode) |
-| `F` | Keep the station as a favourite |
-| `I` | What is playing |
-| `Q` or Esc | Stop, back to the menu |
-| Ctrl-C | End the program |
+| F12, or Ctrl-P | The screen to a file, `shotNN.bmp` beside the app |
+| `Q`, or Ctrl-C | End the program |
 
-Options: `-vol 0-100`, `-k` (certificates not checked), `-ca FILE`, `-bw BITS` (the highest bit rate taken from an
+The volume is kept: it starts as it was left (50 the first time), unless `-vol` gives one.
+
+**The best rate a station has.** An HLS station that offers several rates is played at the highest within `-bw`
+(400 kbit/s by default). If the sound then runs dry twice in a minute and a half, the link is too slow for it, and
+the next rate down is taken. The BBC's stations are always opened from their list of rates, whichever of them the
+directory's entry names, so BBC Radio 3 plays at 320 kbit/s (AAC, 48 kHz stereo) where the link allows.
+
+**On a PicoMitePC3, turn Bluetooth off for it** (`OPTION RADIO WEB`). With the chip's Bluetooth half on, the WiFi
+brought 20 to 40 KB/s at best on the test board, and nothing for seconds at a time; with it off, a steady flow.
+
+`-text` gives the same as questions and answers at the console, with no screen; it is also what a PC build has.
+
+Options: `-vol 0-100`, `-text`, `-k` (certificates not checked), `-ca FILE`, `-bw BITS` (the highest bit rate taken from an
 HLS station that offers several, default 400000), `-v` (a line of figures each second), and for tests `-t SECONDS`,
 `-n`, `-f` and `-w OUT.WAV` (see the top of `radio.c`).
 
@@ -63,7 +83,7 @@ All in the app's own folder:
 
 | File | Holds |
 |---|---|
-| `stations.txt` | The favourites, a line each: `name|address`. It can be edited by hand |
+| `stations.txt` | The favourites, a line each: `name|address`, and the volume as it was left (`volume=50`). It can be edited by hand |
 | `podcasts.txt` | The podcasts followed: `name|feed address` |
 | `pod/XXXXXXXX.mp3` | An episode downloaded whole |
 | `pod/XXXXXXXX.mp3.part` | One not yet whole: the next run takes the download up where it stopped |

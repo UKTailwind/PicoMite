@@ -187,6 +187,14 @@ static size_t fetch_cb(char *p, size_t size, size_t nmemb, void *user) {
     return size * nmemb;
 }
 
+void (*source_fetch_idle)(void);
+
+static int fetch_idle_cb(void *user, curl_off_t dt, curl_off_t dn, curl_off_t ut, curl_off_t un) {
+    (void)user; (void)dt; (void)dn; (void)ut; (void)un;
+    if(source_fetch_idle) source_fetch_idle();
+    return 0;
+}
+
 int source_fetch(const char *url, int (*sink)(const char *p, int n, void *user), void *user, char *err, size_t errsize) {
     struct fetch f = { sink, user, 0 };
     char eb[CURL_ERROR_SIZE] = "";
@@ -200,6 +208,8 @@ int source_fetch(const char *url, int (*sink)(const char *p, int n, void *user),
     curl_easy_setopt(h, CURLOPT_WRITEFUNCTION, fetch_cb);
     curl_easy_setopt(h, CURLOPT_WRITEDATA, &f);
     curl_easy_setopt(h, CURLOPT_ERRORBUFFER, eb);
+    curl_easy_setopt(h, CURLOPT_XFERINFOFUNCTION, fetch_idle_cb);  /* (what is playing goes on while this waits) */
+    curl_easy_setopt(h, CURLOPT_NOPROGRESS, 0L);
     r = curl_easy_perform(h);
     curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, &code);
     curl_easy_cleanup(h);
@@ -209,6 +219,7 @@ int source_fetch(const char *url, int (*sink)(const char *p, int n, void *user),
     return -1;
 }
 #else
+void (*source_fetch_idle)(void);
 int source_fetch(const char *url, int (*sink)(const char *p, int n, void *user), void *user, char *err, size_t errsize) {
     (void)url; (void)sink; (void)user;
     snprintf(err, errsize, "this build has no network");
