@@ -60,6 +60,13 @@ volatile int com2complete = 1;
 char com2_mode;				 // keeps track of the settings for com2
 unsigned char com2_bit9 = 0; // used to track the 9th bit
 
+// OPEN "COMn: baud, buf, int, =c": the interrupt is due while a character c is in the receive
+// buffer (comN_ichar = c, comN_icount = how many). comN_ichar is -1 for the usual trigger, a
+// number of characters (comN_ilevel). The receive paths count c in and SerialGetchar() counts it
+// out; a c thrown away when a buffer overflows is counted out too. See SerialIntDue().
+static int com1_ichar = -1, com2_ichar = -1;
+static volatile int com1_icount, com2_icount;
+
 // GPS NMEA line assembler, shared by the two UART interrupt handlers and the USB CDC
 // receive callback. Appends one byte to the current 128-byte double buffer; on a line
 // feed, or when the buffer is full, terminates the line, publishes it in gpsready and
@@ -100,6 +107,8 @@ char *com7_interrupt;				   // pointer to the interrupt routine
 int com7_ilevel;					   // number of chars in buffer for an interrupt
 unsigned char *com7Rx_buf;			   // pointer to the buffer for received characters
 volatile int com7Rx_head, com7Rx_tail; // head and tail of the ring buffer for com7
+static int com7_ichar = -1;			   // =c trigger character, -1 = none (see com1_ichar)
+static int com7_icount;				   // trigger characters in the buffer (main loop only)
 
 // COM7 opened AS GPS: the queued bytes go to the NMEA line assembler only while no finished
 // line waits for processgps(). Bluetooth delivers several lines at once, and the assembler
@@ -113,6 +122,8 @@ void SerialBTGpsFeed(void)
 	{
 		char c = com7Rx_buf[com7Rx_tail];
 		com7Rx_tail = (com7Rx_tail + 1) % com7_buf_size;
+		if ((unsigned char)c == com7_ichar)
+			com7_icount--; // a trigger character read (an =c given with AS GPS)
 		GPSrxByte(c);
 	}
 }
@@ -124,20 +135,35 @@ void SerialBTReceive(const uint8_t *data, int len)
 {
 	if (!com7 || com7Rx_buf == NULL)
 		return;
+	bool trig = false;
 	for (int i = 0; i < len; i++)
 	{
 		com7Rx_buf[com7Rx_head] = data[i];
 		int next = (com7Rx_head + 1) % com7_buf_size;
 		if (next == com7Rx_tail)
+		{
+			if (com7Rx_buf[com7Rx_tail] == com7_ichar)
+				com7_icount--; // a trigger character thrown away
 			com7Rx_tail = (com7Rx_tail + 1) % com7_buf_size;
+		}
 		com7Rx_head = next;
+		if (data[i] == com7_ichar)
+		{
+			com7_icount++;
+			trig = true;
+		}
 	}
 	if (GPSchannel == 7)
 	{
 		SerialBTGpsFeed();
 		return;
 	}
-	if (com7_interrupt != NULL)
+	if (com7_ichar >= 0)
+	{ // =c: signal the COM interrupt when the trigger character has arrived
+		if (trig)
+			IntSignal();
+	}
+	else if (com7_interrupt != NULL)
 	{ // signal the COM interrupt if the buffer is at or above its level
 		int n = com7Rx_head - com7Rx_tail;
 		if (n < 0)
@@ -194,6 +220,8 @@ static volatile int *cdc_rx_tail[4];  // -> com3Rx_tail..com6Rx_tail
 static char **cdc_interrupt[4];		  // -> com3_interrupt..com6_interrupt
 static int *cdc_ilevel[4];			  // -> com3_ilevel..com6_ilevel
 static uint32_t cdc_baud[4];		  // stored baud rate per CDC port for SET_LINE_CODING
+static int cdc_ichar[4] = {-1, -1, -1, -1}; // =c trigger character per CDC port, -1 = none (see com1_ichar)
+static int cdc_icount[4];					 // trigger characters in each buffer (main loop only)
 
 static bool cdc_arrays_inited = false;
 static void cdc_init_arrays(void)
@@ -311,7 +339,8 @@ void tuh_cdc_rx_cb(uint8_t idx)
 		unsigned char *rxbuf = *cdc_rx_buf[idx];
 		volatile int *head = cdc_rx_head[idx];
 		volatile int *tail = cdc_rx_tail[idx];
-		bool got = false;
+		int ichar = cdc_ichar[idx];
+		bool got = false, trig = false;
 		while ((count = tuh_cdc_read(idx, buf, sizeof(buf))) > 0)
 		{
 			got = true;
@@ -321,12 +350,24 @@ void tuh_cdc_rx_cb(uint8_t idx)
 				int next = (*head + 1) % bsize;
 				if (next == *tail)
 				{
+					if (rxbuf[*tail] == ichar)
+						cdc_icount[idx]--; // a trigger character thrown away
 					*tail = (*tail + 1) % bsize;
 				}
 				*head = next;
+				if (buf[i] == ichar)
+				{
+					cdc_icount[idx]++;
+					trig = true;
+				}
 			}
 		}
-		if (got && *cdc_interrupt[idx] != NULL)
+		if (ichar >= 0)
+		{ // =c: signal the COM interrupt when the trigger character has arrived
+			if (trig)
+				IntSignal();
+		}
+		else if (got && *cdc_interrupt[idx] != NULL)
 		{ // signal the COM interrupt if the buffer is at or above its level
 			int n = *head - *tail;
 			if (n < 0)
@@ -366,10 +407,20 @@ void on_uart_irq0()
 				com1Rx_buf[com1Rx_head] = cc;					 // store the byte in the ring buffer
 				com1Rx_head = (com1Rx_head + 1) % com1_buf_size; // advance the head of the queue
 				if (com1Rx_head == com1Rx_tail)
-				{													 // if the buffer has overflowed
+				{ // if the buffer has overflowed
+					if (com1Rx_buf[com1Rx_tail] == com1_ichar)
+						com1_icount--;								 // a trigger character thrown away
 					com1Rx_tail = (com1Rx_tail + 1) % com1_buf_size; // throw away the oldest char
 				}
-				if (com1_interrupt != NULL)
+				if (com1_ichar >= 0)
+				{ // =c: signal the COM1 interrupt when the trigger character arrives
+					if ((unsigned char)cc == com1_ichar)
+					{
+						com1_icount++;
+						IntSignal();
+					}
+				}
+				else if (com1_interrupt != NULL)
 				{ // signal the COM1 interrupt on the byte that brings the buffer up to its level
 					int n = com1Rx_head - com1Rx_tail;
 					if (n < 0)
@@ -451,10 +502,20 @@ void on_uart_irq1()
 				com2Rx_buf[com2Rx_head] = cc;					 // store the byte in the ring buffer
 				com2Rx_head = (com2Rx_head + 1) % com2_buf_size; // advance the head of the queue
 				if (com2Rx_head == com2Rx_tail)
-				{													 // if the buffer has overflowed
+				{ // if the buffer has overflowed
+					if (com2Rx_buf[com2Rx_tail] == com2_ichar)
+						com2_icount--;								 // a trigger character thrown away
 					com2Rx_tail = (com2Rx_tail + 1) % com2_buf_size; // throw away the oldest char
 				}
-				if (com2_interrupt != NULL)
+				if (com2_ichar >= 0)
+				{ // =c: signal the COM2 interrupt when the trigger character arrives
+					if ((unsigned char)cc == com2_ichar)
+					{
+						com2_icount++;
+						IntSignal();
+					}
+				}
+				else if (com2_interrupt != NULL)
 				{ // signal the COM2 interrupt on the byte that brings the buffer up to its level
 					int n = com2Rx_head - com2Rx_tail;
 					if (n < 0)
@@ -588,6 +649,7 @@ Initialise the serial function including the timer and interrupts.
 void MIPS16 SerialOpen(unsigned char *spec)
 {
 	int baud, i, s2, parity, b7, bufsize, inv = 0, ilevel = 1;
+	int ichar = -1; // the interrupt's trigger: -1 = ilevel characters, else the character with this value (=n)
 	char *interrupt;
 
 	getargs(&spec, 21, (unsigned char *)":,"); // this is a macro and must be the first executable stmt
@@ -667,9 +729,14 @@ void MIPS16 SerialOpen(unsigned char *spec)
 
 	if (argc == 9)
 	{
-		ilevel = getinteger(argv[8]); // get the buffer level for interrupt as a number
-		if (ilevel < 1 || ilevel > bufsize)
-			error("COM specification");
+		if (*argv[8] == '=')
+			ichar = getint(argv[8] + 1, 1, 255); // =n: interrupt when the character with ASCII value n arrives
+		else
+		{
+			ilevel = getinteger(argv[8]); // get the buffer level for interrupt as a number
+			if (ilevel < 1 || ilevel > bufsize)
+				error("COM specification");
+		}
 	}
 	else
 		ilevel = 1;
@@ -694,10 +761,12 @@ void MIPS16 SerialOpen(unsigned char *spec)
 		com1_buf_size = bufsize; // extracted from the comspec above
 		com1_interrupt = interrupt;
 		com1_ilevel = ilevel;
+		com1_ichar = ichar;
 
 		// setup for receive
 		com1Rx_buf = GetMemory(com1_buf_size); // setup the buffer
 		com1Rx_head = com1Rx_tail = 0;
+		com1_icount = 0;
 		ExtCfg(UART0RXpin, EXT_COM_RESERVED, 0); // reserve the pin for com use
 
 		// setup for transmit
@@ -710,6 +779,7 @@ void MIPS16 SerialOpen(unsigned char *spec)
 		com1 = true;
 		uSec(1000);
 		com1Rx_head = com1Rx_tail = 0;
+		com1_icount = 0;
 		com1Tx_head = com1Tx_tail = 0;
 	}
 	else if (spec[3] == '2')
@@ -724,12 +794,14 @@ void MIPS16 SerialOpen(unsigned char *spec)
 		com2_buf_size = bufsize; // extracted from the comspec above
 		com2_interrupt = interrupt;
 		com2_ilevel = ilevel;
+		com2_ichar = ichar;
 		//		com2_TX_interrupt = TXinterrupt;
 		//		com2_TX_complete = false;
 
 		// setup for receive
 		com2Rx_buf = GetMemory(com2_buf_size); // setup the buffer
 		com2Rx_head = com2Rx_tail = 0;
+		com2_icount = 0;
 		ExtCfg(UART1RXpin, EXT_COM_RESERVED, 0); // reserve the pin for com use
 
 		// setup for transmit
@@ -741,6 +813,7 @@ void MIPS16 SerialOpen(unsigned char *spec)
 		com2 = true;
 		uSec(1000);
 		com2Rx_head = com2Rx_tail = 0;
+		com2_icount = 0;
 		com2Tx_head = com2Tx_tail = 0;
 	}
 #ifdef USBKEYBOARD
@@ -765,11 +838,13 @@ void MIPS16 SerialOpen(unsigned char *spec)
 		*cdc_buf_size[cdc_idx] = bufsize;
 		*cdc_interrupt[cdc_idx] = interrupt;
 		*cdc_ilevel[cdc_idx] = ilevel;
+		cdc_ichar[cdc_idx] = ichar;
 
 		// setup for receive
 		*cdc_rx_buf[cdc_idx] = GetMemory(bufsize);
 		*cdc_rx_head[cdc_idx] = 0;
 		*cdc_rx_tail[cdc_idx] = 0;
+		cdc_icount[cdc_idx] = 0;
 
 		*cdc_com_flag[cdc_idx] = true;
 
@@ -808,6 +883,7 @@ void MIPS16 SerialOpen(unsigned char *spec)
 			tuh_task();
 		tuh_cdc_read_clear(cdc_idx);
 		*cdc_rx_head[cdc_idx] = *cdc_rx_tail[cdc_idx] = 0;
+		cdc_icount[cdc_idx] = 0;
 	}
 #endif // USBKEYBOARD
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
@@ -823,8 +899,10 @@ void MIPS16 SerialOpen(unsigned char *spec)
 		com7_buf_size = bufsize;
 		com7_interrupt = interrupt;
 		com7_ilevel = ilevel;
+		com7_ichar = ichar;
 		com7Rx_buf = GetMemory(bufsize);
 		com7Rx_head = com7Rx_tail = 0;
+		com7_icount = 0;
 		com7 = true;
 		bt_serial_port_opened();
 	}
@@ -1098,6 +1176,8 @@ int SerialGetchar(int comnbr)
 		{													 // if the queue has something in it
 			c = com1Rx_buf[com1Rx_tail];					 // get the char
 			com1Rx_tail = (com1Rx_tail + 1) % com1_buf_size; // and remove from the buffer
+			if (c == com1_ichar)
+				com1_icount--; // a trigger character read
 		}
 		uart_set_irq_enables(uart0, true, true);
 	}
@@ -1109,6 +1189,8 @@ int SerialGetchar(int comnbr)
 		{													 // if the queue has something in it
 			c = com2Rx_buf[com2Rx_tail];					 // get the char
 			com2Rx_tail = (com2Rx_tail + 1) % com2_buf_size; // and remove from the buffer
+			if (c == com2_ichar)
+				com2_icount--; // a trigger character read
 		}
 		uart_set_irq_enables(uart1, true, true);
 	}
@@ -1121,6 +1203,8 @@ int SerialGetchar(int comnbr)
 		{
 			c = (*cdc_rx_buf[idx])[*cdc_rx_tail[idx]];
 			*cdc_rx_tail[idx] = (*cdc_rx_tail[idx] + 1) % *cdc_buf_size[idx];
+			if (c == cdc_ichar[idx])
+				cdc_icount[idx]--; // a trigger character read
 		}
 	}
 #endif // USBKEYBOARD
@@ -1131,8 +1215,48 @@ int SerialGetchar(int comnbr)
 		{
 			c = com7Rx_buf[com7Rx_tail];
 			com7Rx_tail = (com7Rx_tail + 1) % com7_buf_size;
+			if (c == com7_ichar)
+				com7_icount--; // a trigger character read
 		}
 	}
 #endif
 	return c;
+}
+
+/***************************************************************************************************
+Is the COM interrupt of an open port with an interrupt routine due? check_interrupt() asks after each
+signal, and again after IRETURN, so it runs again for whatever the routine left unread:
+  OPEN "COMn: baud, buf, int, =c"   while a character c is in the receive buffer
+  otherwise                         while the buffer holds at least the trigger level of characters
+****************************************************************************************************/
+int SerialIntDue(int comnbr)
+{
+	switch (comnbr)
+	{
+	case 1:
+		if (com1_ichar >= 0)
+			return com1_icount > 0;
+		return SerialRxStatus(1) >= com1_ilevel;
+	case 2:
+		if (com2_ichar >= 0)
+			return com2_icount > 0;
+		return SerialRxStatus(2) >= com2_ilevel;
+#ifdef USBKEYBOARD
+	case 3:
+	case 4:
+	case 5:
+	case 6:
+		cdc_init_arrays();
+		if (cdc_ichar[comnbr - 3] >= 0)
+			return cdc_icount[comnbr - 3] > 0;
+		return SerialRxStatus(comnbr) >= *cdc_ilevel[comnbr - 3];
+#endif
+#if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+	case 7:
+		if (com7_ichar >= 0)
+			return com7_icount > 0;
+		return SerialRxStatus(7) >= com7_ilevel;
+#endif
+	}
+	return 0;
 }

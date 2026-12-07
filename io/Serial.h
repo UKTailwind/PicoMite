@@ -153,6 +153,13 @@ int SerialTxBufferSize(int comnbr);
 int SerialGetchar(int comnbr);
 
 /**
+ * Is the COM interrupt of an open port with an interrupt routine due?
+ * @param comnbr COM port number (1 to 7)
+ * @return true while a trigger character (OPEN with =n) or the trigger level of characters is waiting
+ */
+int SerialIntDue(int comnbr);
+
+/**
  * Setup UART with specified parameters
  * @param uart UART number
  * @param s2 Stop bits configuration

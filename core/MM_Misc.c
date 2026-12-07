@@ -11372,40 +11372,40 @@ int checkdetailinterrupts(void)
     }
 
     // interrupt routines for the serial ports
-    if (com1_interrupt != NULL && SerialRxStatus(1) >= com1_ilevel && INTMAY(com1_interrupt))
+    if (com1_interrupt != NULL && SerialIntDue(1) && INTMAY(com1_interrupt))
     {                             // do we need to interrupt?
         intaddr = com1_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com2_interrupt != NULL && SerialRxStatus(2) >= com2_ilevel && INTMAY(com2_interrupt))
+    if (com2_interrupt != NULL && SerialIntDue(2) && INTMAY(com2_interrupt))
     {                             // do we need to interrupt?
         intaddr = com2_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #ifdef USBKEYBOARD
-    if (com3_interrupt != NULL && SerialRxStatus(3) >= com3_ilevel && INTMAY(com3_interrupt))
+    if (com3_interrupt != NULL && SerialIntDue(3) && INTMAY(com3_interrupt))
     {                             // do we need to interrupt?
         intaddr = com3_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com4_interrupt != NULL && SerialRxStatus(4) >= com4_ilevel && INTMAY(com4_interrupt))
+    if (com4_interrupt != NULL && SerialIntDue(4) && INTMAY(com4_interrupt))
     {                             // do we need to interrupt?
         intaddr = com4_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com5_interrupt != NULL && SerialRxStatus(5) >= com5_ilevel && INTMAY(com5_interrupt))
+    if (com5_interrupt != NULL && SerialIntDue(5) && INTMAY(com5_interrupt))
     {                             // do we need to interrupt?
         intaddr = com5_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com6_interrupt != NULL && SerialRxStatus(6) >= com6_ilevel && INTMAY(com6_interrupt))
+    if (com6_interrupt != NULL && SerialIntDue(6) && INTMAY(com6_interrupt))
     {                             // do we need to interrupt?
         intaddr = com6_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #endif
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
-    if (com7_interrupt != NULL && SerialRxStatus(7) >= com7_ilevel && INTMAY(com7_interrupt))
+    if (com7_interrupt != NULL && SerialIntDue(7) && INTMAY(com7_interrupt))
     {                             // do we need to interrupt? (the Bluetooth serial device)
         intaddr = com7_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
