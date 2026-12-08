@@ -30,7 +30,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
 
-The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. Like the PicoCalc, it cannot run the BBC Micro or CP/M, which need MODE 3, 640 pixels across.
+The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro or CP/M, which need MODE 3, 640 pixels across.
 
 The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
@@ -1117,6 +1117,8 @@ RUN "B:/radio/radio.app", "http://stream.example.com/station.m3u8 -back 30"
 ### Certificates and the Clock
 
 Stations over HTTPS are checked as curl checks a web site (see *Certificates and the Clock* in the curl chapter): cacert.pem must be beside radio.app, or in A:/ or B:/ or their curl folders, and the PicoMite's clock must be right. With no cacert.pem to be found the radio plays without checking, and says so on the console.
+
+The clock matters to *Going Back* too, when you give a time of day. So with firmware newer than V8.00.00RC2 the radio sets the clock by NTP as it starts, in the hours from UTC that `OPTION TIMEZONE` gives (see *The Clock* in the PicoCalc chapter). It leaves the clock alone if `OPTION TIMEZONE` is `OFF` or a real-time clock is configured. If the NTP fails, it says why on the console and goes on.
 
 ### If It Will Not Play
 

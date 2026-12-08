@@ -6970,9 +6970,10 @@ void MIPS16 cmd_option(void)
 
 #ifdef PICOMITEWEB
     /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
-       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF. Saved. The PicoMitePicoCalc sets its clock by
-       NTP at boot in it, once the WiFi has joined, unless an RTC is configured or it is OFF (BootNTP, net/MMntp.c);
-       the other WEB builds keep it for now. */
+       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF. Saved. The PicoMitePicoCalc and the
+       WebMiteRP2350USB set their clock by NTP at boot in it, once the WiFi has joined, unless an RTC is configured or
+       it is OFF (BootNTP, net/MMntp.c); a loadable program sets it so in every WEB build (the loader's clock_ntp:
+       radio.app; 8 December 2026). */
     tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
     if (tp)
     {

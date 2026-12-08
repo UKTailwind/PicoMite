@@ -73,6 +73,14 @@ whether or not the radio was on. `B` asks how far back to go (minutes, or a time
 a station that far behind. Most other stations keep under a minute (`tools/hlswindow.py` measures the directory's),
 and a plain stream keeps nothing.
 
+**The clock.** A time of day for `B` is read from the machine's clock, and so are the dates in the stations'
+certificates. On the PicoMite the radio sets the clock by NTP as it starts, in the hours from UTC that
+`OPTION TIMEZONE` gives (0 until it is set; `OPTION TIMEZONE 1` for Central European time, for example), through the
+firmware's `clock_ntp` service (newer than V8.00.00RC2; with RC2 the clock is left as it is). The firmware leaves the
+clock alone with `OPTION TIMEZONE OFF`, or when an RTC is configured, which set it at power-up. If the NTP fails, the
+console says why and the radio goes on. The PicoMitePicoCalc and the WebMiteRP2350USB also set their clock this way as
+they start. The Colour Maximite 2 build does not set it: the CMM2 keeps its time in its battery-backed clock.
+
 **The best rate a station has.** An HLS station that offers several rates is played at the highest within `-bw`
 (400 kbit/s by default). If the sound then runs dry twice in a minute and a half, the link is too slow for it, and
 the next rate down is taken. The BBC's stations are always opened from their list of rates, whichever of them the

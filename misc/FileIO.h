@@ -409,8 +409,8 @@ extern "C"
                 /* OPTION TIMEZONE (the WEB builds; Peter, 3 December 2026): hours from UTC as quarters, 6:2 fixed
                    point (Nepal's 5.75 is 23), TIMEZONE_OFF for none. In every build's options, taken from the end
                    of extensions[] in each arm above, so nothing that already exists moves, and every option set
-                   saved before reads 0 (UTC). The PicoMitePicoCalc sets its clock by NTP at boot in it (BootNTP);
-                   the other WEB builds keep it for now. */
+                   saved before reads 0 (UTC). The PicoMitePicoCalc and the WebMiteRP2350USB set their clock by NTP
+                   at boot in it (BootNTP), and the loader's clock_ntp in every WEB build. */
                 int8_t TimeZone;
 #define TIMEZONE_OFF (-128)
                 /* OPTION PRINTSCREEN FORMAT (RP2350): 1 = Print Screen and Ctrl-\ save a PNG, anything else

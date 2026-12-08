@@ -188,7 +188,8 @@ extern volatile bool UDPreceive;
 /* NTP functions */
 void GetNTPTime(void);
 void cmd_ntp(unsigned char *tp);
-void BootNTP(int quarters); // the PicoMitePicoCalc's clock by NTP at boot (net/MMntp.c), OPTION TIMEZONE's offset
+void BootNTP(int quarters); // the PicoMitePicoCalc's and WebMiteRP2350USB's clock by NTP at boot (net/MMntp.c), OPTION TIMEZONE's offset
+void NtpSetClock(int quarters, int timeout); // the clock by NTP, quarters of an hour from UTC: an MMBasic error if it fails (net/MMntp.c)
 
 /* PING command */
 void cmd_ping(unsigned char *tp);

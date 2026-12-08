@@ -306,6 +306,13 @@ struct cmm2_services {
     int      (*sock_state)(int h);             /* bits: 1 connected, 2 data (or, listening, a connection) waiting, 4
                                                   room to send, 8 the peer closed; or its error */
     int      (*sock_close)(int h);
+    /* the clock by NTP (after 8.00.00RC2: check size first) */
+    int      (*clock_ntp)(int timeout_ms);     /* the clock set by NTP from pool.ntp.org in OPTION TIMEZONE's hours
+                                                  from UTC, as the PicoMitePicoCalc and the WebMiteRP2350USB set it
+                                                  when their Wi-Fi joins at power-up; the status lines not printed;
+                                                  timeout_ms 0 is 5000: 0; 1 left as it is (OPTION TIMEZONE OFF, or an
+                                                  RTC configured, which set it at power-up); -4 not set, io_error()
+                                                  saying why (no network joined, no answer...); -19 no Wi-Fi here */
 };
 
 #define CMM2_PIN_OFF     0                     /* pin_setup's modes */

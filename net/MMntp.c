@@ -174,7 +174,7 @@ void cmd_ntp(unsigned char *tp)
     ntp_fetch(IP, timeout);
 }
 
-/* The query itself, WEB NTP's and the PicoMitePicoCalc's at boot (BootNTP): the server's address (IP, or its name
+/* The query itself, WEB NTP's and NtpSetClock's (BootNTP, the loader's clock_ntp): the server's address (IP, or its name
    looked up), the request, the wait for the answer, and the clock set from it with timeadjust's offset. */
 static void ntp_fetch(const char *IP, int timeout)
 {
@@ -263,11 +263,21 @@ static void ntp_fetch(const char *IP, int timeout)
     ntp_close();
 }
 
-#ifdef PICOMITEPICOCALC
-/* The PicoMitePicoCalc's clock at boot, once the WiFi has joined (it has no RTC, and curl's HTTPS checks certificates
-   against the clock; Peter, 3 December 2026): NTP from the default server, in OPTION TIMEZONE's offset (quarters of
-   an hour). Its status lines are not printed; a failure is, in one line, and the boot goes on: error() is trapped
-   (OptionErrorSkip and ErrNext, as the loader's ld_try), so it cannot end the boot at the prompt. */
+/* The clock by NTP from the default server, quarters of an hour from UTC (OPTION TIMEZONE's): WEB NTP's query, with
+   an MMBasic error if it fails, for the caller to trap, and the status lines as optionsuppressstatus says. BootNTP's,
+   and the loader's clock_ntp service's (misc/Loader.c, under ld_try; Peter, 8 December 2026). */
+void NtpSetClock(int quarters, int timeout)
+{
+    timeadjust = (time_t)quarters * 900;
+    ntp_fetch(NTP_SERVER, timeout);
+}
+
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+/* The PicoMitePicoCalc's and the WebMiteRP2350USB's clock at boot, once the WiFi has joined (neither has an RTC, and
+   curl's HTTPS checks certificates against the clock; the radio's times read it too; Peter, 3 and 8 December 2026):
+   NTP from the default server, in OPTION TIMEZONE's offset (quarters of an hour). Its status lines are not printed; a
+   failure is, in one line, and the boot goes on: error() is trapped (OptionErrorSkip and ErrNext, as the loader's
+   ld_try), so it cannot end the boot at the prompt. */
 void BootNTP(int quarters)
 {
     extern uint32_t DefinedSubFunMem;
@@ -281,9 +291,8 @@ void BootNTP(int quarters)
     OptionErrorSkip = 1;
     DefinedSubFunMem = 0;
     optionsuppressstatus = 1;
-    timeadjust = (time_t)quarters * 900;
     if (setjmp(ErrNext) == 0)
-        ntp_fetch(NTP_SERVER, 5000);
+        NtpSetClock(quarters, 5000);
     else
         failed = 1;
     memcpy(ErrNext, save, sizeof(jmp_buf));

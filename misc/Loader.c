@@ -208,6 +208,35 @@ static __attribute__((used, noinline)) int ld_settime(const int t[6])
     set_time_epoch(get_epoch(y, mo, d, t[3], t[4], t[5]), true);
     return 1;
 }
+// the clock by NTP, in OPTION TIMEZONE's offset, as the PicoMitePicoCalc and the WebMiteRP2350USB set it at power-up
+// (Peter, 8 December 2026: the radio's times were wrong on a WebMiteRP2350USB whose clock had not been set). Left alone
+// with OPTION TIMEZONE OFF, or with an RTC configured (which set it at power-up). WEB NTP's status lines are not
+// printed; its error is io_error()'s
+#ifdef PICOMITEWEB
+static void ld_ntpbody(void *a) { NtpSetClock(Option.TimeZone, *(int *)a); }
+#endif
+static __attribute__((used, noinline)) int ld_clockntp(int timeout_ms)
+{
+#ifdef PICOMITEWEB
+    if (Option.TimeZone == TIMEZONE_OFF || Option.RTC)
+        return 1;
+    if (LoaderNetPoll() != 2)
+    {
+        snprintf(ld->errmsg, sizeof(ld->errmsg), "No network joined");
+        return -4;
+    }
+    if (timeout_ms <= 0 || timeout_ms > 100000)                     // (WEB NTP's limit; 0: its default)
+        timeout_ms = 5000;
+    bool quiet = optionsuppressstatus;
+    optionsuppressstatus = 1;
+    int r = ld_try(ld_ntpbody, &timeout_ms);
+    optionsuppressstatus = quiet;
+    return r;
+#else
+    (void)timeout_ms;
+    return -19;                                                     // (-E_NODEV: no Wi-Fi, as the net_ services)
+#endif
+}
 static void ld_watchdog(int ms) { WDTimer = ms > 0 ? ms : 0; }
 
 // the system: what the interpreter does between statements (the USB devices and keyboards, the network, Bluetooth),
@@ -1601,6 +1630,7 @@ LD_VENEER(v_putc, ld_putc)
 LD_VENEER(v_puts, ld_puts)
 LD_VENEER(v_datetime, ld_datetime)
 LD_VENEER(v_settime, ld_settime)
+LD_VENEER(v_clockntp, ld_clockntp)
 LD_VENEER(v_netpoll, LoaderNetPoll)
 LD_VENEER(v_netjoin, LoaderNetJoin)
 LD_VENEER(v_netleave, LoaderNetLeave)
@@ -1746,6 +1776,7 @@ static const struct cmm2_services ldsvc = {
     .sock_recv = (int (*)(int, uint8_t *, int, uint8_t *, int *))v_sockrecv,
     .sock_state = (int (*)(int))v_sockstate,
     .sock_close = (int (*)(int))v_sockclose,
+    .clock_ntp = (int (*)(int))v_clockntp,
 };
 
 /*******************************************************************************************
