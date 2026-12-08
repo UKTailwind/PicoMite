@@ -514,6 +514,31 @@ void MIPS16 GetCalibration(int x, int y, int *xval, int *yval)
 // ========================================
 
 /**
+ * The panel's touch is set up (OPTION TOUCH) and has not been calibrated (GUI CALIBRATE).
+ *
+ * GetTouch() below reports "no touch" for such a panel and no longer raises an error, because it is polled from
+ * routinechecks() (the gestures) and called by programs that take a mouse, a USB touch screen or GUI CLICK on a board
+ * with no panel. That left an uncalibrated panel silently dead: TOUCH(), GUI TEST TOUCH and the GUI controls said
+ * nothing and did nothing (Peter, 8 December 2026: "In all cases it should say not calibrated if I try and use it").
+ * So the places where a program or the user asks for the panel call TouchCheckCalibrated(): TOUCH(), GUI TEST TOUCH,
+ * and a touch that lands on a program's GUI controls; a loadable program is told by its touch service (Loader.c).
+ * A USB touch screen needs no calibration: while one is plugged in it is the touch, and nothing is said.
+ */
+bool TouchNotCalibrated(void)
+{
+#ifdef USBKEYBOARD
+    if (usb_touch_present)
+        return false;
+#endif
+    return (Option.TOUCH_CS || Option.TOUCH_IRQ) && !Option.TOUCH_XZERO && !Option.TOUCH_YZERO;
+}
+void TouchCheckCalibrated(void)
+{
+    if (TouchNotCalibrated())
+        error("Touch not calibrated");
+}
+
+/**
  * Main function to get a touch reading
  * Returns scaled pixel coordinates or TOUCH_ERROR if pen is not down
  * @param y: if true, return Y reading; otherwise return X reading
@@ -1044,6 +1069,7 @@ void __not_in_flash_func(TDelay)(void)
 void fun_touch(void)
 {
     unsigned char *tp;
+    TouchCheckCalibrated(); // (a panel set up and not calibrated: said, not a touch that never comes)
     if (checkstring(ep, (unsigned char *)"X"))
         iret = GetTouch(GET_X_AXIS);
     else if (checkstring(ep, (unsigned char *)"Y"))

@@ -313,6 +313,16 @@ struct cmm2_services {
                                                   timeout_ms 0 is 5000: 0; 1 left as it is (OPTION TIMEZONE OFF, or an
                                                   RTC configured, which set it at power-up); -4 not set, io_error()
                                                   saying why (no network joined, no answer...); -19 no Wi-Fi here */
+    /* a touch screen (after 8.00.00RC2: check size first) */
+    int      (*touch)(int t[3]);               /* 1 if there is a touch screen, with t: x and y, in the pixels of the
+                                                  mode the screen is in, and 1 while it is touched (x and y are -1
+                                                  when it is not); 0 if there is none (t -1, -1, 0); -3 if the only
+                                                  one is an LCD panel's that is set up (OPTION TOUCH) and has not
+                                                  been calibrated (GUI CALIBRATE at the prompt). A USB touch
+                                                  screen on the builds with USB (its first contact, as TOUCH(X) and
+                                                  TOUCH(Y) give it), or an LCD panel's own, set up and calibrated
+                                                  with OPTION TOUCH and GUI CALIBRATE. Read it a few tens of times
+                                                  a second: an LCD panel's is a transfer on its bus */
 };
 
 #define CMM2_PIN_OFF     0                     /* pin_setup's modes */

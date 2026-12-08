@@ -9988,7 +9988,7 @@ void MIPS16 fun_info(void)
     {
         if (Option.TOUCH_CS == false)
             strcpy((char *)sret, "Disabled");
-        else if (Option.TOUCH_XZERO == TOUCH_NOT_CALIBRATED)
+        else if (Option.TOUCH_XZERO == 0 && Option.TOUCH_YZERO == 0) // (what OPTION TOUCH leaves: TOUCH_NOT_CALIBRATED is never stored, so this never said it)
             strcpy((char *)sret, "Not calibrated");
         else
             strcpy((char *)sret, "Ready");

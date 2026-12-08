@@ -598,6 +598,9 @@ void MIPS16 cmd_guiMX170(void)
             bool tapdown = false;
             uint64_t taptime = 0;
 #endif
+#ifndef PICOMITEVGA
+            TouchCheckCalibrated(); // (Touch.c: a panel not calibrated draws nothing here, and said nothing)
+#endif
             ClearScreen(gui_bcolour);
             while (getConsole() < '\r')
             {

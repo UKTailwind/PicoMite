@@ -1135,6 +1135,48 @@ static void ld_mouseset(int x, int y)
     nunstruct[2].ay = y < 0 ? 0 : y >= VRes ? VRes - 1 : y;
 }
 
+// a touch screen (Peter, 8 December 2026: the internet radio worked without a keyboard): a USB one's first contact,
+// which USBKeyboard.c has scaled to the mode the screen is in, or the LCD panel's own, as TOUCH(X), TOUCH(Y) and
+// TOUCH(DOWN) read it (OPTION TOUCH, calibrated). 1 with t (x, y, touched), 0 if there is no touch screen
+static __attribute__((used, noinline)) int ld_touch(int t[3])
+{
+    int have = 0;
+    t[0] = t[1] = -1;
+    t[2] = 0;
+#ifdef USBKEYBOARD
+    if (usb_touch_present)
+    {
+        have = 1;
+        if (usb_touch_active)
+        {
+            t[0] = usb_touch_x;
+            t[1] = usb_touch_y;
+            t[2] = 1;
+            return 1;
+        }
+    }
+#endif
+#ifndef PICOMITEVGA
+    if (!have && TouchNotCalibrated())
+        return -3;                                                  // (set up, not calibrated: the program says so)
+    if ((Option.TOUCH_CS || Option.TOUCH_IRQ) && (Option.TOUCH_XZERO || Option.TOUCH_YZERO))
+    {
+        have = 1;
+        if (TOUCH_DOWN)
+        {
+            int x = GetTouch(GET_X_AXIS), y = GetTouch(GET_Y_AXIS);
+            if (x != TOUCH_ERROR && y != TOUCH_ERROR)
+            {
+                t[0] = x;
+                t[1] = y;
+                t[2] = 1;
+            }
+        }
+    }
+#endif
+    return have;
+}
+
 // sound: Audio.c's AppSound, the stream that the program's fill makes (audio_start and audio_stop on the main stack,
 // through the veneer below: they allocate and free, and CloseAudio waits)
 static void ld_alock(void) { AppSoundHold(1); }
@@ -1631,6 +1673,7 @@ LD_VENEER(v_puts, ld_puts)
 LD_VENEER(v_datetime, ld_datetime)
 LD_VENEER(v_settime, ld_settime)
 LD_VENEER(v_clockntp, ld_clockntp)
+LD_VENEER(v_touch, ld_touch)
 LD_VENEER(v_netpoll, LoaderNetPoll)
 LD_VENEER(v_netjoin, LoaderNetJoin)
 LD_VENEER(v_netleave, LoaderNetLeave)
@@ -1777,6 +1820,7 @@ static const struct cmm2_services ldsvc = {
     .sock_state = (int (*)(int))v_sockstate,
     .sock_close = (int (*)(int))v_sockclose,
     .clock_ntp = (int (*)(int))v_clockntp,
+    .touch = (int (*)(int *))v_touch,
 };
 
 /*******************************************************************************************
