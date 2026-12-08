@@ -10790,7 +10790,8 @@ of an hour (eg, 1, -3.5 or 5.75), or 0 for UTC itself.  WEB NTP uses it when
 it is given no time offset, and loadable programs such as the internet radio
 set the clock by NTP in it.  The PicoMitePicoCalc and the WebMiteRP2350USB
 also set the clock by NTP in it at power up, once the WiFi has joined, unless
-OPTION RTC AUTO ENABLE is set.  OFF leaves the clock alone.  Default is OFF.
+OPTION RTC AUTO ENABLE is set.  OFF leaves the clock alone.  Default is 0
+(UTC).
 
 ~OPTION TOUCH
 OPTION TOUCH T_CS pin, T_IRQ pin [, Beep]

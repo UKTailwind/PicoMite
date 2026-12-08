@@ -75,16 +75,18 @@ and a plain stream keeps nothing.
 
 **The clock.** A time of day for `B` is read from the machine's clock, and so are the dates in the stations'
 certificates. So the radio sets the clock by NTP as it starts, in the hours from UTC that `OPTION TIMEZONE` gives
-(`OPTION TIMEZONE 1` for Central European time, for example, or `OPTION TIMEZONE 0` for UTC), through the firmware's
-`clock_ntp` service. `OPTION TIMEZONE` is `OFF` until it is set, so the clock is left alone until you give a time
-zone. With an older firmware, which has no such service, the clock is left as it is. If the NTP fails, the console
-says why and the radio goes on.
-- **PicoMite:** firmware newer than V8.00.00RC2. The clock is left alone with `OPTION TIMEZONE OFF`, or when an RTC is
-  configured, which set it at power-up. The PicoMitePicoCalc and the WebMiteRP2350USB also set their clock this way as
-  they start.
-- **Colour Maximite 2:** firmware newer than 8.00.00RC1. The clock is left alone with `OPTION TIMEZONE OFF`. Otherwise
-  it is set even though the CMM2 has its battery-backed clock, as that clock can be wrong. With `OPTION DS3231 ON` the
-  DS3231 is set too.
+(`OPTION TIMEZONE 1` for Central European time, for example), through the firmware's `clock_ntp` service. With an
+older firmware, which has no such service, the clock is left as it is. If the NTP fails, the console says why and the
+radio goes on. If the clock has never been set (a year before 2026) the radio says so as it starts: the searches and
+the HTTPS stations then fail on their certificates' dates.
+- **PicoMite:** firmware newer than V8.00.00RC2. `OPTION TIMEZONE` is 0, UTC, until it is set, as in RC1 and RC2 (it
+  was `OFF` until set for some hours of 8 December 2026: a WebMiteRP2350USB with no RTC then started in 2024 and
+  every certificate was refused, so Peter put it back). The clock is left alone with `OPTION TIMEZONE OFF`, or when
+  an RTC is configured, which set it at power-up. The PicoMitePicoCalc and the WebMiteRP2350USB also set their clock
+  this way as they start.
+- **Colour Maximite 2:** firmware newer than 8.00.00RC1. There `OPTION TIMEZONE` is `OFF` until it is set, and the
+  clock is left alone while it is: the CMM2 has its battery-backed clock. With a zone set, the clock is set even so,
+  as that clock can be wrong. With `OPTION DS3231 ON` the DS3231 is set too.
 
 **The best rate a station has.** An HLS station that offers several rates is played at the highest within `-bw`
 (400 kbit/s by default). If the sound then runs dry twice in a minute and a half, the link is too slow for it, and

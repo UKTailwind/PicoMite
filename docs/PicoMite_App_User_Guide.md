@@ -209,13 +209,13 @@ The programs' sound comes from the PicoCalc's speakers.
 
 ### The Clock
 
-The PicoCalc has no real-time clock, and HTTPS needs the right date (see *curl*). So once you have given it your time zone, the PicoMitePicoCalc sets its clock by NTP each time it starts, once its Wi-Fi has joined your network. `OPTION TIMEZONE` gives the hours from UTC that the clock is set to: from -12 to 14, in whole quarters of an hour, such as 1, -3.5 or 5.75, or 0 for UTC itself. It is kept:
+The PicoCalc has no real-time clock, and HTTPS needs the right date (see *curl*). So the PicoMitePicoCalc sets its clock by NTP each time it starts, once its Wi-Fi has joined your network. `OPTION TIMEZONE` gives the hours from UTC that the clock is set to: from -12 to 14, in whole quarters of an hour, such as 1, -3.5 or 5.75. It is kept, and is 0 (UTC) until you set it:
 
 ```
 OPTION TIMEZONE 1
 ```
 
-Until you set it, `OPTION TIMEZONE` is `OFF`, and the clock is left alone. `OPTION TIMEZONE OFF` puts it back. The clock is not set by NTP either when a real-time clock is configured. With firmware newer than V8.00.00RC2, a time zone set under RC1 or RC2 has to be set again.
+`OPTION TIMEZONE OFF` leaves the clock alone: it then starts at 1 January 2024 each time, and curl and the internet radio are refused by every HTTPS site, as a certificate's dates are checked against the clock. The clock is not set by NTP either when a real-time clock is configured.
 
 If the NTP fails, the PicoCalc says *NTP at boot:* and why, and goes on starting. `WEB NTP` with no offset uses `OPTION TIMEZONE` too.
 
@@ -1348,7 +1348,7 @@ RUN "B:/radio/radio.app", "http://stream.example.com/station.m3u8 -back 30"
 
 Stations over HTTPS are checked as curl checks a web site (see *Certificates and the Clock* in the curl chapter): cacert.pem must be beside radio.app, or in A:/ or B:/ or their curl folders, and the PicoMite's clock must be right. With no cacert.pem to be found the radio plays without checking, and says so on the console.
 
-The clock matters to *Going Back* too, when you give a time of day. So with firmware newer than V8.00.00RC2 the radio sets the clock by NTP as it starts, in the hours from UTC that `OPTION TIMEZONE` gives (see *The Clock* in the PicoCalc chapter). It leaves the clock alone if `OPTION TIMEZONE` is `OFF`, as it is until you set it, or a real-time clock is configured. If the NTP fails, it says why on the console and goes on.
+The clock matters to *Going Back* too, when you give a time of day. So with firmware newer than V8.00.00RC2 the radio sets the clock by NTP as it starts, in the hours from UTC that `OPTION TIMEZONE` gives (see *The Clock* in the PicoCalc chapter). It leaves the clock alone if `OPTION TIMEZONE` is `OFF` or a real-time clock is configured. If the NTP fails, it says why on the console and goes on. If the clock has never been set, the radio says so as it starts: its searches and the HTTPS stations then fail on their certificates' dates.
 
 ### If It Will Not Play
 

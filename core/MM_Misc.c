@@ -3406,12 +3406,15 @@ void MIPS16 printoptions(void)
         PO2Str("TELNET", "CONSOLE ONLY");
     if (Option.disabletftp == 1)
         PO2Str("TFTP", "OFF");
-    if (OptionTimeZone() != TIMEZONE_OFF) /* OFF is the default and is not listed; UTC is, as 0 */
+    if (OptionTimeZone() != 0) /* UTC is the default and is not listed; OFF is */
     {
         static const char *const quarter[4] = {"", ".25", ".5", ".75"};
         char tz[16];
         int z = OptionTimeZone(), q = z < 0 ? -z : z;
-        sprintf(tz, "%s%d%s", z < 0 ? "-" : "", q / 4, quarter[q % 4]);
+        if (z == TIMEZONE_OFF)
+            strcpy(tz, "OFF");
+        else
+            sprintf(tz, "%s%d%s", z < 0 ? "-" : "", q / 4, quarter[q % 4]);
         PO2Str("TIMEZONE", tz);
     }
 #endif
@@ -6967,10 +6970,11 @@ void MIPS16 cmd_option(void)
 
 #ifdef PICOMITEWEB
     /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
-       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF, the default (8 December 2026). Saved. The
-       PicoMitePicoCalc and the WebMiteRP2350USB set their clock by NTP at boot in it, once the WiFi has joined, unless
-       an RTC is configured or it is OFF (BootNTP, net/MMntp.c); a loadable program sets it so in every WEB build (the
-       loader's clock_ntp: radio.app); WEB NTP with no offset uses it (UTC while it is OFF). */
+       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF; 0, UTC, until it is set (as RC1 and RC2; OFF
+       was the default for some hours of 8 December 2026: FileIO.h). Saved. The PicoMitePicoCalc and the
+       WebMiteRP2350USB set their clock by NTP at boot in it, once the WiFi has joined, unless an RTC is configured or
+       it is OFF (BootNTP, net/MMntp.c); a loadable program sets it so in every WEB build (the loader's clock_ntp:
+       radio.app); WEB NTP with no offset uses it (UTC while it is OFF). */
     tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
     if (tp)
     {
