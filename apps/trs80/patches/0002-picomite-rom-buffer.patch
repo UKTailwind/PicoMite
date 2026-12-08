@@ -1,0 +1,24 @@
+diff --git a/src/trs_cmd_rom.c b/src/trs_cmd_rom.c
+index 66d09b2..fa069be 100644
+--- a/src/trs_cmd_rom.c
++++ b/src/trs_cmd_rom.c
+@@ -38,6 +38,7 @@
+  */
+ 
+ #include <stdio.h>
++#include <string.h>
+ #include <SDL_types.h>
+ #include "error.h"
+ #include "trs.h"
+@@ -802,8 +803,10 @@ static int trs_load_rom(const char *filename)
+       return 0;
+   } else if (trs_model >= 3 && (c == 1 || c == 5)) {
+     /* Assume MODELA/III file */
+-    Uint8 loadrom[Z80_ADDRESS_LIMIT] = { 0 };
++    /* PicoMite: static, not on the stack, where its 64 KB took trs_load_rom's frame past the program's stack whatever the ROM (8 Dec 2026) */
++    static Uint8 loadrom[Z80_ADDRESS_LIMIT];
+ 
++    memset(loadrom, 0, sizeof(loadrom));
+     rewind(program);
+     if (load_cmd(program, loadrom, NULL) == LOAD_CMD_OK) {
+       trs_rom_size = Z80_ADDRESS_LIMIT;
