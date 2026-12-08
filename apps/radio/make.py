@@ -55,10 +55,13 @@ def font(work):
         open(p, 'w').write(text)
 
 
-def main():
+def main(argv=None, ui=None, home=None, default_name='radio'):
+    """argv: the arguments (sys.argv's if None). A fork of the screens (apps/radiotouch) gives its own: ui, the
+    sources that stand for ui.c and screen.c; home, its folder (its headers found first, its out/ built in); and
+    its program's name."""
     cb = load('codecbench_make', os.path.join(CB, 'make.py'))
     target, opt, flags = 'pico', {}, []
-    for a in sys.argv[1:]:
+    for a in (sys.argv[1:] if argv is None else argv):
         if a in ('pico', 'cmm2', 'host'):
             target = a
         elif a.startswith('-'):
@@ -67,8 +70,9 @@ def main():
             opt[a.split('=', 1)[0]] = a.split('=', 1)[1]
         else:
             sys.exit(__doc__)
-    name, aac = opt.get('name', 'radio'), opt.get('aac', 'helix')
-    out = OUT if target == 'pico' else os.path.join(OUT, target)
+    name, aac = opt.get('name', default_name), opt.get('aac', 'helix')
+    top = os.path.join(home, 'out') if home else OUT
+    out = top if target == 'pico' else os.path.join(top, target)
     work = os.path.join(out, name + '.inc')                         # the shims and dr_mp3.h, for this build
     cb.shims(work)
     tree = REPO
@@ -77,7 +81,7 @@ def main():
     shutil.copyfile(os.path.join(tree, 'Inc' if target == 'cmm2' else 'third_party_mod', 'dr_mp3.h'), os.path.join(work, 'dr_mp3.h'))
 
     mine = [os.path.join(HERE, f) for f in ('radio.c', 'player.c', 'source.c', 'episode.c', 'library.c')] + [os.path.join(CB, 'dec_mp3.c')]
-    theirs, incs, defs = [], [work, HERE, CB], ['-DWITH_MP3', '-DTARGET_' + target.upper()]
+    theirs, incs, defs = [], [work] + ([home] if home else []) + [HERE, CB], ['-DWITH_MP3', '-DTARGET_' + target.upper()]
     if aac == 'helix':
         cb.fetch(cb.HELIX, cb.HELIX_AT, cb.HELIX_FILES, cb.HELIX_SHA256)
         mine.append(os.path.join(CB, 'dec_helix.c'))
@@ -101,7 +105,7 @@ def main():
             hot.append(os.path.join(cb.HELIX, 'sbrqmf.c'))
     os.makedirs(out, exist_ok=True)
     if target != 'host':                                            # the screens: ui.c, screen.c and the font they draw with
-        mine += [os.path.join(HERE, 'ui.c'), os.path.join(HERE, 'screen.c')]
+        mine += ui or [os.path.join(HERE, 'ui.c'), os.path.join(HERE, 'screen.c')]
         font(work)
 
     if target == 'host':

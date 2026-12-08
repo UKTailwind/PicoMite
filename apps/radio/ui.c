@@ -538,7 +538,7 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
             t_keys = t;
             if(cmm2->poll()) { ended_program = 1; break; }
             while((c = cmm2->con_getc()) >= 0) take(c);
-            if(esc_n && t - esc_at > 80000) {                       /* Esc with nothing after it (or half a sequence) */
+            if(esc_n && now_us() - esc_at > 80000) {                       /* Esc with nothing after it (or half a sequence) */
                 int alone = esc_n == 1;
                 esc_n = 0;
                 if(alone) key(27);

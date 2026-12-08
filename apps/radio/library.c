@@ -124,13 +124,15 @@ static void tidy(char *s) {
 
 int lib_stations(const char *words, entry *out, int max, char *err, size_t errsize) {
     static const char *const hosts[] = { "all", "de1", "fi1", "nl1" };
-    char url[400], w[200], codec[16], br[16], cc[8], *text = NULL;
+    char url[400], w[200], codec[16], br[16], cc[8], later[160], *text = NULL;
     const char *p, *end;
     int n = 0;
     encode(w, sizeof w, words);
     for(size_t i = 0; i < sizeof hosts / sizeof hosts[0] && text == NULL; i++) {
         snprintf(url, sizeof url, "https://%s.api.radio-browser.info/json/stations/search?name=%s&hidebroken=true&order=clickcount&reverse=true&limit=%d", hosts[i], w, max);
-        text = page(url, err, errsize);
+        text = page(url, i == 0 ? err : later, i == 0 ? errsize : sizeof later);   /* (the first server's reason is the
+                                                   one told: with the clock not set every server's certificate is
+                                                   refused, and the last reason was only that nl1 has no address) */
     }
     if(text == NULL) return -1;
     for(p = text; n < max && (p = object(p, &end)) != NULL; p = end + 1) {

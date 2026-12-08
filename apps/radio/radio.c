@@ -52,10 +52,26 @@ extern int hls_max;                             /* source.c */
    with OPTION TIMEZONE OFF (and the PicoMite with an RTC configured); one older than the service (the PicoMite's
    8.00.00RC2, the CMM2's services 23) has none, and the clock is as it was. */
 static void clock_by_ntp(void) {
-    if(cmm2->size <= offsetof(struct cmm2_services, clock_ntp)) return;
-    if(cmm2->clock_ntp(3000) == -4) printf("The clock was not set by NTP: %s\n", cmm2->io_error());
+    if(cmm2->size > offsetof(struct cmm2_services, clock_ntp) && cmm2->clock_ntp(3000) == -4)
+        printf("The clock was not set by NTP: %s\n", cmm2->io_error());
+    if(radio_clock_unset())
+        puts("The clock is not set, so HTTPS stations and the searches will fail (their certificates' dates are checked): "
+             "set it with OPTION TIMEZONE, an RTC, or DATE$ and TIME$");
 }
 #endif
+
+/* Has the machine's clock been set? A board with no RTC and no NTP at power-up (OPTION TIMEZONE OFF) starts at
+   1 January 2024, and every certificate then "starts in the future": the searches and the HTTPS stations fail, with
+   nothing to say why (Peter's WebMiteRP2350USB, 8 December 2026). The screens say so. */
+int radio_clock_unset(void) {
+#ifdef HOST
+    return 0;
+#else
+    int t[6];
+    cmm2->datetime(t);
+    return t[0] < 2026;
+#endif
+}
 
 /* The stack's high-water mark, for sizing it (the PicoComputer 3 takes it from 90 KB of SRAM that the sound and the
    hot code also want): the stack below main is painted at the start, and read with the totals. */
