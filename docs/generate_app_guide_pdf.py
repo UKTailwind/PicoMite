@@ -19,7 +19,7 @@ OUT = os.path.join(HERE, '..', 'PDF', 'PicoMite_App_User_Guide.pdf')
 NAME = 'PicoMite App User Guide'
 SUBTITLE = 'The programs that come with the PicoMitePC3, PicoMiteHDMIUSB and PicoMitePicoCalc firmware'
 FIRMWARE = 'For firmware V8.00.00b5 and later'
-DATE = '7 December 2026'
+DATE = '8 December 2026'
 AUTHOR = 'Peter Mather'
 URL = 'https://github.com/UKTailwind/PicoMite'
 
@@ -27,7 +27,8 @@ FRONT = [
     ('About This Guide',
      'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB and '
      'PicoMitePicoCalc firmware: '
-     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum and Commodore 64 emulators, CP/M, ScummVM, curl, '
+     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum, Commodore 64, Apple //e and TRS-80 emulators, CP/M, '
+     'ScummVM, curl, '
      'the internet radio, '
      'zip, unzip, '
      'gzip, tar, '

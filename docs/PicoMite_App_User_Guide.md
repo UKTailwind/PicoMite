@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -19,6 +19,8 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
 | Commodore 64 | The Commodore 64 emulator frank-c64, with its 1541 disk drive | B:/c64 |
+| Apple //e | The Apple //e emulator frank-apple, with two disk drives and two hard disks | B:/apple2 |
+| TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
@@ -28,9 +30,9 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro and CP/M run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro, CP/M and the TRS-80 run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
 
-The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro or CP/M, which need MODE 3, 640 pixels across.
+The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro, CP/M or the TRS-80, which need MODE 3, 640 pixels across.
 
 The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
@@ -45,7 +47,8 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
-| All but the BBC Micro and CP/M, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
+| Apple //e, TRS-80 | V8.00.00RC2 or later |
+| All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -89,6 +92,8 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ZX Spectrum | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Spectrum |
 | Commodore 64 | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the C64 |
+| Apple //e | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Apple |
+| TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
@@ -145,7 +150,7 @@ If a program cannot find its files, you have probably started it from the wrong 
 
 ## The PicoCalc
 
-The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro and CP/M. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro, CP/M and the TRS-80. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
 
 ### The Firmware
 
@@ -166,6 +171,8 @@ So there is nothing to set before running the programs: copy them to the SD card
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
 | Commodore 64 | Yes, its 320x272 picture, all of the C64's border above and below, in the middle of the screen. F10 is Shift+F5; RUN/STOP and RESTORE cannot be pressed together (see *The Commodore 64*) |
+| Apple //e | Yes, its picture 280 dots across in the middle of the screen: 80 columns and double hi-res keep the brighter of each two dots. F11, the disks, is Ctrl+Shift+F1 (see *The Apple //e*) |
+| TRS-80 | No: it needs a screen 640 pixels across |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -654,6 +661,227 @@ A mouse is a Commodore 1351 mouse in port 1, for GEOS and the other programs wri
 ### Sound
 
 The SID's three voices and its filter come through `OPTION AUDIO`'s output. If it says *c64: no sound* as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3): restart the board and start it from the command prompt.
+
+## The Apple //e
+
+This is frank-apple, rh1tech's port of Michel Pollet's MII emulator: an enhanced Apple //e with 128K, an 80-column card, two Disk II drives and two hard disks, at the Apple's own 60 frames a second, with its speaker's sound and a joystick. The Apple //e's ROMs are built in, so it needs nothing else on the card to start.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/apple2"
+RUN "apple2.app"
+```
+
+A start screen shows for a few seconds, and then the Apple starts. With no disk in a drive it goes to Applesoft BASIC's ] prompt.
+
+On HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3, the Apple's screen is shown at its full resolution in MODE 3, in 16 colours: 80 columns and double hi-res keep all 560 of their dots across, and each of the Apple's 192 lines is shown twice. On a buffered LCD panel, as on the PicoCalc and the WebMiteRP2350USB (an `OPTION LCDPANEL` type whose name ends in `BUFF`, at least 320x240), it uses MODE 5. The picture is then 280 dots across: 40 columns, lo-res and hi-res are whole, and 80 columns and double hi-res keep the brighter of each two dots, as frank-apple does on its own RP2350 boards.
+
+When the display runs at 60 frames a second, each Apple frame is drawn as the display starts one, so it is never seen half drawn. Otherwise the Apple keeps its 60 frames a second by its own clock. That is so on a panel, which has no frames of its own, and on the PicoComputer 3, whose 640x480 runs at 75. Something moving fast may then show a tear.
+
+On a PicoComputer 3 at 315 MHz it has 37% of its time to spare, and on the PicoCalc at 436 MHz 56%. `RUN "apple2.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
+
+The program calls its own folder /apple. Started from another folder, as `RUN "B:/apple2/apple2.app"`, it still uses its own.
+
+### Disks
+
+Put disk images (.dsk, .do, .po, .nib, .woz) in `B:/apple2`, and press **F11**:
+
+1. Choose drive 1 or 2 with the arrows (or press 1 or 2), and press Enter.
+2. Choose a disk image with the arrows, Page Up and Page Down, and press Enter. Folders are listed too, and Enter opens one.
+3. Choose **Boot** to put the disk in and start the Apple from it, or **Insert** to change the disk without starting again, for a program that asks for its next disk. **Cancel** goes back.
+
+Esc goes back a step. In the first step, D takes the disk out of the drive chosen.
+
+The first time a disk image is chosen, a copy of it in the drive's own form is made beside it, with .bdsk added to its name (DISK.DSK.BDSK), and that copy is what the drive uses from then on: the image itself is never changed. A disk is read-only at first, so that a program's changes to it are not kept. Space, in the third step, makes it writable, and the changes then go to its .bdsk file. Tick *Recreate .bdsk* with D, in the third step, to start again from the image.
+
+Take care in the list of disks: D deletes the file chosen from the card, without asking.
+
+Hard disk images in ProDOS order, up to 32 MB, can be put in `B:/apple2` as `drive0.img` and `drive1.img`. They are the two drives of a SmartPort card in slot 5, which the Apple starts from when there is no disk in the Disk II drives.
+
+The disk code is the Colour Maximite 2's, where disks have been loaded. On the PicoMite, disks, saving to them and the hard disks have not been tried yet.
+
+### The Keys
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| F11 | The disks |
+| F12 | Runs as fast as it can while held |
+| Scroll Lock | Runs as fast as it can, until pressed again |
+| F9 | Shows the speed, at the top of the screen |
+| F10 | Changes the colours: NTSC, a second NTSC set, the Apple IIGS's, and a green or amber monitor |
+| Ctrl+Pause | Ctrl+Reset. With the left Alt (Open Apple) as well, the //e starts again from cold |
+| Ctrl+Alt+Del | Starts the Apple again from cold |
+| Ctrl+Alt+End | Back to MMBasic (or Ctrl-] on the serial console) |
+| Left Alt, left Windows key | Open Apple, the first joystick button |
+| Right Alt, right Windows key | Closed Apple, the second joystick button |
+| Backspace, left arrow | The left arrow |
+| Delete | DELETE |
+| Caps Lock | The //e's Caps Lock |
+
+The other keys give what is printed on them, following `OPTION KEYBOARD`. The //e's Caps Lock is down at the start, as most programs of the time want capitals: Applesoft and DOS 3.3 do not understand their commands in lower case. Caps Lock lets it up, and then Shift gives the capitals. A key held down repeats, as on the //e.
+
+Ctrl-C is an Apple key here, so it does not end the program: in Applesoft it stops a program.
+
+On the PicoCalc, F11 (the disks) is Ctrl+Shift+F1, F12 is Ctrl+Shift+F2, F9 and F10 are Shift with F4 and F5, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. It has no Pause key: Ctrl+Reset is Ctrl-F then r on the serial console.
+
+### Joysticks
+
+The first USB gamepad is the Apple's joystick. Its left stick moves it, and the d-pad moves it too, gradually, for the paddle games. Its a and x buttons (circle and triangle on a PlayStation pad) are the first joystick button, b and y (cross and square) the second, and Start the third.
+
+Select opens the disks, where the d-pad moves about, a is Enter and b is Esc. Start, a and b together start the Apple again from cold.
+
+The keypad's 8, 2 (or 5), 4, 6, and 7, 9, 1 and 3 for the diagonals, are the joystick as well, and its 0 the third button.
+
+### The Serial Console
+
+The serial console types into the Apple too, so that a program can be pasted. Return is Return, Backspace is the left arrow, and the Apple's own control keys are its arrows: Ctrl-H left, Ctrl-U right, Ctrl-K up, Ctrl-J down. Ctrl-F then 1 to 9, a, b or c is F1 to F12, so Ctrl-F b gives the disks. Ctrl-F then r is Ctrl+Reset, and Ctrl-] goes back to MMBasic.
+
+### Sound
+
+The Apple's speaker comes through `OPTION AUDIO`'s output, each click at the moment the Apple made it. With no `OPTION AUDIO` set, the Apple runs silent.
+
+## The TRS-80
+
+This is the Tandy Radio Shack TRS-80: the Model I, the Model III, the Model 4 and the Model 4P. It is sdltrs, Mark Grebe's and Jens Guenther's emulator, which grew from Tim Mann's xtrs. It has floppy and hard disks, cassettes, sound, the hi-res graphics boards, a joystick, a mouse and a serial port, and its own menu for all of them.
+
+It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB with its PSRAM. It shows the TRS-80 in MODE 3, where the Model 4's 80 columns and 24 lines fill the screen exactly; the 64 by 16 screen of the Models I and III is shown in the middle of it. It does not run on the PicoCalc or the WebMiteRP2350USB, whose panels are too small for it.
+
+It runs at the TRS-80's own speed. On a PicoComputer 3 at 315 MHz it has 70% to 90% of its time to spare.
+
+### What You Need
+
+No Tandy ROM comes with the emulator, as they are still copyright. What you need depends on the model:
+
+<!-- widths: 30,70 -->
+| Model | What it needs |
+|---|---|
+| Model 4P | Nothing but a Model 4 system disk. The emulator has a free boot ROM built in (Peter Cervasio's), which starts a Model 4 disk such as LS-DOS 6.3.1 |
+| Model I | The Level II BASIC ROM, as a file named level2.rom |
+| Model III and Model 4 | The Model III ROM, as a file named model3.rom |
+| Model 4P, with its own ROM | Optional: model4p.rom. With it the 4P can start Model III disks as well |
+
+Put the ROM files in `B:/trs80` with the program. If you have a TRS-80, its ROMs can be read out with the usual tools; other TRS-80 emulators use the same files.
+
+If you do not have them, copies are in the repository https://github.com/asig/xtrs-roms, which you download and use at your own risk: level2rom.hex is the Model I's Level II ROM and romimage.m3 the Model III's. Copy them to `B:/trs80` and rename them level2.rom and model3.rom. The emulator reads them as they are.
+
+**System disks.** LDOS 5.3.1 (for the Models I and III) and LS-DOS 6.3.1 (for the Models 4 and 4P) may be copied freely, by permission of their owners. Tim Mann keeps them on his Misosys page (www.tim-mann.org/misosys.html) as ld1-531.zip, ld3-531.zip and ld4-631.zip. Unzip them and put the .dsk files in `B:/trs80`.
+
+So the quickest way to see it work, with nothing of Tandy's at all, is the Model 4P with LS-DOS:
+
+```
+DRIVE "B:" : CHDIR "/trs80"
+RUN "trs80.app", "-model 4p -disk0 ld4-631.dsk"
+```
+
+LS-DOS starts, and leaves you at its *LS-DOS Ready* prompt. Type DIR to list the disk, and BASIC for Model 4 BASIC.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/trs80"
+RUN "trs80.app"
+```
+
+Start it from its folder: it looks for the ROM files in the current folder, and keeps its settings there, in the file sdltrs.t8c, which it makes the first time. Its menu can change and save them.
+
+With nothing after the name it starts the Model I if level2.rom is there, otherwise the Model III if model3.rom is there, otherwise the Model 4P. With no disk in the first drive, a Model I, III or 4 goes straight to its ROM BASIC and its READY prompt. The 4P's free boot ROM has no BASIC: with no disk it says *Boot sector not found on disk*.
+
+The words after the comma, all in one string, choose the rest. These are the ones most used; sdltrs has many more, and they work here too:
+
+<!-- widths: 35,65 -->
+| Words | What they do |
+|---|---|
+| -model 1, -model 3, -model 4, -model 4p | The model |
+| -disk0 file to -disk7 file | That disk image in a drive at the start. The TRS-80 starts from the disk in drive 0 |
+| -cassette file | That cassette |
+| name.cmd | A TRS-80 machine language program (a /CMD file) loaded and run as soon as the TRS-80 has started |
+| -himem 32000 | BASIC is given the memory up to that address only, leaving the rest for machine code (see below) |
+| -ask | The TRS-80's questions as it starts are left for you to answer |
+| -serial COM1 | The TRS-80's RS-232 port on a serial port of the PicoMite: COM1 or COM2, or COM3 to COM6 for a USB serial device |
+| -fdc, -nofdc | The disk controller always there, or never (see below) |
+| -stats | How much of its time the emulator has to spare, printed every 5 seconds |
+
+### The Questions a TRS-80 Asks
+
+A real TRS-80 asks questions each time it starts, and the emulator answers them for you:
+
+- **MEMORY SIZE?** (and **Cass?** on a Model III or 4) from the ROM. The answer given is Enter, which gives BASIC all the memory, and the screen is then cleared. -himem gives a different answer, for a program that needs memory kept free above BASIC.
+- **Date** and **Time** from a disk operating system. A TRS-80 has no clock that keeps the time, so LDOS and the others ask. They are answered from the PicoMite's clock. LS-DOS 6.3.1 knows no year after 2011, so it is given the year 28 years earlier, whose calendar is the same day for day: 2026 is entered as 1998, and the day of the week is right.
+
+With -ask, nothing is answered and the TRS-80 starts exactly as a real one does.
+
+### With No Disk in the Drive
+
+A real Model I with a disk drive and no disk in it shows a blank screen for ever, waiting for the disk. So that this does not happen, the emulator takes the disk controller away whenever the first drive is empty at a reset, and the TRS-80 goes to its ROM BASIC. Put a disk in from the menu, press F10 to reset, and the TRS-80 starts from it. -fdc keeps the controller there whatever is in the drive, as on the real machine.
+
+### The Menu
+
+**F7** opens sdltrs's menu, over the TRS-80's screen. The arrows move, Enter chooses, and Esc or F7 goes back.
+
+<!-- widths: 35,65 -->
+| Entry | What it is for |
+|---|---|
+| Floppy Disk Management | Putting disk images in the eight drives and taking them out, making a blank disk, and saving a set of disks to load together later |
+| Hard Disk Management | Hard disk images |
+| Cassette/Tape Management | Choosing a cassette file, and where on the tape it is |
+| Emulator Settings | The model, the speed, the memory expansions, the graphics board |
+| Display Settings | Colours, the character set, the drive lights |
+| Miscellaneous/Printer | Sound, the keyboard, the printer's file, the serial port |
+| Configuration/State Files | Saving and loading the settings, and the whole state of the TRS-80 |
+| Joystick Settings | Giving gamepad buttons a key or a menu each, and a test of the buttons |
+| ROM File Selection | Other names for the ROM files |
+| TRS-80 Power Reset | Off and on again |
+
+In the list of files, Enter opens a folder or chooses a file. <..> at the top goes up a folder.
+
+Disk images in the usual formats work: JV1, JV3 and DMK (.dsk, .dmk, .jv1, .jv3). What the TRS-80 writes to a disk goes into its file on the card, so your programs and files last.
+
+### The Keys
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| F7 | The menu. Shift+F7: the emulator's settings |
+| F8 | Leaves, after asking. Shift+F8, or Ctrl+Alt+End: leaves at once |
+| F10 | Reset. Shift+F10: a reset as from switching on |
+| F11 | Shows sdltrs's keys on the screen |
+| F12 | Turbo: full speed, until pressed again |
+| Pause | Stops the TRS-80 until pressed again |
+| Esc | BREAK |
+| Home, Delete | CLEAR |
+| Backspace, left arrow | The left arrow |
+| Tab, right arrow | The right arrow |
+| Up and down arrows | The up arrow (^ in BASIC) and the down arrow |
+| End | Shift and the down arrow, which some programs use as a Control key |
+| Left Ctrl | The Model 4's CTRL |
+| F1, F2, F3 | The Model 4's F1, F2 and F3 |
+| F4, Caps Lock | The Model 4's CAPS |
+| F5, Scroll Lock | The @ key |
+| Alt+D, Alt+T, Alt+H | The menu's pages for disks, cassettes and hard disks |
+
+The other keys give what is printed on them, following `OPTION KEYBOARD`. Alt+B puts the drive lights under the picture; with the Model 4's 80 x 24 screen they fall below the 480 lines of MODE 3, and are not seen.
+
+**Capitals.** A Model I types capitals without Shift, and Level II BASIC shows nothing else. With a disk operating system such as LDOS, Shift with a letter gives lower case, and Shift+0 swaps the two. It has no Caps Lock key, so Caps Lock does nothing on it. This is the Model I itself, not a fault. The Models III and 4 start in capitals too, and Shift+0 or the CAPS key changes that.
+
+**The LS-DOS prompt.** LS-DOS shows no prompt character: its cursor, a blinking underscore, waits on the line under *LS-DOS Ready*. Enter on an empty line shows *LS-DOS Ready* again, three lines further down, as on a real Model 4.
+
+Ctrl-C is a TRS-80 key here, so it does not end the program.
+
+The serial console types too, a key at a time: Enter, Esc, Tab and Backspace as they are, and the terminal's arrow keys. Ctrl-F then 1 to 9, a, b or c is F1 to F12 (with S first, shifted: Ctrl-F S a is Shift+F10), and Ctrl-] goes back to MMBasic.
+
+### Joystick, Mouse and Sound
+
+The first USB gamepad is the TRS-80's joystick, the Alpha Products one that most games know. The d-pad or the left stick moves it, and a face button fires. In the menu the d-pad moves about. The numeric keypad is the joystick as well: 8, 2, 4 and 6 the directions, and 0 or 5 the fire button.
+
+The mouse's right button opens the menu, where the left button chooses and the right goes back. The Model 4's mouse driver, for programs that use a mouse, is on sdltrs's utility disk.
+
+Sound through the cassette port, which is how nearly all TRS-80 games make it, comes out of `OPTION AUDIO`'s output, as do the Model 4's sound port and the Orchestra 85 and 90 music boards.
+
+### What Has Been Tried
+
+On a PicoComputer 3: the Models I, III and 4P as they start with no ROM files, and LS-DOS 6.3.1 started on the Model 4P with the free boot ROM, typed at, with its cursor. Everything else is the Colour Maximite 2's emulator as it is, where Level II BASIC, Model III BASIC, LDOS 5.3.1, the menu, the sound, the mouse and a gamepad have been tried; the Tandy ROMs, the disk menu, cassettes and the rest have not yet been tried on the PicoMite.
 
 ## CP/M
 
@@ -1370,6 +1598,16 @@ The ROMs built into `spectrum.app` are not under the GPL. Of the Sinclair and Am
 The ROMs built into `c64.app` are not under the GPL. The C64's BASIC, KERNAL and character ROMs and the 1541's DOS ROM are copyright Commodore Business Machines and those who now hold its rights. They are built in as frank-c64 has them, as other C64 emulators include them. No permission has been obtained.
 
 `hello.prg` and `test.d64`, the examples, are the firmware's own, under the MIT licence.
+
+### The Apple //e
+
+`apple2.app`: frank-apple by Mikhail Matveev, with Michel Pollet's MII emulator in it, both under the MIT licence (`frank-apple-LICENSE.txt`). Its source is github.com/rh1tech/frank-apple at the commit named in `apps/apple2/make.py` of the firmware's repository, with the patch and the files in `apps/apple2`.
+
+The ROMs built into `apple2.app` are not under the MIT licence. The Apple //e's ROMs are copyright Apple Computer, Inc. and those who now hold its rights. They are built in as frank-apple has them, as other Apple //e emulators include them. No permission has been obtained.
+
+### The TRS-80
+
+`trs80.app`: sdltrs by Mark Grebe and Jens Guenther, the BSD 2-Clause licence (`sdltrs-LICENSE.txt`); xtrs by Tim Mann and others, which it is made from, its own licence (`xtrs-LICENSE.txt`). Its source is gitlab.com/jengun/sdltrs at the commit named in `apps/trs80/make.py` of the firmware's repository, with the patches and the files in `apps/trs80`. The Model 4P boot ROM built in is copyright 1999 Peter W. Cervasio, free to copy, change and use with its notice. No Tandy ROM and no TRS-80 software comes with it.
 
 ### CP/M
 
