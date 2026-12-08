@@ -408,9 +408,12 @@ extern "C"
                 uint8_t SDIO;
                 /* OPTION TIMEZONE (the WEB builds; Peter, 3 December 2026): hours from UTC as quarters, 6:2 fixed
                    point (Nepal's 5.75 is 23), TIMEZONE_OFF for none. In every build's options, taken from the end
-                   of extensions[] in each arm above, so nothing that already exists moves, and every option set
-                   saved before reads 0 (UTC). The PicoMitePicoCalc and the WebMiteRP2350USB set their clock by NTP
-                   at boot in it (BootNTP), and the loader's clock_ntp in every WEB build. */
+                   of extensions[] in each arm above, so nothing that already exists moves. Kept with its top bit
+                   flipped (OptionTimeZone, SetOptionTimeZone below), so that the 0 of a fresh or reset record, and of
+                   every record saved before, is OFF (Peter, 8 December 2026: OFF is the default); a zone saved by
+                   RC1 or RC2 reads as out of range, so OFF too. The PicoMitePicoCalc and the WebMiteRP2350USB set
+                   their clock by NTP at boot in it (BootNTP), the loader's clock_ntp in every WEB build, and WEB NTP
+                   with no offset. */
                 int8_t TimeZone;
 #define TIMEZONE_OFF (-128)
                 /* OPTION PRINTSCREEN FORMAT (RP2350): 1 = Print Screen and Ctrl-\ save a PNG, anything else
@@ -541,6 +544,14 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
          * ============================================================================ */
         extern union uFileTable FileTable[MAXOPENFILES + 1];
         extern struct option_s Option;
+        /* OPTION TIMEZONE: quarters of an hour from UTC (-48 to 56), or TIMEZONE_OFF; Option.TimeZone holds them with
+           the top bit flipped, so a record's 0 is OFF (and anything out of range reads as OFF) */
+        static inline int OptionTimeZone(void)
+        {
+            int q = (int8_t)((uint8_t)Option.TimeZone ^ 0x80);
+            return (q < -48 || q > 56) ? TIMEZONE_OFF : q;
+        }
+        static inline void SetOptionTimeZone(int q) { Option.TimeZone = (int8_t)((uint8_t)q ^ 0x80); }
         extern bool SuppressOptionFlash;
         void BuildDefaultOptions(struct option_s *dst);
         extern unsigned char filesource[MAXOPENFILES + 1];

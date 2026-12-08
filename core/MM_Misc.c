@@ -3406,15 +3406,12 @@ void MIPS16 printoptions(void)
         PO2Str("TELNET", "CONSOLE ONLY");
     if (Option.disabletftp == 1)
         PO2Str("TFTP", "OFF");
-    if (Option.TimeZone) /* UTC is the default and is not listed */
+    if (OptionTimeZone() != TIMEZONE_OFF) /* OFF is the default and is not listed; UTC is, as 0 */
     {
         static const char *const quarter[4] = {"", ".25", ".5", ".75"};
         char tz[16];
-        int q = Option.TimeZone < 0 ? -Option.TimeZone : Option.TimeZone;
-        if (Option.TimeZone == TIMEZONE_OFF)
-            strcpy(tz, "OFF");
-        else
-            sprintf(tz, "%s%d%s", Option.TimeZone < 0 ? "-" : "", q / 4, quarter[q % 4]);
+        int z = OptionTimeZone(), q = z < 0 ? -z : z;
+        sprintf(tz, "%s%d%s", z < 0 ? "-" : "", q / 4, quarter[q % 4]);
         PO2Str("TIMEZONE", tz);
     }
 #endif
@@ -6970,17 +6967,17 @@ void MIPS16 cmd_option(void)
 
 #ifdef PICOMITEWEB
     /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
-       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF. Saved. The PicoMitePicoCalc and the
-       WebMiteRP2350USB set their clock by NTP at boot in it, once the WiFi has joined, unless an RTC is configured or
-       it is OFF (BootNTP, net/MMntp.c); a loadable program sets it so in every WEB build (the loader's clock_ntp:
-       radio.app; 8 December 2026). */
+       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF, the default (8 December 2026). Saved. The
+       PicoMitePicoCalc and the WebMiteRP2350USB set their clock by NTP at boot in it, once the WiFi has joined, unless
+       an RTC is configured or it is OFF (BootNTP, net/MMntp.c); a loadable program sets it so in every WEB build (the
+       loader's clock_ntp: radio.app); WEB NTP with no offset uses it (UTC while it is OFF). */
     tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
     if (tp)
     {
         if (CurrentLinePtr)
             StandardError(10);
         if (checkstring(tp, (unsigned char *)"OFF"))
-            Option.TimeZone = TIMEZONE_OFF;
+            SetOptionTimeZone(TIMEZONE_OFF);
         else
         {
             MMFLOAT h = getnumber(tp);
@@ -6988,7 +6985,7 @@ void MIPS16 cmd_option(void)
                 error("Invalid Time Offset");
             if (h * 4 != floor(h * 4))
                 error("Time offset must be in quarter hours");
-            Option.TimeZone = (int8_t)(h * 4);
+            SetOptionTimeZone((int)(h * 4));
         }
         SaveOptions();
         return;

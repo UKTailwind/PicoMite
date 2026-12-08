@@ -163,8 +163,8 @@ void cmd_ntp(unsigned char *tp)
             error("Invalid Time Offset");
         timeadjust = (time_t)(adjust * 3600.0);
     }
-    else
-        timeadjust = 0;
+    else // no offset: OPTION TIMEZONE's, UTC while it is OFF (Peter, 8 December 2026)
+        timeadjust = OptionTimeZone() == TIMEZONE_OFF ? 0 : (time_t)OptionTimeZone() * 900;
     if (argc >= 3 && *argv[2])
         strcpy(IP, (char *)getCstring(argv[2]));
     else

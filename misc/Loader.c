@@ -213,12 +213,12 @@ static __attribute__((used, noinline)) int ld_settime(const int t[6])
 // with OPTION TIMEZONE OFF, or with an RTC configured (which set it at power-up). WEB NTP's status lines are not
 // printed; its error is io_error()'s
 #ifdef PICOMITEWEB
-static void ld_ntpbody(void *a) { NtpSetClock(Option.TimeZone, *(int *)a); }
+static void ld_ntpbody(void *a) { NtpSetClock(OptionTimeZone(), *(int *)a); }
 #endif
 static __attribute__((used, noinline)) int ld_clockntp(int timeout_ms)
 {
 #ifdef PICOMITEWEB
-    if (Option.TimeZone == TIMEZONE_OFF || Option.RTC)
+    if (OptionTimeZone() == TIMEZONE_OFF || Option.RTC)
         return 1;
     if (LoaderNetPoll() != 2)
     {

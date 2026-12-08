@@ -4793,8 +4793,8 @@ uint32_t testPSRAM(void)
                     startupcomplete = 1;
                     WebConnect();
 #if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
-                    if (WIFIconnected && !Option.RTC && Option.TimeZone != TIMEZONE_OFF)
-                        BootNTP(Option.TimeZone); // (net/MMntp.c) no RTC configured: its clock by NTP
+                    if (WIFIconnected && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
+                        BootNTP(OptionTimeZone()); // (net/MMntp.c) no RTC configured: its clock by NTP
 #endif
 #if defined(PICOMITEHDMIBTH)
                     bt_keyboard_init(); /* (PC3: the Bluetooth host on the same radio) */
