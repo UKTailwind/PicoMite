@@ -46,11 +46,11 @@ static uint32_t heap_room(void) { return cmm2_start->heap_size; }
 #endif
 extern int hls_max;                             /* source.c */
 
-#ifdef TARGET_PICO
-/* The clock, by NTP in OPTION TIMEZONE's hours from UTC (the firmware's clock_ntp; Peter, 8 December 2026), before
-   anything plays: B's "19:00" reads it, and so do the certificates' dates. The firmware leaves it alone with OPTION
-   TIMEZONE OFF or an RTC configured; one older than the service (8.00.00RC2) has none, and the clock is as it was.
-   The CMM2 has its RTC. */
+#ifndef HOST
+/* The clock, by NTP in OPTION TIMEZONE's hours from UTC (the firmware's clock_ntp, on both machines; Peter, 8 December
+   2026), before anything plays: B's "19:00" reads it, and so do the certificates' dates. The firmware leaves it alone
+   with OPTION TIMEZONE OFF (and the PicoMite with an RTC configured); one older than the service (the PicoMite's
+   8.00.00RC2, the CMM2's services 23) has none, and the clock is as it was. */
 static void clock_by_ntp(void) {
     if(cmm2->size <= offsetof(struct cmm2_services, clock_ntp)) return;
     if(cmm2->clock_ntp(3000) == -4) printf("The clock was not set by NTP: %s\n", cmm2->io_error());
@@ -404,7 +404,7 @@ int main(int argc, char **argv) {
         volume = lib_volume >= 0 ? lib_volume : VOLUME_FIRST;
     }
     volume = volume > 100 ? 100 : volume;
-#ifdef TARGET_PICO
+#ifndef HOST
     clock_by_ntp();
 #endif
 #ifndef HOST                                                         /* (a PC checks against its system's own) */

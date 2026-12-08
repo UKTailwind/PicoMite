@@ -74,12 +74,16 @@ a station that far behind. Most other stations keep under a minute (`tools/hlswi
 and a plain stream keeps nothing.
 
 **The clock.** A time of day for `B` is read from the machine's clock, and so are the dates in the stations'
-certificates. On the PicoMite the radio sets the clock by NTP as it starts, in the hours from UTC that
-`OPTION TIMEZONE` gives (0 until it is set; `OPTION TIMEZONE 1` for Central European time, for example), through the
-firmware's `clock_ntp` service (newer than V8.00.00RC2; with RC2 the clock is left as it is). The firmware leaves the
-clock alone with `OPTION TIMEZONE OFF`, or when an RTC is configured, which set it at power-up. If the NTP fails, the
-console says why and the radio goes on. The PicoMitePicoCalc and the WebMiteRP2350USB also set their clock this way as
-they start. The Colour Maximite 2 build does not set it: the CMM2 keeps its time in its battery-backed clock.
+certificates. So the radio sets the clock by NTP as it starts, in the hours from UTC that `OPTION TIMEZONE` gives (0
+until it is set; `OPTION TIMEZONE 1` for Central European time, for example), through the firmware's `clock_ntp`
+service. With an older firmware, which has no such service, the clock is left as it is. If the NTP fails, the console
+says why and the radio goes on.
+- **PicoMite:** firmware newer than V8.00.00RC2. The clock is left alone with `OPTION TIMEZONE OFF`, or when an RTC is
+  configured, which set it at power-up. The PicoMitePicoCalc and the WebMiteRP2350USB also set their clock this way as
+  they start.
+- **Colour Maximite 2:** firmware newer than 8.00.00RC1. The clock is left alone with `OPTION TIMEZONE OFF`. Otherwise
+  it is set even though the CMM2 has its battery-backed clock, as that clock can be wrong. With `OPTION DS3231 ON` the
+  DS3231 is set too.
 
 **The best rate a station has.** An HLS station that offers several rates is played at the highest within `-bw`
 (400 kbit/s by default). If the sound then runs dry twice in a minute and a half, the link is too slow for it, and
