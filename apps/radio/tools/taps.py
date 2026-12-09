@@ -1,10 +1,10 @@
-"""taps.py: works radiotouch.app on a board from a script, by the touches it takes from the serial console (ui.c: a
+"""taps.py: works radio.app on a board from a script, by the touches it takes from the serial console (ui.c: a
 terminal's mouse report, ESC [ < 0 ; x ; y M a finger down and ... m a finger lifted), and prints what the console
 showed. For a screen 320 x 240. The board's console is codecbench's pm.py (PM_PORT, default COM59).
 
     python taps.py STEP [STEP ...]
 
-    run:COMMAND           the command typed at the prompt, e.g. run:RUN "B:/radio/radiotouch.app", "-v"
+    run:COMMAND           the command typed at the prompt, e.g. run:RUN "B:/radio/radio.app", "-v"
     wait:TEXT             until the console has shown TEXT (40 s at most)
     sleep:SECONDS
     view:NAME             the list on the screen, for the buttons' places: favs found subs pfound eps
@@ -60,7 +60,7 @@ def main():
     con = pm.PM()
     con.attention()
     s = con.s
-    seen, mark, view, sym, shift = '', 0, 'favs', 0, 0
+    seen, mark, view, sym, shift, armed = '', 0, 'favs', 0, 0, False
 
     def pump(seconds):
         nonlocal seen
@@ -92,6 +92,11 @@ def main():
         s.write(b'\x1b[<0;%d;%dm' % (x, y))
 
     def tap(x, y, held=0.08):
+        nonlocal armed
+        if not armed:                           # (the first touch from the console only lays the screen out for a finger)
+            up(0, 0)
+            pump(0.5)
+            armed = True
         down(x, y)
         pump(held)
         up(x, y)

@@ -10,6 +10,10 @@ works: stations, plain and HLS, over HTTP and HTTPS, the screens, the searches, 
 loader with an LCD panel, where the screen needs a buffered panel) Peter ran it from a USB keyboard, going back to a
 time of day on a BBC station included: its first use from a keyboard on the machine.
 
+**8 December 2026:** the screen is worked by touch as well, with its own on-screen keyboard, so that a board with a
+touch screen needs no keyboard: `radio_touch.md` has that side, and what has been run. The firmware needs its `touch`
+service for it (the PicoMite's after 8.00.00RC2, the Colour Maximite 2's services 25).
+
 **Sound** goes to the machine's own output: PWM, an SPI DAC or I2S on the PicoMite; the DACs (and a G3's HDMI) on
 the CMM2. It does not play through a VS1053 or through `OPTION AUDIO BLUETOOTH`: the firmware's sound service for
 programs does not feed either.
@@ -34,10 +38,11 @@ RUN "A:/radio/radio.app", http://stream.example.com/live.mp3    a station at onc
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"  (the PicoMite: the arguments are one string)
 ```
 
-With no address it shows its screen, worked from the machine's keyboard or from the serial console. The screen is
-the same on every machine, 320 pixels wide with 53 characters to a line: 320x240 on the PicoMitePC3 and the Colour
-Maximite 2 (their 320x240 modes, so the monitor shows it large), and the PicoMitePicoCalc's own 320x320, whose
-list is longer. `docs/radio_screens` has pictures of it, saved by the program itself.
+With no address it shows its screen, worked from the machine's keyboard, from the serial console, or by touching
+it (`radio_touch.md`). The screen is the same on every machine, 320 pixels wide with 53 characters to a line:
+320x240 on the PicoMitePC3 and the Colour Maximite 2 (their 320x240 modes, so the monitor shows it large), and the
+PicoMitePicoCalc's own 320x320, whose list is longer. `docs/radio_screens` has pictures of the keyboard's screen as
+it was on 7 December, saved by the program itself, and `screens/` here of the finger's.
 
 - **Stations** lists the favourites. `S` and some words searches the radio-browser directory; Enter plays the line
   chosen; `F` keeps a station found (or the one playing) as a favourite; `A` plays an address typed in; `D` drops a
@@ -98,7 +103,7 @@ brought 20 to 40 KB/s at best on the test board, and nothing for seconds at a ti
 
 `-text` gives the same as questions and answers at the console, with no screen; it is also what a PC build has.
 
-Options: `-vol 0-100`, `-text`, `-k` (certificates not checked), `-ca FILE`, `-bw BITS` (the highest bit rate taken from an
+Options: `-vol 0-100`, `-text`, `-keys` (the keyboard's screen, though there is a touch screen), `-k` (certificates not checked), `-ca FILE`, `-bw BITS` (the highest bit rate taken from an
 HLS station that offers several, default 400000), `-v` (a line of figures each second), and for tests `-t SECONDS`,
 `-n`, `-f` and `-w OUT.WAV` (see the top of `radio.c`).
 

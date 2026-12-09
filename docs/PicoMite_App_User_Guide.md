@@ -1240,7 +1240,9 @@ While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) an
 
 radio.app plays internet radio stations and podcasts through the board's own sound. It finds stations in the radio-browser directory and podcasts in Apple's, keeps your favourites, and plays a podcast's episode while it downloads it to the card.
 
-It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3 and the WebMiteRP2350USB), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF), and it is worked from a USB keyboard: it has been run there with a 320x240 ILI9341 panel.
+It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3 and the WebMiteRP2350USB), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF): it has been run there with a 320x240 ILI9341 panel, from a USB keyboard and from the panel's own touch.
+
+With firmware newer than V8.00.00RC2 it can be worked from a touch screen, with no keyboard: see *With a Touch Screen* below.
 
 ### Installing It
 
@@ -1262,9 +1264,9 @@ RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 
 ### The Screen
 
-The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB with a 320x240 panel it is the same picture as on a PicoComputer 3, at the panel's own size. It is worked from the keyboard, or from a terminal on the serial console.
+The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB with a 320x240 panel it is the same picture as on a PicoComputer 3, at the panel's own size. It is worked from the keyboard, from a terminal on the serial console, or by touching it.
 
-- **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed.
+- **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed. The time of day is at its right, or --:-- if the clock has not been set.
 - **The list** is the favourite stations, the stations a search found, the podcasts you follow or a search found, or a podcast's episodes. The arrows move the bar, and Enter plays the line or opens the podcast.
 - **What is playing** is below the list: Playing, Buffering, Opening or Paused, then its name; the title the station sends, or how far through an episode you are; its format; and two bars, for the sound in hand and the volume.
 - **A line for messages**, which is also where you type a search.
@@ -1311,6 +1313,41 @@ If you stop an episode before its end, the radio remembers the place: the next t
 | Q, or Ctrl-C | Leaves the radio |
 
 The volume is remembered from one run to the next. It is 50 the first time.
+
+### With a Touch Screen
+
+With firmware newer than V8.00.00RC2 the radio looks for a touch screen as it starts, and if it finds one it lays its screen out for a finger: the list's lines are taller (7 of them on 320x240, where a keyboard has 11), and two rows of buttons take the place of the two lines of keys. Everything can then be done by touch, and the keys still work as well. The touch screen can be:
+
+- a USB touch screen, on the PicoMitePC3 or the PicoMiteHDMIUSB. One plugged in after the radio has started is found too;
+- an LCD panel's own touch, on the WebMiteRP2350USB: set it up with `OPTION TOUCH` and calibrate it with `GUI CALIBRATE` first. If it is not calibrated the radio says *Touch not calibrated: Quit, then GUI CALIBRATE*.
+
+<!-- widths: 30,70 -->
+| Touch | What it does |
+|---|---|
+| Stations or Podcasts, in the top line | Changes to it |
+| A line of the list | Chooses it. Touching the chosen line plays it, or opens the podcast |
+| A finger drawn up or down the list | Moves the list. A mark at the right shows where you are in a long one |
+| The volume's bar | Sets the volume there; a finger drawn along it follows |
+| A button | Does what its key does |
+
+The top row of buttons changes with the list on the screen, and the bottom row is always the same. A button that would do nothing now is dim. The volume's buttons, Up and Down repeat while they are held.
+
+<!-- widths: 30,70 -->
+| List | Top row |
+|---|---|
+| Favourite stations | Play, Search, Address, Keep, Drop, Up, Down |
+| Stations found | Play, Keep, Search, Close, Up, Down |
+| Podcasts followed | Open, Search, Drop, Up, Down |
+| Podcasts found | Open, Follow, Search, Close, Up, Down |
+| A podcast's episodes | Play, Pause, -30 s, +30 s, Close, Up, Down |
+
+The bottom row is Stop, Vol -, Vol +, Mute, Rewind, Live and Quit. Rewind is the B key and Live the L key (see *Going Back*); Close is Esc; Keep is F and Drop is D.
+
+Search, Address and Rewind ask for something to be typed, and a keyboard then comes up on the screen in place of what is playing and the buttons, with what you type in a line above it. It has the letters; **123** changes it to the figures and signs, and **abc** back; **Sh** gives one capital, or the other sign on a key. **Bsp** deletes a character, and goes on deleting while it is held; **Clr** clears the line. **Ent** finishes, and **Cancel** gives up. A key acts as your finger leaves it, and not at all if your finger has slid off it first. Rewind's keyboard starts on its figures, for a time such as 19:00.
+
+If you press S, A or B on a real keyboard instead, the keyboard on the screen stays away and you type in the line for messages, as without a touch screen. Touching the screen while you type brings it up.
+
+`-keys` (see *Options*) gives the keyboard's screen, with its longer list, even though there is a touch screen.
 
 ### What It Plays
 
@@ -1360,6 +1397,10 @@ The clock matters to *Going Back* too, when you give a time of day. So with firm
 | *Cannot play it: the server answered 403* (or 401, 404) | The station refuses, or has gone. Search for it again: the directory often has another address for it |
 | *The sound could not start* | There is not enough of the SRAM heap left for the sound. Start the radio from the command prompt, after NEW or CLEAR |
 | *No sound output for a program* | `OPTION AUDIO` is not set, or is a VS1053 or a Bluetooth speaker |
+| *Clock not set, so HTTPS will fail*, and --:-- for the time | The clock has never been set: a board with no real-time clock and `OPTION TIMEZONE OFF`. Give it a time zone, such as `OPTION TIMEZONE 0`, and restart it (see *Certificates and the Clock*) |
+| *The search failed: mbedTLS: The certificate validity starts in the future* | The same: the clock is wrong |
+| *The search failed: the server answered 502* (or 503) | The directory of stations is not answering. Try again in a minute: your favourites still play |
+| *Touch not calibrated: Quit, then GUI CALIBRATE* | An LCD panel's touch is set up and has not been calibrated. Leave the radio (Q) and type `GUI CALIBRATE` |
 
 ### Options
 
@@ -1372,6 +1413,7 @@ After the address, or in place of it, the string can have:
 | -bw n | The highest bit rate, in bits a second, taken from an HLS station that offers several. It is 400000 unless you give it |
 | -back n | Starts a station n minutes behind its live broadcast, if it keeps that much (see *Going Back*) |
 | -text | Questions and answers at the console in place of the screen |
+| -keys | The screen as it is for a keyboard, though there is a touch screen |
 | -k | HTTPS stations are not checked against cacert.pem |
 
 ```

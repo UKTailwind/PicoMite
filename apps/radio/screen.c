@@ -8,34 +8,31 @@
 #include "screen.h"
 #include "radio_font.h"                         /* font6x12[95][12]: the characters 32 to 126, a row a byte, the left
                                                    pixel its top bit */
-#define CW 6
-#define CH 12
-
-int scr_cols, scr_rows;
+int scr_w, scr_h;
 static cmm2_video v;
-static int ox, oy;                              /* the grid's corner: what is left over is shared round it */
 
 static const uint8_t palette[16 * 3] = {
     0x0C, 0x10, 0x18,                           /* C_BACK     the page */
     0x18, 0x20, 0x30,                           /* C_PANEL    what is playing */
-    0x10, 0x30, 0x58,                           /* C_BAR      the top line and the keys' */
+    0x10, 0x30, 0x58,                           /* C_BAR      the top line and the buttons */
     0x70, 0x78, 0x88,                           /* C_DIM      second-rank text */
     0xD0, 0xD4, 0xDC,                           /* C_TEXT */
     0xFF, 0xFF, 0xFF,                           /* C_BRIGHT */
     0xFF, 0xB0, 0x30,                           /* C_ACCENT   amber: names, the bars */
-    0x20, 0x58, 0xA8,                           /* C_SELECT   the line chosen */
+    0x20, 0x58, 0xA8,                           /* C_SELECT   the line chosen, a button or key pressed */
     0x50, 0xD0, 0x70,                           /* C_GOOD     playing */
     0xF0, 0xD0, 0x40,                           /* C_WARN     buffering */
     0xF0, 0x60, 0x50,                           /* C_BAD      an error */
     0xFF, 0xFF, 0xFF,                           /* C_TITLE */
     0xFF, 0xFF, 0xFF,                           /* C_SELTEXT */
-    0x38, 0x48, 0x60,                           /* C_LINE     rules, a bar's empty part */
-    0, 0, 0, 0, 0, 0,
+    0x38, 0x48, 0x60,                           /* C_LINE     rules, a bar's empty part, the outlines */
+    0x1C, 0x26, 0x36,                           /* C_KEY      a key of the keyboard */
+    0, 0, 0,
 };
 
 /* The 320-wide mode of each machine. The PicoMite: MODE 2 in 16 colours on an HDMI build (two pixels a byte, each
-   index any colour), or a buffered panel's own size in 256 (the PicoMitePicoCalc: the loader gives MODE 5, and sends
-   the buffer to the glass from the poll service, which ui.c's loop calls). The Colour Maximite 2: MODE 7 in 256. */
+   index any colour), or a buffered panel's own size in 256 (the loader gives MODE 5, and sends the buffer to the
+   glass from the poll service, which ui.c's loop calls). The Colour Maximite 2: MODE 7 in 256. */
 int scr_open(void) {
 #ifdef TARGET_PICO
     if(cmm2->video_mode(2, 4, &v) != 0 && cmm2->video_mode(5, 8, &v) != 0) return -1;
@@ -44,64 +41,75 @@ int scr_open(void) {
 #endif
     if((v.bpp != 4 && v.bpp != 8) || v.width < 320 || v.height < 200) return -1;
     cmm2->video_palette(0, 16, palette);
-    scr_cols = (int)v.width / CW;
-    scr_rows = (int)v.height / CH;
-    ox = ((int)v.width - scr_cols * CW) / 2 & ~1;
-    oy = ((int)v.height - scr_rows * CH) / 2;
-    for(uint32_t y = 0; y < v.height; y++)      /* (the edges too) */
-        for(uint32_t k = 0; k < (v.copies ? v.copies : 1); k++)
-            memset(v.fb + y * v.pitch + k * (v.width * v.bpp / 8), v.bpp == 8 ? C_BACK : C_BACK | C_BACK << 4, v.width * v.bpp / 8);
+    scr_w = (int)v.width;
+    scr_h = (int)v.height;
+    scr_rect(0, 0, scr_w, scr_h, C_BACK);
     return 0;
 }
 
-/* n pixels of a line from x (both even), colour c: each of the mode's copies of the line */
+/* n pixels of line y from x, colour c: each of the mode's copies of the line. In 16 colours the left pixel of a pair
+   is the low half of its byte. */
 static void span(int x, int y, int n, int c) {
+    if(y < 0 || y >= scr_h) return;
+    if(x < 0) n += x, x = 0;
+    if(x + n > scr_w) n = scr_w - x;
+    if(n <= 0) return;
     uint8_t *p = v.fb + (uint32_t)y * v.pitch;
     for(uint32_t k = 0; k < (v.copies ? v.copies : 1); k++, p += v.width * v.bpp / 8) {
-        if(v.bpp == 8) memset(p + x, c, (size_t)n);
-        else memset(p + x / 2, c | c << 4, (size_t)n / 2);     /* (two pixels a byte) */
+        if(v.bpp == 8) { memset(p + x, c, (size_t)n); continue; }
+        int a = x, m = n;
+        if(a & 1) { p[a / 2] = (uint8_t)((p[a / 2] & 0x0F) | c << 4); a++, m--; }
+        if(m >= 2) memset(p + a / 2, c | c << 4, (size_t)m / 2);
+        if(m & 1) { int e = a + m - 1; p[e / 2] = (uint8_t)((p[e / 2] & 0xF0) | c); }
     }
 }
 
-void scr_fill(int col, int row, int cols, int rows, int colour) {
-    if(col < 0 || row < 0 || col + cols > scr_cols || row + rows > scr_rows) return;
-    for(int y = 0; y < rows * CH; y++) span(ox + col * CW, oy + row * CH + y, cols * CW, colour);
+void scr_rect(int x, int y, int w, int h, int colour) {
+    for(int i = 0; i < h; i++) span(x, y + i, w, colour);
 }
 
 static void glyph(int x, int y, int ch, int fg, int bg) {
     const uint8_t *g = font6x12[ch >= 32 && ch < 127 ? ch - 32 : '?' - 32];
+    if(x < 0 || y < 0 || x + CW > scr_w || y + CH > scr_h) return;
     for(int r = 0; r < CH; r++) {
         uint8_t bits = g[r], *p = v.fb + (uint32_t)(y + r) * v.pitch;
         for(uint32_t c = 0; c < (v.copies ? v.copies : 1); c++, p += v.width * v.bpp / 8) {
             if(v.bpp == 8) {
                 for(int i = 0; i < CW; i++) p[x + i] = (uint8_t)((bits << i) & 0x80 ? fg : bg);
             } else {
-                for(int i = 0; i < CW; i += 2)                  /* (the left pixel is the low half of the byte) */
-                    p[(x + i) / 2] = (uint8_t)(((bits << i) & 0x80 ? fg : bg) | ((bits << (i + 1)) & 0x80 ? fg : bg) << 4);
+                for(int i = 0; i < CW; i++) {
+                    int px = x + i, col = (bits << i) & 0x80 ? fg : bg;
+                    p[px / 2] = (uint8_t)(px & 1 ? (p[px / 2] & 0x0F) | col << 4 : (p[px / 2] & 0xF0) | col);
+                }
             }
         }
     }
 }
 
-void scr_text(int col, int row, int cols, const char *s, int fg, int bg) {
-    int n = (int)strlen(s);
-    if(col < 0 || row < 0 || col + cols > scr_cols || row >= scr_rows) return;
-    for(int i = 0; i < cols; i++) glyph(ox + (col + i) * CW, oy + row * CH, i < n ? (uint8_t)s[i] : ' ', fg, bg);
+void scr_str(int x, int y, int w, const char *s, int fg, int bg) {
+    int n = (int)strlen(s), fit = w / CW;
+    if(n > fit) n = fit;
+    for(int i = 0; i < n; i++) glyph(x + i * CW, y, (uint8_t)s[i], fg, bg);
+    if(w > n * CW) scr_rect(x + n * CW, y, w - n * CW, CH, bg);
 }
 
-void scr_hline(int row, int colour, int bg) {
-    if(row < 0 || row >= scr_rows) return;
-    scr_fill(0, row, scr_cols, 1, bg);
-    span(ox, oy + row * CH + CH / 2, scr_cols * CW, colour);
+void scr_label(int x, int y, int w, int h, const char *s, int fg, int bg) {
+    int n = (int)strlen(s), fit = w / CW, tx, ty;
+    if(n > fit) n = fit;
+    tx = x + (w - n * CW) / 2;
+    ty = y + (h - CH + 1) / 2;
+    if(h < CH) { scr_rect(x, y, w, h, bg); return; }
+    scr_rect(x, y, w, ty - y, bg);
+    scr_rect(x, ty + CH, w, y + h - ty - CH, bg);
+    scr_rect(x, ty, tx - x, CH, bg);
+    scr_rect(tx + n * CW, ty, x + w - tx - n * CW, CH, bg);
+    for(int i = 0; i < n; i++) glyph(tx + i * CW, ty, (uint8_t)s[i], fg, bg);
 }
 
-void scr_bar(int col, int row, int cols, int filled, int fg, int bg) {
-    int w = cols * CW, on = (int)((long)w * (filled < 0 ? 0 : filled > 1000 ? 1000 : filled) / 1000) & ~1;
-    if(col < 0 || row < 0 || col + cols > scr_cols || row >= scr_rows) return;
-    for(int y = 4; y < CH - 4; y++) {
-        if(on) span(ox + col * CW, oy + row * CH + y, on, fg);
-        if(w - on) span(ox + col * CW + on, oy + row * CH + y, w - on, bg);
-    }
+void scr_bar(int x, int y, int w, int filled, int fg, int bg) {
+    int on = (int)((long)w * (filled < 0 ? 0 : filled > 1000 ? 1000 : filled) / 1000);
+    scr_rect(x, y + 4, on, CH - 8, fg);
+    scr_rect(x + on, y + 4, w - on, CH - 8, bg);
 }
 
 /* ---- the screen to a file, for the tests and the guide: an 8-bit BMP, its lines last first ---- */

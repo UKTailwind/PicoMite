@@ -1,4 +1,4 @@
-/* osk.h: radiotouch.app's on-screen keyboard (osk.c). MIT License, as pmimg.h. */
+/* osk.h: radio.app's on-screen keyboard (osk.c). MIT License, as pmimg.h. */
 #ifndef RADIOTOUCH_OSK_H
 #define RADIOTOUCH_OSK_H
 

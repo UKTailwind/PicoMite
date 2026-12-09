@@ -120,6 +120,7 @@ const char *radio_format(char *buf, size_t size);                  /* "AAC, 4800
 void radio_episode_path(const char *url, const char *datadir, char *path, size_t size);   /* its file in the folder pod */
 /* the screens: 0 when the user leaves, 1 if Ctrl-C ended the program; volume is kept in stations.txt */
 int  ui_run(const char *datadir, int *volume, int verbose);
+extern int ui_keys_only;                        /* -keys: the screens laid out for a keyboard, a touch screen not looked for */
 int  radio_clock_unset(void);                   /* 1 if the machine's clock has not been set: certificates will fail */
 /* A page read whole, each piece handed to sink, which returns non-zero to stop it there. 0, or -1 with why in err.
    It waits; while it does, source_fetch_idle (if set) is called often, so that what is playing can go on. */

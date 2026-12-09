@@ -5,7 +5,7 @@
      RUN "radio.app", "http://stream.example.com/live.mp3"         (the PicoMite: the arguments are one string)
      RUN "radio.app", https://example.com/station.pls -vol 60      (the CMM2: as typed)
 
-     radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
+     radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-keys] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
 
    ADDRESS is a station's stream (MP3 or AAC, over HTTP or HTTPS, with or without ICY titles; or HLS), a .m3u or
    .pls playlist that leads to one, or an MP3 or AAC file on a server; FILE is one on the card. With neither, the
@@ -96,6 +96,7 @@ static unsigned stack_used(void) {
 
 #define VOLUME_FIRST 50                         /* the volume before any is kept in stations.txt */
 static int volume = -1, muted, verbose, limit, out = OUT_SOUND, ended_program, text_only;
+int ui_keys_only;                               /* -keys: the screens as a keyboard's, though there is a touch screen */
 static char datadir[200], stations_txt[220], podcasts_txt[220];
 entry favs[FAVS], subs[FAVS], found[FOUND];     /* (ui.c's too) */
 episode eps[EPS];
@@ -398,6 +399,7 @@ int main(int argc, char **argv) {
         else if(!strcmp(argv[i], "-back") && i + 1 < argc) hls_back = atoi(argv[++i]) * 60;
         else if(!strcmp(argv[i], "-v")) verbose++;
         else if(!strcmp(argv[i], "-text")) text_only = 1;
+        else if(!strcmp(argv[i], "-keys")) ui_keys_only = 1;
         else if(!strcmp(argv[i], "-k")) verify = 0;
         else if(!strcmp(argv[i], "-n")) out = OUT_PACED;
         else if(!strcmp(argv[i], "-f")) out = OUT_NONE;
@@ -405,7 +407,7 @@ int main(int argc, char **argv) {
         else bad = 1;
     }
     if(bad) {
-        puts("radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
+        puts("radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-keys] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
         return 2;
     }
 #ifdef HOST

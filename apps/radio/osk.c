@@ -1,4 +1,4 @@
-/* osk.c: radiotouch.app's on-screen keyboard. MIT License, as pmimg.h.
+/* osk.c: radio.app's on-screen keyboard. MIT License, as pmimg.h.
 
    The firmware's own on-screen keyboard (graphics/GUI.c, OPTION SCREEN KEYBOARD) is drawn by the firmware in its
    own strip of the screen and cannot be reached from a loadable program, so this is that keyboard built into the

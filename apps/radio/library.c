@@ -123,7 +123,9 @@ static void tidy(char *s) {
 }
 
 int lib_stations(const char *words, entry *out, int max, char *err, size_t errsize) {
-    static const char *const hosts[] = { "all", "de1", "fi1", "nl1" };
+    static const char *const hosts[] = { "all", "de1", "de2" };    /* (8 December 2026: fi1 and nl1 have no address now, and
+                                                   these three are one machine, which answered 502 and 503 at times
+                                                   that evening: a second and a third try of it) */
     char url[400], w[200], codec[16], br[16], cc[8], later[160], *text = NULL;
     const char *p, *end;
     int n = 0;
