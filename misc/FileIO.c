@@ -8234,7 +8234,33 @@ void ReloadOptionsKeepLive(void)
     int liveHeight = Option.Height;
     int liveWidth = Option.Width;
 #endif
+#if PICOMITERP2350
+    /* MODE 800 (SSD1963.c, cmd_mode) runs a buffered SSD1963 panel as its direct 800x480 type, with the touch
+       calibration doubled, and saves neither. Loaded back, the firmware took the direct panel for the buffered one
+       after any error: the buffered paths drawing on an 800x480 screen, MODE 400 refused as already in force. Kept
+       while the saved type is still a buffered one (what MODE 800 was switched from). */
+    int liveDisplay = Option.DISPLAY_TYPE;
+    __typeof__(Option.TOUCH_XZERO) liveXZero = Option.TOUCH_XZERO;
+    __typeof__(Option.TOUCH_YZERO) liveYZero = Option.TOUCH_YZERO;
+    __typeof__(Option.TOUCH_XSCALE) liveXScale = Option.TOUCH_XSCALE;
+    __typeof__(Option.TOUCH_YSCALE) liveYScale = Option.TOUCH_YSCALE;
+#endif
     LoadOptions();
+#if PICOMITERP2350
+    if (LiveDisplayType)
+    {
+        if (LiveDisplayType == liveDisplay && Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+        {
+            Option.DISPLAY_TYPE = liveDisplay;
+            Option.TOUCH_XZERO = liveXZero;
+            Option.TOUCH_YZERO = liveYZero;
+            Option.TOUCH_XSCALE = liveXScale;
+            Option.TOUCH_YSCALE = liveYScale;
+        }
+        else
+            LiveDisplayType = 0; // (the saved display has changed since)
+    }
+#endif
 #ifdef HDMI
     if (liveres >= 0 && Option.Resolution != liveres)
     {
@@ -8811,13 +8837,47 @@ unsigned short hashversion(void)
 void SaveOptions(void)
 {
     Option.version = hashversion();
+#if PICOMITERP2350
+    /* MODE 800 (SSD1963.c, cmd_mode) is not a saved setting. While it is in force the display type saved stays the
+       buffered one it was switched from, and the touch calibration is saved at that one's scale (MODE 800 doubles
+       it). Saved as they stood, an OPTION typed in MODE 800 left the board starting on the direct driver with touch
+       out by two and MODE 400 refused ("Default display type must be buffered"), and a GUI CALIBRATE there was saved
+       at the 800x480 scale. The saved type is read before the erase. */
+    int mode800 = 0, liveType = Option.DISPLAY_TYPE;
+    int savedType = ((const struct option_s *)flash_option_contents)->DISPLAY_TYPE;
+    __typeof__(Option.TOUCH_XSCALE) liveXScale = Option.TOUCH_XSCALE;
+    __typeof__(Option.TOUCH_YSCALE) liveYScale = Option.TOUCH_YSCALE;
+    if (LiveDisplayType)
+    {
+        if (liveType == LiveDisplayType && savedType >= SSD1963_5_12BUFF)
+            mode800 = 1;
+        else
+            LiveDisplayType = 0; // (a display set up since MODE 800: saved as it is)
+    }
+#endif
     uSec(100000);
     disable_interrupts_pico();
     safe_flash_range_erase(FLASH_TARGET_OFFSET, FLASH_ERASE_SIZE);
     enable_interrupts_pico();
     uSec(10000);
     disable_interrupts_pico();
+#if PICOMITERP2350
+    if (mode800) // (the saved form put in Option only while nothing else runs to read it as the live one)
+    {
+        Option.DISPLAY_TYPE = savedType;
+        Option.TOUCH_XSCALE = liveXScale / 2;
+        Option.TOUCH_YSCALE = liveYScale / 2;
+    }
+#endif
     safe_flash_range_program(FLASH_TARGET_OFFSET, (const uint8_t *)&Option, sizeof(struct option_s));
+#if PICOMITERP2350
+    if (mode800)
+    {
+        Option.DISPLAY_TYPE = liveType;
+        Option.TOUCH_XSCALE = liveXScale;
+        Option.TOUCH_YSCALE = liveYScale;
+    }
+#endif
     enable_interrupts_pico();
 }
 

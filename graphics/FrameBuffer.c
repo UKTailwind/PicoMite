@@ -601,8 +601,17 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
     {
         cnt = 3;
     }
+    /* map[] is in the format of the display type it was made for: MODE 400/800 (SSD1963.c) changes the type, so a
+       cache made in one mode gave the other mode's copies the wrong colours (RGB332 sent as RGB565: shades of blue) */
+#if PICOMITERP2350
+    static int mapType = -1;
+    if (map[15] == 0 || mapType != Option.DISPLAY_TYPE)
+    {
+        mapType = Option.DISPLAY_TYPE;
+#else
     if (map[15] == 0)
     {
+#endif
         for (i = 0; i < 16; i++)
         {
             if (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS)

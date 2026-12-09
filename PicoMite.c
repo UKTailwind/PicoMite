@@ -375,6 +375,11 @@ uint8_t PSRAMpin;
        (ReloadOptionsKeepLive in FileIO.c) re-asserts it into
        Option.CPU_Speed after the flash byte-copy reverts it. */
     volatile uint32_t LiveCPUSpeed = 0;
+#if PICOMITERP2350
+    /* The display type MODE 800 has put in force (SSD1963.c, cmd_mode), 0 = none: re-asserted by
+       ReloadOptionsKeepLive like LiveCPUSpeed. */
+    volatile int LiveDisplayType = 0;
+#endif
     uint32_t __uninitialized_ram(_excep_code);
     uint64_t __uninitialized_ram(_persistent);
     extern uint32_t *g_vgalinemap;

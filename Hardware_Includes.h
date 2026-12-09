@@ -489,6 +489,10 @@ extern uint32_t restart_reason;
    still at boot speed. The error-path reload (ReloadOptionsKeepLive)
    re-asserts it into Option.CPU_Speed. */
 extern volatile uint32_t LiveCPUSpeed;
+#if PICOMITERP2350
+/* The display type MODE 800 has put in force (SSD1963.c, cmd_mode), 0 = none (ReloadOptionsKeepLive). */
+extern volatile int LiveDisplayType;
+#endif
 extern int calibrate;
 
 /* ============================================================================

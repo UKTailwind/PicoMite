@@ -8046,7 +8046,7 @@ void MIPS16 ClearRuntime(bool all)
         spi_write_data(0);
         spi_write_data(0);
     }
-    if (ScrollLCD == ScrollLCDSPISCR)
+    if (ScrollLCD == ScrollSSD1963) // (was a second ScrollLCDSPISCR, so a parallel SSD1963's scroll was never reset)
     {
         ScrollStart = 0;
         WriteComand(CMD_SET_SCROLL_START);
