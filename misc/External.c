@@ -485,7 +485,10 @@ void SoftReset(int code)
     _excep_code = code;
 #ifdef USBKEYBOARD
     USBenabled = false;
-    uSec(50000); // wait for outstanding requests to complete
+    // busy_wait_us, not uSec: on the WiFi builds uSec polls the network, and SoftReset ends the fault handler,
+    // where a fault raised in lwIP (its assert, issue #170) was polled back into lwIP from here: a second fault,
+    // inside the handler, locked the core up instead of restarting it. (The builds without WiFi wait this way.)
+    busy_wait_us(50000); // wait for outstanding requests to complete
 #endif
     watchdog_enable(1, 1);
     while (1)

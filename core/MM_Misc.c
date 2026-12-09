@@ -5226,6 +5226,10 @@ static const struct optmap_s OptionMap[] = {
     OPT(Multi, OPT_U8),
     OPT(Compile, OPT_U8),
     OPT(PrintScreenFormat, OPT_U8),
+#ifdef SDIOCARD
+    OPT(SDIO, OPT_U8), // (OPTION SDCARD SDIO: left out, so a backup put the card back in SPI mode)
+#endif
+    OPT(TimeZone, OPT_I8), // (OPTION TIMEZONE: left out, so a backup lost the zone)
 #if defined(PICOMITEHDMIWEB) || defined(PICOMITEWEBUSB)
     OPT(mousespeed, OPT_FLT), // HDMIWEB (and the PC3) and the WebMite USB keep it here, not in the network overlay
 #endif
@@ -8611,7 +8615,10 @@ void MIPS16 cmd_option(void)
         disable_interrupts_pico();
         safe_flash_range_erase(FLASH_TARGET_OFFSET, FLASH_ERASE_SIZE);
         enable_interrupts_pico();
-        uSec(10000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left the options sector erased: every option lost at the next start
+        // (issue #172). Interrupts are still taken in the wait.
+        busy_wait_us(10000);
         disable_interrupts_pico();
         safe_flash_range_program(FLASH_TARGET_OFFSET, (const uint8_t *)&Option, sizeof(struct option_s));
         enable_interrupts_pico();

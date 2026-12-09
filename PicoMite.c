@@ -3116,7 +3116,10 @@ int __not_in_flash_func(MMInkey)(void)
 #endif
             MMPrintString("\r\n");
         }
-        uSec(250000);
+        /* busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network (and SaveOptions below
+           waited the same way), so a fault raised in lwIP (its assert's panic, issue #170) went back into lwIP from
+           here, faulted again inside this handler and locked the core up instead of restarting. */
+        busy_wait_us(250000);
         disable_interrupts_pico();
         LoadOptions();
         if (Option.NoReset == 0)

@@ -754,6 +754,7 @@ void routinechecks(void);
  * Function declarations - File I/O
  * ============================================================================ */
 int BasicFileOpen(char *fname, int fnbr, int mode);
+bool FileOpenMemoryFits(int drive); /* (FileIO.c) the memory BasicFileOpen will ask for is there: TFTP's open */
 void FileClose(int fnbr);
 int InitSDCard(void);
 int SDCardConfigured(void);

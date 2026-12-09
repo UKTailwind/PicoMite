@@ -1183,7 +1183,9 @@ void MIPS16 cmd_psram(void)
         safe_flash_range_erase(PROGSTART, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)flash_progmemory;
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -1569,7 +1571,9 @@ void MIPS16 cmd_flash(void)
         safe_flash_range_erase(j, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -1789,7 +1793,9 @@ void MIPS16 cmd_flash(void)
         safe_flash_range_erase(j, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -1821,7 +1827,9 @@ void MIPS16 cmd_flash(void)
         safe_flash_range_erase(PROGSTART, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)flash_progmemory;
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -6181,6 +6189,23 @@ void getfullfilename(char *fname, char *q)
     strcat(q, pp);
     //       	MMPrintString("Full: ");MMPrintString(q);PRet();
 }
+/* True when the memory BasicFileOpen() will ask for, on drive (0 A:, 1 B:, 2 C:), is there: asked for here first
+   with GetMemoryNull() and given back. GetMemory() and GetMemoryNull() search the heap the same way (TopDownFind,
+   then the PSRAM), and nothing else allocates in between, so what fits here fits there. On A: the most held at once
+   is fullpath()'s two scratch strings (the file's descriptor then goes where one of them was); on B: and C: it is
+   the file's descriptor and its buffer, more than the two strings. For the TFTP server (net/MMtftp.c), which runs
+   from the network poll: there GetMemory()'s "Not enough memory", an error(), would longjmp out of lwIP's callback
+   (issue #171). Keep it in step with BasicFileOpen() and fullpath(). */
+_Static_assert(sizeof(lfs_file_t) <= STRINGSIZE, "FileOpenMemoryFits: A:'s descriptor is bigger than a scratch string");
+bool FileOpenMemoryFits(int drive)
+{
+    void *a = GetMemoryNull(drive ? sizeof(FIL) : STRINGSIZE), *b = a ? GetMemoryNull(drive ? SDbufferSize : STRINGSIZE) : NULL;
+    if (b)
+        FreeMemory(b);
+    if (a)
+        FreeMemory(a);
+    return b != NULL;
+}
 // this performs the basic duties of opening a file, all file opens in MMBasic should use this
 // it will open the file, set the FileTable[] entry and populate the file descriptor
 // it returns with true if successful or false if an error
@@ -8855,11 +8880,15 @@ void SaveOptions(void)
             LiveDisplayType = 0; // (a display set up since MODE 800: saved as it is)
     }
 #endif
-    uSec(100000);
+    busy_wait_us(100000); // (not uSec, which polls the network on the WiFi builds: SaveOptions runs from the fault
+                          // handler too, and a fault raised in lwIP went back into it from here)
     disable_interrupts_pico();
     safe_flash_range_erase(FLASH_TARGET_OFFSET, FLASH_ERASE_SIZE);
     enable_interrupts_pico();
-    uSec(10000);
+    // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+    // between the erase and the program, left the options sector erased: every option lost at the next start
+    // (issue #172). Interrupts are still taken in the wait.
+    busy_wait_us(10000);
     disable_interrupts_pico();
 #if PICOMITERP2350
     if (mode800) // (the saved form put in Option only while nothing else runs to read it as the live one)
