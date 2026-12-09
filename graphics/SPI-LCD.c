@@ -2981,7 +2981,6 @@ void DrawBitmapMEM332(int x1, int y1, int width, int height, int scale, int fc, 
 					int bit_position = 7 - (bit_index & 7);
 
 					unsigned char pixel_on = (bitmap[byte_index] >> bit_position) & 1;
-					unsigned char color = pixel_on ? f : (draw_background ? b : 0xFF);
 
 					// Draw scale pixels horizontally
 					int x_start = x1 + k * scale;
@@ -2993,19 +2992,12 @@ void DrawBitmapMEM332(int x1, int y1, int width, int height, int scale, int fc, 
 					if (x_end > HRes)
 						x_end = HRes;
 
-					if (x_start < x_end)
-					{
-						if (color != 0xFF)
-						{
-							// Use memset for horizontal runs (much faster)
-							memset(line_ptr + x_start, color, x_end - x_start);
-						}
-						else if (!draw_background)
-						{
-							// Skip transparent pixels
-							continue;
-						}
-					}
+					// A pixel that is off is skipped when there is no background. This was decided from the colour,
+					// with 0xFF for "skip": but 0xFF is white in RGB332, so white text, or any colour that becomes it
+					// (red and green from 224, blue from 192), was not drawn at a scale of 2 or more, nor was a white
+					// background (a user's report, 10 December 2026).
+					if (x_start < x_end && (pixel_on || draw_background))
+						memset(line_ptr + x_start, pixel_on ? f : b, x_end - x_start); // (a run at a time: much faster)
 				}
 			}
 		}
