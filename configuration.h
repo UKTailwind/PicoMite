@@ -426,7 +426,10 @@ extern "C"
    /* +16 KB (2026-10-10, Peter): ZMODEM (misc/ZModem.c, 5.4 KB) went 3.9 KB over 1312 KB. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (1344 * 1024)
+   /* +16 KB (2026-12-10, Peter: "You can't leave bugs in ... Increase its flash offset by 16K"): 80 bytes were left,
+      and OPTION LCD320's console fixes (about 200 bytes) had been left out of the RP2040 builds for want of them.
+      The room is also for the clock in UTC, which this build needs for TLS (docs/Time_UTC_Plan.md). */
+#define FLASH_TARGET_OFFSET (1360 * 1024)
 #endif
 #endif /* !PICOMITEHDMIWEB && !PICOMITEPICOCALC && !PICOMITEWEBUSB */
 

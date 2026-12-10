@@ -3027,9 +3027,7 @@ void ScrollSSD1963(int lines)
     /* OPTION LCD320's 320x240 on a 16-bit panel (not the 4.3", which is not doubled): each of its lines is two of the
        panel's, and the scroll start is in the panel's lines, of which there are 480 (the 320 routines draw with VRes
        at 480). It was scrolled as the 800x480 screen: half a line of text for each line, the erased lines at the
-       panel's left and not in the window, and the start wrapped at 240 (a user's report, 10 December 2026).
-       RP2350 only: the RP2040 WebMite has no flash for it, and the RP2040 builds scroll it as they did. */
-#ifdef rp2350
+       panel's left and not in the window, and the start wrapped at 240 (a user's report, 10 December 2026). */
     if (screen320 == 1 && Option.DISPLAY_TYPE != SSD1963_4_16)
     {
         if (lines >= 0)
@@ -3037,9 +3035,7 @@ void ScrollSSD1963(int lines)
         lines *= 2;
         vres = 480;
     }
-    else
-#endif
-    if (lines >= 0)
+    else if (lines >= 0)
         DrawRectangleSSD1963(0, 0, HRes - 1, lines - 1, gui_bcolour); // erase the line to be scrolled off
 
     if (lines >= 0)
