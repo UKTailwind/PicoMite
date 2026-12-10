@@ -6849,7 +6849,7 @@ statemachine%, clockspeed
 [,startinstruction] [,sideout [,setout] [,outout]
 
 Initialises PIO 'pio%' with state machine 'statemachine%'. 'clockspeed' is the
-clock speed of the state machine in kHz.
+clock speed of the state machine in Hz.
 
 ~PIO INTERRUPT
 PIO INTERRUPT pio, sm [,RXinterrupt] [,TXinterrupt]

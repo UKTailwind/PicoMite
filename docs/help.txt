@@ -11460,7 +11460,7 @@ statemachine%, clockspeed
 [,startinstruction] [,sideout [,setout] [,outout]
 
 Initialises PIO 'pio%' with state machine 'statemachine%'. 'clockspeed' is the
-clock speed of the state machine in kHz. The first four optional arguments are
+clock speed of the state machine in Hz. The first four optional arguments are
 variables holding initialising values of the state machine registers and the
 address of the first instruction to execute (defaults to zero). These decide
 how the PIO will operate.

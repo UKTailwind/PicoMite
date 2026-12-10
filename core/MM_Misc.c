@@ -2629,8 +2629,8 @@ void MIPS16 cmd_library(void)
 
     if ((tp = checkstring(cmdline, (unsigned char *)"LIST ALL")))
     {
-        if (CurrentLinePtr)
-            StandardError(10);
+        // (in a program too, as LIST ALL and FLASH LIST n, ALL: only the paged listing is the prompt's. It was
+        // refused here, though the manual said otherwise and #n is for a program; Peter, 10 December 2026)
         tp = OutputRedirect(tp); // LIBRARY LIST ALL #n
         checkend(tp);
         if (LibPresent())
