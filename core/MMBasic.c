@@ -8061,8 +8061,12 @@ void MIPS16 ClearRuntime(bool all)
         multicore_fifo_push_blocking((uint32_t)0);
     }
 #endif
+#if PICOMITERP2350
+    if (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16 || SPI480 || Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+#else
     if (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16 || SPI480)
-        clear320();
+#endif
+        clear320(); // (the buffered SSD1963s too: nothing ended their OPTION LCD320)
 #endif
     MMerrno = 0; // clear the error flags
     MMerrline = 0;

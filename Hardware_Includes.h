@@ -492,6 +492,9 @@ extern volatile uint32_t LiveCPUSpeed;
 #if PICOMITERP2350
 /* The display type MODE 800 has put in force (SSD1963.c, cmd_mode), 0 = none (ReloadOptionsKeepLive). */
 extern volatile int LiveDisplayType;
+/* The buffered SSD1963 panels' 320x240 (SSD1963.c): entered and left, and whether MODE 320 is in force. */
+void SSDBuff320(int on);
+extern uint8_t Mode320;
 #endif
 extern int calibrate;
 

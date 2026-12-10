@@ -3972,13 +3972,32 @@ void MIPS16 ConfigDisplayUser(unsigned char *tp)
         return;
     }
 }
+/* OPTION LCD320 on an unbuffered panel, as it is switched on or off: the whole panel cleared (the 320's picture was
+   left on the full screen, and the full screen's either side of the 320), the panel's scroll put back at the top, and
+   the console at the top with its width worked out again (SetFont). It kept the other size's width and wrapped its
+   lines in the wrong place (a user's report, 10 December 2026). Called with the full screen's drawing bound.
+   RP2350 only, as the 320's scroll (SSD1963.c, ScrollSSD1963): the RP2040 WebMite has no flash for it. */
+#ifdef rp2350
+static void LCD320Console(void)
+{
+    if (ScrollLCD == ScrollSSD1963)
+    {
+        ScrollStart = 0;
+        WriteComand(CMD_SET_SCROLL_START);
+        WriteData(0);
+        WriteData(0);
+    }
+    ClearScreen(gui_bcolour);
+    SetFont(gui_font);
+    CurrentX = CurrentY = 0;
+}
+#endif
 void MIPS16 clear320(void)
 {
 #if PICOMITERP2350
     if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
     {
-        screen320 = 0;
-        HRes = 400;
+        SSDBuff320(Mode320); // (SSD1963.c) back to what MODE left: the 400, or MODE 320's 320
         return;
     }
 #endif
@@ -3996,6 +4015,9 @@ void MIPS16 clear320(void)
         }
         return;
     }
+#ifdef rp2350
+    int was320 = screen320;
+#endif
     screen320 = 0;
     DrawRectangle = DrawRectangleSSD1963;
     DrawBitmap = DrawBitmapSSD1963;
@@ -4038,6 +4060,10 @@ void MIPS16 clear320(void)
         }
     }
     FreeMemorySafe((void **)&buff320);
+#ifdef rp2350
+    if (was320)
+        LCD320Console(); // the 320's picture and its console's width are not the full screen's
+#endif
     return;
 }
 
@@ -5721,9 +5747,15 @@ void MIPS16 cmd_option(void)
             if (checkstring(tp, (unsigned char *)"OFF"))
             {
                 clear320();
+                return; // (it went on to the end of OPTION and "Invalid Option", which stopped a program)
             }
             else if (checkstring(tp, (unsigned char *)"ON"))
             {
+#ifdef rp2350
+                if (screen320)
+                    return; // (on already: its buffer was allocated again)
+                LCD320Console(); // (the full screen cleared before the 320 is drawn in its middle)
+#endif
                 screen320 = 1;
                 DrawRectangle = DrawRectangle320;
                 DrawBitmap = DrawBitmap320;
@@ -5734,6 +5766,9 @@ void MIPS16 cmd_option(void)
                 HRes = 320;
                 VRes = 240;
                 buff320 = GetMemory(320 * 6);
+#ifdef rp2350
+                SetFont(gui_font); // the console's width and height
+#endif
                 return;
             }
             else
@@ -5742,16 +5777,13 @@ void MIPS16 cmd_option(void)
         }
 #if PICOMITERP2350
         else if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
-        {
-            ClearScreen(gui_bcolour);
-            multicore_fifo_push_blocking(6);
-            multicore_fifo_push_blocking((uint32_t)low_x | (high_x << 16));
-            multicore_fifo_push_blocking((uint32_t)low_y | (high_y << 16));
-            multicore_fifo_push_blocking((uint32_t)ScrollStart);
-            low_x = low_y = silly_low;
-            high_x = high_y = silly_high;
-            HRes = 320;
-            screen320 = 40;
+        { // (it took neither ON nor OFF: either switched the 320 on. SSD1963.c, SSDBuff320)
+            if (checkstring(tp, (unsigned char *)"OFF"))
+                SSDBuff320(0);
+            else if (checkstring(tp, (unsigned char *)"ON"))
+                SSDBuff320(1);
+            else
+                SyntaxError();
             return;
         }
 #endif
@@ -9279,7 +9311,11 @@ void MIPS16 fun_info(void)
 #ifndef PICOMITEVGA
     else if (checkstring(ep, (unsigned char *)"LCD320"))
     {
+#if PICOMITERP2350
+        iret = (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16 || Option.DISPLAY_TYPE >= SSD1963_5_12BUFF);
+#else
         iret = (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16);
+#endif
         targ = T_INT;
         return;
     }
