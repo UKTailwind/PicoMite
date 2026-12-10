@@ -74,8 +74,8 @@ h1('2. Command Syntax')
 
 # 2.1 STAR
 h2('2.1 The STAR Command')
-body('Uses live GPS data. Requires a valid GPS fix. The time used is the GPS\'s UTC time: a time'
-     ' offset given to OPEN ... AS GPS is not applied.')
+body('Uses live GPS data. Requires a valid GPS fix. The time used is the GPS\'s UTC time: the time'
+     ' zone set with OPTION TIMEZONE is not applied.')
 h3('Syntax 1: Named Object')
 code('STAR object   alt, az [, ra_out, dec_out]\n'
      'STAR "name"   alt, az [, ra_out, dec_out]\n'
