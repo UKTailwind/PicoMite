@@ -599,13 +599,37 @@ uint64_t gettimeutc(int *year, int *month, int *day, int *hour, int *minute, int
 {
     return clockfields(false, year, month, day, hour, minute, second);
 }
-/* DATETIME$(UTC): the word UTC, alone in the brackets, unless the program has a variable of that name: DATETIME$
-   takes a number of seconds, and a variable called utc holding one is likely in just the programs that want this
-   (NOW, older, still shadows a variable called now). */
+/* True if the program has a number that the bare word name (in capitals) refers to: a variable of that name that
+   can be seen from here (a local of this level, or a global), is a number and not an array, and needs no suffix
+   (it is of the default type, or was declared with its type: DIM INTEGER utc). Looked for in the table itself:
+   findvar(name, V_NOFIND_NULL) does not give NULL for a name that exists with another type, it raises "Different
+   type already declared" (and "Array dimensions" for an array), so that utc$ = DATETIME$(UTC), the most natural line
+   there could be, stopped: the assignment makes utc$ first (found on the Colour Maximite 2, 10 December 2026). */
+static bool VarBareNumber(const char *name)
+{
+    int nl = strlen(name);
+    for (int i = 0; i < MAXVARS; i++)
+    {
+        struct s_vartbl *v = VREC(i);
+        if (!(v->type & (T_NBR | T_INT)) || !(v->type & (DefaultType | T_IMPLIED)))
+            continue;
+        if (v->level != 0 && v->level != g_LocalIndex)
+            continue;
+        if (!DimIsScalar(RAW_DIM((*v), 0)))
+            continue;
+        if (strncasecmp((char *)v->name, name, nl) == 0 && (nl == MAXVARLEN || v->name[nl] == 0))
+            return true;
+    }
+    return false;
+}
+/* DATETIME$(UTC): the word UTC, alone in the brackets, unless the program has a number of that name: DATETIME$
+   takes a number of seconds, and a variable called utc holding one is likely in just the programs that want this.
+   With utc$, utc% (where the default is a float) or an array utc() it is the word, and gives the clock. (NOW, older,
+   still shadows a variable called now.) */
 static bool WordUTC(unsigned char *p)
 {
     unsigned char *e = checkstring(p, (unsigned char *)"UTC");
-    return e != NULL && *e == 0 && findvar((unsigned char *)"UTC", V_NOFIND_NULL) == NULL;
+    return e != NULL && *e == 0 && !VarBareNumber("UTC");
 }
 void fun_datetime(void)
 {
