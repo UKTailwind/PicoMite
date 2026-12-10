@@ -816,13 +816,13 @@ extern "C"
    and date relative to it, EPOCH(UTC) and DATETIME$(UTC). What uses much RAM or flash is behind a switch, set here
    build by build, so that a build can be tuned afterwards (Peter, 10 December 2026: "put any large ram or flash
    users behind a gate so we can tune retrospectively"):
-     CLOCK_DST        OPTION TIMEZONE's daylight saving rule. Off everywhere until Peter says which builds have it
-                      ("so we can later decide on a case by case basis"); a rule given to a build without it is an
-                      error.
+     CLOCK_DST        OPTION TIMEZONE's daylight saving rule. On in every build (Peter, 10 December 2026: "switch
+                      it on in every build"): it costs about 1 KB of flash (984 bytes on a PicoMitePC3, 1,096 on a
+                      PicoMiteRP2040) and no RAM, and fits them all. A rule given to a build without it is an error.
      CLOCK_GPS_SET    A GPS sets the clock by itself, once a zone is given (core/Clock.c, ClockGPS). On in every
                       build.
    CLOCK_RTC_ALIGN and CLOCK_BOOT_NTP come with their code (the plan's steps 4 and 5). */
-// #define CLOCK_DST 1
+#define CLOCK_DST 1
 #define CLOCK_GPS_SET 1
 #define MAXSOUNDS 4      // Maximum simultaneous sounds
 #define MAXKEYLEN 64     // Maximum key length

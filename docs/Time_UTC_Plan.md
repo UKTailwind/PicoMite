@@ -271,7 +271,7 @@ The cost, taken from the CMM2's object (a different processor and optimisation, 
 
 | Switch | What it holds | To begin with |
 |---|---|---|
-| `CLOCK_DST` | The daylight rule: its parsing, its dates, the hour it adds | Peter decides, build by build ("so we can later decide on a case by case basis") |
+| `CLOCK_DST` | The daylight rule: its parsing, its dates, the hour it adds | **On in every build** (Peter, 10 December: "switch it on in every build"). Measured: 984 bytes of flash on a PicoMitePC3, 1,096 on a PicoMiteRP2040, no RAM |
 | `CLOCK_RTC_ALIGN` | The chip's watch for its second, and the aligned write (4.6) | On where there is an `RTC` command |
 | `CLOCK_GPS_SET` | A GPS setting the clock (4.8) | On where there is a GPS |
 | `CLOCK_BOOT_NTP` | NTP at boot (4.7) | On in the WiFi builds |
@@ -455,7 +455,7 @@ All settled with Peter on 10 December 2026 (D4 the day before). His words are qu
 | D12 | The USB serial STALL fix | Its own task and commit, in the same release as this work. |
 | D13 | Measuring first | No: "Do the change but put any large ram or flash users behind a gate so we can tune retrospectively." |
 
-Left open on purpose: which builds have `CLOCK_DST` on (D1), and whether the CMM2 follows the PicoMite on the offsets and on `UTC` in `DATETIME$` (section 5).
+Settled since: `CLOCK_DST` is on in every build (Peter, 10 December, once its size was known and its rules had been run on a board), and the CMM2 took the PicoMite's way on the offsets, on `UTC` in `DATETIME$`, on NTP at the start-up and on the GPS's rules.
 
 ## 9. Risks
 
@@ -487,3 +487,5 @@ The plan was reviewed against main at ac23075. Its survey of the code stood: no 
 **10 December, later.** Peter: "All variants that need more flash get it." D1 and D10 are decided by it: no build is left out for flash, and a build that needs a step of its boundary gets one. Changed: the summary, 4.12 (every build now gets the feature; three RP2040 builds with no WiFi join the two RP2350 ones expected to need a step), 4.13, step 0, the release checks, the tests, D1, D10, D13 and the risks. No boundary but the WebMiteRP2040's has been moved: the others move when the code that needs it goes in.
 
 **10 December, the decisions.** Peter went through D1 to D13 one at a time; section 8 has each as decided. What they changed in the design: every build gets the core, and the four build switches of 4.12 take the place of the measuring stage (step 0); the offsets of `WEB NTP` and `OPEN ... AS GPS` are removed, a value in their place an error, and with them the zone for the session (4.2, 4.7, 4.8, 4.14); `GPS(TIME)` and `GPS(DATE)` are local by `OPTION TIMEZONE`; NTP at boot waits only when the clock has no time (4.7); the daylight rule is behind `CLOCK_DST` and refused where it is not built (4.2); a flash step is a plain raise, when needed (4.12); the USB STALL fix is on its own and in the same release (step 8).
+
+**10 December, the work so far.** Step 1 and the GPS step are in main (c38d33e, 99091b0, 4e924ca, 1527234, a2976cf). `core/Zone.c` and `Zone.h` are the CMM2's files, byte for byte; `core/Clock.c` is the PicoMite's half. The core needed a flash step on five builds, as 4.12 expected (PicoMiteRP2040, its USB and VGA builds, WebMiteRP2350, PicoMiteHDMIUSB). The GPS's rules changed after a receiver was found 2 seconds ahead of NTP for the first eight minutes of its fix (the leap second count not yet received): for an hour after NTP a GPS does not set the clock, and its second look is a quarter of an hour after the first, not an hour. The daylight rule was run on a PC3, 22 cases with each change watched a second at a time, and is on in every build. Still to do: NTP at the start-up (step 4), the clock chip (step 5), the loader's services (step 7), the host test for this copy, and the manual.
