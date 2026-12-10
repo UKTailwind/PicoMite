@@ -2,22 +2,23 @@
 
 *9 December 2026. A plan: nothing in the PicoMite has been changed.*
 
-*Reviewed the same day against main at ac23075, after the day's fixes, and brought up to date on 10 December when the WebMiteRP2040's flash boundary was raised. What changed is listed in section 10; line numbers are still 5f4e6d9's.*
+*Reviewed the same day against main at ac23075, after the day's fixes, and brought up to date on 10 December when the WebMiteRP2040's flash boundary was raised. **Every decision of section 8 was settled with Peter on 10 December, and this text is the design as decided.** What changed is listed in section 10; line numbers are still 5f4e6d9's.*
 
 Written against PicoMite main at 5f4e6d9 (line numbers are that commit's) and the Colour Maximite 2's `threads` branch at 83bbfa3, where the same design is implemented, tested on a G3 and pushed (7b9d351 the clock in UTC, 3e62082 the fraction of the second). The proposal it carries out is `Time_proposal.md`, posted on The Back Shed.
 
 ## 1. Summary
 
-**What changes.** The PicoMite's clock holds UTC. `OPTION TIMEZONE hours [, rule]` becomes the only offset, with an optional daylight saving rule, and is applied when the time is read. WEB NTP, a GPS and a clock chip all set and hold the same thing, to a fraction of a second.
+**What changes.** The PicoMite's clock holds UTC, on every build. `OPTION TIMEZONE hours [, rule]` becomes the only offset, with an optional daylight saving rule, and is applied when the time is read. WEB NTP, a GPS and a clock chip all set and hold the same thing, to a fraction of a second. The offsets that `WEB NTP` and `OPEN ... AS GPS` took are removed: `OPTION TIMEZONE` replaces them.
 
 **What does not.** A board whose zone has never been set behaves as it does today: no conversion, no question, no delay, no network traffic it does not already make.
 
 **Why it is a small change here.** The PicoMite's clock is already one number: the uptime plus `TimeOffsetToUptime`. Everything that reads the time goes through one function and everything that sets it through two. The work is to give those three a zone, and to stop each source adding its own offset.
 
-**Decisions wanted before any code** are in section 8. The two that shape the rest:
+**The decisions** are in section 8, all settled. The ones that shape the rest:
 
-- **D1 and D10: decided, 10 December.** Flash is not a reason to leave a build out: "All variants that need more flash get it" (Peter). The whole feature needs about 2.6 KB. A build that has not the room has its flash boundary raised by one 16 KB step when the code goes in, with a line in the release notes, as the WebMiteRP2040's was that day. So every build gets the feature (section 4.12); what is left to measure in step 0 is which builds need the step, and RAM on the RP2040.
-- **D2.** The PicoMite's zone defaults to 0, not OFF, so "a zone is set" cannot be read from its value. Recommendation: one saved flag, set when `OPTION TIMEZONE` is first given, which is what turns on the firmware setting the clock by itself from a GPS. A second saved flag says that the clock chip holds UTC.
+- **Every build** gets `OPTION TIMEZONE`, the time and date reported relative to it, and `EPOCH(UTC)` and `DATETIME$(UTC)`. Flash is not a reason to leave a build out: "All variants that need more flash get it" (Peter). A build that has not the room has its flash boundary raised by one 16 KB step when the code that needs it goes in, with a line in the release notes.
+- **Whatever uses much RAM or flash is behind a build switch** (the daylight rule, the chip's watch and aligned write, the GPS setting the clock, NTP at boot), so that a build can be tuned afterwards. There is no measuring stage first: "Do the change but put any large ram or flash users behind a gate so we can tune retrospectively."
+- **Two saved flags:** `ZONE_GIVEN`, set when `OPTION TIMEZONE` is first given, without which the firmware never sets the clock by itself; and `CHIP_UTC`, which says that the clock chip holds UTC.
 
 One finding for the CMM2 came out of this survey and was put right the same day: section 5, item 1.
 
@@ -108,10 +109,14 @@ OPTION TIMEZONE hours [, rule]
 OPTION TIMEZONE OFF
 ```
 
-- `hours`: the standard (winter) time's offset from UTC, -12 to 14 in quarter hours, as now.
-- `rule`: `EU`, `US`, `AU`, `NZ`, or a rule written out as Linux's TZ has it, `"M3.5.0,M10.5.0/3"`. It adds an hour between its two dates. No rule means no daylight saving (China, Arizona, Darwin).
+- `hours`: the standard (winter) time's offset from UTC, -12 to 14 in quarter hours, as now. On every build.
+- `rule`: the daylight saving rule: `EU`, `US`, `AU`, `NZ`, or a rule written out as Linux's TZ has it, `"M3.5.0,M10.5.0/3"`. It adds an hour between its two dates.
+  - **The time of day of each change is part of the rule** (Peter: "the option timezone command may also need a time of day for the change as this can vary"). Written out, it follows the date after a `/`: `M10.5.0/3` is the last Sunday of October at 03:00; with none it is 02:00 local. The hour runs from 0 to 31 (Egypt ends at 24:00, Israel starts at 26:00 on a Thursday), and a bit says that the time is in UTC, as the EU's is (01:00 UTC everywhere). The four presets have their times built in.
+  - **No rule means no daylight saving** (China, Arizona, Darwin, and most of the world). The southern hemisphere, where summer time starts late in one year and ends early in the next, is the rule's two dates in that order.
+  - One limit, for the manual: the rule adds exactly one hour. Lord Howe Island, which moves by 30 minutes, is the only place known that it does not fit.
+  - **The rule is behind a build switch** (`CLOCK_DST`), to be set build by build later (4.12). On a build without it, a rule given to `OPTION TIMEZONE`, at the prompt or in a program, is an error that says so, and `OPTION DISK LOAD` of a record that holds one says the same: a clock an hour out all summer with nothing said would be worse.
 - `OFF`: no conversion, and the firmware never sets the clock by itself.
-- Allowed in a program (a forum reader's vehicle clock steps through Australia's zones with two buttons). `SaveOptions` is changed to write the flash only when the record differs from what is saved, so a program that gives the same zone at every start costs nothing. What is compared is the record as it would be written: after the version's hash is put in it, and after `MODE 800`'s substitution (section 2).
+- **Allowed in a program, and saved as at the prompt** (decision D8): a program that gave `WEB NTP` or `OPEN ... AS GPS` an offset now gives its zone this way, and a forum reader's vehicle clock steps through Australia's zones with two buttons. `SaveOptions` is changed to write the flash only when the record differs from what is saved, so a program that gives the same zone at every start costs nothing. What is compared is the record as it would be written: after the version's hash is put in it, and after `MODE 800`'s substitution (section 2). A program's `OPTION TIMEZONE` changes the board's saved zone, as any `OPTION` in a program does.
 
 **Storage**, from the end of `extensions[]` in every arm of the option record (the PC3's has 54 bytes left), so every saved record reads them as 0:
 
@@ -123,7 +128,7 @@ OPTION TIMEZONE OFF
 
 **Why `ZONE_GIVEN`.** On the CMM2 the default is OFF, so any zone at all means the user has asked for one. Here the default is 0, kept so that a WiFi board with no zone set still gets its clock by NTP at boot and its certificates checked. So 0 cannot say whether the user chose UTC or chose nothing. The flag does. It is what "a zone is given" means below, and `OPTION LIST` shows `OPTION TIMEZONE 0` when the flag is set and the zone is 0.
 
-**A zone for the session.** `WEB NTP offset` sets `ZoneSession`, in RAM, which stands in for the option until the next restart, with no daylight saving. `WEB NTP` with no offset and `OPTION TIMEZONE` both end it.
+There is no zone for the session: the first draft kept `WEB NTP offset` working by making the offset a zone until the next restart. The offset is removed (4.7), and with it that.
 
 ### 4.3 Reading the time
 
@@ -131,7 +136,7 @@ OPTION TIMEZONE OFF
 
 Added: `gettimeutc`, the same without the offset, for `EPOCH(UTC)`, `DATETIME$(UTC)` and the loader. TLS already reads `TimeOffsetToUptime` directly and becomes right by itself.
 
-The offset is worked out from the rule each time the clock is read. On the CMM2 that is two calls of the date arithmetic per read. No cache of the year's two change times to begin with: the clock is read from threads and from the second core, and with no cache there is nothing new to make safe. Step 0 measures `TIME$` in a tight loop on an RP2350; a cache is added only if that shows a cost worth it (decision D11).
+The offset is worked out from the rule each time the clock is read. On the CMM2 that is two calls of the date arithmetic per read. No cache of the year's two change times to begin with: the clock is read from threads and from the second core, and with no cache there is nothing new to make safe. `TIME$` in a tight loop is timed when the rule goes in; a cache is added only if that shows a cost worth it (decision D11).
 
 ### 4.4 Setting the time by hand
 
@@ -181,15 +186,18 @@ Without the flag, a board with no zone given whose chip NTP had corrected would,
 ### 4.7 NTP
 
 - WEB NTP sets UTC, to the microsecond as now, sets `ClockUTC`, and schedules the chip's write. No offset is added to the clock.
-- `WEB NTP offset`: the offset becomes the session's zone (4.2). `TIME$` reads as it always did after it.
+- **The time offset is removed from the command** (decision D1): `OPTION TIMEZONE` is the zone. The command is `WEB NTP [, server [, timeout]]`: the server and the timeout keep their places, so `WEB NTP , "pool.ntp.org"` reads as before, and a value where the offset was is an error that names `OPTION TIMEZONE`. A program that ran `WEB NTP 10` stops there, with the remedy in the message, and does not go on showing UTC.
 - The status line prints local time.
-- **At boot:** on the PicoMitePicoCalc and WebMiteRP2350USB as now (zone not OFF): `BootNTP` waits up to 5 seconds for the answer. On every other WiFi build, once a zone is given (decision D3), and there with no wait: the request is sent once the WiFi has joined, the clock is set when the answer comes, and nothing is said if it does not. A board with a zone on a network with no internet then starts as fast as it does now. Never with OFF.
+- **At boot** (decision D3), behind a build switch:
+  - on the PicoMitePicoCalc and WebMiteRP2350USB as now (zone not OFF); on every other WiFi build once a zone is given; never with OFF;
+  - a clock chip no longer stops it (4.6), nor the loader's `clock_ntp`;
+  - **the start waits for the answer only when the clock has no time yet** (no chip, or one that has lost its time): anything that uses TLS needs it, and the wait is `BootNTP`'s 5 seconds at most, as now. When a chip has given the time, the request is sent and not waited for: the clock is corrected when the answer comes, and nothing is said if it does not. A board with a chip on a network with no internet then starts as fast as it does now.
 
-The CMM2's `Src/net/picomite/MMntp.c` is this file already: it was the PicoMite's with these changes made, less `BootNTP`, which the CMM2 has in `Clock.c`.
+The CMM2's `Src/net/picomite/MMntp.c` is close to this file: it was the PicoMite's with the clock in UTC, less `BootNTP`, which the CMM2 has in `Clock.c`. It keeps the offset as a zone for the session, which the PicoMite now has not (section 5).
 
 ### 4.8 GPS
 
-With a zone given and not OFF, a valid fix sets the clock:
+On every build that has a GPS, behind a build switch, with a zone given and not OFF, a valid fix sets the clock:
 
 - at the first fix and then hourly;
 - when the clock is 0.1 s or more out, or a second or more for a day after NTP set it;
@@ -197,7 +205,9 @@ With a zone given and not OFF, a valid fix sets the clock:
 - only from sentences arriving as they are made (section 3), and not one that waited over 0.8 s to be parsed;
 - not a date before 2026 (a receiver whose week number has rolled over).
 
-`OPEN ... AS GPS, offset` is unchanged: its offset moves only `GPS(TIME)` and `GPS(DATE)`. With `OPTION GPS` the receiver runs all the time, so a board with it and a zone keeps its own clock with nothing in the program.
+**`GPS(TIME)` and `GPS(DATE)` return local time by `OPTION TIMEZONE`** (decision D1), the daylight hour included where the rule is in the build, so they agree with `TIME$` and `DATE$`. **The offset is removed from `OPEN ... AS GPS`**: the command is `OPEN comspec AS GPS [, , monitor]`, the monitor keeping its place, and a value where the offset was is an error that names `OPTION TIMEZONE`.
+
+With `OPTION GPS` the receiver runs all the time, so a board with it and a zone keeps its own clock with nothing in the program.
 
 ### 4.9 How exact each path is
 
@@ -222,6 +232,8 @@ With a zone given and not OFF, a valid fix sets the clock:
 `EPOCH(NOW)` and `DATETIME$(NOW)` stay local, so `DATETIME$(EPOCH(NOW))` still matches `DATE$` and `TIME$`.
 
 `NOW` shadows a variable of that name (a plain `checkstring`, core/MM_Misc.c:594). `UTC` must not do the same in `DATETIME$`: that function takes a number of seconds, and a variable called `utc` holding one is likely in just the programs this is for, which would silently print the present time. So in `DATETIME$`, `UTC` gives way to a variable of that name where the program has one (decision D7). `EPOCH` takes a string, so the bare word cannot be a variable there.
+
+Changed, as 4.7 and 4.8 have it: `WEB NTP` and `OPEN ... AS GPS` take no offset, `GPS(TIME)` and `GPS(DATE)` are local time by `OPTION TIMEZONE`, and `OPTION TIMEZONE` is on every build and allowed in a program.
 
 ### 4.11 Loadable programs
 
@@ -250,24 +262,28 @@ Flash free on 10 December, in bytes, from the build's own check, with the WebMit
 
 The WebMiteRP2040 had 80 bytes until that day. Its boundary was raised because a display fix would not fit and, in Peter's words, "you can't leave bugs in"; the room that leaves is what this plan needs there. Its RAM is the tighter side now: 1.4 KB between the heap and the stack.
 
-The cost, taken from the CMM2's object (a different processor and optimisation, so to be measured in step 0): the zone and rule about 1.6 KB, the GPS's part 0.4 KB, the chip's watch and aligned write about 0.6 KB: about 2.6 KB in all.
+The cost, taken from the CMM2's object (a different processor and optimisation, so an estimate only): the zone and rule about 1.6 KB, the GPS's part 0.4 KB, the chip's watch and aligned write about 0.6 KB: about 2.6 KB in all. The real figures are read from the all-variant build as each part goes in.
 
-**Decided (D1 and D10, Peter, 10 December): "All variants that need more flash get it."** No build is left out for want of flash. A build whose image would pass its boundary has `FLASH_TARGET_OFFSET` raised by one 16 KB step, and no more than it needs, in the commit that makes it necessary.
+**Decided (Peter, 10 December).**
 
-| Builds | The feature | Flash |
+- **Every build gets the core** (D1): `OPTION TIMEZONE`, the time and date reported relative to it, `EPOCH(UTC)` and `DATETIME$(UTC)`, and the values of NTP, a GPS and a clock chip held in UTC. It has no build switch.
+- **Whatever uses much RAM or flash is behind a build switch** (D13: "put any large ram or flash users behind a gate so we can tune retrospectively"), each set build by build in configuration.h:
+
+| Switch | What it holds | To begin with |
 |---|---|---|
-| WebMiteRP2040 | All of it | Has the room (raised 10 December) |
-| WebMiteRP2350, PicoMiteHDMIUSB | All of it | One step each: they have 400 and 704 bytes |
-| PicoMiteRP2040, VGA, USB | All of it | One step each, by the estimate: they have 776, 888 and 1,296 bytes against about 2.6 KB |
-| Every other build | All of it | Have the room |
+| `CLOCK_DST` | The daylight rule: its parsing, its dates, the hour it adds | Peter decides, build by build ("so we can later decide on a case by case basis") |
+| `CLOCK_RTC_ALIGN` | The chip's watch for its second, and the aligned write (4.6) | On where there is an `RTC` command |
+| `CLOCK_GPS_SET` | A GPS setting the clock (4.8) | On where there is a GPS |
+| `CLOCK_BOOT_NTP` | NTP at boot (4.7) | On in the WiFi builds |
 
-Each build gets the parts it has the commands for: one with no `RTC` command has no chip part, one with no GPS no GPS part. The two compile-time switches stay (`CLOCK_ZONE`, and the chip's watch and aligned write), so that a part can be left out of a build whose RAM will not take it; none is planned to be.
+- **No measuring stage first** (D13). The code goes in step by step; every step builds all twenty variants, and their margins are read then.
+- **"All variants that need more flash get it"** (D10): a build whose image would pass its boundary has `FLASH_TARGET_OFFSET` raised by one 16 KB step, "only when needed of course", in the commit that needs it. **A plain raise:** everything above the boundary moves up. By the estimate the builds nearest to one are the WebMiteRP2350 (400 bytes), the PicoMiteHDMIUSB (704), the PicoMiteRP2040 (776), its VGA build (888) and its USB build (1,296).
 
-**What a step costs its users.** Raising the boundary moves the options, the saved program and the A: drive, so the first start after the update clears them, and A: is 16 KB smaller. The release notes say so for each build it is done to, as they do for the WebMiteRP2040. V8 has moved almost every build's boundary from V7's already, so an update from V7 resets the board whatever is done here; a step adds a reset only for those who ran a beta or a release candidate on that build. The PicoMiteRP2040MIN shows a way to keep A: where it was, 4 KB less program for each step (configuration.h, `MAX_PROG_SIZE`); whether to use it is settled build by build in step 0.
+**What a step costs its users.** The options, the saved program, the flash slots and the A: drive move, so the first start after the update clears them, and A: is 16 KB smaller. The release notes say so for each build it is done to, as they do for the WebMiteRP2040. V8 has moved almost every build's boundary from V7's already, so an update from V7 resets the board whatever is done here; a step adds a reset only for those who ran a beta or a release candidate on that build.
 
-**Why every build, the ones with no WiFi included.** They were left out of the first draft only for flash. They have the clock chip and the GPS, which are half of what this is for (the forum reader's vehicle clock needs no WiFi), and one behaviour on every build means `OPTION TIMEZONE`, `EPOCH(UTC)` and `RTC SETTIME` need no list of builds in the manual. The WebMiteRP2040 has TLS, so it must hold UTC whatever else: today, with a zone set, its certificate checks read local time as UTC.
+**Why every build, the ones with no WiFi included.** They have the clock chip and the GPS, which are half of what this is for (the forum reader's vehicle clock needs no WiFi), and one behaviour on every build means `OPTION TIMEZONE` and `EPOCH(UTC)` need no list of builds in the manual. The WebMiteRP2040 has TLS, so it must hold UTC whatever else: today, with a zone set, its certificate checks read local time as UTC.
 
-**RAM on the RP2040.** Flash can be given; RAM cannot. The WebMiteRP2040 has 1.4 KB between its heap and its stack and the PicoMiteRP2040USB 1.6 KB. The feature's own variables are a few tens of bytes, but the rule's date arithmetic and the chip's watch use stack. If step 0 finds a build too short, the chip's watch is the part to leave out of it first.
+**RAM on the RP2040.** Flash can be given; RAM cannot. The WebMiteRP2040 has 1.4 KB between its heap and its stack and the PicoMiteRP2040USB 1.6 KB. The feature's own variables are a few tens of bytes, but the rule's date arithmetic and the chip's watch use stack. A build found too short has a switch turned off: the chip's watch first.
 
 ### 4.13 A board that never uses the time
 
@@ -285,10 +301,12 @@ Guaranteed, and checked in step 9:
 | No zone ever given | Nothing |
 | WiFi, zone already set by `OPTION TIMEZONE` in RC1 or RC2 | The saved record has no `ZONE_GIVEN` flag. A non-zero zone is taken as given. Zone 0 is taken as never given: type `OPTION TIMEZONE 0` to turn on GPS setting. |
 | The same, with a clock chip | The chip holds local time and is not marked as UTC: at the first read it is converted, rewritten in UTC and marked (4.6). The time shown does not change. |
-| A program using `WEB NTP n` | Unchanged: `TIME$` is UTC + n |
+| A program using `WEB NTP n` | It stops at that line with an error that names `OPTION TIMEZONE`. Take the offset out (`WEB NTP`, or `WEB NTP , server`) and give the zone with `OPTION TIMEZONE n`, in the program or once at the prompt. |
+| A program using `OPEN ... AS GPS, n` | The same: the offset out (`AS GPS`, or `AS GPS, , monitor`), and `OPTION TIMEZONE n`. `GPS(TIME)` and `GPS(DATE)` then give the same local time as before. |
 | A chip holding local time, then a zone is given | The time shown stays; the chip is rewritten in UTC |
 | WiFi, a chip, no zone given, NTP at boot (PicoCalc, WebUSB) | The clock and the chip become UTC, which with no zone is what `TIME$` shows, and the chip is marked as UTC. Giving a zone in a later session, with the network down, moves the time shown to the zone, rightly. |
-| A program that sets `TIME$` from `GPS(TIME)` itself | Unchanged until a zone is given. Then give `OPEN ... AS GPS` the same offset, or drop the code and let the firmware do it. |
+| A program that sets `TIME$` from `GPS(TIME)` itself | It goes on working: `GPS(TIME)` and `TIME$` are both local by `OPTION TIMEZONE`. Once a zone is given the firmware sets the clock from the GPS itself and the code can be dropped. |
+| A build without the daylight rule, given one | An error that says the build has none (4.2). |
 
 ## 5. Differences from the CMM2
 
@@ -298,18 +316,22 @@ Guaranteed, and checked in step 9:
 4. **Setting the fraction.** Direct here (`set_time_epoch_us`); the RTC's shift register there.
 5. **The chip.** Four kinds on the system I2C bus here, read and written by command; one DS3231 there, kept in step automatically.
 6. **The start-up question** ("the clock has lost its time") is the CMM2's only.
+7. **The offsets.** Removed here from `WEB NTP` and `OPEN ... AS GPS`, a value there an error; the CMM2 keeps `WEB NTP offset` as a zone for the session. To be brought into line there or left, as Peter decides for the CMM2.
+8. **`UTC` in `DATETIME$`** gives way to a variable of that name here (D7). The CMM2 needs the same change to stay in step.
+9. **The build switches** (4.12) are the PicoMite's: the CMM2 has the room for all of it.
 
 ## 6. Implementation steps
 
 Each step builds every variant and leaves the firmware working. Steps 3 to 6 are separate commits so that any one can be reverted.
 
-### Step 0. Decisions and measurements
+### Step 0. The switches
 
-- Settle D1 to D13 (section 8).
-- Compile the zone module into every build and read the cost from `tools/GetHighestHexAddress.py`. Adjust 4.12 if it differs much from the estimate.
-- List the builds whose flash boundary must go up a step (expected: WebMiteRP2350, PicoMiteHDMIUSB, PicoMiteRP2040, VGA and USB), and for each settle whether A: is kept in place.
-- Read the RAM margin of the RP2040 builds with the code in, the WebMiteRP2040 and the PicoMiteRP2040USB first.
-- Time `TIME$` in a tight loop on an RP2350 with a rule set, for D11.
+There is no measuring stage (D13). What comes first is small:
+
+- The four switches of 4.12 in configuration.h, set for each build, with `CLOCK_DST` off everywhere until Peter says which builds have it.
+- The decisions of section 8 are settled; nothing waits on them.
+
+At every later step the margins of all twenty variants are read from the build. A build that will not fit has its flash boundary raised a step in that commit (D10), or, for RAM, a switch turned off.
 
 ### Step 1. The zone module
 
@@ -322,7 +344,7 @@ Each step builds every variant and leaves the firmware working. Steps 3 to 6 are
 ### Step 2. The option
 
 - `DST[4]` and `ClockFlags` in `struct option_s` (misc/FileIO.h), from `extensions[]` in each arm; the size assertion holds.
-- `OPTION TIMEZONE` moved out of `#ifdef PICOMITEWEB` to `CLOCK_ZONE`, parsed by `Zone.c`, allowed in a program, setting `ZONE_GIVEN`.
+- `OPTION TIMEZONE` moved out of `#ifdef PICOMITEWEB` to every build, parsed by `Zone.c`, allowed in a program, setting `ZONE_GIVEN`. The rule's half of the parser under `CLOCK_DST`; without it a rule is an error, at the prompt, in a program and in `OPTION DISK LOAD`.
 - `OPTION LIST` and `MM.INFO(OPTION TIMEZONE)`.
 - `OptionMap[]`: `DST` and `ClockFlags` (`TimeZone` and `SDIO` are there since ac23075).
 - `SaveOptions` writes only when the record as it would be written differs from the flash (4.2).
@@ -340,12 +362,12 @@ Each step builds every variant and leaves the firmware working. Steps 3 to 6 are
 
 ### Step 4. NTP
 
-- net/MMntp.c: the CMM2's version, with `BootNTP` kept here.
-- PicoMite.c:4796 and misc/Loader.c:221: no test of `Option.RTC`; the boot rule of 4.7, with the request that is not waited for on the builds new to it.
+- net/MMntp.c: the clock set in UTC; the offset's argument kept as a place and refused as a value (4.7); `BootNTP` in every WiFi build under `CLOCK_BOOT_NTP`.
+- PicoMite.c:4796 and misc/Loader.c:221: no test of `Option.RTC`; the boot rule of 4.7: waited for only when the clock has no time yet.
 - The chip's write scheduled after NTP (it does nothing until step 5).
-- In the CMM2's `tools/port_net.py`, take `MMntp.c` out of the `AHEAD` list once this is committed.
+- The CMM2's `tools/port_net.py` has `MMntp.c` on its `AHEAD` list: the two files now differ in the offset (section 5), so it stays there until that is settled for the CMM2.
 
-*Done when:* `WEB NTP` gives UTC in `DATETIME$(UTC)` and local time in `TIME$`; `WEB NTP 5.5` still shows UTC + 5.5 until a restart; an HTTPS fetch works with a zone west of Greenwich; the error against a PC's NTP-checked clock is within the network's.
+*Done when:* `WEB NTP` gives UTC in `DATETIME$(UTC)` and local time in `TIME$`; `WEB NTP 5.5` is an error that names `OPTION TIMEZONE` and `WEB NTP , "pool.ntp.org"` works; with no chip the start waits for the answer and with one it does not; an HTTPS fetch works with a zone west of Greenwich; the error against a PC's NTP-checked clock is within the network's.
 
 ### Step 5. The clock chip
 
@@ -361,7 +383,8 @@ Each step builds every variant and leaves the firmware working. Steps 3 to 6 are
 ### Step 6. GPS
 
 - io/Serial.c: the arrival stamp in `GPSrxByte`. `processgps`: the line and its stamp taken together.
-- io/GPS.c: the call from the RMC branch; `Zone.c`'s rules of 4.8.
+- io/GPS.c: the call from the RMC branch, under `CLOCK_GPS_SET`; `Zone.c`'s rules of 4.8. `GPS(TIME)` and `GPS(DATE)` by `OPTION TIMEZONE`.
+- misc/FileIO.c (`OPEN ... AS GPS`): the offset's argument kept as a place and refused as a value; `GPSadjust` goes.
 
 *Done when:* with a zone given, a clock put 5 s out is set by the first live fix and reads steadily within about 0.1 s; with no zone given, and with OFF, it is left alone; opening a USB receiver that has a backlog does not set the clock back.
 
@@ -373,9 +396,9 @@ Each step builds every variant and leaves the firmware working. Steps 3 to 6 are
 
 *Done when:* a test program's `time()` is UTC and its `localtime()` matches `TIME$` across a daylight change; curl's certificate checks pass with a zone set; an app built before still runs.
 
-### Step 8. Not part of this work
+### Step 8. In the same release, on its own
 
-- The USB serial STALL gap: `tinyusb-patches/cdc_host.patch` leaves a stalled bulk IN endpoint dead; the CMM2's `cdc_host.c` has the fix (065e5e3). It was noted on 9 December to be done when this work is. It has nothing to do with the clock: a task and a commit of its own, so that either can be reverted without the other (decision D12).
+- The USB serial STALL gap: `tinyusb-patches/cdc_host.patch` leaves a stalled bulk IN endpoint dead; the CMM2's `cdc_host.c` has the fix (065e5e3). A task and a commit of its own, so that either can be reverted without the other, **and out in the same release as this work** (decision D12: that is what the note of 9 December meant). Before step 6 is tested with a USB receiver, which is one of the devices that can meet the stall.
 
 ### Step 9. Documents
 
@@ -400,37 +423,46 @@ Each step builds every variant and leaves the firmware working. Steps 3 to 6 are
 | Test | Board |
 |---|---|
 | Zone, rule, both daylight changes, hand setting | Any RP2350 |
-| WEB NTP, session zone, boot NTP, HTTPS west of Greenwich | PC3, PicoCalc, WebMiteRP2350, WebMiteRP2040 |
+| WEB NTP, the refused offset, boot NTP with and without a chip, HTTPS west of Greenwich | PC3, PicoCalc, WebMiteRP2350, WebMiteRP2040 |
 | Each clock chip: read, write, lost time, with and without WiFi | A board with DS3231, DS1307, PCF8563, RV-3028 in turn |
 | GPS on a UART, on USB, on Bluetooth; `OPTION GPS` | PC3 or PicoMiteRP2350USB |
 | A loadable program's `time()` and `localtime()`; curl | PC3 |
 | No zone given: nothing differs | PicoMiteRP2040, WebMiteRP2040 |
-| A build with no WiFi: zone, rule, hand setting, a clock chip, a GPS | PicoMiteRP2040, PicoMiteRP2040VGA |
+| A build with no WiFi: zone, hand setting, a clock chip, a GPS | PicoMiteRP2040, PicoMiteRP2040VGA |
+| A build without `CLOCK_DST`: a rule is refused, and the rest works | Whichever has it off |
 | A build whose flash boundary moved: it starts, resets its options and formats A: | Each such build |
 | An RC2 option record read by the new firmware | WebMiteRP2350 |
 
-## 8. Decisions wanted
+## 8. The decisions
 
-| | Question | Recommendation |
+All settled with Peter on 10 December 2026 (D4 the day before). His words are quoted where they are the decision.
+
+| | Question | Decided |
 |---|---|---|
-| D1 | The RP2040 builds: the feature, or as they are? | **Decided, 10 December:** the feature, on every build. "All variants that need more flash get it" (Peter); flash was the only reason any was left out (4.12). |
-| D2 | A saved flag for "a zone has been given"? | Yes (4.2), and a second for "the chip holds UTC" (4.6). The other choice for the first, taking any non-zero zone or rule as given, leaves a user who wants plain UTC from a GPS with no way to ask. |
-| D3 | NTP at boot on every WiFi build? | Once a zone is given, and not waited for (4.7); the two builds that do it now keep doing it as they do. A WebMite on a network with no internet then sees no new wait. |
-| D4 | `TIME$ = n` starts the milliseconds at 0 on both platforms? | Decided, 9 December: yes. The CMM2 was put back (section 5). |
-| D5 | The chip at boot: whole seconds at once and the exact second in the background? | Yes. The other choice, waiting for the chip's second at boot, adds up to a second to every start. |
-| D6 | `RTC SETTIME` with no arguments? | Yes: it is what the reader asked for. It is an error today, so no program changes. |
-| D7 | `EPOCH(NOW)` stays local, with `EPOCH(UTC)` added? | Yes, as on the CMM2. In `DATETIME$`, `UTC` gives way to a variable of that name (4.10). |
-| D8 | `OPTION TIMEZONE` in a program, with `SaveOptions` writing only on a change? | Yes, comparing the record as it would be written (4.2). |
-| D9 | A hint when NTP sets a clock that a chip had set, with no zone given ("the clock is UTC: OPTION TIMEZONE sets your zone")? | Leave out. `CHIP_UTC` removes the case it was for. |
-| D10 | The WebMiteRP2350 and the PicoMiteHDMIUSB have 400 and 704 bytes of flash free: leave them out, or raise their flash boundary? | **Decided, 10 December:** raise it, there and on any other build that needs it, one 16 KB step when the code goes in, with a line in the release notes (4.12). |
-| D11 | A cache of the year's two daylight change times? | Not to begin with: add it only if step 0's timing asks for it, and then safe to read from a thread and from the second core. |
-| D12 | The USB serial STALL fix with this work? | No: its own task and commit (step 8). |
-| D13 | Step 0's measurements on which builds? | Every build for flash, to list the ones that need a step; the RP2040 builds for RAM. |
+| D1 | Which builds get it? | "Every build gets option timezone and every build reports the time and date relative to it, every build gets EPOCH(UTC) / DATETIME$(UTC). Make the daylight savings auto correction gated so we can later decide on a case by case basis. All builds that support GPS can update the time from it and the offset parameter for the gps is removed and replaced by option timezone. The time offset is removed from the WEB NTP command and option timezone used instead." And: "GPS(date) and GPS(time) return local time using option timezone." |
+| D1a | The removed offsets' arguments | Their places are kept (`WEB NTP , server`; `AS GPS, , monitor`). A value there is an error that names `OPTION TIMEZONE`. |
+| D2 | The saved flags | Both: `ZONE_GIVEN` (nothing automatic until `OPTION TIMEZONE` has been given once, 0 included) and `CHIP_UTC`. |
+| D3 | NTP at boot | Every WiFi build once a zone is given (the PicoMitePicoCalc and WebMiteRP2350USB as now); a clock chip does not stop it; the start waits for the answer only when the clock has no time yet. |
+| D4 | `TIME$ = n` and the milliseconds | They start at 0, on both platforms (9 December). |
+| D5 | The chip at boot | The whole seconds at once, then the watch for its second in the background, behind its switch. |
+| D6 | Writing the chip | All three: `RTC SETTIME` with no arguments, the chip written after NTP or a GPS sets the clock, and the real day of the week. |
+| D7 | `EPOCH` and `DATETIME$` | `NOW` stays local and `UTC` is added, as on the CMM2. In `DATETIME$`, `UTC` gives way to a variable of that name. |
+| D8 | `OPTION TIMEZONE` in a program | Allowed, and saved; `SaveOptions` writes the flash only on a change. |
+| D8a | A rule on a build without the daylight rule | An error that says so. |
+| D9 | A hint when NTP corrects a chip-set clock | None. |
+| D10 | A build with no flash for it | "All variants that need more flash get it": a plain raise of one 16 KB step, "only when needed of course". |
+| D11 | A cache of the year's daylight changes | None to begin with. Noted with it: the rule carries the time of day of each change, and no rule is no daylight saving (4.2). |
+| D12 | The USB serial STALL fix | Its own task and commit, in the same release as this work. |
+| D13 | Measuring first | No: "Do the change but put any large ram or flash users behind a gate so we can tune retrospectively." |
+
+Left open on purpose: which builds have `CLOCK_DST` on (D1), and whether the CMM2 follows the PicoMite on the offsets and on `UTC` in `DATETIME$` (section 5).
 
 ## 9. Risks
 
-- **Flash.** No longer a limit (D1, D10), but each step of a boundary clears its users' boards once: five builds by the estimate. Measured in step 0 before anything else is written, so the list is known and said in one release.
-- **RAM on the RP2040.** It cannot be given as flash can. 1.4 KB is left between heap and stack on the WebMiteRP2040 and 1.6 KB on the PicoMiteRP2040USB. The feature's own variables are a few tens of bytes, but the date arithmetic of the rule and the chip's watch use stack; measured in step 0.
+- **Flash.** No longer a limit (D10), but each step of a boundary clears its users' boards once, and with no measuring stage the steps are found as the code goes in: they should still go out together, in one release with one set of warnings, and not one build at a time.
+- **RAM on the RP2040.** It cannot be given as flash can. 1.4 KB is left between heap and stack on the WebMiteRP2040 and 1.6 KB on the PicoMiteRP2040USB. Read from the build at each step; the switches are the remedy.
+- **Programs that stop.** Every program that gave `WEB NTP` or `OPEN ... AS GPS` an offset stops at that line until it is changed (D1a). That is the decision, the message says what to do, and the release notes and the manual must say it first.
+- **Four switches are sixteen combinations.** Every build's own combination is built at each step, and the host test covers the zone with and without the rule; a combination no build uses is not tested.
 - **The PCF8563.** If writing its seconds register does not start its second, its aligned write needs its STOP bit, or it stays to the second.
 - **The system I2C bus.** The watch makes up to 500 short reads in its second. It keeps the daily read's guards, and gives way to a program that holds the bus; it must be checked against an I2C keyboard and a Wii controller on the same bus.
 - **`SaveOptions` in a program.** The erase stops interrupts for tens of milliseconds, as any `OPTION` does at the prompt today; a program that changes zone while sound is playing will hear it.
@@ -453,3 +485,5 @@ The plan was reviewed against main at ac23075. Its survey of the code stood: no 
 **10 December.** The WebMiteRP2040's flash boundary was raised by 16 KB (it had 80 bytes; a display fix would not fit), and Peter asked for the time work on that build, which has TLS. Changed for it: the summary, 4.12 (the table of flash, and the WebMiteRP2040 now with every RP2350 build), 4.13, step 0, the tests, D1, D10 (the same step has now been taken once), D13 and the risks (flash no longer, RAM instead).
 
 **10 December, later.** Peter: "All variants that need more flash get it." D1 and D10 are decided by it: no build is left out for flash, and a build that needs a step of its boundary gets one. Changed: the summary, 4.12 (every build now gets the feature; three RP2040 builds with no WiFi join the two RP2350 ones expected to need a step), 4.13, step 0, the release checks, the tests, D1, D10, D13 and the risks. No boundary but the WebMiteRP2040's has been moved: the others move when the code that needs it goes in.
+
+**10 December, the decisions.** Peter went through D1 to D13 one at a time; section 8 has each as decided. What they changed in the design: every build gets the core, and the four build switches of 4.12 take the place of the measuring stage (step 0); the offsets of `WEB NTP` and `OPEN ... AS GPS` are removed, a value in their place an error, and with them the zone for the session (4.2, 4.7, 4.8, 4.14); `GPS(TIME)` and `GPS(DATE)` are local by `OPTION TIMEZONE`; NTP at boot waits only when the clock has no time (4.7); the daylight rule is behind `CLOCK_DST` and refused where it is not built (4.2); a flash step is a plain raise, when needed (4.12); the USB STALL fix is on its own and in the same release (step 8).
