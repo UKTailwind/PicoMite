@@ -819,8 +819,11 @@ extern "C"
      CLOCK_DST        OPTION TIMEZONE's daylight saving rule. Off everywhere until Peter says which builds have it
                       ("so we can later decide on a case by case basis"); a rule given to a build without it is an
                       error.
-   CLOCK_RTC_ALIGN, CLOCK_GPS_SET and CLOCK_BOOT_NTP come with their code (the plan's steps 4 to 6). */
+     CLOCK_GPS_SET    A GPS sets the clock by itself, once a zone is given (core/Clock.c, ClockGPS). On in every
+                      build.
+   CLOCK_RTC_ALIGN and CLOCK_BOOT_NTP come with their code (the plan's steps 4 and 5). */
 // #define CLOCK_DST 1
+#define CLOCK_GPS_SET 1
 #define MAXSOUNDS 4      // Maximum simultaneous sounds
 #define MAXKEYLEN 64     // Maximum key length
 #define MAXPID 8         // Maximum PIDs

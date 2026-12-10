@@ -47,6 +47,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include <time.h>
 
 bool ClockIsUTC = false; // the clock is known to hold UTC (see the top)
+uint64_t ClockNtpAt = 0; // time_us_64() when NTP last set the clock (0: it has not, or a time was typed since)
 
 // the clock, in seconds since 1 January 1970, UTC (Zone.c's, for MM.INFO(TIMEZONE))
 long long ClockUTC(void)
@@ -70,7 +71,73 @@ void ClockSetLocal(long long local, bool zero_ms)
 {
     set_time_epoch(ZoneToUTC(local), zero_ms);
     ClockIsUTC = ZoneGiven();
+    ClockNtpAt = 0; // (the time is no longer NTP's: a GPS may set the clock, ClockGPS)
 }
+
+#ifdef CLOCK_GPS_SET
+/* A GPS's time (UTC, from a valid RMC sentence: io/GPS.c) into the clock, once a zone is given (ZoneGiven: without
+   one, and with OPTION TIMEZONE OFF, the firmware never sets the clock itself). Not on every sentence: when the
+   receiver's sentences start coming, a quarter of an hour after that, and then hourly; and only if the clock is a
+   tenth of a second or more out.
+   utc and ms: the sentence's time. age: the microseconds since the sentence began to arrive (processgps), so the time
+   now is the sentence's and that. The clock is then late by what the receiver took to work out the fix and start
+   sending it, which only its 1PPS pin would tell: a tenth or two of a second, and much the same each time.
+
+   A receiver that has just been started can be whole seconds out with its fix marked valid: until it has the leap
+   second count, which the satellites send once in 12.5 minutes, it uses the count it was built with. One on a PC3
+   gave UTC 2 seconds ahead for the first eight minutes of its fix, then the right time (10 December 2026, against
+   NTP). The sentence does not say so. Hence (Peter, the same day):
+   - for an hour after NTP has set the clock a GPS does not set it at all: NTP's time is the better one, and the
+     PicoMite's clock keeps it well for that long (it was "only if a second or more out, for a day", which that
+     receiver would have passed, putting NTP's time 2 seconds wrong);
+   - the clock is looked at again a quarter of an hour after the first time, when the count must have come, and not
+     an hour after.
+   A time typed since (ClockSetLocal) ends NTP's hour.
+
+   A sentence that waited over 0.8 s to be parsed is passed over for the next: a program that held it that long may
+   have held the USB up too. Not a date before 2026: a receiver whose week number has rolled over.
+   Only from sentences that are arriving as they are made: one whose time is as far on from the last one's as the
+   time between their arrivals, within a second (half a second to ten seconds apart). What a USB serial device held
+   while its port was closed comes in at OPEN all at once, old sentences marked valid among them, and would set the
+   clock back by however long the port had been closed (found on the Colour Maximite 2). Sentences that start again
+   after a gap are a receiver opened or plugged in again, and are taken as its first. */
+void ClockGPS(long long utc, int ms, uint32_t age)
+{
+    static uint64_t next, lastus;
+    static long long lastutc;
+    static bool first = true; // the receiver's sentences have just started: the next look is a quarter of an hour on
+    const uint64_t now = time_us_64(), came = now - age;
+    const long long gap = (long long)(came - lastus), step = utc - lastutc;
+    const int live = lastus != 0 && gap >= 500000 && gap <= 10000000 && step * 1000000 - gap <= 1000000 &&
+                     gap - step * 1000000 <= 1000000;
+    lastus = came;
+    lastutc = utc;
+    if (!live)
+    {
+        first = true;
+        next = 0;
+        return;
+    }
+    if (age > 800000)
+        return;
+    if (!ZoneGiven() || utc < 1767225600LL) // (1 January 2026)
+        return;
+    if (ClockNtpAt && now - ClockNtpAt < 3600000000ull)
+        return; // NTP's hour
+    if (next && now < next)
+        return;
+    next = now + (first ? 900000000ull : 3600000000ull);
+    first = false;
+    long long us = utc * 1000000 + ms * 1000 + age; // the time at now
+    long long d = us - ((long long)(now - TimeSubSecondUs) + TimeOffsetToUptime * 1000000);
+    if (d >= 100000 || d <= -100000)
+    {
+        set_time_epoch_us(us + (long long)(time_us_64() - now));
+        clocktimer = RTC_REREAD_MS; // OPTION RTC AUTO: the clock chip's time does not replace this one for a day
+    }
+    ClockIsUTC = true;
+}
+#endif
 
 /* OPTION TIMEZONE's values, read and checked by Zone.c (ZoneOption), stored and saved: zone in quarters of an hour or
    TIMEZONE_OFF, and the rule's two halves, 0 for none (so the zone given again without a rule takes a rule off).

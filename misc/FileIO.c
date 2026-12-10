@@ -7856,15 +7856,14 @@ void cmd_open(void)
         unsigned char *gp = checkstring(argv[2], (unsigned char *)"GPS");
         if (gp != NULL && *gp == 0) // the word GPS, not any name that starts with G (issue #107)
         {
-            MMFLOAT timeadjust = 0.0;
-            if (argc >= 5)
-                timeadjust = getnumber(argv[4]);
-            if (timeadjust < -12.0 || timeadjust > 14.0)
-                error("Invalid Time Offset");
+            /* OPEN comspec AS GPS [, , monitor]: the time offset that came after GPS is removed (Peter, 10 December
+               2026: "the offset parameter for the gps is removed and replaced by option timezone"). Its place is
+               kept, so the monitor is where it was; a value there is an error that says what to use. */
+            if (argc >= 5 && *argv[4])
+                error("Time offset not allowed: use OPTION TIMEZONE");
             gpsmonitor = 0;
             if (argc == 7)
                 gpsmonitor = getint(argv[6], 0, 1);
-            GPSadjust = (int)(timeadjust * 3600.0);
             // check that it is a serial port that we are opening
             SerialOpen((unsigned char *)fname);
             fnbr = FindFreeFileNbr();
@@ -8118,7 +8117,6 @@ void cmd_close(void)
             GPSsatellites = 0;
             GPSaltitude = 0;
             GPSfix = 0;
-            GPSadjust = 0;
             gpsmonitor = 0;
         }
         else

@@ -81,6 +81,7 @@ static inline __attribute__((always_inline)) bool GPSrxByte(char cc)
 	{
 		*gpsbuf = 0;
 		gpscount = 0;
+		GPSlineUs = time_us_32(); // (when the line was finished: the clock is set from it, core/Clock.c ClockGPS)
 		if (gpscurrent)
 		{
 			gpscurrent = 0;

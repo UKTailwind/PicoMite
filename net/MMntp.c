@@ -71,6 +71,7 @@ static void ntp_result(NTP_T *state, int status, int64_t epoch_us)
         //        mT4IntEnable(1);
         set_time_epoch_us(epoch_us); // milliseconds and all: UTC, with no offset (core/Zone.c)
         ClockIsUTC = true;
+        ClockNtpAt = time_us_64(); // (for a day a GPS sets the clock only if it is a second out: Clock.c)
         clocktimer = RTC_REREAD_MS; // OPTION RTC AUTO: the RTC's time does not replace this one for a day
     }
 }
