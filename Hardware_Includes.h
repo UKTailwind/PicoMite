@@ -499,6 +499,7 @@ extern bool ClockIsUTC;                            /* the clock is known to hold
 long long ClockUTC(void);                          /* the clock, in seconds since 1970, UTC */
 bool ZoneGiven(void);                              /* OPTION TIMEZONE has been given, and is not OFF */
 void ClockSetLocal(long long local, bool zero_ms); /* the clock set to a local time (TIME$ =, the clock chip) */
+void ClockMove(long long secs);                    /* TIME$ = n: the clock moved by n seconds, in UTC */
 extern uint64_t ClockNtpAt;                        /* time_us_64() when NTP last set the clock (0: it has not) */
 void ClockGPS(long long utc, int ms, uint32_t age); /* a GPS's time, from a valid RMC sentence, for the clock */
 #if PICOMITERP2350

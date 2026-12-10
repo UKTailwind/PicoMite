@@ -74,6 +74,16 @@ void ClockSetLocal(long long local, bool zero_ms)
     ClockNtpAt = 0; // (the time is no longer NTP's: a GPS may set the clock, ClockGPS)
 }
 
+// TIME$ = n: the clock moved by n seconds, and the second it is then in started afresh (so TIME$ = 0 lines the
+// seconds up with a pulse). In UTC: the date goes with the time, and the hour that daylight saving repeats is not
+// read back as its first time round, which by way of local time would put the clock back an hour
+void ClockMove(long long secs)
+{
+    set_time_epoch(ClockUTC() + secs, true);
+    ClockIsUTC = ZoneGiven(); // (as ClockSetLocal: it is a time that was typed)
+    ClockNtpAt = 0;
+}
+
 #ifdef CLOCK_GPS_SET
 /* A GPS's time (UTC, from a valid RMC sentence: io/GPS.c) into the clock, once a zone is given (ZoneGiven: without
    one, and with OPTION TIMEZONE OFF, the firmware never sets the clock itself). Not on every sentence: when the

@@ -1951,26 +1951,13 @@ void cmd_time(void)
     }
     else
     {
-        struct tm *tm;
-        struct tm tma;
-        tm = &tma;
+        /* TIME$ = n: the clock moved by n seconds, the date with it (Peter, 10 December 2026: "yes, fix it"). It
+           took the new time of day and kept the date, so TIME$ = -3 at 00:00:01 put the clock a day on, less the
+           3 seconds. Moved as it is kept, in UTC (ClockMove, core/Clock.c), not by way of local time. */
         offset = getinteger(cmdline);
-        tm->tm_year = year - 1900;
-        tm->tm_mon = month - 1;
-        tm->tm_mday = day;
-        tm->tm_hour = hour;
-        tm->tm_min = minute;
-        tm->tm_sec = second;
-        time_t timestamp = timegm(tm); /* See README.md if your system lacks timegm(). */
-        timestamp += offset;
-        tm = gmtime(&timestamp);
-        //		mT4IntEnable(0);       										// disable the timer interrupt to prevent any conflicts while updating
-        hour = tm->tm_hour;
-        minute = tm->tm_min;
-        second = tm->tm_sec;
         SecondsTimer = 0;
-        //		update_clock();
-        //    	mT4IntEnable(1);       										// enable interrupt
+        ClockMove(offset);
+        return;
     }
     ClockSetLocal(get_epoch(year, month, day, hour, minute, second), true); // (local time in: core/Zone.c)
 }
