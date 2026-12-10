@@ -77,6 +77,8 @@ set(COMMON_SOURCES
 	misc/XModem.c
 	misc/ZModem.c
 	core/MM_Misc.c
+	core/Zone.c
+	core/Clock.c
 	misc/External.c
 	core/MATHS.c
 	io/Onewire.c

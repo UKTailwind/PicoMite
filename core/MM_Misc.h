@@ -186,6 +186,7 @@ void disable_audio(void);
  * ============================================================================ */
 time_t get_epoch(int year, int month, int day, int hour, int minute, int second);
 uint_fast64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second);
+uint_fast64_t gettimeutc(int *year, int *month, int *day, int *hour, int *minute, int *second); // (the same, in UTC)
 
 /* ============================================================================
  * Function declarations - Configuration

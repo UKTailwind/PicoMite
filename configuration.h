@@ -220,7 +220,9 @@ extern "C"
    /* +16 KB (2026-11-25, Peter): FRAMEBUFFER AFFINE and SPAN (Warp.c, 3.2 KB) with 1.8 KB left. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): threads Stage P4 went 1,072 bytes over. */
-#define FLASH_TARGET_OFFSET (1200 * 1024)
+   /* +16 KB (2026-12-10, Peter: "All variants that need more flash get it"): the clock in UTC's core (OPTION
+      TIMEZONE on every build, core/Zone.c) went 624 bytes over. */
+#define FLASH_TARGET_OFFSET (1216 * 1024)
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 872 bytes past the end of RAM. */
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
@@ -342,7 +344,9 @@ extern "C"
       went ~1.1 KB over 816 KB. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (864 * 1024)
+   /* +16 KB (2026-12-10, Peter: "All variants that need more flash get it"): the clock in UTC's core (OPTION
+      TIMEZONE on every build, core/Zone.c) went 592 bytes over. */
+#define FLASH_TARGET_OFFSET (880 * 1024)
    /* +20 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
 #define HEAP_MEMORY_SIZE (120 * 1024)
 #define MAX_PROG_SIZE (100 * 1024) // (pinned: it was the heap size, and moving it moves the flash layout and A:)
@@ -412,7 +416,9 @@ extern "C"
       1536 KB; it had been down to 48 bytes. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): threads Stage P5 went 400 bytes over. */
-#define FLASH_TARGET_OFFSET (1568 * 1024)
+   /* +16 KB (2026-12-10, Peter: "All variants that need more flash get it"): the clock in UTC's core (OPTION
+      TIMEZONE on every build, core/Zone.c) went 504 bytes over. */
+#define FLASH_TARGET_OFFSET (1584 * 1024)
 #else
 #define MagicKey 0x060B6881
 #define MAXSUBFUN 256
@@ -617,7 +623,9 @@ extern "C"
    /* +16 KB (2026-10-10, Peter): ZMODEM (misc/ZModem.c, 5.4 KB) went 3.2 KB over 944 KB. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (976 * 1024)
+   /* +16 KB (2026-12-10, Peter: "All variants that need more flash get it"): the clock in UTC's core (OPTION
+      TIMEZONE on every build, core/Zone.c) went 200 bytes over. */
+#define FLASH_TARGET_OFFSET (992 * 1024)
    /* -4 KB (2026-09-07): the newlib C heap is the gap between __end__ (top of
       BSS) and __StackLimit, and TinyUSB 0.21 + CFG_TUH_TASK_QUEUE_SZ 64 pushed
       __end__ up until that gap fell well under 4096 bytes - below which
@@ -675,7 +683,9 @@ extern "C"
       survive.  See [[project_flash_target_offset_alignment]]. */
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
-#define FLASH_TARGET_OFFSET (944 * 1024)
+   /* +16 KB (2026-12-10, Peter: "All variants that need more flash get it"): the clock in UTC's core (OPTION
+      TIMEZONE on every build, core/Zone.c) went 712 bytes over. */
+#define FLASH_TARGET_OFFSET (960 * 1024)
 #define MagicKey 0x956AD03D
 #endif
 #endif
@@ -801,6 +811,16 @@ extern "C"
  * Operating characteristics - Limits and maximums
  * ============================================================================ */
 #define MAXERRMSG 64     // Max error msg size (MM.ErrMsg$ is truncated to this)
+
+/* The clock in UTC (core/Zone.c, docs/Time_UTC_Plan.md 4.12). Every build has the core: OPTION TIMEZONE, the time
+   and date relative to it, EPOCH(UTC) and DATETIME$(UTC). What uses much RAM or flash is behind a switch, set here
+   build by build, so that a build can be tuned afterwards (Peter, 10 December 2026: "put any large ram or flash
+   users behind a gate so we can tune retrospectively"):
+     CLOCK_DST        OPTION TIMEZONE's daylight saving rule. Off everywhere until Peter says which builds have it
+                      ("so we can later decide on a case by case basis"); a rule given to a build without it is an
+                      error.
+   CLOCK_RTC_ALIGN, CLOCK_GPS_SET and CLOCK_BOOT_NTP come with their code (the plan's steps 4 to 6). */
+// #define CLOCK_DST 1
 #define MAXSOUNDS 4      // Maximum simultaneous sounds
 #define MAXKEYLEN 64     // Maximum key length
 #define MAXPID 8         // Maximum PIDs

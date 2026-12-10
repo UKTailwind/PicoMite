@@ -36,7 +36,6 @@ static volatile bool ntp_bad = false; // an invalid answer came (ntp_recv): repo
 #define NTP_DELTA 2208988800 // seconds between 1 Jan 1900 and 1 Jan 1970
 #define NTP_TEST_TIME (30 * 1000)
 #define NTP_RESEND_TIME (10 * 1000)
-volatile time_t timeadjust = 0;
 // The reply's receive and transmit timestamps (16 bytes from offset 32: seconds since 1900 and a 32-bit fraction
 // each), and when the request went out and the reply came in on the uptime clock
 volatile uint8_t ntp_stamps[16] = {0};
@@ -55,8 +54,9 @@ static void ntp_result(NTP_T *state, int status, int64_t epoch_us)
 {
     if (status == 0)
     {
-        epoch_us += (int64_t)timeadjust * 1000000;
+        // (the clock is set to UTC, below; the status line and the day of the week are local time's)
         time_t secs = (time_t)(epoch_us / 1000000);
+        secs += ZoneOffset(secs);
         time_t *result = &secs;
         struct tm *utc = gmtime(result);
         char buff[STRINGSIZE] = {0};
@@ -69,7 +69,8 @@ static void ntp_result(NTP_T *state, int status, int64_t epoch_us)
         if (day_of_week == 0)
             day_of_week = 7;
         //        mT4IntEnable(1);
-        set_time_epoch_us(epoch_us); // milliseconds and all
+        set_time_epoch_us(epoch_us); // milliseconds and all: UTC, with no offset (core/Zone.c)
+        ClockIsUTC = true;
         clocktimer = RTC_REREAD_MS; // OPTION RTC AUTO: the RTC's time does not replace this one for a day
     }
 }
@@ -156,26 +157,31 @@ void cmd_ntp(unsigned char *tp)
     getcsargs(&tp, 5);
     int timeout = 5000;
     char *IP = GetTempStrMemory();
-    if (argc >= 1)
-    {
-        MMFLOAT adjust = getnumber(argv[0]);
-        if (adjust < -12.0 || adjust > 14.0)
-            error("Invalid Time Offset");
-        timeadjust = (time_t)(adjust * 3600.0);
-    }
-    else // no offset: OPTION TIMEZONE's, UTC while it is OFF (Peter, 8 December 2026)
-        timeadjust = OptionTimeZone() == TIMEZONE_OFF ? 0 : (time_t)OptionTimeZone() * 900;
-    if (argc >= 3 && *argv[2])
-        strcpy(IP, (char *)getCstring(argv[2]));
+    /* WEB NTP [, server [, timeout]]: the time offset that was its first argument is removed (Peter, 10 December
+       2026: "The time offset is removed from the WEB NTP command and option timezone used instead"). Its place is
+       kept, so the server and the timeout are where they were; a value there is an error that says what to use,
+       where going on would show UTC in a program that asked for a zone.
+       A line that begins with a comma has no first argument at all: getargs gives the comma itself as argv[0] and
+       the arguments after it at 1 and 3, not 2 and 4 (so before this a server could not be given without an offset).
+       It is known by that comma, which no argument can begin with (not by argc being even, which "WEB NTP 5," is
+       too: the Colour Maximite 2's test, the same in both). NTPARG(n) is argument n, 0 the offset's place, wherever
+       it is, and "" when it is not given. */
+    int lead = argc > 0 && *argv[0] == ',';
+#define NTPARG(n) ((unsigned char *)(2 * (n) - lead >= 0 && 2 * (n) - lead < argc ? argv[2 * (n) - lead] : (unsigned char *)""))
+    if (*NTPARG(0))
+        error("Time offset not allowed: use OPTION TIMEZONE");
+    if (*NTPARG(1))
+        strcpy(IP, (char *)getCstring(NTPARG(1)));
     else
         strcpy(IP, NTP_SERVER);
-    if (argc == 5)
-        timeout = getint(argv[4], 0, 100000);
+    if (*NTPARG(2))
+        timeout = getint(NTPARG(2), 0, 100000);
+#undef NTPARG
     ntp_fetch(IP, timeout);
 }
 
 /* The query itself, WEB NTP's and NtpSetClock's (BootNTP, the loader's clock_ntp): the server's address (IP, or its name
-   looked up), the request, the wait for the answer, and the clock set from it with timeadjust's offset. */
+   looked up), the request, the wait for the answer, and the clock set from it, in UTC. */
 static void ntp_fetch(const char *IP, int timeout)
 {
     ntp_close(); // (one left by an error that ended a WEB NTP)
@@ -263,22 +269,21 @@ static void ntp_fetch(const char *IP, int timeout)
     ntp_close();
 }
 
-/* The clock by NTP from the default server, quarters of an hour from UTC (OPTION TIMEZONE's): WEB NTP's query, with
-   an MMBasic error if it fails, for the caller to trap, and the status lines as optionsuppressstatus says. BootNTP's,
-   and the loader's clock_ntp service's (misc/Loader.c, under ld_try; Peter, 8 December 2026). */
-void NtpSetClock(int quarters, int timeout)
+/* The clock by NTP from the default server: WEB NTP's query, with an MMBasic error if it fails, for the caller to
+   trap, and the status lines as optionsuppressstatus says. BootNTP's, and the loader's clock_ntp service's
+   (misc/Loader.c, under ld_try; Peter, 8 December 2026). */
+void NtpSetClock(int timeout)
 {
-    timeadjust = (time_t)quarters * 900;
     ntp_fetch(NTP_SERVER, timeout);
 }
 
 #if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 /* The PicoMitePicoCalc's and the WebMiteRP2350USB's clock at boot, once the WiFi has joined (neither has an RTC, and
    curl's HTTPS checks certificates against the clock; the radio's times read it too; Peter, 3 and 8 December 2026):
-   NTP from the default server, in OPTION TIMEZONE's offset (quarters of an hour). Its status lines are not printed; a
+   NTP from the default server. Its status lines are not printed; a
    failure is, in one line, and the boot goes on: error() is trapped (OptionErrorSkip and ErrNext, as the loader's
    ld_try), so it cannot end the boot at the prompt. */
-void BootNTP(int quarters)
+void BootNTP(void)
 {
     extern uint32_t DefinedSubFunMem;
     jmp_buf save;
@@ -292,7 +297,7 @@ void BootNTP(int quarters)
     DefinedSubFunMem = 0;
     optionsuppressstatus = 1;
     if (setjmp(ErrNext) == 0)
-        NtpSetClock(quarters, 5000);
+        NtpSetClock(5000);
     else
         failed = 1;
     memcpy(ErrNext, save, sizeof(jmp_buf));

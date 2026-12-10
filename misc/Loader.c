@@ -205,7 +205,7 @@ static __attribute__((used, noinline)) int ld_settime(const int t[6])
         return -3;
     if (ld_cmd(cmd_rtc, NULL, "SETTIME %d,%d,%d,%d,%d,%d", y, mo, d, t[3], t[4], t[5]) == 0)
         return 0;
-    set_time_epoch(get_epoch(y, mo, d, t[3], t[4], t[5]), true);
+    ClockSetLocal(get_epoch(y, mo, d, t[3], t[4], t[5]), true); // (local time in: core/Zone.c)
     return 1;
 }
 // the clock by NTP, in OPTION TIMEZONE's offset, as the PicoMitePicoCalc and the WebMiteRP2350USB set it at power-up
@@ -213,7 +213,7 @@ static __attribute__((used, noinline)) int ld_settime(const int t[6])
 // with OPTION TIMEZONE OFF, or with an RTC configured (which set it at power-up). WEB NTP's status lines are not
 // printed; its error is io_error()'s
 #ifdef PICOMITEWEB
-static void ld_ntpbody(void *a) { NtpSetClock(OptionTimeZone(), *(int *)a); }
+static void ld_ntpbody(void *a) { NtpSetClock(*(int *)a); }
 #endif
 static __attribute__((used, noinline)) int ld_clockntp(int timeout_ms)
 {

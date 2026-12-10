@@ -379,9 +379,9 @@ extern "C"
                    (RADIO_BT_OFF) leaves the Bluetooth host out, so every saved
                    option set from before reads as BOTH and the MagicKey stands. */
                 uint8_t Radio;
-                unsigned char extensions[54]; // (55 before SDIO, 56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
+                unsigned char extensions[49]; // (54 before DST and ClockFlags, 55 before SDIO, 56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
 #else
-                unsigned char extensions[55]; // (56 before SDIO, 57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
+                unsigned char extensions[50]; // (55 before DST and ClockFlags, 56 before SDIO, 57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
 #endif
 #elif defined(PICOMITEPICOCALC)
                 /* The PicoMitePicoCalc defines both PICOMITE and PICOMITEWEB, so two slots at 60 that overlay each
@@ -390,17 +390,26 @@ extern "C"
                 /* OPTION RADIO WEB | NONE, in the PC3's encoding (0 WEB, RADIO_WIFI_OFF | RADIO_BT_OFF NONE): NONE
                    is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
                 uint8_t Radio;
-        unsigned char extensions[58]; // (59 before SDIO, 60 before TimeZone)
+        unsigned char extensions[53]; // (58 before DST and ClockFlags, 59 before SDIO, 60 before TimeZone)
 #elif defined(PICOMITEWEBUSB)
                 /* The WebMite USB RP2350 defines PICOMITE and PICOMITEWEB, so the two slots at 60 coexist as on the
                    PicoMitePicoCalc (4 bytes), and it has a USB mouse, so mousespeed, which the plain WebMite keeps in
                    the network overlay, is here as on HDMIWEB (4 bytes): both taken from extensions[] so the struct
                    stays 896 bytes. */
                 float mousespeed;
-        unsigned char extensions[55];
+        unsigned char extensions[50]; // (55 before DST and ClockFlags)
 #else
-        unsigned char extensions[63]; // 896 bytes == 7 XMODEM blocks (64 before SDIO, 65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
+        unsigned char extensions[58]; // 896 bytes == 7 XMODEM blocks (63 before DST and ClockFlags, 64 before SDIO, 65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif
+                /* The clock in UTC (core/Zone.c, docs/Time_UTC_Plan.md; Peter, 10 December 2026): OPTION TIMEZONE's
+                   daylight saving rule, its two halves 16 bits each as Zone.c packs them (all 0: no rule), and the
+                   clock's saved flags. Taken from the end of extensions[] in each arm above, so nothing that already
+                   exists moves, and every option set saved before reads no rule and no flag. DST is at offset 880,
+                   4-aligned (asserted below): OPTION DISK SAVE reads it as one word. */
+                uint8_t DST[4];
+                uint8_t ClockFlags;
+#define CLOCK_ZONE_GIVEN 1 /* OPTION TIMEZONE has been given since the options were last reset (ZoneGiven) */
+#define CLOCK_CHIP_UTC 2   /* the clock chip holds UTC */
                 /* OPTION SDCARD SDIO (RP2350): 1 = the SD card is in 4-bit SD mode on PIO1, and then SD_CLK_PIN is
                    CLK, SD_MOSI_PIN is CMD, SD_MISO_PIN is D0 and SD_CS is D3 - the same wires as in SPI mode. Taken
                    from the end of extensions[] in each arm above, so nothing that already exists moves, and every
@@ -472,6 +481,7 @@ extern "C"
 _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay 896 bytes plus bt_tlv");
 #endif
         _Static_assert(offsetof(struct option_s, LIBRARY_HASH) == 892, "LIBRARY_HASH must be the last 4 bytes of the 896");
+        _Static_assert(offsetof(struct option_s, DST) == 880, "DST must stay at 880 (4-aligned), with ClockFlags after it");
 
         /* ============================================================================
          * WiFi regulatory domain (PICOMITEWEB) — index stored in Option.wifi_country_code

@@ -572,14 +572,17 @@ void set_time_epoch_us(int64_t epoch_us)
     TimeOffsetToUptime = epoch_us / 1000000 - (int64_t)((now - TimeSubSecondUs) / 1000000);
 }
 
-uint64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second)
+/* The date and time. The clock holds UTC (core/Zone.c): gettimefromepoch gives local time, OPTION TIMEZONE's offset
+   added, which is what every reader of the date and time wants (TIME$, DATE$, the files' dates...); gettimeutc gives
+   UTC itself, for EPOCH(UTC) and DATETIME$(UTC). With no zone given the two are the same. */
+static uint64_t clockfields(bool local, int *year, int *month, int *day, int *hour, int *minute, int *second)
 {
-    struct tm *tm;
-    struct tm tma;
-    tm = &tma;
+    struct tm tma, *tm = &tma;
     uint64_t fulltime = time_us_64() - TimeSubSecondUs;
     time_t epochnow = fulltime / 1000000 + TimeOffsetToUptime;
-    tm = gmtime(&epochnow);
+    if (local)
+        epochnow += ZoneOffset(epochnow);
+    gmtime_r(&epochnow, tm); // (not gmtime, whose one result a thread reading the time would share)
     *year = tm->tm_year + 1900;
     *month = tm->tm_mon + 1;
     *day = tm->tm_mday;
@@ -588,13 +591,33 @@ uint64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minut
     *second = tm->tm_sec;
     return fulltime;
 }
+uint64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second)
+{
+    return clockfields(true, year, month, day, hour, minute, second);
+}
+uint64_t gettimeutc(int *year, int *month, int *day, int *hour, int *minute, int *second)
+{
+    return clockfields(false, year, month, day, hour, minute, second);
+}
+/* DATETIME$(UTC): the word UTC, alone in the brackets, unless the program has a variable of that name: DATETIME$
+   takes a number of seconds, and a variable called utc holding one is likely in just the programs that want this
+   (NOW, older, still shadows a variable called now). */
+static bool WordUTC(unsigned char *p)
+{
+    unsigned char *e = checkstring(p, (unsigned char *)"UTC");
+    return e != NULL && *e == 0 && findvar((unsigned char *)"UTC", V_NOFIND_NULL) == NULL;
+}
 void fun_datetime(void)
 {
     sret = GetTempStrMemory(); // this will last for the life of the command
-    if (checkstring(ep, (unsigned char *)"NOW"))
+    bool utc = false;
+    if (checkstring(ep, (unsigned char *)"NOW") || (utc = WordUTC(ep)))
     {
         int year, month, day, hour, minute, second;
-        gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
+        if (utc)
+            gettimeutc(&year, &month, &day, &hour, &minute, &second);
+        else
+            gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
         IntToStrPad((char *)sret, day, '0', 2, 10);
         sret[2] = '-';
         IntToStrPad((char *)sret + 3, month, '0', 2, 10);
@@ -650,7 +673,10 @@ void fun_epoch(void)
     struct tm tma;
     tm = &tma;
     int d, m, y, h, min, s;
-    if (!checkstring(ep, (unsigned char *)"NOW"))
+    unsigned char *utc = checkstring(ep, (unsigned char *)"UTC"); // EPOCH(UTC): Unix time (EPOCH(NOW) is local)
+    if (utc && *utc)
+        utc = NULL;
+    if (!checkstring(ep, (unsigned char *)"NOW") && !utc)
     {
         arg = getCstring(ep);
         getargs(&arg, 11, (unsigned char *)"-/ :"); // this is a macro and must be the first executable stmt in a block
@@ -688,7 +714,10 @@ void fun_epoch(void)
     else
     {
         int year, month, day, hour, minute, second;
-        gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
+        if (utc)
+            gettimeutc(&year, &month, &day, &hour, &minute, &second);
+        else
+            gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
         tm->tm_year = year - 1900;
         tm->tm_mon = month - 1;
         tm->tm_mday = day;
@@ -1763,7 +1792,7 @@ void cmd_date(void)
         day_of_week = tm->tm_wday;
         if (day_of_week == 0)
             day_of_week = 7;
-        set_time_epoch(get_epoch(year, month, day, hour, minute, second), false);
+        ClockSetLocal(get_epoch(year, month, day, hour, minute, second), false); // (local time in: core/Zone.c)
         //		update_clock();
         //		mT4IntEnable(1);       										// enable interrupt
     }
@@ -1919,7 +1948,7 @@ void cmd_time(void)
         //		update_clock();
         //    	mT4IntEnable(1);       										// enable interrupt
     }
-    set_time_epoch(get_epoch(year, month, day, hour, minute, second), true);
+    ClockSetLocal(get_epoch(year, month, day, hour, minute, second), true); // (local time in: core/Zone.c)
 }
 
 // this is invoked as a function
@@ -3406,18 +3435,13 @@ void MIPS16 printoptions(void)
         PO2Str("TELNET", "CONSOLE ONLY");
     if (Option.disabletftp == 1)
         PO2Str("TFTP", "OFF");
-    if (OptionTimeZone() != 0) /* UTC is the default and is not listed; OFF is */
+#endif
+    if (OptionTimeZone() != 0 || ZoneGiven()) /* 0 never given is the default and is not listed; 0 given is, and OFF */
     {
-        static const char *const quarter[4] = {"", ".25", ".5", ".75"};
-        char tz[16];
-        int z = OptionTimeZone(), q = z < 0 ? -z : z;
-        if (z == TIMEZONE_OFF)
-            strcpy(tz, "OFF");
-        else
-            sprintf(tz, "%s%d%s", z < 0 ? "-" : "", q / 4, quarter[q % 4]);
+        char tz[48];
+        ZoneOptionText(tz);
         PO2Str("TIMEZONE", tz);
     }
-#endif
 #ifdef GUICONTROLS
     /* Report GUI CONTROLS count on every build that compiles the
        feature in — including PICOMITEVGA (VGA/HDMI RP2350), which
@@ -5249,6 +5273,8 @@ static const struct optmap_s OptionMap[] = {
     OPT(SDIO, OPT_U8), // (OPTION SDCARD SDIO: left out, so a backup put the card back in SPI mode)
 #endif
     OPT(TimeZone, OPT_I8), // (OPTION TIMEZONE: left out, so a backup lost the zone)
+    OPT(DST, OPT_U32),      // (its daylight saving rule, 4 bytes at a 4-aligned offset: FileIO.h)
+    OPT(ClockFlags, OPT_U8),
 #if defined(PICOMITEHDMIWEB) || defined(PICOMITEWEBUSB)
     OPT(mousespeed, OPT_FLT), // HDMIWEB (and the PC3) and the WebMite USB keep it here, not in the network overlay
 #endif
@@ -6993,32 +7019,12 @@ void MIPS16 cmd_option(void)
     } // *EB*
 #endif // *EB*
 
-#ifdef PICOMITEWEB
-    /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
-       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF; 0, UTC, until it is set (as RC1 and RC2; OFF
-       was the default for some hours of 8 December 2026: FileIO.h). Saved. The PicoMitePicoCalc and the
-       WebMiteRP2350USB set their clock by NTP at boot in it, once the WiFi has joined, unless an RTC is configured or
-       it is OFF (BootNTP, net/MMntp.c); a loadable program sets it so in every WEB build (the loader's clock_ntp:
-       radio.app); WEB NTP with no offset uses it (UTC while it is OFF). */
-    tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
-    if (tp)
-    {
-        if (CurrentLinePtr)
-            StandardError(10);
-        if (checkstring(tp, (unsigned char *)"OFF"))
-            SetOptionTimeZone(TIMEZONE_OFF);
-        else
-        {
-            MMFLOAT h = getnumber(tp);
-            if (h < -12.0 || h > 14.0)
-                error("Invalid Time Offset");
-            if (h * 4 != floor(h * 4))
-                error("Time offset must be in quarter hours");
-            SetOptionTimeZone((int)(h * 4));
-        }
-        SaveOptions();
+    /* OPTION TIMEZONE hours [, rule] | OFF, on every build and in a program (core/Zone.c): the clock holds UTC and
+       this is the one offset, added when the time is read. It was the WEB builds' alone, at the prompt alone, and
+       WEB NTP's offset when that was given none (3 and 8 December 2026). */
+    if (ZoneOption(cmdline))
         return;
-    }
+#ifdef PICOMITEWEB
     tp = checkstring(cmdline, (unsigned char *)"WEB MESSAGES");
     if (tp)
     {
@@ -9461,9 +9467,22 @@ void MIPS16 fun_info(void)
         fun_mmOW();
         return;
     }
+    else if (checkstring(ep, (unsigned char *)"TIMEZONE"))
+    { // the hours from UTC in force now, daylight saving included
+        fret = ZoneHours();
+        targ = T_NBR;
+        return;
+    }
     else if ((tp = checkstring(ep, (unsigned char *)"OPTION")))
     {
-        if (checkstring(tp, (unsigned char *)"AUTORUN"))
+        if (checkstring(tp, (unsigned char *)"TIMEZONE"))
+        { // the option as it is typed: "1", "9.5", "1, EU" or "OFF"
+            ZoneOptionText((char *)sret);
+            CtoM(sret);
+            targ = T_STR;
+            return;
+        }
+        else if (checkstring(tp, (unsigned char *)"AUTORUN"))
         {
             if (Option.Autorun == false)
                 strcpy((char *)sret, "Off");

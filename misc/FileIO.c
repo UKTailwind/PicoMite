@@ -8880,6 +8880,33 @@ void SaveOptions(void)
             LiveDisplayType = 0; // (a display set up since MODE 800: saved as it is)
     }
 #endif
+    /* The flash is written only when the record differs from what is saved (the clock in UTC plan, D8: OPTION
+       TIMEZONE is allowed in a program, and one that gives the same zone at every start then costs nothing: no erase,
+       no 160 ms with the board stopped). What is compared is the record as it would be written: with the version's
+       hash, above, and MODE 800's substitution. */
+    {
+        disable_interrupts_pico();
+#if PICOMITERP2350
+        if (mode800)
+        {
+            Option.DISPLAY_TYPE = savedType;
+            Option.TOUCH_XSCALE = liveXScale / 2;
+            Option.TOUCH_YSCALE = liveYScale / 2;
+        }
+#endif
+        int same = memcmp(&Option, flash_option_contents, sizeof(struct option_s)) == 0;
+#if PICOMITERP2350
+        if (mode800)
+        {
+            Option.DISPLAY_TYPE = liveType;
+            Option.TOUCH_XSCALE = liveXScale;
+            Option.TOUCH_YSCALE = liveYScale;
+        }
+#endif
+        enable_interrupts_pico();
+        if (same)
+            return;
+    }
     busy_wait_us(100000); // (not uSec, which polls the network on the WiFi builds: SaveOptions runs from the fault
                           // handler too, and a fault raised in lwIP went back into it from here)
     disable_interrupts_pico();

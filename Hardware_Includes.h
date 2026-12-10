@@ -489,6 +489,16 @@ extern uint32_t restart_reason;
    still at boot speed. The error-path reload (ReloadOptionsKeepLive)
    re-asserts it into Option.CPU_Speed. */
 extern volatile uint32_t LiveCPUSpeed;
+/* The clock in UTC and OPTION TIMEZONE (docs/Time_UTC_Plan.md). core/Zone.c and Zone.h are the same files as the
+   Colour Maximite 2's (the zone's arithmetic, the option's parser and text); what they ask of the platform is
+   defined here and in core/Clock.c, the PicoMite's own half. */
+#define ZONE_QUARTERS() OptionTimeZone() /* (FileIO.h: a saved value out of range reads as 0) */
+#define ZONE_TEXT unsigned char
+#include "Zone.h"
+extern bool ClockIsUTC;                            /* the clock is known to hold UTC */
+long long ClockUTC(void);                          /* the clock, in seconds since 1970, UTC */
+bool ZoneGiven(void);                              /* OPTION TIMEZONE has been given, and is not OFF */
+void ClockSetLocal(long long local, bool zero_ms); /* the clock set to a local time (TIME$ =, the clock chip) */
 #if PICOMITERP2350
 /* The display type MODE 800 has put in force (SSD1963.c, cmd_mode), 0 = none (ReloadOptionsKeepLive). */
 extern volatile int LiveDisplayType;

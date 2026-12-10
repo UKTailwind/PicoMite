@@ -1068,7 +1068,8 @@ void RtcGetTime(int noerror)
     return;
   }
 
-  set_time_epoch(get_epoch(year, month, day, hour, minute, second), true); // milliseconds start at 0
+  // (the chip's time is local time until the chip is kept in UTC, the plan's step 5: core/Zone.c)
+  ClockSetLocal(get_epoch(year, month, day, hour, minute, second), true); // milliseconds start at 0
   clocktimer = RTC_REREAD_MS; // the Pico's clock keeps good time: read the RTC again in a day
   return;
 
