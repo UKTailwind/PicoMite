@@ -789,6 +789,10 @@ set_source_files_properties(core/MATHS.c PROPERTIES COMPILE_FLAGS "-Os -fcx-fort
 # The SD-mode card driver (OPTION SDCARD SDIO) for size: its time goes in the PIO, the DMA and the CRC, and the CRC
 # routine sets its own optimisation level.
 set_source_files_properties(misc/SDIO.c PROPERTIES COMPILE_FLAGS -Os)
+# The clock in UTC (OPTION TIMEZONE, its daylight saving rule, a GPS setting the clock) for size (Peter, 10 December
+# 2026): date arithmetic and an option's parser, none of it in a loop that matters. Neither file reads a char array
+# as words (see the note on -Os and alignment above): Option.DST is taken a byte at a time.
+set_source_files_properties(core/Zone.c core/Clock.c PROPERTIES COMPILE_FLAGS -Os)
 
 if(NOT USES_USB_HOST)
 	# The USB console's TinyUSB files at -Os, on every build whose console is
