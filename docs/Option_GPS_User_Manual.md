@@ -49,8 +49,8 @@ value = GPS(item)
 | `ALTITUDE` | Float | Altitude in meters above sea level. |
 | `SPEED` | Float | Speed over ground in knots. |
 | `TRACK` | Float | Course over ground in degrees (True). |
-| `TIME` | String | Current UTC time in "HH:MM:SS" format. |
-| `DATE` | String | Current UTC date in "DD-MM-YYYY" format. |
+| `TIME` | String | Current time in "HH:MM:SS" format: local time in the zone set with `OPTION TIMEZONE` (UTC if that is 0 or OFF). |
+| `DATE` | String | Current date in "DD-MM-YYYY" format: the local date, as `TIME`. |
 | `VALID` | Integer | Returns 1 if the GPS fix is valid, 0 otherwise. |
 | `SATELLITES`| Integer | Number of satellites in view/used. |
 | `FIX` | Integer | Fix quality indicator (0=Invalid, 1=GPS fix, 2=DGPS fix). |
@@ -98,7 +98,7 @@ LOOP
 
 ' Main Loop
 DO
-  PRINT "Time (UTC): " + GPS(TIME)
+  PRINT "Time: " + GPS(TIME)
   PRINT "Lat:  " + STR$(GPS(LATITUDE))
   PRINT "Long: " + STR$(GPS(LONGITUDE))
   PRINT "Speed:" + STR$(GPS(SPEED)) + " knots"

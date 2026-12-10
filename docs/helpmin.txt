@@ -600,18 +600,19 @@ MM.INFO$(FONTHEIGHT)       MM.INFO(MAX GP)
 MM.INFO$(FREE SPACE)       MM.INFO(MAX VARS)
 MM.INFO$(HEAP)             MM.INFO(MODBUFF ADDRESS)
 MM.INFO$(HEAPEND)          MM.INFO(MODIFIED)
-MM.INFO$(HPOS)             MM.INFO(OPTION)
-MM.INFO$(ID)               MM.INFO(PATH)
-MM.INFO$(IP ADDRESS)       MM.INFO(PIN)
-MM.INFO$(KEYBOARD)         MM.INFO(PINNO)
-MM.INFO$(LCD320)           MM.INFO(PIO RX DMA)
-MM.INFO$(LCDPANEL)         MM.INFO(PIO TX DMA)
-MM.INFO$(LINE)             MM.INFO(PLATFORM)
-MM.INFO$(MAX CONNECTIONS)  MM.INFO(PROGRAM)
-MM.INFO$(MAX GP)           MM.INFO(PS2)
-MM.INFO$(MAX VARS)         MM.INFO(PSRAM SIZE)
-MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PWM COUNT)
-MM.INFO$(MODIFIED)         MM.INFO(PWM DUTY)
+MM.INFO$(HPOS)             MM.INFO(OPTION TIMEZONE)
+MM.INFO$(ID)               MM.INFO(OPTION)
+MM.INFO$(IP ADDRESS)       MM.INFO(PATH)
+MM.INFO$(KEYBOARD)         MM.INFO(PIN)
+MM.INFO$(LCD320)           MM.INFO(PINNO)
+MM.INFO$(LCDPANEL)         MM.INFO(PIO RX DMA)
+MM.INFO$(LINE)             MM.INFO(PIO TX DMA)
+MM.INFO$(MAX CONNECTIONS)  MM.INFO(PLATFORM)
+MM.INFO$(MAX GP)           MM.INFO(PROGRAM)
+MM.INFO$(MAX VARS)         MM.INFO(PS2)
+MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PSRAM SIZE)
+MM.INFO$(MODIFIED)         MM.INFO(PWM COUNT)
+MM.INFO$(OPTION TIMEZONE)  MM.INFO(PWM DUTY)
 MM.INFO$(OPTION)           MM.INFO(PWM SLICE)
 MM.INFO$(PATH)             MM.INFO(SCREENBUFF)
 MM.INFO$(PIN)              MM.INFO(SCROLL)
@@ -631,18 +632,19 @@ MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
 MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
 MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
 MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
-MM.INFO$(STACK)            MM.INFO(TOUCH)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
-MM.INFO$(SYSTEM I2C)       MM.INFO(UPTIME)
-MM.INFO$(SYSTICK)          MM.INFO(USB PID)
-MM.INFO$(TCP PORT)         MM.INFO(USB VID)
-MM.INFO$(TCP REQUEST)      MM.INFO(USB)
-MM.INFO$(TCPIP STATUS)     MM.INFO(USBDRIVE)
-MM.INFO$(TELNET)           MM.INFO(VALID CPUSPEED)
-MM.INFO$(THREAD FREE)      MM.INFO(VARCNT)
-MM.INFO$(THREAD LOCK)      MM.INFO(VERSION)
-MM.INFO$(THREAD)           MM.INFO(WRITEBUFF)
-MM.INFO$(TILE HEIGHT)      MM.MESSAGE$
+MM.INFO$(STACK)            MM.INFO(TIMEZONE)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TOUCH)
+MM.INFO$(SYSTEM I2C)       MM.INFO(TRACK)
+MM.INFO$(SYSTICK)          MM.INFO(UPTIME)
+MM.INFO$(TCP PORT)         MM.INFO(USB PID)
+MM.INFO$(TCP REQUEST)      MM.INFO(USB VID)
+MM.INFO$(TCPIP STATUS)     MM.INFO(USB)
+MM.INFO$(TELNET)           MM.INFO(USBDRIVE)
+MM.INFO$(THREAD FREE)      MM.INFO(VALID CPUSPEED)
+MM.INFO$(THREAD LOCK)      MM.INFO(VARCNT)
+MM.INFO$(THREAD)           MM.INFO(VERSION)
+MM.INFO$(TILE HEIGHT)      MM.INFO(WRITEBUFF)
+MM.INFO$(TIMEZONE)         MM.MESSAGE$
 MM.INFO$(TOUCH)            MM.ONEWIRE
 MM.INFO$(TRACK)            MM.PERSISTENT
 MM.INFO$(UPTIME)           MM.PS2
@@ -1514,7 +1516,8 @@ DATE$ ="YYYY-MM-DD"
 or
 DATE$="YYYY/MM/DD"
 
-Set the date of the internal clock/calendar.
+Set the date of the internal clock/calendar. The date given is the local date
+(see OPTION TIMEZONE).
 
 DATE$
 
@@ -4827,13 +4830,19 @@ MM.INFO$(MODIFIED file$)
 
 Returns the date/time that file$ was modified, Empty string if not found.
 
+~MM.INFO$(OPTION TIMEZONE)
+MM.INFO$(OPTION TIMEZONE)
+
+Returns the setting of OPTION TIMEZONE as it would be typed, for example "0",
+"9.5", "1, EU" or "OFF".
+
 ~MM.INFO$(OPTION)
 MM.INFO$(OPTION option)
 
 Returns the current value of a range of options that affect how a program will
 run. "option" can be one of AUTORUN, AUDIO, BASE, BREAK, CONSOLE, DEFAULT,
-EXPLICIT, KEYBOARD, ANGLE, HEIGHT, WIDTH, FLASH SIZE, AUTOREFRESH or SSID
-(WebMite only)
+EXPLICIT, KEYBOARD, ANGLE, HEIGHT, WIDTH, FLASH SIZE, AUTOREFRESH, TIMEZONE or
+SSID (WebMite only)
 
 ~MM.INFO$(PATH)
 MM.INFO$(PATH)
@@ -4993,6 +5002,11 @@ Described with the rest of its family:  HELP MM.INFO(THREAD)
 MM.INFO$(TILE HEIGHT)
 
 Described with the rest of its family:  HELP MM.INFO(TILE HEIGHT)
+
+~MM.INFO$(TIMEZONE)
+MM.INFO$(TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO(TIMEZONE)
 
 ~MM.INFO$(TOUCH)
 MM.INFO$(TOUCH)
@@ -5288,6 +5302,11 @@ MM.INFO(MODIFIED)
 
 Described with the rest of its family:  HELP MM.INFO$(MODIFIED)
 
+~MM.INFO(OPTION TIMEZONE)
+MM.INFO(OPTION TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO$(OPTION TIMEZONE)
+
 ~MM.INFO(OPTION)
 MM.INFO(OPTION)
 
@@ -5476,6 +5495,13 @@ thread, a flag or the next frame). MM.INFO(THREAD 0) is 1.
 MM.INFO(TILE HEIGHT)
 
 VGA AND HDMI VERSIONS ONLY Returns the current setting of the tile height.
+
+~MM.INFO(TIMEZONE)
+MM.INFO(TIMEZONE)
+
+Returns the number of hours that local time is ahead of UTC at this moment
+(negative when it is behind): the time zone set with OPTION TIMEZONE, with the
+hour of daylight saving when the option's rule has it in force.
 
 ~MM.INFO(TOUCH)
 MM.INFO(TOUCH)
@@ -5784,7 +5810,7 @@ extension separated by a dot (.).
 OPEN comspec$ AS [#]fnbr
 
 OPEN comspec$ AS GPS
-[,timezone_offset]  [,monitor]
+[, , monitor]
 
 Will open a serial communications port for reading from a GPS receiver. The
 data can then be retrieved using the GPS() function.
@@ -6471,12 +6497,10 @@ OPTION TFTP OFF|ON
 WIFI VERSIONS ONLY Enables or disables the TFTP server. Default is on.
 
 ~OPTION TIMEZONE
-OPTION TIMEZONE hours | OFF
+OPTION TIMEZONE hours [, rule] | OFF
 
-WIFI VERSIONS ONLY Sets the local time zone: the hours from UTC, from -12 to
-14 in whole quarters of an hour (eg, 1, -3.5 or 5.75), or 0 for UTC itself.
-WEB NTP uses it when it is given no time offset, and loadable programs such as
-the internet radio set the clock by NTP in it.
+Sets the time zone. 'hours' is how far local standard (winter) time is from
+UTC, from -12 to 14 in whole quarters of an hour (eg, 1, -3.5 or 5.75).
 
 ~OPTION TOUCH
 OPTION TOUCH T_CS pin, T_IRQ pin [, Beep]
@@ -9160,11 +9184,11 @@ WEB MQTT UNSUBSCRIBE topic$
 Unsubscribe from an MQTT broker topic. 'topic$' is the topic name.
 
 ~WEB NTP
-WEB NTP [timeoffset [, NTPserver$]] [,timeout]]]
+WEB NTP [, NTPserver$ [, timeout]]
 
-Get the date/time from an NTP server and set the internal WebMite date/time
-clock. ' timeoffset' is the local time zone, and if omitted the time zone that
-OPTION TIMEZONE gives is used (UTC if that is OFF).
+Get the date/time from an NTP server and set the internal date/time clock. The
+clock is set to UTC, and TIME$ and DATE$ then give local time in the time zone
+set with OPTION TIMEZONE.
 
 ~WEB OPEN TCP CLIENT
 WEB OPEN TCP CLIENT address$, port [,timeout]

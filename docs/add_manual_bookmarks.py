@@ -25,12 +25,13 @@ PDF = "PicoMite_User_Manual.pdf"
 # docx table index -> (PDF parent section title, header rows to skip, use_full)
 # use_full: take the name from the whole cell (names whose text is split across
 # runs, e.g. MM.HEIGHT). Options keep run0 only (run1+ are CAPS value lists).
+# (14 to 18 until the Time and Date chapter, 10 December 2026, put five tables ahead of them)
 SECTIONS = [
-    (14, "Predefined Read Only Variables", 0, True),
-    (15, "Options", 1, False),
-    (16, "Commands", 0, True),
-    (17, "Functions", 0, True),
-    (18, "Obsolete Commands and Functions", 0, True),
+    (19, "Predefined Read Only Variables", 0, True),
+    (20, "Options", 1, False),
+    (21, "Commands", 0, True),
+    (22, "Functions", 0, True),
+    (23, "Obsolete Commands and Functions", 0, True),
 ]
 NAME_X_MAX = 198          # name column: fragments left of this (desc col ~205)
 KEEP_TRAIL = set("([,")   # caps-prefix before one of these still counts as a name

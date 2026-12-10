@@ -600,18 +600,19 @@ MM.INFO$(FONTHEIGHT)       MM.INFO(MAX GP)
 MM.INFO$(FREE SPACE)       MM.INFO(MAX VARS)
 MM.INFO$(HEAP)             MM.INFO(MODBUFF ADDRESS)
 MM.INFO$(HEAPEND)          MM.INFO(MODIFIED)
-MM.INFO$(HPOS)             MM.INFO(OPTION)
-MM.INFO$(ID)               MM.INFO(PATH)
-MM.INFO$(IP ADDRESS)       MM.INFO(PIN)
-MM.INFO$(KEYBOARD)         MM.INFO(PINNO)
-MM.INFO$(LCD320)           MM.INFO(PIO RX DMA)
-MM.INFO$(LCDPANEL)         MM.INFO(PIO TX DMA)
-MM.INFO$(LINE)             MM.INFO(PLATFORM)
-MM.INFO$(MAX CONNECTIONS)  MM.INFO(PROGRAM)
-MM.INFO$(MAX GP)           MM.INFO(PS2)
-MM.INFO$(MAX VARS)         MM.INFO(PSRAM SIZE)
-MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PWM COUNT)
-MM.INFO$(MODIFIED)         MM.INFO(PWM DUTY)
+MM.INFO$(HPOS)             MM.INFO(OPTION TIMEZONE)
+MM.INFO$(ID)               MM.INFO(OPTION)
+MM.INFO$(IP ADDRESS)       MM.INFO(PATH)
+MM.INFO$(KEYBOARD)         MM.INFO(PIN)
+MM.INFO$(LCD320)           MM.INFO(PINNO)
+MM.INFO$(LCDPANEL)         MM.INFO(PIO RX DMA)
+MM.INFO$(LINE)             MM.INFO(PIO TX DMA)
+MM.INFO$(MAX CONNECTIONS)  MM.INFO(PLATFORM)
+MM.INFO$(MAX GP)           MM.INFO(PROGRAM)
+MM.INFO$(MAX VARS)         MM.INFO(PS2)
+MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PSRAM SIZE)
+MM.INFO$(MODIFIED)         MM.INFO(PWM COUNT)
+MM.INFO$(OPTION TIMEZONE)  MM.INFO(PWM DUTY)
 MM.INFO$(OPTION)           MM.INFO(PWM SLICE)
 MM.INFO$(PATH)             MM.INFO(SCREENBUFF)
 MM.INFO$(PIN)              MM.INFO(SCROLL)
@@ -631,18 +632,19 @@ MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
 MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
 MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
 MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
-MM.INFO$(STACK)            MM.INFO(TOUCH)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
-MM.INFO$(SYSTEM I2C)       MM.INFO(UPTIME)
-MM.INFO$(SYSTICK)          MM.INFO(USB PID)
-MM.INFO$(TCP PORT)         MM.INFO(USB VID)
-MM.INFO$(TCP REQUEST)      MM.INFO(USB)
-MM.INFO$(TCPIP STATUS)     MM.INFO(USBDRIVE)
-MM.INFO$(TELNET)           MM.INFO(VALID CPUSPEED)
-MM.INFO$(THREAD FREE)      MM.INFO(VARCNT)
-MM.INFO$(THREAD LOCK)      MM.INFO(VERSION)
-MM.INFO$(THREAD)           MM.INFO(WRITEBUFF)
-MM.INFO$(TILE HEIGHT)      MM.MESSAGE$
+MM.INFO$(STACK)            MM.INFO(TIMEZONE)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TOUCH)
+MM.INFO$(SYSTEM I2C)       MM.INFO(TRACK)
+MM.INFO$(SYSTICK)          MM.INFO(UPTIME)
+MM.INFO$(TCP PORT)         MM.INFO(USB PID)
+MM.INFO$(TCP REQUEST)      MM.INFO(USB VID)
+MM.INFO$(TCPIP STATUS)     MM.INFO(USB)
+MM.INFO$(TELNET)           MM.INFO(USBDRIVE)
+MM.INFO$(THREAD FREE)      MM.INFO(VALID CPUSPEED)
+MM.INFO$(THREAD LOCK)      MM.INFO(VARCNT)
+MM.INFO$(THREAD)           MM.INFO(VERSION)
+MM.INFO$(TILE HEIGHT)      MM.INFO(WRITEBUFF)
+MM.INFO$(TIMEZONE)         MM.MESSAGE$
 MM.INFO$(TOUCH)            MM.ONEWIRE
 MM.INFO$(TRACK)            MM.PERSISTENT
 MM.INFO$(UPTIME)           MM.PS2
@@ -2134,7 +2136,8 @@ DATE$ ="YYYY-MM-DD"
 or
 DATE$="YYYY/MM/DD"
 
-Set the date of the internal clock/calendar.
+Set the date of the internal clock/calendar.  The date given is the local date
+(see OPTION TIMEZONE).
 DD, MM and YY are numbers, for example:   DATE$ = "28-7-2014"
 With OPTION RTC AUTO ENABLE the PicoMite firmware starts with the DATE$
 programmed in RTC. Without OPTION RTC AUTO ENABLE the PicoMite firmware starts
@@ -2144,7 +2147,8 @@ DATE$
 
 Returns the current date based on MMBasic's internal clock as a string in the form "DD-MM-YYYY".   For example, "28-07-2012".
 The internal clock/calendar will keep track of the time and date including
-leap years.  To set the date use the command DATE$ =.
+leap years.  To set the date use the command DATE$ =.  The date is the local
+date (see OPTION TIMEZONE).
 
 ~DATETIME$
 DATETIME$(n)
@@ -2153,6 +2157,9 @@ Returns the date and time corresponding to the epoch number 'n' (number of
 seconds that have elapsed since midnight GMT on January 1, 1970).
 The format of the returned string is "dd-mm-yyyy hh:mm:ss". Use the text NOW
 to get the current datetime string, ie,  DATETIME$(NOW)
+DATETIME$(NOW) is local time.  DATETIME$(UTC) returns the current date and
+time in UTC (see OPTION TIMEZONE); if the program has a numeric variable
+called UTC, that variable is used as 'n' instead.
 
 ~DAY$
 DAY$(date$)
@@ -3290,6 +3297,9 @@ GMT on January 1, 1970) for the supplied DATETIME$ string.
 The format for DATETIME$ is "dd-mm-yyyy hh:mm:ss", "dd-mm-yy hh:mm:ss",  or
 "yyyy-mm-dd hh:mm:ss",. Use NOW to get the epoch number for the current date
 and time, i.e. PRINT EPOCH(NOW)
+EPOCH(NOW) is the number for the local date and time.  EPOCH(UTC) is the
+number for the current date and time in UTC, which is "Unix time"; the two
+differ by the time zone (see OPTION TIMEZONE).
 
 ~ERASE
 ERASE variable [,variable]..
@@ -4882,6 +4892,8 @@ This function is described in detail in the file Option_GPS_User_Manual.pdf
 included in the firmware download zip file.
 The function GPS(VALID) should be checked before the data is accessed to
 ensure that the returned value is valid.
+GPS(TIME) and GPS(DATE) return local time in the time zone set with OPTION
+TIMEZONE (UTC if that is 0 or OFF).
 
 ~GUI
 GUI Caption #1, "Flow Rate", 20, 170,, RGB(brown),0
@@ -8241,13 +8253,19 @@ MM.INFO$(MODIFIED file$)
 
 Returns the date/time that file$ was modified, Empty string if not found.
 
+~MM.INFO$(OPTION TIMEZONE)
+MM.INFO$(OPTION TIMEZONE)
+
+Returns the setting of OPTION TIMEZONE as it would be typed, for example "0",
+"9.5", "1, EU" or "OFF".
+
 ~MM.INFO$(OPTION)
 MM.INFO$(OPTION option)
 
 Returns the current value of a range of options that affect how a program
 will run. "option" can be one of AUTORUN, AUDIO, BASE, BREAK,
 CONSOLE, DEFAULT, EXPLICIT, KEYBOARD, ANGLE, HEIGHT, WIDTH, FLASH SIZE,
-AUTOREFRESH or SSID (WebMite only)
+AUTOREFRESH, TIMEZONE or SSID (WebMite only)
 
 ~MM.INFO$(PATH)
 MM.INFO$(PATH)
@@ -8410,6 +8428,11 @@ Described with the rest of its family:  HELP MM.INFO(THREAD)
 MM.INFO$(TILE HEIGHT)
 
 Described with the rest of its family:  HELP MM.INFO(TILE HEIGHT)
+
+~MM.INFO$(TIMEZONE)
+MM.INFO$(TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO(TIMEZONE)
 
 ~MM.INFO$(TOUCH)
 MM.INFO$(TOUCH)
@@ -8728,6 +8751,11 @@ MM.INFO(MODIFIED)
 
 Described with the rest of its family:  HELP MM.INFO$(MODIFIED)
 
+~MM.INFO(OPTION TIMEZONE)
+MM.INFO(OPTION TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO$(OPTION TIMEZONE)
+
 ~MM.INFO(OPTION)
 MM.INFO(OPTION)
 
@@ -8933,6 +8961,13 @@ MM.INFO(TILE HEIGHT)
 
 VGA AND HDMI VERSIONS ONLY
 Returns the current setting of the tile height.
+
+~MM.INFO(TIMEZONE)
+MM.INFO(TIMEZONE)
+
+Returns the number of hours that local time is ahead of UTC at this moment
+(negative when it is behind): the time zone set with OPTION TIMEZONE, with the
+hour of daylight saving when the option's rule has it in force.
 
 ~MM.INFO(TOUCH)
 MM.INFO(TOUCH)
@@ -9672,10 +9707,16 @@ Using 'fnbr' the port can be written to and read from using any command or
 function that uses a file number.
 
 OPEN comspec$ AS GPS
-[,timezone_offset]  [,monitor]
+[, , monitor]
 
 Will open a serial communications port for reading from a GPS receiver.  The
 data can then be retrieved using the GPS() function.
+GPS(TIME) and GPS(DATE) are local time in the time zone set with OPTION
+TIMEZONE, and once that option has been given MMBasic also sets its clock from
+the GPS (see the chapter Time and Date).  Earlier versions took a time offset
+after GPS: one is now the error "Time offset not allowed: use OPTION
+TIMEZONE".  Its place is left empty when 'monitor' is given, eg, OPEN
+"COM1:9600" AS GPS, , 1
 This is described in detail in the file Option_GPS_User_Manual.pdf included in
 the firmware download zip file.
 
@@ -10061,6 +10102,9 @@ Configures the PicoMite to interface with a GPS module. This integration
 allows the PicoMite to automatically parse NMEA data streams in the
 background, making location, time, and speed data available to the user
 program via the 'GPS()' function.
+GPS(TIME) and GPS(DATE) are local time in the time zone set with OPTION
+TIMEZONE, and once that option has been given MMBasic also sets its clock from
+the GPS (see the chapter Time and Date).
 This is described in detail in the file Option_GPS_User_Manual.pdf included in
 the firmware download zip file.
 
@@ -10800,16 +10844,27 @@ WIFI VERSIONS ONLY
 Enables or disables the TFTP server.  Default is on.
 
 ~OPTION TIMEZONE
-OPTION TIMEZONE hours | OFF
+OPTION TIMEZONE hours [, rule] | OFF
 
-WIFI VERSIONS ONLY
-Sets the local time zone: the hours from UTC, from -12 to 14 in whole quarters
-of an hour (eg, 1, -3.5 or 5.75), or 0 for UTC itself.  WEB NTP uses it when
-it is given no time offset, and loadable programs such as the internet radio
-set the clock by NTP in it.  The PicoMitePicoCalc and the WebMiteRP2350USB
-also set the clock by NTP in it at power up, once the WiFi has joined, unless
-OPTION RTC AUTO ENABLE is set.  OFF leaves the clock alone.  Default is 0
-(UTC).
+Sets the time zone.  'hours' is how far local standard (winter) time is from
+UTC, from -12 to 14 in whole quarters of an hour (eg, 1, -3.5 or 5.75).
+MMBasic's clock keeps UTC and the zone is added whenever it is read, so TIME$,
+DATE$, DATETIME$(NOW), EPOCH(NOW), DAY$(NOW), GPS(TIME), GPS(DATE) and the
+dates of files are local time.  TIME$ =, DATE$ = and the RTC commands take
+local time.
+'rule' is the daylight saving rule, which adds an hour between its two dates:
+EU, US, AU or NZ, or a string such as "M3.5.0,M10.5.0/3"
+(month.week.day[/hour] for the start and for the end, where week 5 is the last
+of the month, day 0 is Sunday and the hour is 2 if not given).  With no rule
+the hour never changes by itself.
+Once this option has been given, even as 0, the clock is set from a GPS
+receiver while one is in use.  WEB NTP sets the clock to UTC, and the
+PicoMitePicoCalc and the WebMiteRP2350USB do that by themselves at power up,
+once the WiFi has joined, unless OPTION RTC AUTO ENABLE is set.  With OFF
+local time is UTC and MMBasic never sets the clock itself, nor for a loadable
+program such as the internet radio.
+This command can be used in a program.  The option is saved, and is written to
+the flash only when it changes.  Default is 0.  See the chapter Time and Date.
 
 ~OPTION TOUCH
 OPTION TOUCH T_CS pin, T_IRQ pin [, Beep]
@@ -13017,6 +13072,7 @@ features of the chip (alarms, output signals, etc).  They are also useful for
 storing temporary information in the chip's battery backed RAM.
 These chips are I2C devices and must be connected to the two I2C pins as
 specified by OPTION SYSTEM I2C with appropriate pullup resistors.
+The clock chip holds local time (see the chapter Time and Date).
 Also see the command OPTION RTC AUTO ENABLE.
 
 ~RTC GETTIME
@@ -15736,13 +15792,14 @@ TIME$ = n
 
 Sets the time of the internal clock.  MM and SS are optional and will default
 to zero if not specified.  For example TIME$ = "14:30" will set the clock to
-14:30 with zero seconds.
-TIME$ = n moves the clock by n seconds (back when n is negative).  Setting the
-time either way starts the milliseconds (OPTION MILLISECONDS) at zero, so
-TIME$ = 0 at a pulse from an external source, such as a GPS receiver's one
-pulse per second output, lines the clock's seconds up with it without changing
-the time.  It keeps the current second: if the clock is slow and still reads
-the second before the one the pulse marks, it ends up a second behind.
+14:30 with zero seconds.  The time given is local time (see OPTION TIMEZONE).
+TIME$ = n moves the clock by n seconds (back when n is negative), and the date
+with it if that crosses midnight.  Setting the time either way starts the
+milliseconds (OPTION MILLISECONDS) at zero, so TIME$ = 0 at a pulse from an
+external source, such as a GPS receiver's one pulse per second output, lines
+the clock's seconds up with it without changing the time.  It keeps the
+current second: if the clock is slow and still reads the second before the one
+the pulse marks, it ends up a second behind.
 With OPTION RTC AUTO ENABLE the PicoMite firmware starts with the TIME$
 programmed in RTC.  Without OPTION RTC AUTO ENABLE the firmware starts with
 TIME$="00:00:00"
@@ -15750,7 +15807,8 @@ TIME$="00:00:00"
 TIME$
 
 Returns the current time based on MMBasic's internal clock as a string in the form "HH:MM:SS" in 24 hour notation.   For example, "14:30:00".
-To set the current time use the command TIME$ = .
+This is local time (see OPTION TIMEZONE).  To set the current time use the
+command TIME$ = .
 
 ~TIMER
 TIMER = msec
@@ -16180,14 +16238,16 @@ Unsubscribe from an MQTT broker topic.
 'topic$' is the topic name.
 
 ~WEB NTP
-WEB NTP [timeoffset [, NTPserver$]] [,timeout]]]
+WEB NTP [, NTPserver$ [, timeout]]
 
-Get the date/time from an NTP server and set the internal WebMite date/time
-clock.
-' timeoffset' is the local time zone, and if omitted the time zone that OPTION
-TIMEZONE gives is used (UTC if that is OFF).  ' NTPserver$' is the timeserver
-to use and if omitted will default to  an international timeserver pool.
-'timeout' is the optional time out in milliseconds and defaults to 5000.
+Get the date/time from an NTP server and set the internal date/time clock.
+The clock is set to UTC, and TIME$ and DATE$ then give local time in the time
+zone set with OPTION TIMEZONE.  'NTPserver$' is the timeserver to use and if
+omitted will default to an international timeserver pool.  'timeout' is the
+optional time out in milliseconds and defaults to 5000.
+Note the comma in front of 'NTPserver$'.  Earlier versions took a time offset
+as the first argument: one is now the error "Time offset not allowed: use
+OPTION TIMEZONE".
 
 ~WEB OPEN TCP CLIENT
 WEB OPEN TCP CLIENT address$, port [,timeout]
