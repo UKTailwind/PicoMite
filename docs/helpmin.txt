@@ -5615,12 +5615,15 @@ HDMI VERSIONS ONLY HDMI video supports a number of resolutions (see OPTION
 RESOLUTION). This command will select the mode 'n' depending on the
 resolution: OPTION RESOLUTION 640 x 480
 
+MODE 320
+or
 MODE 400
 or
 MODE 800
 
-RP2350 PICOMITE VERSIONS ONLY Swaps between 400x240 and 800x480 modes for
-SSD1963 buffered drivers
+RP2350 PICOMITE VERSIONS ONLY Switches a display configured with one of the
+SSD1963 buffered drivers between its modes, without rebooting. MODE 400 is the
+buffered driver's 400x240.
 
 ~MOUSE
 MOUSE
@@ -6101,7 +6104,9 @@ NOT VGA OR HDMI VERSIONS This enables or disables 16-bit LCD displays in
 320x240 mode allowing things like games on these larger LCD displays. In the
 case of 800x480 displays the 320x240 image is scaled by 2 and occupies the
 screen area 80,0 to 719,479 In the case of 480x272 displays the 320x240 image
-is windowed and occupies the screen area 80,16 to 399,255
+is windowed and occupies the screen area 80,16 to 399,255 The SSD1963 buffered
+drivers (RP2350) are also supported in their 400x240 mode: the 320x240 image
+is scaled by 2 and centred in the same way.
 
 ~OPTION LCDPANEL
 OPTION LCDPANEL

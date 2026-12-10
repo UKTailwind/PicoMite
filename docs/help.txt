@@ -9372,12 +9372,22 @@ OPTION RESOLUTION 800 x 480 (NB: reduces heap memory available)
   at 640x480 one of the two layers can be created if the program leaves enough
   of the heap free.
 
+MODE 320
+or
 MODE 400
 or
 MODE 800
 
 RP2350 PICOMITE VERSIONS ONLY
-Swaps between 400x240 and 800x480 modes for SSD1963 buffered drivers
+Switches a display configured with one of the SSD1963 buffered drivers between
+its modes, without rebooting.  MODE 400 is the buffered driver's 400x240.
+MODE 800 is 800x480, using the conventional driver.  MODE 320 is 320x240 in
+the centre of the display, using the buffered driver: each pixel is doubled
+and occupies the screen area 80,0 to 719,479, with the display blank either
+side.
+This command can only be used at the command prompt.  The screen is cleared
+and the mode remains until another MODE command or a restart.
+MODE 320 gives the same display as OPTION LCD320 ON, which a program can use.
 
 ~MOUSE
 MOUSE
@@ -10185,6 +10195,14 @@ like games on these larger LCD displays. In the case of 800x480 displays the
 320x240 image is scaled by 2 and occupies the screen area 80,0 to 719,479
 In the case of 480x272 displays the 320x240 image is windowed and occupies the
 screen area 80,16 to 399,255
+The SSD1963 buffered drivers (RP2350) are also supported in their 400x240
+mode: the 320x240 image is scaled by 2 and centred in the same way.  After
+MODE 800 the display is a conventional one, and this command then needs one of
+the 16-bit drivers.
+The command can be used in a program or at the command prompt.  The 320x240
+mode then remains, at the command prompt as well, until OPTION LCD320 OFF or
+until the next RUN or NEW, which return to the full display (or to 320x240 if
+MODE 320 has been set).
 
 ~OPTION LCDPANEL
 OPTION LCDPANEL
