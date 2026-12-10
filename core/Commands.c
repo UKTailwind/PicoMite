@@ -2614,7 +2614,7 @@ void MIPS16 cmd_list(void)
 				MMPrintString("\r\n");
 		}
 		MMPrintString("Total of ");
-		PInt(m - 1);
+		PInt(m - 2); // (the names listed: not the table's empty last entry, sorted first, nor the hidden ~(, sorted last)
 		MMPrintString(" functions and operators\r\n");
 	}
 	else

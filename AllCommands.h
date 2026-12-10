@@ -635,11 +635,14 @@ void fun_frame(void);
 	{(unsigned char *)"Backlight", T_CMD, 0, cmd_backlight},
 #endif
 #ifdef PICOMITEWEB
-#ifndef PICOMITEVGA
+#if !defined(PICOMITEVGA) && !defined(PICOMITE)
 	/* BACKLIGHT drives the SPI-LCD backlight; cmd_backlight is compiled
 	   only for non-VGA builds (External.c, #ifndef PICOMITEVGA). HDMIWEB is
 	   a PICOMITEVGA/HDMI build with no SPI panel, so it omits the command
-	   like every other HDMI variant. */
+	   like every other HDMI variant. A build that is PICOMITE as well as
+	   PICOMITEWEB (the PicoMitePicoCalc and the WebMiteRP2350USB) has it
+	   from the PICOMITE entry above: both were in the table up to
+	   8.00.00RC3, the second one never reached (10 December 2026). */
 	{(unsigned char *)"Backlight", T_CMD, 0, cmd_backlight},
 #endif
 	{(unsigned char *)"WEB", T_CMD, 0, cmd_web},

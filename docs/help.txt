@@ -6565,11 +6565,14 @@ Reads an entire line from the console input into 'stringvariable$'.
 it will be printed first.  A question mark is not printed unless it is part of
 'prompt$'.  Unlike INPUT, this command will read a whole line, not stopping
 for comma delimited data items.
+A tab character in the line is replaced by spaces, up to the next position
+that is a multiple of four characters along the line.
 
 LINE INPUT #nbr, stringvariable$
 
 Same as above except that the input is read from a serial communications port
-or a file previously opened for INPUT as 'nbr'.  See the OPEN command.
+or a file previously opened for INPUT as 'nbr'.  See the OPEN command.  Tab
+characters read from the port or file are replaced by spaces in the same way.
 
 See also: OPEN
 
