@@ -265,7 +265,11 @@ void cmd_user(void)
     const cmm2user_head *t;
     if ((p = (char *)checkstring(cmdline, (unsigned char *)"LOAD")))
     {
-        char name[FF_MAX_LFN + 8], q[FF_MAX_LFN], *s = (char *)getCstring((unsigned char *)p), *dot, *slash;
+        /* (q cleared: getfullfilename leaves it alone when the name has no folder in it, and then reads it as the
+           folder. It was whatever the stack held, so USER LOAD "name" from the module's folder could fail with "Could
+           not find the file", and go on failing until a command such as CHDIR left a zero there: the conformance
+           tests, 10 December 2026. Every other caller clears it) */
+        char name[FF_MAX_LFN + 8], q[FF_MAX_LFN] = {0}, *s = (char *)getCstring((unsigned char *)p), *dot, *slash;
         int fs = FatFSFileSystem;
         if (userdepth)
             error("USER LOAD inside a USER command or function");

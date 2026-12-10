@@ -1942,12 +1942,16 @@ static bool ld_load(void *a)
         h->kind != (L->module ? PMIMG_KIND_MODULE : PMIMG_KIND_APP) || h->target != PMIMG_TARGET ||
         h->image_size == 0 || !(h->entry & 1) || h->entry >= h->image_size || h->align_log2 > 16 ||
         h->reloc_count > 0x1000000 ||
-        fsize != sizeof(*h) + (h->hdr_version == PMIMG_HDR_SRAM ? sizeof(L->s) : 0) + h->image_size + h->reloc_count * 4 ||
         (h->hdr_version == PMIMG_HDR_SRAM &&
          (L->module || (h->flags & PMIMG_FLAG_MOVT) || L->s.align_log2 > 12 || (L->s.offset & 7) ||
           L->s.offset > h->image_size || L->s.size > h->image_size - L->s.offset || L->s.bss > 0x80000 ||
           (L->s.link & ((1u << L->s.align_log2) - 1)))))
         return ld_refuse(L, "Not a program this firmware can load");
+    /* The file's length is not what its header says: a copy that lost or gained bytes (XMODEM pads a file to a whole
+       block). It was among the tests above, so it said "Not a program this firmware can load", and the App User
+       Guide's remedy for a bad copy is under "The program file is damaged" (the conformance tests, 10 December 2026) */
+    if (fsize != sizeof(*h) + (h->hdr_version == PMIMG_HDR_SRAM ? sizeof(L->s) : 0) + h->image_size + h->reloc_count * 4)
+        return ld_refuse(L, "The program file is damaged");
     if (h->api_version > PMIMG_API_VERSION)
         return ld_refuse(L, "Needs a newer firmware");
 
