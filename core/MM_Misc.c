@@ -5566,6 +5566,13 @@ static void OptionLoadText(char *buf)
         MMPrintString("Warning: some saved options are not used by this firmware and were ignored\r\n");
         OptionConsole = state;
     }
+#ifndef CLOCK_DST
+    /* A daylight saving rule in the file, on a build that has none (the clock in UTC plan, D8a): refused, as OPTION
+       TIMEZONE refuses one, and for the same reason: the clock would be an hour out all summer with nothing said.
+       Nothing has been written yet, and error() puts the options back as they were (ReloadOptionsKeepLive). */
+    if (DstStart() || DstEnd())
+        error("No daylight saving rule in this firmware");
+#endif
 }
 #endif
 /* The ", SAMPLE [, entries]" tail of OPTION PROFILING ON: start the PC
