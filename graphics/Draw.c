@@ -516,9 +516,21 @@ void MIPS16 cmd_guiMX170(void)
         Option.TOUCH_YSCALE = (MMFLOAT)(VRes - TARGET_OFFSET * 2) / (MMFLOAT)(bly - tly);
         Option.TOUCH_XZERO = ((MMFLOAT)tlx - ((MMFLOAT)TARGET_OFFSET / Option.TOUCH_XSCALE));
         Option.TOUCH_YZERO = ((MMFLOAT)tly - ((MMFLOAT)TARGET_OFFSET / Option.TOUCH_YSCALE));
-        SaveOptions();
         brx = (HRes - TARGET_OFFSET) - ((brx - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
         bry = (VRes - TARGET_OFFSET) - ((bry - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
+        if (screen320)
+        { /* Done on OPTION LCD320's or MODE 320's picture, which is in the middle of the panel: the calibration kept
+             is the panel's, as GetTouch takes it (Touch.c, Touch320Map). The deviation above is in the picture's
+             pixels, the ones the targets were drawn in. */
+            int off, mul;
+            Touch320Map(0, &off, &mul);
+            Option.TOUCH_XSCALE *= mul;
+            Option.TOUCH_XZERO = ((MMFLOAT)tlx - ((MMFLOAT)(TARGET_OFFSET * mul + off) / Option.TOUCH_XSCALE));
+            Touch320Map(1, &off, &mul);
+            Option.TOUCH_YSCALE *= mul;
+            Option.TOUCH_YZERO = ((MMFLOAT)tly - ((MMFLOAT)(TARGET_OFFSET * mul + off) / Option.TOUCH_YSCALE));
+        }
+        SaveOptions();
         if (abs(brx) > CAL_ERROR_MARGIN || abs(bry) > CAL_ERROR_MARGIN)
         {
             s = "Warning: Inaccurate calibration\r\n";

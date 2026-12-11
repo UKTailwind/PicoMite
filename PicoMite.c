@@ -3145,6 +3145,18 @@ int __not_in_flash_func(MMInkey)(void)
 #else
 #ifdef PICOMITE
 #include "pico/multicore.h"
+/* Core 1's read of the FIFO, in the SRAM. While core 0 erases or programs the flash the QMI is in direct mode
+   (FileIO.c) and serves no memory-mapped access: an instruction fetched from the flash then, or a table read from it,
+   is a bus fault on core 1 unless the XIP cache happens to hold the line, and the display stops for good. So what core
+   1 runs while it does not hold frameBufferMutex is in the SRAM: the loop below, this (the SDK's
+   multicore_fifo_pop_blocking is in the flash, and it was called for every word of every command) and the mutex's own
+   routines. The panel's routines (spi_write_command, SetCS, SPISpeedSet...) are in the flash and read PinDef and
+   display_details there, so every command that reaches them holds the mutex, which the A: drive's writes take
+   (fs_flash_prog, fs_flash_erase). The background merges (commands 2 to 5) are as they were. */
+static uint32_t __no_inline_not_in_flash_func(Core1Pop)(void)
+{
+    return multicore_fifo_pop_blocking_inline();
+}
 void __not_in_flash_func(UpdateCore)()
 {
     while (true)
@@ -3153,11 +3165,11 @@ void __not_in_flash_func(UpdateCore)()
         __dmb();
         if (multicore_fifo_rvalid())
         {
-            int command = multicore_fifo_pop_blocking();
+            int command = Core1Pop();
             if (command == 3)
             {
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
-                uint32_t timer = (uint32_t)multicore_fifo_pop_blocking();
+                uint8_t colour = (uint8_t)Core1Pop();
+                uint32_t timer = (uint32_t)Core1Pop();
                 uint64_t delaytime = 0;
                 if (timer)
                     delaytime = time_us_64() + timer;
@@ -3167,7 +3179,7 @@ void __not_in_flash_func(UpdateCore)()
                     if (multicore_fifo_rvalid())
                     {
                         int a;
-                        if (((a = multicore_fifo_pop_blocking()) == 0xff))
+                        if (((a = Core1Pop()) == 0xff))
                         {
                             mergerunning = false;
                             break;
@@ -3183,26 +3195,26 @@ void __not_in_flash_func(UpdateCore)()
             }
             else if (command == 2)
             {
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
+                uint8_t colour = (uint8_t)Core1Pop();
                 merge(colour);
             }
             else if (command == 4)
             {
-                int x1 = multicore_fifo_pop_blocking();
-                int y1 = multicore_fifo_pop_blocking();
-                int w = multicore_fifo_pop_blocking();
-                int h = multicore_fifo_pop_blocking();
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
+                int x1 = Core1Pop();
+                int y1 = Core1Pop();
+                int w = Core1Pop();
+                int h = Core1Pop();
+                uint8_t colour = (uint8_t)Core1Pop();
                 blitmerge(x1, y1, w, h, colour);
             }
             else if (command == 5)
             {
-                int x1 = multicore_fifo_pop_blocking();
-                int y1 = multicore_fifo_pop_blocking();
-                int w = multicore_fifo_pop_blocking();
-                int h = multicore_fifo_pop_blocking();
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
-                uint32_t timer = (uint32_t)multicore_fifo_pop_blocking();
+                int x1 = Core1Pop();
+                int y1 = Core1Pop();
+                int w = Core1Pop();
+                int h = Core1Pop();
+                uint8_t colour = (uint8_t)Core1Pop();
+                uint32_t timer = (uint32_t)Core1Pop();
                 uint64_t delaytime = 0;
                 if (timer)
                     delaytime = time_us_64() + timer;
@@ -3212,7 +3224,7 @@ void __not_in_flash_func(UpdateCore)()
                     if (multicore_fifo_rvalid())
                     {
                         int a;
-                        if (((a = multicore_fifo_pop_blocking()) == 0xff))
+                        if (((a = Core1Pop()) == 0xff))
                         {
                             mergerunning = false;
                             break;
@@ -3229,9 +3241,9 @@ void __not_in_flash_func(UpdateCore)()
             }
             else if (command == 6)
             {
-                int x_low = (int)multicore_fifo_pop_blocking();
-                int y_low = (int)multicore_fifo_pop_blocking();
-                int scrollStart = (int)multicore_fifo_pop_blocking();
+                int x_low = (int)Core1Pop();
+                int y_low = (int)Core1Pop();
+                int scrollStart = (int)Core1Pop();
                 int x_high = x_low >> 16;
                 x_low &= 0xFFFF;
                 int y_high = y_low >> 16;
@@ -3242,16 +3254,19 @@ void __not_in_flash_func(UpdateCore)()
             }
             else if (command == 9)
             { // display on: a buffered panel's first picture is sent (BufferedPanelShow)
+                mutex_enter_blocking(&frameBufferMutex); // (the panel's routines are in the flash: see Core1Pop)
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                     WriteComand(0x29);
                 else
                     spi_write_command(0x29);
+                mutex_exit(&frameBufferMutex);
             }
             else if (command == 8)
-                BufferCopyMark = multicore_fifo_pop_blocking(); // (Draw.h: the copies pushed before it are done)
+                BufferCopyMark = Core1Pop(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
             {
-                int t = (int)multicore_fifo_pop_blocking();
+                int t = (int)Core1Pop();
+                mutex_enter_blocking(&frameBufferMutex); // (the panel's routines are in the flash: see Core1Pop)
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                 {
                     // SSD1963 buffered displays use 2x upscaling:
@@ -3266,11 +3281,12 @@ void __not_in_flash_func(UpdateCore)()
                     spi_write_data(t >> 8);
                     spi_write_data(t);
                 }
+                mutex_exit(&frameBufferMutex);
 #endif
             }
             else if (command == 1)
             {
-                uint8_t *s = (uint8_t *)multicore_fifo_pop_blocking();
+                uint8_t *s = (uint8_t *)Core1Pop();
                 mutex_enter_blocking(&frameBufferMutex); // lock the frame buffer
                 copyframetoscreen(s, 0, HRes - 1, 0, VRes - 1, 0);
                 mergedone = true;

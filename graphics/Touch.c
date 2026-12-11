@@ -538,6 +538,58 @@ void TouchCheckCalibrated(void)
         error("Touch not calibrated");
 }
 
+/* OPTION LCD320 and MODE 320 draw a 320x240 picture in the middle of a wider panel, and the touch calibration is the
+   panel's. This gives where the picture's first column (y false) or line is on the panel, and how many of the panel's
+   pixels one of the picture's is:
+   - a buffered SSD1963 (MODE 320, and OPTION LCD320 there): 40 columns in, at the buffer's own 400x240 scale
+     (screen320 is the 40: SSD1963.c, SSDBuff320);
+   - the 4.3" 16-bit panel: 80 columns in and 16 lines down;
+   - the other 16-bit panels: doubled, 80 columns in (SSD1963.c, DrawRectangle320).
+   Nothing put the touch there. A pen on the 320 picture was read 40 columns from where it was (80, and at twice the
+   scale, on the direct panels), the picture's left edge could not be touched and the blank margin to its right could;
+   and a GUI CALIBRATE done there saved a calibration that was out by as much on the full screen (a user's report,
+   10 December 2026). */
+void Touch320Map(int y, int *off, int *mul)
+{
+    *off = 0;
+    *mul = 1;
+    if (!screen320)
+        return;
+#if PICOMITERP2350
+    if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+    {
+        if (!y)
+            *off = screen320;
+        return;
+    }
+#endif
+    if (Option.DISPLAY_TYPE == SSD1963_4_16)
+        *off = y ? 16 : 80;
+    else
+    {
+        *mul = 2;
+        if (!y)
+            *off = 80;
+    }
+}
+
+/* A reading the calibration has scaled to the panel, put on the screen in use: TOUCH_ERROR if it is off it. */
+int TouchOnScreen(int i, int y)
+{
+    if (screen320)
+    {
+        int off, mul;
+        Touch320Map(y, &off, &mul);
+        i -= off;
+        if (i < 0)
+            return TOUCH_ERROR;
+        i /= mul;
+    }
+    if (i < 0 || i >= (y ? VRes : HRes))
+        return TOUCH_ERROR;
+    return i;
+}
+
 /**
  * Main function to get a touch reading
  * Returns scaled pixel coordinates or TOUCH_ERROR if pen is not down
@@ -583,8 +635,7 @@ int __not_in_flash_func(GetTouch)(int y)
         else
             i = (MMFLOAT)(raw - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE;
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
 
         TOUCH_GETIRQTRIS = 1;
         return i;
@@ -658,10 +709,7 @@ int __not_in_flash_func(GetTouch)(int y)
         }
 
         // Validate range
-        if (i < 0 || i >= (y ? VRes : HRes))
-        {
-            i = TOUCH_ERROR;
-        }
+        i = TouchOnScreen(i, y);
     }
     else
     {
@@ -676,10 +724,7 @@ int __not_in_flash_func(GetTouch)(int y)
         }
 
         // Validate range
-        if (i < 0 || i >= (y ? VRes : HRes))
-        {
-            i = TOUCH_ERROR;
-        }
+        i = TouchOnScreen(i, y);
     }
 
     TOUCH_GETIRQTRIS = 1;
@@ -731,8 +776,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
         else
             i = (MMFLOAT)(raw - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE;
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
 
         TOUCH_GETIRQTRIS = 1;
         return i;
@@ -782,8 +826,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
         else
             i = (MMFLOAT)(i - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE;
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
     }
     else
     {
@@ -798,8 +841,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
         else
             i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X) - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
     }
 
     TOUCH_GETIRQTRIS = 1;
@@ -996,8 +1038,15 @@ int __not_in_flash_func(GetTouchValue)(int cmd)
     int val;
     unsigned int lb, hb;
 
-    // Set SPI speed
+    // Set SPI speed. The SSD1963 panels' touch controller is read at the slow clock, and so are the buffered types of
+    // them: those are numbered above VIRTUAL_C, outside SSDTYPE, and were read at the fast one. So MODE 400 and 320
+    // read the pen at 300 kHz and MODE 800 at 120 kHz: right over the whole screen in MODE 800, and in MODE 400 only
+    // in its middle, the readings jumping about (a user's report, 10 December 2026).
+#if PICOMITERP2350
+    if (!SSDTYPE && Option.DISPLAY_TYPE < SSD1963_5_12BUFF)
+#else
     if (!SSDTYPE)
+#endif
     {
         SPISpeedSet(TOUCH);
     }
