@@ -79,6 +79,34 @@ RUN "bbc.app", "disk/elite.ssd"
 
 The program runs at full speed from the PSRAM and returns to MMBasic when it ends. A BASIC program can start one too: when it ends, the BASIC program carries on with its next statement, with its variables as they were. A program's threads wait while it runs.
 
+### Starting a Program at Switch-On
+
+The board can start one of these programs by itself every time it is switched on or restarted. A short BASIC program that runs it goes into one of the board's three flash slots, and `OPTION AUTORUN` has that slot run as the board starts.
+
+Setting this up clears the BASIC program in memory, so save it first if you want to keep it. Then type `NEW`, followed by `EDIT`, and type the commands you would use to start the program. For the internet radio they are:
+
+```
+DRIVE "B:" : CHDIR "/radio"
+RUN "radio.app"
+```
+
+Press F1 to save them and leave the editor, then type:
+
+```
+FLASH SAVE 1
+OPTION AUTORUN 1
+CPU RESTART
+```
+
+The board restarts and starts the program. If `OPTION WIFI` is set it joins your network first, which takes a few seconds, or up to half a minute if the network cannot be found. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
+
+- **To turn it off**, type `OPTION AUTORUN OFF`.
+- **To start a different program**, do the same again with `FLASH OVERWRITE 1` in place of `FLASH SAVE 1`.
+- **If slot 1 is already in use**, use slot 2 instead, in both commands. `FLASH LIST` shows what is in each slot.
+- **If the program crashes**, the board restarts and turns autorun off, so that you are back at the command prompt. `OPTION AUTORUN 1` turns it on again.
+- **If the program hangs** and you cannot leave it, restart the board and press Ctrl-C on the serial console while it says that it is connecting to Wi-Fi. The program is then not started.
+- **After a firmware update**, you may need to set it up again, as an update can erase the flash slots.
+
 ### Leaving a Program
 
 Programs differ in how you leave them, as an emulator has to pass most keys on to the machine it is emulating:
