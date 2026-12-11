@@ -16325,8 +16325,9 @@ links wait.
 ~WEB TCP CLIENT READ
 WEB TCP CLIENT READ buff%() [,timeout]
 
-Wait for and read the next data sent by the remote server opened with WEB OPEN
-TCP CLIENT, without first transmitting anything.
+Read the data sent by the remote server since the last WEB TCP CLIENT READ or
+REQUEST or, if there is none, wait for the next data it sends, without
+transmitting anything.
 'buff%()' is an integer array which will receive the response as a LONGSTRING.
 The size of this buffer will limit the amount of data received from the
 server.
@@ -16336,10 +16337,11 @@ This is typically used to read a server's unsolicited greeting (for example
 the SMTP 220 banner) before sending the first command, so that the WebMite is
 not treated as an 'early talker' by servers that delay or withhold their
 greeting.
-On a TLS connection a server that sends its greeting immediately (for example
-SMTP over TLS) does so during WEB OPEN TLS CLIENT, before control returns;
-that greeting is consumed there and cannot be read with this command, so send
-the first command (eg, EHLO) directly.
+Up to about 10 KB of data that arrives before this command is run, including a
+greeting on a TLS connection, is kept for it.  Anything more than that is
+lost, so if the server is still sending when the command is run there can be a
+gap in the data after the part that was kept.  WEB TCP CLIENT REQUEST discards
+any data that arrived before it.
 
 ~WEB TCP CLIENT REQUEST
 WEB TCP CLIENT REQUEST request$, buff%() [,timeout]

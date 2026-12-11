@@ -167,6 +167,7 @@ typedef struct TCP_CLIENT_T_
    volatile int *buffer_write;
    volatile int *buffer_read;
    volatile char *hostname;
+   struct pbuf *kept; // what arrived while no command was reading, for the next READ (tcp_client_keep)
 } TCP_CLIENT_T;
 
 /* ============================================================================

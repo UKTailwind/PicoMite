@@ -9235,9 +9235,10 @@ console.
 ~WEB TCP CLIENT READ
 WEB TCP CLIENT READ buff%() [,timeout]
 
-Wait for and read the next data sent by the remote server opened with WEB OPEN
-TCP CLIENT, without first transmitting anything. 'buff%()' is an integer array
-which will receive the response as a LONGSTRING.
+Read the data sent by the remote server since the last WEB TCP CLIENT READ or
+REQUEST or, if there is none, wait for the next data it sends, without
+transmitting anything. 'buff%()' is an integer array which will receive the
+response as a LONGSTRING.
 
 ~WEB TCP CLIENT REQUEST
 WEB TCP CLIENT REQUEST request$, buff%() [,timeout]
