@@ -9138,8 +9138,9 @@ of the WebMite.
 ~WEB CLOSE TCP CLIENT
 WEB CLOSE TCP CLIENT
 
-Closes the connection to the remote server opened with WEB OPEN TCP CLIENT.
-This must be done before another open is attempted.
+Closes the connection to the remote server opened with WEB OPEN TCP CLIENT or
+one of the other WEB OPEN commands. It does not have to be closed before
+another connection is opened, as the WEB OPEN commands close it first.
 
 ~WEB CONNECT
 WEB CONNECT [ssid$, passwd$, [name$] [,ipaddress$, mask$, gateway$]

@@ -16185,8 +16185,10 @@ The WEB commands are used to manage the Internet capability of the WebMite.
 ~WEB CLOSE TCP CLIENT
 WEB CLOSE TCP CLIENT
 
-Closes the connection to the remote server opened with WEB OPEN TCP CLIENT.
-This must be done before another open is attempted.
+Closes the connection to the remote server opened with WEB OPEN TCP CLIENT or
+one of the other WEB OPEN commands.
+It does not have to be closed before another connection is opened, as the WEB
+OPEN commands close it first.
 
 ~WEB CONNECT
 WEB CONNECT [ssid$, passwd$, [name$] [,ipaddress$, mask$, gateway$]
@@ -16260,7 +16262,8 @@ Opens a TCP client connection to a WEB server.
 be either a URL (eg, "api.openweathermap.org") or an IP address (eg,
 "192.168.1.111").   'port' is the number of the port to use.
 Used with WEB TCP CLIENT REQUEST to interrogate the server.
-Note that one CLIENT connection is allowed.
+Only one client connection can be open at a time.  If one is open already it
+is closed first.
 
 ~WEB OPEN TCP STREAM
 WEB OPEN TCP STREAM address$, port [,timeout]
@@ -16271,7 +16274,8 @@ WEB TCP CLIENT REQUEST.
 'address$' is a string and is the address of the server to connect to.  It can
 be either a URL (eg, "api.openweathermap.org") or an IP address (eg,
 "192.168.1.111").   'port' is the number of the port to use.
-Note that one CLIENT connection is allowed.
+Only one client connection can be open at a time.  If one is open already it
+is closed first.
 
 ~WEB OPEN TLS CLIENT
 WEB OPEN TLS CLIENT address$, port [,timeout]
