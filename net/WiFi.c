@@ -316,14 +316,39 @@
        The poll keeps the cadence it was tuned to: at most once per 100 calls
        or once per ms. The housekeeping works to seconds (the server's response
        timeout) and to 5 ms (the telnet flush), so it runs once per ms rather
-       than after every statement. The heartbeat LED is WebHeartbeat's job. */
+       than after every statement. The heartbeat LED is WebHeartbeat's job.
+       Not from a callback of the poll (WebInCallback): one that prints got
+       here from putConsole and polled again, entering lwIP in the middle of
+       its own callback. A TFTP client's next request was then read while the
+       last transfer's "TFTP transfer complete" was being printed, and refused
+       ("Only one connection at a time is supported"). */
+    volatile int WebInCallback = 0;
+    extern void __real_cyw43_arch_poll(void);
+    void __wrap_cyw43_arch_poll(void) /* every poll (CMakeLists.txt: --wrap) */
+    {
+        int was = WebInCallback; /* a callback that waits (tcp_server_send_data) polls again */
+        WebInCallback = 1;
+        __real_cyw43_arch_poll();
+        WebInCallback = was;
+    }
+    /* A packet handed to lwIP, the same: the driver passes on what comes while
+       it waits for the answer to a command too (the heartbeat LED, say),
+       outside any poll, where a poll would take that answer from it. */
+    extern void __real_cyw43_cb_process_ethernet(void *cb_data, int itf, size_t len, const uint8_t *buf);
+    void __wrap_cyw43_cb_process_ethernet(void *cb_data, int itf, size_t len, const uint8_t *buf)
+    {
+        int was = WebInCallback;
+        WebInCallback = 1;
+        __real_cyw43_cb_process_ethernet(cb_data, itf, len, buf);
+        WebInCallback = was;
+    }
     void __not_in_flash_func(ProcessWeb)(int mode)
     {
         static uint64_t flushtimer = 0;
         static uint64_t lastusec = 0;
         static uint64_t nexthousekeeping = 0;
         static int testcount = 0;
-        if (!startupcomplete || !(WIFIconnected || WebScanActive))
+        if (!startupcomplete || WebInCallback || !(WIFIconnected || WebScanActive))
             return;
         uint64_t timenow = time_us_64();
         if (testcount == 0 || timenow > lastusec)
@@ -394,7 +419,6 @@
        transaction), so it is driven from the main loop: routinechecks calls
        this every 100 us or so, connected or not. It blinks every 0.5 s with a
        connection and every 1 s without. */
-    volatile int WebInCallback = 0;
     void __not_in_flash_func(WebHeartbeat)(uint64_t timenow)
     {
         static int lastonoff = 0;

@@ -2242,6 +2242,10 @@ void bt_keyboard_poll(void)
     static int testcount;
     if (!bt_startup_complete)
         return;
+#ifdef PICOMITEWEB
+    if (WebInCallback) /* from a callback of the poll that prints: see ProcessWeb (net/WiFi.c) */
+        return;
+#endif
 
     uint64_t timenow = time_us_64();
     if (testcount != 0 && timenow <= lastusec)

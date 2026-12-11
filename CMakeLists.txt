@@ -1236,6 +1236,11 @@ endif()
 
 if(IS_WEB)
 	target_link_libraries(PicoMite pico_cyw43_arch_lwip_poll)
+	# WebInCallback set for as long as any poll runs or a packet is being handed to lwIP (net/WiFi.c)
+	target_link_options(PicoMite PRIVATE
+		"LINKER:--wrap=cyw43_arch_poll"
+		"LINKER:--wrap=cyw43_cb_process_ethernet"
+	)
 endif()
 
 if(IS_BT)

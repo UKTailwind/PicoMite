@@ -729,7 +729,7 @@ extern int radioready;
 #define PC3_HEARTBEAT_GP 25
 #endif
 extern int WebScanActive; // WEB SCAN is waiting for results: ProcessWeb polls with no connection
-extern volatile int WebInCallback; // inside an lwIP callback: WebHeartbeat leaves the chip alone
+extern volatile int WebInCallback; // inside the radio's poll, where lwIP's callbacks run: WebHeartbeat and ProcessWeb leave the chip alone
 void WebHeartbeat(uint64_t timenow);
 #endif
 
