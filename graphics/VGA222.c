@@ -37,6 +37,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "VGA222.h"
 #include "hardware/pio.h"
 #include "hardware/pio_instructions.h"
+#include "hardware/sync.h"
 uint32_t *g_vgalinemap = NULL;
 const uint16_t vga0[] = {
     0x80A0,
@@ -136,6 +137,15 @@ const uint16_t vga2[] = {
     0x105D,
     0xD00A};
 
+/* Core 1 with the display running: it has nothing more to do, and does it in the SRAM, as it must while core 0 writes
+   the flash (PicoMite.c, Core1Hold). The loop was in the flash. */
+static void __no_inline_not_in_flash_func(vga222_idle)(void)
+{
+    __dmb();
+    Core1Busy = 0;
+    while (1)
+        __wfe();
+}
 void init_vga222(void)
 {
     int maplines = display_details[Option.DISPLAY_TYPE].vertical * display_details[Option.DISPLAY_TYPE].bits;
@@ -201,10 +211,7 @@ void init_vga222(void)
     setup_dma_pio_lines(pio0, 2, dma_tx_chan3,
                         g_vgalinemap, maplines, hvisible / pixelsperword);
     pio_sm_put_blocking(pio0, 0, hwholeline - 1);
-    while (1)
-    {
-        tight_loop_contents();
-    }
+    vga222_idle();
 }
 // RGB222 packing: 5 pixels per 32-bit word (30 bits used, 2 unused)
 // Pixel layout in word: [unused:2][p4:6][p3:6][p2:6][p1:6][p0:6]

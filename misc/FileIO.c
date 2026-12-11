@@ -51,7 +51,6 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "hardware/sync.h"
 #ifdef PICOMITE
 #include "pico/multicore.h"
-extern mutex_t frameBufferMutex;
 #endif
 #ifdef rp2350
 #include "hardware/structs/qmi.h"
@@ -434,7 +433,8 @@ static void __not_in_flash_func(restore_psram_settings)(void)
 
    While direct mode is on the QMI serves no memory-mapped access, the PSRAM's included: everything these use then is
    in the SRAM (the code, the stack, the page buffer), as before. Interrupts are off around them (the callers'
-   disable_interrupts_pico) and core 1 runs from the SRAM, as it did for the ROM's. */
+   disable_interrupts_pico) and core 1 runs from the SRAM: the VGA and HDMI builds' always does, and the PICOMITE
+   builds' is made to (Core1Hold, PicoMite.c). */
 #define FLASH_CMD_HZ 50000000u                       // the commands' SCK at most: any flash takes every command at this
 #define FLASH_CMD_RXDELAY 1u                         // half system clock cycles of sample delay
 #define QSPI_PAGE 256u
@@ -601,19 +601,21 @@ static void cmd3(uint32_t tx, uint32_t rx, uint32_t count) { qspi_do_cmd((const 
 #endif
 void safe_flash_range_erase(uint32_t flash_offs, size_t count)
 {
+    Core1Hold();
 #ifdef USE_THREADS
-    if (ThreadOnMainStack3(erase3, flash_offs, count, 0))
-        return;
+    if (!ThreadOnMainStack3(erase3, flash_offs, count, 0))
 #endif
-    qspi_range_erase(flash_offs, count);
+        qspi_range_erase(flash_offs, count);
+    Core1Release();
 }
 void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
+    Core1Hold();
 #ifdef USE_THREADS
-    if (ThreadOnMainStack3(program3, flash_offs, (uint32_t)data, count))
-        return;
+    if (!ThreadOnMainStack3(program3, flash_offs, (uint32_t)data, count))
 #endif
-    qspi_range_program(flash_offs, data, count);
+        qspi_range_program(flash_offs, data, count);
+    Core1Release();
 }
 void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
 {
@@ -626,12 +628,36 @@ void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
         if (count > sizeof(tx))
             error("Internal error");
         memcpy(tx, txbuf, count);
+        Core1Hold();
         ThreadOnMainStack3(cmd3, (uint32_t)tx, (uint32_t)rx, count);
+        Core1Release();
         memcpy(rxbuf, rx, count);
         return;
     }
 #endif
+    Core1Hold();
     qspi_do_cmd(txbuf, rxbuf, count);
+    Core1Release();
+}
+#elif defined(PICOMITE)
+/* The RP2040's: the SDK's, with core 1 kept out of the flash (PicoMite.c) */
+void safe_flash_range_erase(uint32_t flash_offs, size_t count)
+{
+    Core1Hold();
+    flash_range_erase(flash_offs, count);
+    Core1Release();
+}
+void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count)
+{
+    Core1Hold();
+    flash_range_program(flash_offs, data, count);
+    Core1Release();
+}
+void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
+{
+    Core1Hold();
+    flash_do_cmd(txbuf, rxbuf, count);
+    Core1Release();
 }
 #endif
 
@@ -808,18 +834,11 @@ int __not_in_flash_func(fs_flash_prog)(const struct lfs_config *cfg, lfs_block_t
         return LFS_ERR_INVAL;
 
     uint32_t addr = FlashStoreStart + block * 4096 + off;
-#if PICOMITERP2350
-    bool lockfb = (Option.DISPLAY_TYPE >= NEXTGEN);
-    if (lockfb)
-        mutex_enter_blocking(&frameBufferMutex);
-#endif
+    Core1Hold(); // (here as well as in safe_flash_range_program: the wait for core 1 is made with interrupts on)
     disable_interrupts_pico();
     safe_flash_range_program(addr, buffer, size);
     enable_interrupts_pico();
-#if PICOMITERP2350
-    if (lockfb)
-        mutex_exit(&frameBufferMutex);
-#endif
+    Core1Release();
     return 0;
 }
 int __not_in_flash_func(fs_flash_erase)(const struct lfs_config *cfg, lfs_block_t block)
@@ -829,18 +848,11 @@ int __not_in_flash_func(fs_flash_erase)(const struct lfs_config *cfg, lfs_block_
         return LFS_ERR_INVAL;
 
     uint32_t block_addr = FlashStoreStart + block * 4096;
-#if PICOMITERP2350
-    bool lockfb = (Option.DISPLAY_TYPE >= NEXTGEN);
-    if (lockfb)
-        mutex_enter_blocking(&frameBufferMutex);
-#endif
+    Core1Hold(); // (as fs_flash_prog)
     disable_interrupts_pico();
     safe_flash_range_erase(block_addr, BLOCK_SIZE);
     enable_interrupts_pico();
-#if PICOMITERP2350
-    if (lockfb)
-        mutex_exit(&frameBufferMutex);
-#endif
+    Core1Release();
     return 0;
 }
 int __not_in_flash_func(fs_flash_sync)(const struct lfs_config *c)
@@ -8268,6 +8280,7 @@ void ReloadOptionsKeepLive(void)
     __typeof__(Option.TOUCH_XSCALE) liveXScale = Option.TOUCH_XSCALE;
     __typeof__(Option.TOUCH_YSCALE) liveYScale = Option.TOUCH_YSCALE;
 #endif
+    Core1Hold(); // (as in SaveOptions: core 1 must not draw by the saved DISPLAY_TYPE)
     LoadOptions();
 #if PICOMITERP2350
     if (LiveDisplayType)
@@ -8284,6 +8297,7 @@ void ReloadOptionsKeepLive(void)
             LiveDisplayType = 0; // (the saved display has changed since)
     }
 #endif
+    Core1Release();
 #ifdef HDMI
     if (liveres >= 0 && Option.Resolution != liveres)
     {
@@ -8883,6 +8897,8 @@ void SaveOptions(void)
        no 160 ms with the board stopped). What is compared is the record as it would be written: with the version's
        hash, above, and MODE 800's substitution. */
     {
+        Core1Hold(); // (core 1's drawing reads Option.DISPLAY_TYPE: a merge in MODE 800 took the panel for the
+                     // buffered one while the substitution was in Option, and the board hung, its options lost)
         disable_interrupts_pico();
 #if PICOMITERP2350
         if (mode800)
@@ -8902,6 +8918,7 @@ void SaveOptions(void)
         }
 #endif
         enable_interrupts_pico();
+        Core1Release();
         if (same)
             return;
     }
@@ -8914,9 +8931,10 @@ void SaveOptions(void)
     // between the erase and the program, left the options sector erased: every option lost at the next start
     // (issue #172). Interrupts are still taken in the wait.
     busy_wait_us(10000);
+    Core1Hold();
     disable_interrupts_pico();
 #if PICOMITERP2350
-    if (mode800) // (the saved form put in Option only while nothing else runs to read it as the live one)
+    if (mode800) // (the saved form put in Option only while nothing else runs to read it as the live one: above)
     {
         Option.DISPLAY_TYPE = savedType;
         Option.TOUCH_XSCALE = liveXScale / 2;
@@ -8933,6 +8951,7 @@ void SaveOptions(void)
     }
 #endif
     enable_interrupts_pico();
+    Core1Release();
 }
 
 /* Run fn(arg) with a file error left in MM.ERRNO and MM.ERRMSG$ rather than

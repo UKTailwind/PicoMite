@@ -2237,7 +2237,9 @@ void fun_pin(void)
     }
     if (checkstring(ep, (unsigned char *)"BOOTSEL"))
     {
+        Core1Hold(); // (the flash can't be read while the button is)
         iret = bb_get_bootsel_button();
+        Core1Release();
         targ = T_INT;
         return;
     }

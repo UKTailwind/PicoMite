@@ -1028,7 +1028,9 @@ void merge(uint8_t colour)
         batch_lines = 1;
 
 #if defined(PICOMITE) || defined(PICOMITEMIN)
-    mutex_enter_blocking(&frameBufferMutex);
+    bool core0 = get_core_num() == 0; // (core 1's UpdateCore has the mutex already: PicoMite.c)
+    if (core0)
+        mutex_enter_blocking(&frameBufferMutex);
 #endif
 
     if (Option.DISPLAY_TYPE == ILI9341 || Option.DISPLAY_TYPE == ST7796SP ||
@@ -1061,10 +1063,15 @@ void merge(uint8_t colour)
         int y_start = y;
         int y_end = y + batch_size - 1;
         copyframetoscreen(BatchBuf, 0, HRes - 1, y_start, y_end, 0);
+#ifdef PICOMITE
+        if (FlashHold) // (only core 1 sees it set: core 0 is writing the flash, or waiting to)
+            Core1Enter();
+#endif
     }
 
 #if defined(PICOMITE) || defined(PICOMITEMIN)
-    mutex_exit(&frameBufferMutex);
+    if (core0)
+        mutex_exit(&frameBufferMutex);
     mergedone = true;
     __dmb();
     low_x = 0;
@@ -1092,7 +1099,9 @@ void blitmerge(int x0, int y0, int w, int h, uint8_t colour)
         batch_lines = 1;
 
 #ifdef PICOMITE
-    mutex_enter_blocking(&frameBufferMutex);
+    bool core0 = get_core_num() == 0; // (as in merge)
+    if (core0)
+        mutex_enter_blocking(&frameBufferMutex);
 #endif
 
     if (Option.DISPLAY_TYPE == ILI9341 || Option.DISPLAY_TYPE == ST7796SP ||
@@ -1132,10 +1141,15 @@ void blitmerge(int x0, int y0, int w, int h, uint8_t colour)
         // 9 December 2026.)
         for (int i = 0; i < batch_size; i++)
             copyframetoscreen(&BatchBuf[i * bytes_per_line + x0_bytes], x0, x0 + w - 1, y + i, y + i, x0 & 1);
+#ifdef PICOMITE
+        if (FlashHold) // (as in merge)
+            Core1Enter();
+#endif
     }
 
 #ifdef PICOMITE
-    mutex_exit(&frameBufferMutex);
+    if (core0)
+        mutex_exit(&frameBufferMutex);
     mergedone = true;
     __dmb();
 #endif

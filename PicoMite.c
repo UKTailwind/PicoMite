@@ -3145,17 +3145,81 @@ int __not_in_flash_func(MMInkey)(void)
 #else
 #ifdef PICOMITE
 #include "pico/multicore.h"
-/* Core 1's read of the FIFO, in the SRAM. While core 0 erases or programs the flash the QMI is in direct mode
-   (FileIO.c) and serves no memory-mapped access: an instruction fetched from the flash then, or a table read from it,
-   is a bus fault on core 1 unless the XIP cache happens to hold the line, and the display stops for good. So what core
-   1 runs while it does not hold frameBufferMutex is in the SRAM: the loop below, this (the SDK's
-   multicore_fifo_pop_blocking is in the flash, and it was called for every word of every command) and the mutex's own
-   routines. The panel's routines (spi_write_command, SetCS, SPISpeedSet...) are in the flash and read PinDef and
-   display_details there, so every command that reaches them holds the mutex, which the A: drive's writes take
-   (fs_flash_prog, fs_flash_erase). The background merges (commands 2 to 5) are as they were. */
+/* Core 1 and the flash. While core 0 erases or programs the flash (or reads the BOOTSEL button, which takes its chip
+   select) the flash and the PSRAM serve no memory-mapped access: code run from them then, or data read from them, is a
+   bus fault on core 1 unless the XIP cache happens to hold the line, and the board hangs (a PicoCalc printing a line
+   and then writing to A:, 10 December 2026). Core 1's loop below and what it calls directly are in the SRAM, but what
+   draws is not: the panel's routines, the merges, the tables they read, a frame buffer in the PSRAM. So:
+   - core 1 does that only between PanelBegin and PanelEnd, with Core1Busy set, and PanelBegin (Core1Enter) does not
+     return while the flash is being written;
+   - core 0 puts each write between Core1Hold and Core1Release (FileIO.c, safe_flash_range_erase and the others, so
+     that it is every write: the A: drive, the options, a program, the library, variables). Core1Hold does not return
+     while Core1Busy is set.
+   Core1Enter sets Core1Busy and then looks at FlashHold, and Core1Hold sets FlashHold and then looks at Core1Busy, so
+   one of them always sees the other; it is core 1 that gives way, so a merge that runs all the time (MERGE ,R) cannot
+   keep core 0 out. The merges also let a write in between two batches of lines (FrameBuffer.c), so core 0 waits for
+   one batch, or for one copy of the screen.
+   Core 1 takes frameBufferMutex before Core1Enter, never after it: core 0 may hold the mutex when it writes the flash.
+   The wait has a limit, for a core 1 that has stopped: the write is then made as it was before there was a wait. A
+   fault on core 1 saves the options from there (sigbus), and waits for nothing. */
+volatile uint32_t Core1Busy = 0, FlashHold = 0;
+void __no_inline_not_in_flash_func(Core1Enter)(void)
+{
+    while (1)
+    {
+        Core1Busy = 1;
+        __dmb();
+        if (!FlashHold)
+            return;
+        Core1Busy = 0;
+        while (FlashHold)
+            tight_loop_contents();
+    }
+}
+void Core1Hold(void) // (nests: fs_flash_prog's, and safe_flash_range_program's inside it)
+{
+    if (get_core_num() != 0)
+        return;
+    FlashHold++;
+    __dmb();
+    uint64_t limit = time_us_64() + 1000000;
+    while (Core1Busy && time_us_64() < limit)
+        tight_loop_contents();
+}
+void Core1Release(void)
+{
+    if (get_core_num() != 0)
+        return;
+    __dmb();
+    FlashHold--;
+}
+static void __no_inline_not_in_flash_func(PanelBegin)(void)
+{
+    mutex_enter_blocking(&frameBufferMutex); // (in the SRAM)
+    Core1Enter();
+}
+static void __no_inline_not_in_flash_func(PanelEnd)(void)
+{
+    __dmb();
+    Core1Busy = 0;
+    mutex_exit(&frameBufferMutex);
+}
+// the SDK's multicore_fifo_pop_blocking and time_us_64 are in the flash
 static uint32_t __no_inline_not_in_flash_func(Core1Pop)(void)
 {
     return multicore_fifo_pop_blocking_inline();
+}
+static uint64_t __no_inline_not_in_flash_func(Core1Time)(void)
+{
+    uint32_t hi = timer_hw->timerawh, lo, h;
+    while (1)
+    {
+        lo = timer_hw->timerawl;
+        h = timer_hw->timerawh;
+        if (h == hi)
+            return ((uint64_t)hi << 32) | lo;
+        hi = h;
+    }
 }
 void __not_in_flash_func(UpdateCore)()
 {
@@ -3172,7 +3236,7 @@ void __not_in_flash_func(UpdateCore)()
                 uint32_t timer = (uint32_t)Core1Pop();
                 uint64_t delaytime = 0;
                 if (timer)
-                    delaytime = time_us_64() + timer;
+                    delaytime = Core1Time() + timer;
                 mergerunning = true;
                 while (1)
                 {
@@ -3187,16 +3251,21 @@ void __not_in_flash_func(UpdateCore)()
                     }
                     if (timer)
                     {
-                        busy_wait_until(delaytime);
-                        delaytime = time_us_64() + timer;
+                        while (Core1Time() < delaytime)
+                            tight_loop_contents();
+                        delaytime = Core1Time() + timer;
                     }
+                    PanelBegin();
                     merge(colour);
+                    PanelEnd();
                 }
             }
             else if (command == 2)
             {
                 uint8_t colour = (uint8_t)Core1Pop();
+                PanelBegin();
                 merge(colour);
+                PanelEnd();
             }
             else if (command == 4)
             {
@@ -3205,7 +3274,9 @@ void __not_in_flash_func(UpdateCore)()
                 int w = Core1Pop();
                 int h = Core1Pop();
                 uint8_t colour = (uint8_t)Core1Pop();
+                PanelBegin();
                 blitmerge(x1, y1, w, h, colour);
+                PanelEnd();
             }
             else if (command == 5)
             {
@@ -3217,7 +3288,7 @@ void __not_in_flash_func(UpdateCore)()
                 uint32_t timer = (uint32_t)Core1Pop();
                 uint64_t delaytime = 0;
                 if (timer)
-                    delaytime = time_us_64() + timer;
+                    delaytime = Core1Time() + timer;
                 mergerunning = true;
                 while (1)
                 {
@@ -3232,10 +3303,13 @@ void __not_in_flash_func(UpdateCore)()
                     }
                     if (timer)
                     {
-                        busy_wait_until(delaytime);
-                        delaytime = time_us_64() + timer;
+                        while (Core1Time() < delaytime)
+                            tight_loop_contents();
+                        delaytime = Core1Time() + timer;
                     }
+                    PanelBegin();
                     blitmerge(x1, y1, w, h, colour);
+                    PanelEnd();
                 }
 #if PICOMITERP2350
             }
@@ -3248,25 +3322,25 @@ void __not_in_flash_func(UpdateCore)()
                 x_low &= 0xFFFF;
                 int y_high = y_low >> 16;
                 y_low &= 0xFFFF;
-                mutex_enter_blocking(&frameBufferMutex); // lock the frame buffer
+                PanelBegin();
                 copybuffertoscreen(x_low, y_low, x_high, y_high, scrollStart);
-                mutex_exit(&frameBufferMutex);
+                PanelEnd();
             }
             else if (command == 9)
             { // display on: a buffered panel's first picture is sent (BufferedPanelShow)
-                mutex_enter_blocking(&frameBufferMutex); // (the panel's routines are in the flash: see Core1Pop)
+                PanelBegin();
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                     WriteComand(0x29);
                 else
                     spi_write_command(0x29);
-                mutex_exit(&frameBufferMutex);
+                PanelEnd();
             }
             else if (command == 8)
                 BufferCopyMark = Core1Pop(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
             {
                 int t = (int)Core1Pop();
-                mutex_enter_blocking(&frameBufferMutex); // (the panel's routines are in the flash: see Core1Pop)
+                PanelBegin();
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                 {
                     // SSD1963 buffered displays use 2x upscaling:
@@ -3281,16 +3355,16 @@ void __not_in_flash_func(UpdateCore)()
                     spi_write_data(t >> 8);
                     spi_write_data(t);
                 }
-                mutex_exit(&frameBufferMutex);
+                PanelEnd();
 #endif
             }
             else if (command == 1)
             {
                 uint8_t *s = (uint8_t *)Core1Pop();
-                mutex_enter_blocking(&frameBufferMutex); // lock the frame buffer
+                PanelBegin();
                 copyframetoscreen(s, 0, HRes - 1, 0, VRes - 1, 0);
                 mergedone = true;
-                mutex_exit(&frameBufferMutex);
+                PanelEnd();
             }
         }
     }
@@ -4499,6 +4573,7 @@ uint32_t testPSRAM(void)
 #ifdef rp2350
     else
     {
+        Core1Busy = 1; // (it runs from the flash until it has set the display up: VGA222.c)
         multicore_launch_core1_with_stack(init_vga222, core1stack, 2048);
         core1stack[0] = 0x12345678;
     }

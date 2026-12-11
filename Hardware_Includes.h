@@ -572,6 +572,17 @@ extern int FatFSFileSystem;
  * ============================================================================ */
 extern uint32_t core1stack[];
 extern volatile bool mergedone;
+/* Core 1 kept out of the flash while core 0 writes it (PicoMite.c, above UpdateCore). Only the PICOMITE builds have a
+   core 1 that runs from the flash: the VGA and HDMI ones' is in the SRAM, and the others have none. */
+#ifdef PICOMITE
+extern volatile uint32_t Core1Busy, FlashHold;
+extern void Core1Enter(void);   // core 1, before it runs from the flash: waits while core 0 writes it
+extern void Core1Hold(void);    // core 0, before it writes the flash: returns once core 1 is out of it
+extern void Core1Release(void); // core 0, when the flash can be read again
+#else
+#define Core1Hold()
+#define Core1Release()
+#endif
 
 /* ============================================================================
  * External variables - Random number generation

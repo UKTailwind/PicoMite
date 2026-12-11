@@ -673,7 +673,7 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
 /* ============================================================================
  * Function declarations - Flash operation safety wrappers
  * ============================================================================ */
-#ifdef rp2350
+#if defined(rp2350) || defined(PICOMITE) /* (PICOMITE: core 1 is kept out of the flash meanwhile, Core1Hold) */
         void safe_flash_range_erase(uint32_t flash_offs, size_t count);
         void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count);
         void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count);
