@@ -116,7 +116,11 @@ int episode_pump(void) {
     static uint8_t buf[4096];
 #ifdef WITH_NET
     if(easy == NULL && !whole && tries <= 10 && retry_at && now_us() >= retry_at) { retry_at = 0; download(); }
-    if(easy != NULL) {
+    /* The sound comes first. One curl_multi_perform takes all that has come (TLS, and the card's writes) and can last
+       a third of a second, where player_step decodes for 15 ms at most: at 500 KB/s the sound fell behind and ran dry
+       a few seconds in, with half a megabyte there to decode (a Colour Maximite 2 G3, 11 December 2026). So while the
+       sound is low the download waits, and the network holds it back. */
+    if(easy != NULL && !player_short()) {
         CURLMsg *m;
         int running, left;
         curl_multi_perform(multi, &running);

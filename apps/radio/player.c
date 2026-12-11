@@ -68,6 +68,7 @@ static int trim_target, trim_smooth;
 
 int player_room(void) { return (int)(ssize - scount); }
 int player_stream_bytes(void) { return (int)scount + ilen - ipos; }
+int player_short(void) { return player_stream_bytes() >= (64 << 10) && rwr - rrd < rframes / 3 * 2; }
 int player_playing(void) { return playing; }
 void player_pause(int on) { held = on; }
 void player_volume(int percent) { gain = percent <= 0 ? 0 : percent >= 100 ? 4096 : percent * 4096 / 100; }

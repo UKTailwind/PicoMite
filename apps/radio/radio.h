@@ -55,6 +55,8 @@ void player_live(int on);                       /* a station (its clock followed
 int  player_step(void);                         /* decodes while there is room, for 15 ms at most: 1 if it did any */
 int  player_buffered_ms(void);                  /* sound decoded and not yet played */
 int  player_stream_bytes(void);                 /* in the stream ring and the frame buffer */
+int  player_short(void);                        /* the sound decoded is running low, with plenty there to decode: what
+                                                   else would take the time (an episode's download) should wait */
 void player_volume(int percent);
 int  player_wav(const char *name);              /* what is played also to a WAV file: 0, or -1 */
 int  player_playing(void);
