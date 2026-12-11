@@ -18,9 +18,10 @@ stack. LoaderCall switches to it and calls the entry with the start block; the p
 from any depth through leave(), which goes to LoaderReturn: that puts back the main stack and the registers
 LoaderCall saved. Each service that is not a pure function runs on the main stack, through ld_veneer: a flash write
 (A:, the options) turns off the whole XIP window, the PSRAM's included, and the firmware's code expects its own stack.
-The services never raise an MMBasic error (its longjmp would land with the program's stack still selected): each runs
-under ld_try and returns a status. What a program leaves open is closed and freed when it ends. A fault in it restarts
-the board, as any fault does.
+The services raise no MMBasic error: each that could runs under ld_try and returns a status. One that gets out all the
+same ends the program as leave() does (LoaderRun): its longjmp goes on to the prompt, or to ON ERROR SKIP's statement,
+once what the program left has been given back. What a program leaves open is closed and freed when it ends. A fault in
+it restarts the board, as any fault does.
 ***********************************************************************************************************************/
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
@@ -2100,8 +2101,10 @@ void LoaderRun(char *fname, char *args)
     ldstate_t *was = ld;                                            // a USER module's, kept while the program runs
     char *p, *s, name[STRINGSIZE];
     unsigned char *area, *stack, *sram;
-    int argc, len, code, needpanel;
+    int argc, len, needpanel;
+    volatile int code = 0, out = 0;
     unsigned int wd;
+    jmp_buf savemark, savenext;
     if (LoaderActive)
         error("A loadable program is running");
     if (!PSRAMsize)
@@ -2176,12 +2179,27 @@ void LoaderRun(char *fname, char *args)
     wd = WDTimer;                                                   // the software watchdog held while it runs
     WDTimer = 0;
     LoaderActive = 1;
-    code = LoaderCall(L->base + L->h.entry, &ld->start, L->psp, L->psplim);
-    LoaderActive = 0;
+
+    // An MMBasic error that gets out of a service (the network's, raised in net_poll's ProcessWeb) comes back here, not
+    // straight to where it was going (the prompt, or ErrNext): it left LoaderActive set, which stops Ctrl-C and the next
+    // RUN of a program, and the PSRAM claimed, until a restart. A service runs on the main stack, so the jump lands on it.
+    memcpy(savemark, mark, sizeof(jmp_buf));
+    memcpy(savenext, ErrNext, sizeof(jmp_buf));
+    if (setjmp(mark))
+        out = 1;
+    else if (setjmp(ErrNext))
+        out = 2;
+    else
+        code = LoaderCall(L->base + L->h.entry, &ld->start, L->psp, L->psplim);
+    memcpy(mark, savemark, sizeof(jmp_buf));
+    memcpy(ErrNext, savenext, sizeof(jmp_buf));
+    if (out)
+        __asm volatile("msr psplim, %0" ::"r"(0));                  // (as LoaderReturn)
     needpanel = ld->needpanel && !ld->vmode;                        // (it asked for the screen and never had it)
 
     // what it left: its sound, I/O, files and blocks, the memory it borrowed, the keys it had (not typed into BASIC).
-    // A Ctrl-C stays: the BASIC program that ran it stops next.
+    // A Ctrl-C stays: the BASIC program that ran it stops next. LoaderActive is cleared last, so that neither that nor
+    // an error of the network's held back for it (ProcessWeb) can leave this part done.
     ld_tidy();
     ld_try(ld_screenbody, NULL);                                    // (BASIC's screen, if the program changed it)
     FreeMemory(area);
@@ -2191,6 +2209,9 @@ void LoaderRun(char *fname, char *args)
     ld = was;
     ConsoleRxBufTail = ConsoleRxBufHead;
     WDTimer = wd;
+    LoaderActive = 0;
+    if (out)
+        longjmp(out == 1 ? mark : ErrNext, 1);
     if (code)
     {
         char b[STRINGSIZE + 40];

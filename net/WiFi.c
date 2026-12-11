@@ -360,7 +360,9 @@
         if (WebScanActive)
             return; /* WEB SCAN: only the poll, so that nothing stops the scan with
                        an error before it has put the radio back (see cmd_web) */
-        web_async_check_error();
+        if (!LoaderActive)
+            web_async_check_error(); /* (a loadable program has none of the connections it is about: it waits for the
+                                        BASIC program that ran it) */
         testcount++;
         if (testcount == 100)
             testcount = 0;
@@ -392,7 +394,8 @@
                 if (timenow - state->pcbopentime[i] > 1000 * (uint32_t)Option.ServerResponceTime && !state->keepalive[i])
                 {
                     //                    printf("Warning PCB %d still open\r\n", i);
-                    if (state->buffer_recv[i])
+                    if (state->buffer_recv[i] && !LoaderActive) /* (one that came before a loadable program was
+                                                                   run is only closed: BASIC cannot answer it) */
                     {
                         tcp_server_close(state, i);
                         error("No response to request from connection no. %", i + 1);
