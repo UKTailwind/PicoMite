@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, and the SQLite engine of MMBasic's SQL command. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, and neural networks that name handwritten digits and what is in a picture. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -27,6 +27,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Internet Radio | Plays internet radio stations and podcasts through the board's own sound | B:/radio |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
+| Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
 
 ### Which Boards Run Them
 
@@ -48,6 +49,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
+| Neural Networks | V8.00.00RC4 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -128,6 +130,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Internet Radio | Q, or Ctrl-C |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
+| nn_digits.bas, nn_xor.bas | Q, or Ctrl-C; nn_xor.bas waits for a key at the end |
 
 When a program ends, MMBasic tidies up after it: its files and directories are closed, its sound is stopped, its I/O pins, PWM, buses and serial ports are released, its network connections are closed, its memory is freed, and BASIC's display mode, colours and font are put back.
 
@@ -1615,6 +1618,133 @@ RUN "B:/sql/sql.app", "B:/sql/computers.db SELECT name, year FROM computer"
 
 `-h` lists the columns' names first, and `@` and a file's name runs the statements in the file.
 
+## Neural Networks
+
+A neural network is a program that has learned to do something from examples, rather than being told how step by step. The networks here have learned to name a handwritten digit, to say what is in a photograph, and to say whether there is a person in it. The `nn` folder has two BASIC programs to try them with, four networks ready to use, and `nn.mod`, the engine that runs them, which your own programs can use too. They come from the Colour Maximite 2, where they were written first.
+
+`nn_xor.bas` and the networks need V8.00.00RC4 or later, which has the MATH commands for neural networks; `nn_digits.bas` runs on any V8.00.00, but its network takes about 400 KB, so it needs a board with PSRAM. `nn.mod` is a USER module: it runs on the boards that run the other programs in this guide. The programs were written for a 640x480 screen and have been tried on a PicoComputer 3; on a VGA or HDMI screen they use MODE 3, with 16 colours.
+
+### Installing It
+
+Copy the `nn` folder to the root of the SD card, so that its module is `B:/nn/nn.mod`.
+
+<!-- widths: 22,78 -->
+| File | What it is |
+|---|---|
+| nn.mod | TinyMaix, the engine that runs the networks, as a USER module. |
+| nn_digits.bas | Draw a digit, and a network says which it is. `nn_digits.bin` holds its network, and `nn_dtest.bin` and `nn_dtest.txt` its test. |
+| nn_xor.bas | A small network learns while you watch. |
+| models | Four networks for `nn.mod` (`.tmdl` files), and the names of the things two of them recognise (`cifar10.txt` and `mbnet128.txt`, a name a line). |
+
+### Drawing a Digit
+
+```
+DRIVE "B:" : CHDIR "/nn"
+RUN "nn_digits.bas"
+```
+
+Draw a digit in the grid with the left button of a USB mouse, or move the cross with the cursor keys and draw with SPACE. As you draw, the bars on the right show how sure the network is of each digit, and its answer is written below them.
+
+<!-- widths: 30,70 -->
+| Key or button | What it does |
+|---|---|
+| Left button, or SPACE | Draws |
+| Cursor keys | Move the cross |
+| Right button, or C | Clears the grid |
+| S | Saves the screen as nn_digits.bmp |
+| Q | Ends the program |
+
+Draw the digit any size, anywhere in the grid: the program makes it the size and puts it in the place that the digits the network learned from had, before the network sees it. Its network was trained on the MNIST digits, written by hand on paper, so a digit drawn as you would write it does best. Each drawing takes about 0.2 seconds to recognise on a PicoComputer 3.
+
+`RUN "nn_digits.bas", "TEST"` checks the network on 200 of MNIST's test digits instead, and says how many it gets right: 197.
+
+### Watching a Network Learn
+
+```
+DRIVE "B:" : CHDIR "/nn"
+RUN "nn_xor.bas"
+```
+
+A network with two inputs, four hidden units and one output learns XOR, which is 1 when exactly one of two inputs is 1. The square on the left is its answer for every pair of inputs from 0 to 1: blue for 0 and yellow for 1, its four corners the examples it learns from. On the right, its error falls as it learns. It takes about 16 seconds; press a key at the end. If the firmware is too old for it, it says so and ends.
+
+### Naming What Is in a Picture
+
+`nn.mod` gives MMBasic the USER commands below. This program shows a photograph, reads its pixels into an array, and has mbnet128, which knows 1,000 kinds of object, name what is in it:
+
+```
+DIM INTEGER w, h, c, n, best, i, px, py, v
+DIM p, s$
+MODE 4
+USER LOAD "B:/nn/nn"
+USER MODEL "B:/nn/models/mbnet128.tmdl"
+USER INFO w, h, c, n
+DIM x(c - 1, w - 1, h - 1), y(n - 1)
+LOAD PNG "B:/photos/cat.png"
+FOR py = 0 TO h - 1
+  FOR px = 0 TO w - 1
+    v = PIXEL(px, py)
+    x(0, px, py) = (v >> 16) / 255
+    x(1, px, py) = ((v >> 8) AND 255) / 255
+    x(2, px, py) = (v AND 255) / 255
+  NEXT
+NEXT
+USER RUN x(), y()
+p = MATH(MAX y(), best)
+OPEN "B:/nn/models/mbnet128.txt" FOR INPUT AS #1
+FOR i = 0 TO best : LINE INPUT #1, s$ : NEXT
+CLOSE #1
+PRINT s$; ","; INT(p * 100); "% sure"
+USER CLOSE
+```
+
+The picture should be the size the network takes, 128 by 128 pixels for mbnet128, and does best when the object fills most of it. `LOAD JPG` works as well as `LOAD PNG`. On a VGA or HDMI screen MODE 4 shows the picture in full colour: in MODE 1, 2 or 3 its colours would be too few for the network. Reading the pixels takes about a second in BASIC on a PicoComputer 3. On the Colour Maximite 2 the NN command reads a picture or the screen by itself; `nn.mod` on the PicoMite takes its input only in an array.
+
+<!-- widths: 36,64 -->
+| Command | What it does |
+|---|---|
+| USER LOAD "B:/nn/nn" | Loads `nn.mod` |
+| USER MODEL file$ | Reads a network (a `.tmdl` file) |
+| USER INFO w, h, c, n | Gives the width, height and colours (1 or 3) of the picture the network takes, and its number of outputs |
+| USER RUN in(), out() | Runs the network on `in()`, w x h x c numbers from 0 to 1 in an array dimensioned (c - 1, w - 1, h - 1), and puts its outputs in `out()`: for these networks, how likely each answer is |
+| USER READ file$, a() [, type [, offset]] | Reads a file of numbers into an array: FLOAT (32-bit, the default), DOUBLE (64-bit) or BYTE (0 to 255), from byte `offset` (0) |
+| USER STAT | Prints the network's layers |
+| USER TIME t, or USER(TIME) | The last USER RUN's time in mS: the network alone |
+| USER FREE | Lets the network go |
+| USER CLOSE | Unloads `nn.mod`, and the network with it |
+
+The four networks, and the time USER RUN takes for each on a PicoComputer 3 at 315 MHz:
+
+<!-- widths: 14,46,22,18 -->
+| Network | What it does | Picture | Time |
+|---|---|---|---|
+| mnist | Names a handwritten digit | 28 x 28 grey | 0.6 mS |
+| cifar10 | Names one of ten kinds of thing: an aeroplane, a car, a bird, a cat, a deer, a dog, a frog, a horse, a ship or a lorry (`cifar10.txt`) | 32 x 32 colour | 113 mS |
+| vww96 | Says whether there is a person in the picture: output 1 is a person, 0 none | 96 x 96 colour | 217 mS |
+| mbnet128 | Names one of 1,000 kinds of object (`mbnet128.txt`) | 128 x 128 colour | 357 mS |
+
+`nn.mod` takes 1 MB of the heap in the PSRAM when USER LOAD loads it, which holds even mbnet128 (485 KB) and its working memory; USER CLOSE gives it back. RUN, NEW, LOAD and CHAIN take it with the heap; the next USER command loads it again by itself, but without its network, so a program reads its network with USER MODEL each time it runs. One network is open at a time.
+
+### Networks of Your Own
+
+The MATH commands SIGMOID, TANH, SOFTMAX, V_OUTER, CONV2D and POOL, in the User Manual, let a BASIC program write and even train small networks, as `nn_xor.bas` does.
+
+To run a network of your own with `nn.mod`, train it on a PC with Keras (TensorFlow 2.14 or earlier), convert it to an INT8 `.tflite` file with some of its inputs as samples, and convert that to a `.tmdl` file with TinyMaix's tool tflite2tmdl (github.com/sipeed/TinyMaix). `nn_digits.bas`'s network was trained by `train_digits.py`, in the firmware's source (`apps/nn`), which needs Python and numpy and fetches the MNIST digits itself.
+
+### If Something Goes Wrong
+
+<!-- widths: 40,60 -->
+| Message | What to do |
+|---|---|
+| Could not find the file (USER LOAD) | Copy the `nn` folder to the root of the SD card. |
+| No model: USER MODEL first | Read a network with USER MODEL before USER RUN. RUN and NEW let the network go. |
+| ... is not a TinyMaix model | USER MODEL takes `.tmdl` files only. |
+| ... is not an INT8 model | `nn.mod` runs TinyMaix's INT8 networks only, not its FP32 or FP16 ones. |
+| The model needs n KB: more than the module has free | The network is bigger than `nn.mod`'s 1 MB. |
+| The model's input is n numbers; the array has m | Dimension the input array as USER INFO says. |
+| RUN SCREEN and PICTURE are not on the PicoMite | Read the picture into an array, as above. |
+| Working memory needs n KB: more than the module has | The network needs more than `nn.mod`'s 1 MB to run. |
+| nn_xor needs MATH SIGMOID and MATH V_OUTER | Update the firmware. |
+
 ## Appendix A: Licences and Source Code
 
 The programs and games are free software or freely distributable, each under its own licence. The licences are in the `licences` folder of the zip.
@@ -1704,3 +1834,9 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 ### SQL
 
 `sql.mod` and `sql.app`: SQLite 3.47.0 (public domain), with usqlite's settings (MIT: `usqlite-LICENSE.txt`); the OS layer, the module and the program are MIT. Their source is `apps/sql` in the firmware's repository, which fetches SQLite from sqlite.org.
+
+### Neural Networks
+
+`nn.mod`: TinyMaix, copyright 2022 Sipeed Technology Co., Ltd., under the Apache License 2.0 (`TinyMaix-LICENSE.txt`), with the module, the programs and `train_digits.py` under the firmware's licence. Their source is `apps/nn` in the firmware's repository, which fetches TinyMaix from github.com/sipeed/TinyMaix at the commit named in `apps/nn/make.py`. The four networks in `models` are TinyMaix's examples.
+
+`nn_digits.bin` is a network trained on the MNIST digits, by Yann LeCun, Corinna Cortes and Christopher J.C. Burges, which are published under the Creative Commons Attribution-Share Alike 3.0 licence; the test digits in `nn_dtest.bin` are MNIST's own.
