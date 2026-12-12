@@ -49,7 +49,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
-| Neural Networks | V8.00.00RC4 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
+| Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -1622,7 +1622,7 @@ RUN "B:/sql/sql.app", "B:/sql/computers.db SELECT name, year FROM computer"
 
 A neural network is a program that has learned to do something from examples, rather than being told how step by step. The networks here have learned to name a handwritten digit, to say what is in a photograph, and to say whether there is a person in it. The `nn` folder has two BASIC programs to try them with, four networks ready to use, and `nn.mod`, the engine that runs them, which your own programs can use too. They come from the Colour Maximite 2, where they were written first.
 
-`nn_xor.bas` and the networks need V8.00.00RC4 or later, which has the MATH commands for neural networks; `nn_digits.bas` runs on any V8.00.00, but its network takes about 400 KB, so it needs a board with PSRAM. `nn.mod` is a USER module: it runs on the boards that run the other programs in this guide. The programs were written for a 640x480 screen and have been tried on a PicoComputer 3; on a VGA or HDMI screen they use MODE 3, with 16 colours.
+`nn_xor.bas` and the networks need V8.00.00RC5 or later, which has the MATH commands for neural networks; `nn_digits.bas` runs on any V8.00.00, but its network takes about 400 KB, so it needs a board with PSRAM. `nn.mod` is a USER module: it runs on the boards that run the other programs in this guide. The programs were written for a 640x480 screen and have been tried on a PicoComputer 3; on a VGA or HDMI screen they use MODE 3, with 16 colours.
 
 ### Installing It
 

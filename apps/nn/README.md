@@ -1,7 +1,7 @@
 # apps/nn: neural networks on the PicoMite
 
 The Colour Maximite 2's apps/nn (its repository, a545aac, 12 December 2026), ported: two neural network examples in
-BASIC, which use the MATH commands for neural networks (in the firmware from 173d731), and nn.mod, a USER module
+BASIC, which use the MATH commands for neural networks (in the firmware from V8.00.00RC5, 173d731), and nn.mod, a USER module
 that runs networks trained on a PC with TinyMaix. On the PicoMite the files go on B:, the SD card (the CMM2's A: is
 its card), in a folder `nn`, with `out/nn_digits.bin`, `out/nn_dtest.bin` and `out/nn_dtest.txt` beside the
 programs and `out/nn.mod` and `out/models/` (as `models/`) for nn_models.bas.
