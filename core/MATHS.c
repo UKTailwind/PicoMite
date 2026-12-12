@@ -1480,6 +1480,141 @@ uint8_t getrnd(void)
 	return rand() & 0xFF;
 #endif
 }
+/* MATH SIGMOID, TANH, SOFTMAX, V_OUTER, CONV2D and POOL: array commands for neural networks (from the CMM2's
+   nn-math branch, f9755aa; 12 Dec 2026). Floating point arrays only. One routine that cmd_math calls first, written
+   so that the CMM2's tools/port_maths.py carries it across unchanged. It returns 1 if it ran one of them, 0 if the
+   command is another.
+
+	MATH SIGMOID in(), out()            1 / (1 + e^-x) of every element   } any shape, the same number of elements;
+	MATH TANH in(), out()               tanh of every element              } in place allowed; members of an array of
+	MATH SOFTMAX in(), out()            e^x / the sum of e^x                } structures (a().x) too
+	MATH V_OUTER a(), b(), out()        out(i, j) = a(i) * b(j): out() is (a's elements, b's elements), V_MULT's shape
+	MATH CONV2D in(), k(), out() [, s]  out(x, y) = the sum of in(x * s + i, y * s + j) * k(i, j): the kernel not turned
+	                                    round, no padding; out() is ((in's width - k's) \ s + 1) by the same for heights
+	MATH POOL in(), n, out() [, AVERAGE]  the largest (or the average) of each n x n square, side by side: out() is
+	                                    (in's width \ n) by (in's height \ n)
+*/
+static int math_nn(unsigned char *cmdline)
+{
+	unsigned char *tp;
+#ifdef rp2350
+	int dims[MAXDIM] = {0};
+#else
+	short dims[MAXDIM] = {0};
+#endif
+	MMFLOAT *a = NULL, *b = NULL, *c = NULL, v, t;
+	int sa, sb, n, m, i, j, x, y, w, h, kw, kh, s = 1, which = 0;
+	if ((tp = checkstring(cmdline, (unsigned char *)"SIGMOID")))
+		which = 1;
+	else if ((tp = checkstring(cmdline, (unsigned char *)"TANH")))
+		which = 2;
+	else if ((tp = checkstring(cmdline, (unsigned char *)"SOFTMAX")))
+		which = 3;
+	if (which)
+	{
+		getcsargs(&tp, 3);
+		if (argc != 3)
+			StandardError(2);
+		n = parsefloatarray(argv[0], &a, 1, 0, dims, false, &sa);
+		if (parsefloatarray(argv[2], &b, 2, 0, dims, true, &sb) != n)
+			StandardError(16);
+		if (which == 1)
+			for (i = 0; i < n; i++)
+				STRIDE_FLOAT(b, i, sb) = 1.0 / (1.0 + exp(-STRIDE_FLOAT(a, i, sa)));
+		else if (which == 2)
+			for (i = 0; i < n; i++)
+				STRIDE_FLOAT(b, i, sb) = tanh(STRIDE_FLOAT(a, i, sa));
+		else
+		{ // the largest taken off first, so that e^x cannot overflow
+			v = STRIDE_FLOAT(a, 0, sa);
+			for (i = 1; i < n; i++)
+				if (STRIDE_FLOAT(a, i, sa) > v)
+					v = STRIDE_FLOAT(a, i, sa);
+			t = 0;
+			for (i = 0; i < n; i++)
+				t += (STRIDE_FLOAT(b, i, sb) = exp(STRIDE_FLOAT(a, i, sa) - v));
+			for (i = 0; i < n; i++)
+				STRIDE_FLOAT(b, i, sb) /= t;
+		}
+		return 1;
+	}
+	if ((tp = checkstring(cmdline, (unsigned char *)"V_OUTER")))
+	{
+		getcsargs(&tp, 5);
+		if (argc != 5)
+			StandardError(2);
+		n = parsefloatarray(argv[0], &a, 1, 1, dims, false, &sa);
+		m = parsefloatarray(argv[2], &b, 2, 1, dims, false, &sb);
+		parsefloatarray(argv[4], &c, 3, 2, dims, true, NULL);
+		if (DimUpper(dims[0]) - g_OptionBase + 1 != n || DimUpper(dims[1]) - g_OptionBase + 1 != m)
+			StandardError(16);
+		for (j = 0; j < m; j++)
+			for (i = 0; i < n; i++)
+				*c++ = STRIDE_FLOAT(a, i, sa) * STRIDE_FLOAT(b, j, sb);
+		return 1;
+	}
+	which = 0;
+	if ((tp = checkstring(cmdline, (unsigned char *)"CONV2D")))
+		which = 1;
+	else if ((tp = checkstring(cmdline, (unsigned char *)"POOL")))
+		which = 2;
+	if (!which)
+		return 0;
+	getcsargs(&tp, 7);
+	if (argc != 5 && argc != 7)
+		StandardError(2);
+	parsefloatarray(argv[0], &a, 1, 2, dims, false, NULL);
+	w = DimUpper(dims[0]) - g_OptionBase + 1;
+	h = DimUpper(dims[1]) - g_OptionBase + 1;
+	if (which == 1)
+	{
+		parsefloatarray(argv[2], &b, 2, 2, dims, false, NULL);
+		kw = DimUpper(dims[0]) - g_OptionBase + 1;
+		kh = DimUpper(dims[1]) - g_OptionBase + 1;
+		if (kw > w || kh > h)
+			error("Kernel larger than the array");
+		if (argc == 7)
+			s = getint(argv[6], 1, 65535);
+		n = (w - kw) / s + 1;
+		m = (h - kh) / s + 1;
+	}
+	else
+	{ // POOL: the square's size is the kernel's and the step's
+		kw = kh = s = getint(argv[2], 1, w < h ? w : h);
+		n = w / s;
+		m = h / s;
+		which = 2;
+		if (argc == 7)
+		{
+			if (checkstring(argv[6], (unsigned char *)"AVERAGE"))
+				which = 3;
+			else if (!checkstring(argv[6], (unsigned char *)"MAX"))
+				SyntaxError();
+		}
+	}
+	parsefloatarray(argv[4], &c, 3, 2, dims, true, NULL);
+	if (DimUpper(dims[0]) - g_OptionBase + 1 != n || DimUpper(dims[1]) - g_OptionBase + 1 != m)
+		StandardError(16);
+	if (c == a || c == b)
+		error("Destination array same as source");
+	for (y = 0; y < m; y++)
+		for (x = 0; x < n; x++)
+		{
+			v = which == 2 ? a[y * s * w + x * s] : 0;
+			for (j = 0; j < kh; j++)
+				for (i = 0; i < kw; i++)
+				{
+					t = a[(y * s + j) * w + x * s + i];
+					if (which == 1)
+						v += t * b[j * kw + i];
+					else if (which == 3 || t > v)
+						v = which == 3 ? v + t : t;
+				}
+			*c++ = which == 3 ? v / (kw * kh) : v;
+		}
+	return 1;
+}
+
 void cmd_math(void)
 {
 	unsigned char *tp;
@@ -1494,6 +1629,8 @@ void cmd_math(void)
 #endif
 
 	skipspace(cmdline);
+	if (math_nn(cmdline))
+		return;
 	if (mytoupper(*cmdline) == 'S')
 	{
 

@@ -289,6 +289,7 @@ typedef struct TU_ATTR_PACKED
 #define PS3 129
 #define SNES 130
 #define XBOX 131
+void XInputRumble(int slot, uint8_t left, uint8_t right); // input/USBXInput.c: an Xbox pad in its own protocol
 #define UNKNOWN 132
 #define SWITCHPRO 135 /* (133 and 134 are the touch screens) */
 /* The Nintendo Switch Pro Controller, and the pads that present themselves
@@ -2614,6 +2615,11 @@ void hid_app_task(void)
 										sizeof(touch_feature_buf)))
 				HID[i].touch_init_step++; /* -> in-flight (2 or 4) */
 		}
+		if (HID[i].Device_instance == 0xFF && HID[i].Device_type == XBOX)
+		{ /* an Xbox controller in its own protocol (USBXInput.c): not polled as HID; its motors, when they change */
+			XInputRumble(i, HID[i].motorleft, HID[i].motorright);
+			continue;
+		}
 		if (HID[i].report_requested)
 			continue;
 		if (HID[i].report_timer >= HID[i].report_rate)
@@ -3044,6 +3050,157 @@ static void GamepadDetached(int n)
 	memset((void *)nunstruct[n].gyro, 0, sizeof(nunstruct[n].gyro));
 	memset((void *)nunstruct[n].accs, 0, sizeof(nunstruct[n].accs));
 }
+/* An Xbox controller in its own protocol (input/USBXInput.c): the Xbox 360's (X-input), or the Xbox One's and Series
+   X|S's (GIP). It is not a HID interface, so it takes a HID slot, a channel, as the other gamepads do, with instance
+   0xFF: no HID callback ever matches it, and report_requested stays set, so hid_app_task never polls it as HID (it
+   sends its rumble instead). USBXInput.c keeps its transfers going and passes each report here. Its T is XBOX (131). */
+static uint8_t xinput_guide[4]; // an Xbox One/Series pad's guide button, which comes in a report of its own
+int USBGamepadXInputMount(uint8_t daddr, bool one)
+{
+	uint16_t vid = 0, pid = 0;
+	if (Current_USB_devices == 4)
+		return -1;
+	int slot = FindFreeSlot(HID_ITF_PROTOCOL_NONE);
+	if (slot < 0)
+		return -1;
+	tuh_vid_pid_get(daddr, &vid, &pid);
+	memset((void *)&HID[slot], 0, sizeof(struct s_HID));
+	HID[slot].vid = vid;
+	HID[slot].pid = pid;
+	HID[slot].Device_address = daddr;
+	HID[slot].Device_instance = 0xFF;
+	HID[slot].Device_type = XBOX;
+	HID[slot].report_requested = true;
+	HID[slot].active = true;
+	xinput_guide[slot] = 0;
+	GamepadDetached(slot + 1); // nothing pressed until its first report
+	nunstruct[slot + 1].type = XBOX;
+	if (!CurrentLinePtr)
+	{
+		MMPrintString(one ? "XBox One Controller Connected on channel " : "XBox 360 Controller Connected on channel ");
+		PInt(slot + 1);
+		MMPrintString(" (pid=&H");
+		PIntH(pid);
+		MMPrintString(", vid=&H");
+		PIntH(vid);
+		MMPrintString(")\r\n> ");
+	}
+	USBSoundFlag = 1; /* deferred chime */
+	Current_USB_devices++;
+	return slot;
+}
+void USBGamepadXInputDetached(int slot)
+{
+	if (slot < 0 || slot > 3 || !HID[slot].active || HID[slot].Device_instance != 0xFF)
+		return;
+	if (!CurrentLinePtr)
+		MMPrintString("XBox Controller Disconnected\r\n> ");
+	USBSoundFlag = -1; /* deferred chime */
+	GamepadDetached(slot + 1);
+	memset((void *)&HID[slot], 0, sizeof(struct s_HID));
+	HID[slot].report_requested = true;
+	Current_USB_devices--;
+}
+/* The buttons by position, as for every pad (the manual's DEVICE(GAMEPAD n, B) bits): RB 0, START/MENU 1, the guide
+   button 2 (home), BACK/VIEW 3 (select), LB 4, the d-pad 5-8, RT 9 and LT 14 (past an eighth of their travel), Y (top)
+   10, B (right) 11, X (left) 12, A (bottom) 13. LT and RT 0-255 in L and R; the sticks 0-255, up and left 0, the
+   right one in Z and C, as a PS4 pad's. */
+static uint8_t xbox_stick(uint8_t const *p) // 16-bit signed, up positive, to 0-255
+{
+	return (uint8_t)((((int16_t)(p[0] | p[1] << 8)) + 32768) >> 8);
+}
+void USBGamepadXInputReport(uint8_t const *r, uint16_t len, int slot, bool one)
+{
+	int n = slot + 1;
+	uint8_t dpad, face, lt, rt;
+	uint16_t b = 0;
+	uint8_t const *sticks;
+	if (len > 64)
+		len = 64;
+	memcpy((void *)&HID[slot].report[1], r, len); // DEVICE(GAMEPAD n, RAW)
+	HID[slot].report[0] = len;
+	if (one)
+	{
+		if (len >= 5 && r[0] == 0x07)
+		{ // the guide button, alone
+			xinput_guide[slot] = r[4] & 0x01;
+			b = (nunstruct[n].x0 & ~(1 << 2)) | (xinput_guide[slot] ? 1 << 2 : 0);
+			goto buttons;
+		}
+		if (len < 18 || r[0] != 0x20)
+			return; // (an announcement, a status report)
+		dpad = r[5] & 0x0F;
+		face = ((r[4] & 0x80) ? 8 : 0) | ((r[4] & 0x40) ? 4 : 0) | ((r[4] & 0x20) ? 2 : 0) | ((r[4] & 0x10) ? 1 : 0);
+		if (r[4] & 0x04)
+			b |= 1 << 1; // MENU
+		if (r[4] & 0x08)
+			b |= 1 << 3; // VIEW
+		if (r[5] & 0x10)
+			b |= 1 << 4; // LB
+		if (r[5] & 0x20)
+			b |= 1; // RB
+		if (xinput_guide[slot])
+			b |= 1 << 2;
+		lt = (uint8_t)((r[6] | r[7] << 8) >> 2); // 0-1023
+		rt = (uint8_t)((r[8] | r[9] << 8) >> 2);
+		sticks = r + 10;
+	}
+	else
+	{
+		if (len < 14 || r[0] != 0x00 || r[1] < 0x14)
+			return; // the input report (not an LED or rumble status)
+		dpad = r[2] & 0x0F;
+		face = ((r[3] & 0x80) ? 8 : 0) | ((r[3] & 0x40) ? 4 : 0) | ((r[3] & 0x20) ? 2 : 0) | ((r[3] & 0x10) ? 1 : 0);
+		if (r[2] & 0x10)
+			b |= 1 << 1; // START
+		if (r[2] & 0x20)
+			b |= 1 << 3; // BACK
+		if (r[3] & 0x01)
+			b |= 1 << 4; // LB
+		if (r[3] & 0x02)
+			b |= 1; // RB
+		if (r[3] & 0x04)
+			b |= 1 << 2; // guide
+		lt = r[4];
+		rt = r[5];
+		sticks = r + 6;
+	}
+	if (dpad & 0x01)
+		b |= 1 << 7; // up
+	if (dpad & 0x02)
+		b |= 1 << 5; // down
+	if (dpad & 0x04)
+		b |= 1 << 8; // left
+	if (dpad & 0x08)
+		b |= 1 << 6; // right
+	if (face & 8)
+		b |= 1 << 10; // Y
+	if (face & 4)
+		b |= 1 << 12; // X
+	if (face & 2)
+		b |= 1 << 11; // B
+	if (face & 1)
+		b |= 1 << 13; // A
+	if (lt > 32)
+		b |= 1 << 14; // LT
+	if (rt > 32)
+		b |= 1 << 9; // RT
+	nunstruct[n].L = lt;
+	nunstruct[n].R = rt;
+	nunstruct[n].ax = xbox_stick(sticks);
+	nunstruct[n].ay = 255 - xbox_stick(sticks + 2);
+	nunstruct[n].Z = xbox_stick(sticks + 4);
+	nunstruct[n].C = 255 - xbox_stick(sticks + 6);
+buttons:
+	nunstruct[n].type = XBOX;
+	if ((b ^ nunstruct[n].x0) & nunstruct[n].x1)
+	{
+		nunfoundc[n] = 1;
+		if (nunInterruptc[n] != NULL)
+			IntSignal();
+	}
+	nunstruct[n].x0 = b;
+}
 void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance)
 {
 	__dsb();
@@ -3369,8 +3526,8 @@ void cmd_gamepad(void)
 			SyntaxError();
 		;
 		n = getint(argv[0], 1, 4) - 1;
-		if (HID[n].Device_type != PS4)
-			error("PS4 only");
+		if (HID[n].Device_type != PS4 && !(HID[n].Device_type == XBOX && HID[n].Device_instance == 0xFF))
+			error("PS4 or Xbox controller only");
 		HID[n].motorleft = getint(argv[2], 0, 255);
 		HID[n].motorright = getint(argv[4], 0, 255);
 	}

@@ -728,6 +728,7 @@ endif()
 
 if(USES_USB_HOST)
 	target_sources(PicoMite PRIVATE input/USBKeyboard.c)
+	target_sources(PicoMite PRIVATE input/USBXInput.c) # Xbox controllers: a TinyUSB class driver, not HID
 else()
 	target_sources(PicoMite PRIVATE
 		input/Keyboard.c

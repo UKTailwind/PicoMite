@@ -95,7 +95,9 @@ extern "C"
       during the development"): Thread.c and its hooks went 3.6 KB over 1792 KB. */
    /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
       6.4 KB over 1808 KB. */
-#define FLASH_TARGET_OFFSET (1824 * 1024)
+   /* +16 KB (2026-12-12, Peter: "Move both offsets"): the six NN MATH commands and the Xbox controller driver
+      (input/USBXInput.c) went 604 bytes over 1824 KB. The system areas now end at 2852 KB. */
+#define FLASH_TARGET_OFFSET (1840 * 1024)
    /* 108 KB: the SRAM heap the review's budget gives with the full 153600-byte
       pool (4.2 KB of RAM margin left for the stack); the boot-time resize for
       800x600, 848x480 and 800x480 takes its pool from this, as on HDMIUSB. */
@@ -171,7 +173,9 @@ extern "C"
       development"): Thread.c and its hooks, about 13 KB. */
    /* +16 KB (2026-12-02): Gerad's network fixes left 164 bytes, and 127-character paths on every RP2350
       build (the manual's; it had 63) went 92 over (Peter: move it when a change needs the room). */
-#define FLASH_TARGET_OFFSET (1616 * 1024)
+   /* +16 KB (2026-12-12, Peter: "Move both offsets"): the six NN MATH commands and the Xbox controller driver went
+      1,564 bytes over 1616 KB. */
+#define FLASH_TARGET_OFFSET (1632 * 1024)
    /* 136 KB MMBasic program/variable heap (arrays, strings, max program size) —
       kept large deliberately. This is NOT the framebuffer (the 96 KB cut-down HDMI
       pool is added separately in AllMemory[]). NOTE the TLS tension: a handshake
@@ -483,7 +487,9 @@ extern "C"
    /* +16 KB (2026-11-26, branch threads; Peter: "increase flash offsets as required during the
       development"): Thread.c and its hooks, about 13 KB. */
    /* +16 KB (2026-11-28, Peter): progressive JPEGs in LOAD JPG, 2.4 KB, put it 424 bytes over. */
-#define FLASH_TARGET_OFFSET (1216 * 1024)
+   /* +16 KB (2026-12-12, Peter: "Move its flash offset"): the six NN MATH commands, 1.6 KB, put it 408 bytes
+      over, and the Xbox controller driver follows. Options and A: start again on the first boot after RC3. */
+#define FLASH_TARGET_OFFSET (1232 * 1024)
    /* Was 304 KB. Reduced by 4 KB to make headroom for the BSS growth
       from the cursor module (~650 bytes for user_cursor.pixels +
       state) and the click/cursor ownership tracking. Heap and BSS
