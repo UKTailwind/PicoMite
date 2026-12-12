@@ -621,11 +621,16 @@
         // infinite loop
         while (true)
         {
+            /* The lines are drawn by the DMA interrupt; this loop only takes core 0's commands. Asleep until there
+               is one (a FIFO push ends a WFE, and a push just before it is remembered) or an interrupt, instead of
+               spinning: see HDMIWaitLine (HDMI.c, 12 December 2026). */
+            if (!multicore_fifo_rvalid())
+                __wfe();
             // data memory barrier
             __dmb();
             if (multicore_fifo_rvalid())
             {
-                int command = multicore_fifo_pop_blocking();
+                int command = multicore_fifo_pop_blocking_inline(); // (the SDK's multicore_fifo_pop_blocking is in the flash)
                 if (command == 0x5555)
                 {
                     irq_set_enabled(DMA_IRQ_0, false);

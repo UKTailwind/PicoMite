@@ -7384,8 +7384,11 @@ Limits every element of 'in()' to the range 'lo' to 'hi' and puts the result
 in 'out()'.  Anything below 'lo' becomes 'lo', anything above 'hi' becomes
 'hi' and everything else is copied unchanged.  The two arrays must have the
 same number of elements but can be integer or floating point in any
-combination; when the output array is an integer array the limits are rounded
-to whole numbers.  An error is reported if 'lo' is greater than 'hi'.
+combination.  When both are integer arrays the limits are rounded to whole
+numbers, and a limit beyond the range of an integer (such as 1E300) stands for
+that end of the range; when only the output array is an integer array each
+result is rounded to a whole number, and one too large for an integer is an
+error.  An error is reported if 'lo' is greater than 'hi'.
 Note that this is not the same as MATH WINDOW, which rescales the data to fit
 the range given rather than clipping it.
 Example:
@@ -10667,8 +10670,8 @@ a program has to run on more than one HDMI version.  For 640x480 the display
 frequency can be set to 60Hz (252MHz, 378MHz or, on the RP2350 except the
 PicoMiteHDMIWEB and PicoMiteHDMIBTH, 504MHz) or 75Hz (315MHz) by appending
 'cpuspeedinKHz' to the command (ie, 252000, 378000, 504000 or 315000).  504MHz
-needs a core supply of about 1.6V, and it is refused on a PicoComputer 3,
-whose core supply is a fixed 1.35V.
+needs a core supply of about 1.6V, and it is refused on a PicoComputer 3
+before version 3.4, whose core supply is a fixed 1.35V.
 Each VGA and HDMI resolution can operate in a number of modes which are set
 using the MODE command.
 Note that the 800x600, 848x480 and 800x480 resolutions reduce both the maximum
@@ -12971,7 +12974,7 @@ another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz,
 378MHz or, except on the PicoMiteHDMIWEB and PicoMiteHDMIBTH, 504MHz) or 75Hz
 (315MHz) by appending 'cpuspeedinKHz' to the command (ie, 252000, 378000,
 504000 or 315000) as per OPTION RESOLUTION (504MHz is refused on a
-PicoComputer 3).
+PicoComputer 3 before version 3.4).
 The change is not saved; on reset or power up the resolution will return to
 that set by OPTION RESOLUTION.
 The 800x600, 848x480, 800x480 and 720x576 resolutions need a larger

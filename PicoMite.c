@@ -3173,7 +3173,7 @@ void __no_inline_not_in_flash_func(Core1Enter)(void)
             return;
         Core1Busy = 0;
         while (FlashHold)
-            tight_loop_contents();
+            __wfe(); // (Core1Release ends it with an SEV; one sent just before the WFE is remembered)
     }
 }
 void Core1Hold(void) // (nests: fs_flash_prog's, and safe_flash_range_program's inside it)
@@ -3192,6 +3192,7 @@ void Core1Release(void)
         return;
     __dmb();
     FlashHold--;
+    __sev(); // core 1 may be asleep in Core1Enter
 }
 static void __no_inline_not_in_flash_func(PanelBegin)(void)
 {
@@ -3225,6 +3226,10 @@ void __not_in_flash_func(UpdateCore)()
 {
     while (true)
     {
+        /* Asleep until core 0 sends a command (a FIFO push ends a WFE, and one just before it is remembered) or an
+           interrupt, instead of spinning: see HDMIWaitLine (graphics/HDMI.c, 12 December 2026). */
+        if (!multicore_fifo_rvalid())
+            __wfe();
         // data memory barrier
         __dmb();
         if (multicore_fifo_rvalid())
@@ -3912,9 +3917,42 @@ uint32_t testPSRAM(void)
     }
 #endif /* !PICOMITEVGA || full-HDMI */
 #ifdef rp2350
+    /* A Pico Computer 3 from version 3.4 on (Peter, 12 December 2026): its SD card is wired for the card's 4-bit mode
+       (CLK GP28, CMD GP29, D0 to D3 GP30 to GP33), with 10k pull-ups on CMD and the four data lines, and its radio's
+       clock is GP26, where it was GP29. On an earlier board the card is in SPI mode on GP28 (MISO), GP30 (CLK), GP31
+       (MOSI) and GP33 (CS), and nothing pulls GP30 or GP31 up. 1 for a 3.4, 0 for an earlier board, -1 not known: set
+       at boot by TestPicoComputer3 on a board with the Pico Computer 3's 32 kHz clock on GP27. */
+    int PC3Version34 = -1;
+    /* GPgp has a pull-up on the board: it is driven low, then let go with the pad's pull-down on and its input
+       turned off, and read as soon as the input is turned on again. A 10k pull-up has taken it high by then; the
+       pull-down holds a pin with nothing on it low. (With its input on, RP2350-E9 can hold such a pin high against the
+       pull-down.) Left with the pull-down, as after a reset. */
+    static bool PC3PulledUp(uint gp)
+    {
+        gpio_init(gp);
+        gpio_set_pulls(gp, false, true);
+        gpio_set_input_enabled(gp, false);
+        gpio_set_dir(gp, GPIO_OUT);
+        busy_wait_us(10);
+        gpio_set_dir(gp, GPIO_IN);
+        busy_wait_us(50);
+        gpio_set_input_enabled(gp, true);
+        busy_wait_at_least_cycles(16);
+        bool up = gpio_get(gp);
+        gpio_set_function(gp, GPIO_FUNC_NULL);
+        return up;
+    }
+    /* 1 if this Pico Computer 3 is version 3.4 or later: GP30 and GP31 (the card's D0 and D1) are pulled up. Only on a
+       Pico Computer 3: on another board something else may be on those pins. */
+    int PC3Is34(void)
+    {
+        return PC3PulledUp(30) && PC3PulledUp(31);
+    }
     void TestPicoComputer3(void)
     {
-        if (*Option.platform)
+        /* A board set up as a Pico Computer 3 is looked at again at each boot, for its version only (PC3Version34) */
+        bool pc3 = strcmp((char *)Option.platform, "PICO COMPUTER 3") == 0;
+        if (*Option.platform && !pc3)
             return;
         gpio_init(27);
         gpio_set_input_enabled(27, TRUE);
@@ -3935,7 +3973,9 @@ uint32_t testPSRAM(void)
         }
         if (time_us_64() < timeout)
         {
-            configure((unsigned char *)"PICO COMPUTER 3", true);
+            PC3Version34 = PC3Is34(); /* (before anything else has its pins) */
+            if (!pc3)
+                configure((unsigned char *)"PICO COMPUTER 3", true);
         }
 #ifdef PICOMITEPC3
         /* No 32 kHz clock on GP27, so not a Pico Computer 3.  This firmware also runs the
@@ -3943,9 +3983,9 @@ uint32_t testPSRAM(void)
            the PSRAM's chip select says which: GP47 on the Pico Computer 2, GP8 on the
            RP2350pc.  Before anything else touches those pins: on the RP2350pc the default
            console UART on GP8 would select the PSRAM under the flash's reads. */
-        else if (psram_probe(47))
+        else if (!pc3 && psram_probe(47))
             configure((unsigned char *)"HDMIUSBI2S", true);
-        else if (psram_probe(8))
+        else if (!pc3 && psram_probe(8))
             configure((unsigned char *)"RP2350PC", true);
 #endif
     }
@@ -3961,7 +4001,7 @@ uint32_t testPSRAM(void)
 #if CYW43_PIN_WL_DYNAMIC
         return cyw43_gp[3] == 29; /* WL_CLK: OPTION CYW43 PINS's, else the board's own */
 #else
-        return 1; /* no OPTION CYW43 PINS in this build: the radio is on the board's own pins, its clock GP29 */
+        return PC3Version34 != 1; /* (no OPTION CYW43 PINS in this build) a 3.4's core is from a 1.6 V regulator */
 #endif
     }
 #endif /* RES640_504 */
@@ -4509,8 +4549,19 @@ uint32_t testPSRAM(void)
         exception_set_exclusive_handler(PENDSV_EXCEPTION, sigbus);
         exception_set_exclusive_handler(NMI_EXCEPTION, sigbus);
         exception_set_exclusive_handler(SYSTICK_EXCEPTION, sigbus);
-        while ((i = getConsole()) != -1)
+        /* Throw away what came in during the boot, with the break key off. A Ctrl-C typed or sent then (a terminal on
+           connect, a test runner after CPU RESTART) set MMAbort, and getConsole's CheckAbort would jump to mark, which
+           setjmp sets only further down: the board locked up before core 1 started (no picture, the console dead;
+           PicoMiteVGA, 12 December 2026). Nothing else before the setjmp looks at MMAbort. */
         {
+            unsigned char bk = BreakKey;
+            BreakKey = 0;
+            MMAbort = false;
+            while ((i = getConsole()) != -1)
+            {
+            }
+            MMAbort = false;
+            BreakKey = bk;
         }
 
 #ifdef PICOMITEVGA

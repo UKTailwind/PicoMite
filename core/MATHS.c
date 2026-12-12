@@ -1695,8 +1695,6 @@ void cmd_math(void)
 			card2 = parsenumberarray(argv[6], &a2float, &a2int, 4, 0, dims, true, &s2);
 			if (card1 != card2)
 				error("Size mismatch");
-			ilo = FloatToInt64(lo);
-			ihi = FloatToInt64(hi);
 			if (a2float != NULL && a1float != NULL)
 			{ // float in, float out
 				for (i = 0; i < card1; i++)
@@ -1722,7 +1720,11 @@ void cmd_math(void)
 				}
 			}
 			else
-			{ // integer in, integer out: the limits are rounded to integers
+			{ // integer in, integer out: the limits are rounded to integers. Only here: a float output used to stop with
+			  // "Number too large" at a limit past the integers' range (1E300 as ReLU's). Below or above that range a
+			  // limit is the range's end, which no integer passes.
+				ilo = lo < -9223372036854775808.0 ? INT64_MIN : FloatToInt64(lo);
+				ihi = hi >= 9223372036854775808.0 ? INT64_MAX : FloatToInt64(hi);
 				for (i = 0; i < card1; i++)
 				{
 					iv = STRIDE_INT(a1int, i, s1);

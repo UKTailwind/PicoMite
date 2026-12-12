@@ -4252,10 +4252,42 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.audio_i2s_bclk = PINMAP[10];
             Option.audio_i2s_data = PINMAP[22];
             Option.AUDIO_SLICE = 11;
-            Option.SD_CS = PINMAP[33];
-            Option.SD_CLK_PIN = PINMAP[30];
-            Option.SD_MOSI_PIN = PINMAP[31];
-            Option.SD_MISO_PIN = PINMAP[28];
+            /* From version 3.4 (PC3Version34, PicoMite.c) the card is wired for its 4-bit mode, with D0 to D3 on GP30
+               to GP33, and the radio's clock is GP26. Given at the prompt on a board that was set up as something else,
+               the version is not known yet, so the board is looked at now: the restart below follows. */
+            extern int PC3Version34;
+            extern int PC3Is34(void);
+            if (PC3Version34 < 0)
+                PC3Version34 = PC3Is34();
+            if (PC3Version34 == 1)
+            {
+#ifdef SDIOCARD
+                Option.SD_CLK_PIN = PINMAP[28]; /* as OPTION SDCARD SDIO GP28, GP29, GP30 sets it */
+                Option.SD_MOSI_PIN = PINMAP[29];
+                Option.SD_MISO_PIN = PINMAP[30];
+                Option.SD_CS = PINMAP[33];
+                Option.SDspeed = 12;
+                Option.SDIO = 1;
+#else
+                Option.SD_CS = PINMAP[33]; /* SPI mode on the same wiring: CS is D3, MOSI is CMD and MISO is D0 */
+                Option.SD_CLK_PIN = PINMAP[28];
+                Option.SD_MOSI_PIN = PINMAP[29];
+                Option.SD_MISO_PIN = PINMAP[30];
+#endif
+#if CYW43_PIN_WL_DYNAMIC
+                Option.CYW43_ON = PINMAP[23]; /* OPTION CYW43 PINS GP23, GP24, GP25, GP26 */
+                Option.CYW43_D = PINMAP[24];
+                Option.CYW43_CS = PINMAP[25];
+                Option.CYW43_CLK = PINMAP[26];
+#endif
+            }
+            else
+            {
+                Option.SD_CS = PINMAP[33];
+                Option.SD_CLK_PIN = PINMAP[30];
+                Option.SD_MOSI_PIN = PINMAP[31];
+                Option.SD_MISO_PIN = PINMAP[28];
+            }
             Option.SYSTEM_I2C_SDA = PINMAP[20];
             Option.SYSTEM_I2C_SCL = PINMAP[21];
             Option.RTC = true;

@@ -194,11 +194,26 @@
     // ----------------------------------------------------------------------------
     // Main program
 
+    /* Every scan-out loop below waits for the next line here, asleep until core 1's next interrupt (the scan-out's
+       DMA, which moves v_scanline and sets hdmi_resync), instead of spinning on v_scanline. Spinning flat out at
+       504 MHz made core 0 fault (PC3 v3.4, 12 December 2026: a register lost while printing to the screen, never
+       with the spin replaced by this). Interrupts are off around the test so that one arriving between the test and
+       the WFI still ends it. The DMA runs until core 1 itself takes it down, after a loop returns (HDMICore's tail),
+       so the next interrupt always comes. */
+    static inline void __attribute__((always_inline)) HDMIWaitLine(int last_line)
+    {
+        uint32_t s = save_and_disable_interrupts();
+        if (v_scanline == last_line)
+            __wfi();
+        restore_interrupts(s);
+    }
+
     void MIPS32 __not_in_flash_func(HDMIloopX)(void)
     {
         int last_line = 2, load_line, line_to_load, Line_dup, Line_quad;
         while (1)
         {
+            HDMIWaitLine(last_line);
             if (v_scanline != last_line)
             {
                 /* Return so HDMICore can rebuild for a new resolution
@@ -464,6 +479,7 @@
         int last_line = 2, load_line, line_to_load, Line_dup;
         while (1)
         {
+            HDMIWaitLine(last_line);
             if (v_scanline != last_line)
             {
                 /* Return so HDMICore can rebuild for a new resolution. */
@@ -617,6 +633,7 @@
         int last_line = 2, load_line, line_to_load, Line_dup, Line_quad;
         while (1)
         {
+            HDMIWaitLine(last_line);
             if (v_scanline != last_line)
             {
                 /* Return so HDMICore can rebuild for a new resolution
@@ -869,6 +886,7 @@
         int last_line = 2, load_line, line_to_load, Line_dup, Line_quad;
         while (1)
         {
+            HDMIWaitLine(last_line);
             if (v_scanline != last_line)
             {
                 /* Return so HDMICore can rebuild for a new resolution
@@ -1127,6 +1145,7 @@
         int last_line = 2, load_line, line_to_load, Line_dup;
         while (1)
         {
+            HDMIWaitLine(last_line);
             if (v_scanline != last_line)
             {
                 /* Return so HDMICore can rebuild for a new resolution
@@ -1288,6 +1307,7 @@
         int last_line = 2, load_line, line_to_load, line;
         while (1)
         {
+            HDMIWaitLine(last_line);
             if (v_scanline != last_line)
             {
                 /* Return so HDMICore can rebuild for a new resolution
