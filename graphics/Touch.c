@@ -590,6 +590,32 @@ int TouchOnScreen(int i, int y)
     return i;
 }
 
+/* A resistive panel's reading of one axis, on the screen: TOUCH_ERROR if the pen came up while it was taken (or it is
+   off the screen). The samples of a finger leaving the panel mean nothing (they slide toward an edge), and the pen was
+   checked only before them: a user's "ghost pixels" as a touch lands and lifts (13 December 2026). Logged on a Palm
+   Pico, every reading far from the finger was one during which the pen came up, the axis read last the wrong one, and
+   none with the pen still down at its end was more than 9 pixels off. GetTouchAxis has given the XPT2046 its pen
+   detection back and the pin its pull-up: a pen that is down holds the line low, a lifted one's line takes a moment to
+   rise. So X and then Y both good means the pen was down from the start of the one to the end of the other. */
+#define TOUCH_PEN_SETTLE_US 100
+static int __not_in_flash_func(ResistiveAxis)(int y)
+{
+    int raw, i;
+    if (y)
+        raw = GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_X : CMD_MEASURE_Y);
+    else
+        raw = GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X);
+    TOUCH_GETIRQTRIS = 0;
+    busy_wait_us(TOUCH_PEN_SETTLE_US);
+    if (PinRead(Option.TOUCH_IRQ))
+        return TOUCH_ERROR;
+    if (y)
+        i = ((MMFLOAT)(raw - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
+    else
+        i = ((MMFLOAT)(raw - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
+    return TouchOnScreen(i, y);
+}
+
 /**
  * Main function to get a touch reading
  * Returns scaled pixel coordinates or TOUCH_ERROR if pen is not down
@@ -713,18 +739,8 @@ int __not_in_flash_func(GetTouch)(int y)
     }
     else
     {
-        // Resistive touch reading
-        if (y)
-        {
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_X : CMD_MEASURE_Y) - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
-        }
-        else
-        {
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X) - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
-        }
-
-        // Validate range
-        i = TouchOnScreen(i, y);
+        // Resistive touch reading: TOUCH_ERROR if the pen came up while it was taken
+        i = ResistiveAxis(y);
     }
 
     TOUCH_GETIRQTRIS = 1;
@@ -836,12 +852,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
             TOUCH_GETIRQTRIS = 1;
             return TOUCH_ERROR;
         }
-        if (y)
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_X : CMD_MEASURE_Y) - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
-        else
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X) - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
-
-        i = TouchOnScreen(i, y);
+        i = ResistiveAxis(y);
     }
 
     TOUCH_GETIRQTRIS = 1;
