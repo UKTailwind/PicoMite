@@ -1,0 +1,14 @@
+diff --git a/src/vo.h b/src/vo.h
+index 00cd328..f0c039f 100644
+--- a/src/vo.h
++++ b/src/vo.h
+@@ -283,7 +283,8 @@ void vo_set_draw_area(struct vo_interface *, int x, int y, int w, int h);
+ 
+ inline void vo_vsync(struct vo_interface *vo, bool draw) {
+ 	if (draw && DELEGATE_DEFINED(vo->draw)) {
+-		vo->renderer->finish_frame(vo->renderer);
++		if (vo->renderer)  // (the PicoMite's: no renderer, its lines are drawn as they come)
++			vo->renderer->finish_frame(vo->renderer);
+ 		DELEGATE_CALL(vo->draw);
+ 	}
+ 	vo_render_vsync(vo->renderer);

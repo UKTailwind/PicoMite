@@ -1,0 +1,263 @@
+diff --git a/src/mc6847/mc6847.c b/src/mc6847/mc6847.c
+--- a/src/mc6847/mc6847.c
++++ b/src/mc6847/mc6847.c
+@@ -333,9 +333,27 @@
+ 
+ // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ 
++#ifdef PICOMITE_FRAMESKIP
++// (the PicoMite's: set by its frontend for a frame whose picture is not
++// drawn, when the emulation is behind.  As vdg->frame non-zero, which
++// nothing sets: the frame's lines are not rendered; the row and address
++// start again at the next frame's sync, so the emulation is as before)
++int pm_vdg_skip;
++static void render_scanline(struct MC6847_private *vdg);
++#endif
++
+ static void do_hs_fall(void *data) {
+ 	struct MC6847_private *vdg = data;
+ 	// Finish rendering previous scanline
++#ifdef PICOMITE_FRAMESKIP
++	if (pm_vdg_skip) {
++		// (as a drawn line leaves it, so the next drawn frame starts
++		// clean: its first lines rendered from the left border, and its
++		// border lines filled afresh)
++		vdg->beam_pos = VDG_LEFT_BORDER_START;
++		vdg->have_border_only = 0;
++	} else
++#endif
+ 	if (vdg->frame == 0) {
+ 		if (vdg->scanline < VDG_ACTIVE_AREA_START) {
+ 			if (!vdg->have_border_only) {
+@@ -408,7 +426,205 @@
+ 
+ // Renders current scanline up to the current time.
+ 
++#ifdef PICOMITE_FAST_VDG
++int pm_vdg_check;  // (dragon_pico.c's -check)
++unsigned long pm_vdg_calls, pm_vdg_mismatches;
++static void render_pixels_ref(struct MC6847_private *vdg, unsigned beam_to);
++
++// (the PicoMite's: render_scanline()'s pixels, below, with its state in
++// local variables rather than the struct, which the compiler cannot keep in
++// registers across the stores to pixel_data: each step as there, in the same
++// order, with the same types, and the state stored back wherever it returns.
++// The borders' runs of one colour are written at once)
++static void render_pixels_fast(struct MC6847_private *vdg, unsigned beam_to) {
++	if (beam_to < VDG_LEFT_BORDER_START)
++		return;
++	unsigned beam_pos = vdg->beam_pos;
++	if (beam_pos >= beam_to)
++		return;
++	uint8_t *pixel = vdg->pixel_data + beam_pos;
++	const bool CSS = vdg->CSS;
++
++	// Left border in full pixels: n steps of 2, each crossing of a multiple
++	// of 16 latching CSS into CSSa
++	if (vdg->lborder_remaining > 0) {
++		unsigned n = vdg->lborder_remaining / 2;
++		unsigned to_end = (beam_to - beam_pos + 1) / 2;  // (steps until beam_pos >= beam_to)
++		if (to_end < n)
++			n = to_end;
++		memset(pixel, vdg->border_colour, n * 2);
++		pixel += n * 2;
++		unsigned new_pos = beam_pos + n * 2;
++		if ((new_pos >> 4) != (beam_pos >> 4))
++			vdg->CSSa = CSS;
++		beam_pos = new_pos;
++		vdg->lborder_remaining -= n * 2;
++		if (beam_pos >= beam_to) {
++			vdg->beam_pos = beam_pos;
++			return;
++		}
++	}
++
++	// Active area
++	if (vdg->vram_remaining > 0) {
++		unsigned vrem = vdg->vram_remaining;
++		int vbit = vdg->vram_bit;
++		unsigned vidx = vdg->vram_index;
++		uint8_t g = vdg->vram_g_data, sg = vdg->vram_sg_data;
++		bool CSSa = vdg->CSSa, CSSb = vdg->CSSb, nA_S = vdg->nA_S, EXT = vdg->EXT;
++		uint8_t cg = vdg->cg_colours, tbc = vdg->text_border_colour;
++		uint8_t fg = vdg->fg_colour, bg = vdg->bg_colour, sfg = vdg->s_fg_colour, sbg = vdg->s_bg_colour;
++		unsigned mode = vdg->render_mode;
++		const bool nA_G = vdg->nA_G, is_t1 = vdg->is_t1, is32 = vdg->is_32byte, GM0 = vdg->GM0;
++		const bool inverse_text = vdg->inverse_text, inverted_text = vdg->inverted_text;
++		const uint8_t bright_orange = vdg->bright_orange;
++		const unsigned row = vdg->public.row;
++		do {
++			if (vbit == 0) {
++				uint16_t vdata = vdg->vram[vidx++];
++				g = vdata & 0xff;
++				vbit = 8;
++				if (is_t1) {
++					nA_S = vdata & 0x80;
++				} else {
++					nA_S = vdata & 0x200;
++				}
++				EXT = vdata & 0x400;
++				CSSb = CSSa;
++				CSSa = CSS;
++				cg = !CSSb ? VDG_GREEN : VDG_WHITE;
++				tbc = !CSSb ? VDG_GREEN : bright_orange;
++				if (!nA_G && !nA_S) {
++					bool INV;
++					if (is_t1) {
++						INV = EXT || (vdata & 0x40);
++						INV ^= inverse_text;
++						if (!EXT)
++							g |= 0x40;
++						g = font_6847t1[(g&0x7f)*12 + row];
++					} else {
++						INV = vdata & 0x100;
++						if (!EXT)
++							g = font_6847[(g&0x3f)*12 + row];
++					}
++					if ((unsigned)INV ^ (unsigned)inverted_text)
++						g = ~g;
++				}
++				if (!nA_G && nA_S) {
++					sg = g;
++					if (is_t1 || !EXT) {
++						if (row < 6)
++							sg >>= 2;
++						sfg = (g >> 4) & 7;
++					} else {
++						if (row < 4)
++							sg >>= 4;
++						else if (row < 8)
++							sg >>= 2;
++						sfg = cg + ((g >> 6) & 3);
++					}
++					sbg = !nA_G ? VDG_BLACK : VDG_GREEN;
++					sg = ((sg & 2) ? 0xf0 : 0) | ((sg & 1) ? 0x0f : 0);
++				}
++				if (!nA_G) {
++					mode = !nA_S ? VDG_RENDER_RG : VDG_RENDER_SG;
++					fg = !CSSb ? VDG_GREEN : bright_orange;
++					bg = !CSSb ? VDG_DARK_GREEN : VDG_DARK_ORANGE;
++				} else {
++					mode = GM0 ? VDG_RENDER_RG : VDG_RENDER_CG;
++					fg = !CSSb ? VDG_GREEN : VDG_WHITE;
++					bg = !CSSb ? VDG_DARK_GREEN : VDG_BLACK;
++				}
++			}
++			uint8_t c0, c1;
++			switch (mode) {
++			case VDG_RENDER_SG: default:
++				c0 = (sg&0x80) ? sfg : sbg;
++				c1 = (sg&0x40) ? sfg : sbg;
++				break;
++			case VDG_RENDER_CG:
++				c0 = c1 = cg + ((g & 0xc0) >> 6);
++				break;
++			case VDG_RENDER_RG:
++				c0 = (g&0x80) ? fg : bg;
++				c1 = (g&0x40) ? fg : bg;
++				break;
++			}
++			if (is32) {
++				pixel[0] = c0; pixel[1] = c0; pixel[2] = c1; pixel[3] = c1;
++				pixel += 4;
++				beam_pos += 4;
++			} else {
++				pixel[0] = c0; pixel[1] = c0; pixel[2] = c0; pixel[3] = c0;
++				pixel[4] = c1; pixel[5] = c1; pixel[6] = c1; pixel[7] = c1;
++				pixel += 8;
++				beam_pos += 8;
++			}
++			vbit -= 2;
++			if (vbit == 0)
++				vrem--;
++			g <<= 2;
++			sg <<= 2;
++		} while (beam_pos < beam_to && vrem > 0);
++		vdg->vram_remaining = vrem;
++		vdg->vram_bit = vbit;
++		vdg->vram_index = vidx;
++		vdg->vram_g_data = g;
++		vdg->vram_sg_data = sg;
++		vdg->CSSa = CSSa;
++		vdg->CSSb = CSSb;
++		vdg->nA_S = nA_S;
++		vdg->EXT = EXT;
++		vdg->cg_colours = cg;
++		vdg->text_border_colour = tbc;
++		vdg->fg_colour = fg;
++		vdg->bg_colour = bg;
++		vdg->s_fg_colour = sfg;
++		vdg->s_bg_colour = sbg;
++		vdg->render_mode = mode;
++		if (beam_pos >= beam_to) {
++			vdg->beam_pos = beam_pos;
++			return;
++		}
++	}
++
++	// Right border in full pixels
++	while (vdg->rborder_remaining > 0) {
++		if (beam_pos == VDG_RIGHT_BORDER_START) {
++			vdg->CSSb = vdg->CSSa;
++			vdg->text_border_colour = !vdg->CSSb ? VDG_GREEN : vdg->bright_orange;
++		}
++		uint8_t bc = vdg->nA_G ? vdg->cg_colours : (vdg->text_border ? vdg->text_border_colour : VDG_BLACK);
++		vdg->border_colour = bc;
++		pixel[0] = bc;
++		pixel[1] = bc;
++		pixel += 2;
++		beam_pos += 2;
++		if ((beam_pos & 15) == 0) {
++			vdg->CSSa = CSS;
++		}
++		vdg->rborder_remaining -= 2;
++		if (beam_pos >= beam_to) {
++			vdg->beam_pos = beam_pos;
++			return;
++		}
++	}
++
++	while (beam_pos < VDG_RIGHT_BORDER_END) {
++		*(pixel++) = VDG_BLACK;
++		*(pixel++) = VDG_BLACK;
++		beam_pos += 2;
++	}
++	vdg->beam_pos = beam_pos;
++}
++#endif
++
+ static void render_scanline(struct MC6847_private *vdg) {
++#ifdef PICOMITE_FRAMESKIP
++	// (a frame not drawn: nothing, here or from a mode change's update)
++	if (pm_vdg_skip)
++		return;
++#endif
+ 	// Calculate where we are in the scanline, and queue video data up to
+ 	// this point in time.
+ 
+@@ -433,6 +649,25 @@
+ 		}
+ 	}
+ 
++#ifdef PICOMITE_FAST_VDG
++	// (the PicoMite's: the pixels by render_pixels_fast(), which gives the
++	// same pixel_data and state as the code below, with -check compared
++	// against it on a copy)
++	if (pm_vdg_check) {
++		static struct MC6847_private ref;
++		ref = *vdg;
++		render_pixels_ref(&ref, beam_to);
++		render_pixels_fast(vdg, beam_to);
++		pm_vdg_calls++;
++		if (memcmp(&ref, vdg, sizeof(ref)) != 0 && pm_vdg_mismatches++ < 8)
++			LOG_PRINT("vdg: render mismatch at line %u, beam %u to %u, mode %u\n", vdg->scanline, ref.beam_pos, beam_to, vdg->render_mode);
++		return;
++	}
++	render_pixels_fast(vdg, beam_to);
++}
++
++static void render_pixels_ref(struct MC6847_private *vdg, unsigned beam_to) {
++#endif
+ 	if (beam_to < VDG_LEFT_BORDER_START)
+ 		return;
+ 	if (vdg->beam_pos >= beam_to)

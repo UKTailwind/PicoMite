@@ -1,0 +1,27 @@
+diff --git a/src/serialise.h b/src/serialise.h
+--- a/src/serialise.h
++++ b/src/serialise.h
+@@ -119,7 +119,8 @@
+ 			uint16_t: ser_type_uint16, \
+ 			int32_t: ser_type_int32, \
+ 			uint32_t: ser_type_uint32, \
+-			char *: ser_type_string ) )
++			char *: ser_type_string, \
++			default: ser_type_unhandled ) )  /* (the PicoMite's: newlib's int32_t is long, so int is in none of these) */
+ 
+ // Describes a struct member.
+ 
+diff --git a/src/becker.c b/src/becker.c
+--- a/src/becker.c
++++ b/src/becker.c
+@@ -27,7 +27,9 @@
+ #include <string.h>
+ #include <unistd.h>
+ 
+-#ifndef WINDOWS32
++#ifndef WANT_BECKER
++/* (the PicoMite's: without the Becker port, no sockets) */
++#elif !defined(WINDOWS32)
+ 
+ #include <arpa/inet.h>
+ #include <netinet/tcp.h>

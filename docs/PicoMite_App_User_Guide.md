@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, and neural networks that name handwritten digits and what is in a picture. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, and neural networks that name handwritten digits and what is in a picture. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -22,6 +22,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Apple //e | The Apple //e emulator frank-apple, with two disk drives and two hard disks | B:/apple2 |
 | TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
 | Jupiter Ace | Jupiter Cantab's Forth computer of 1982: the emulator pico-jupiter-ace, with tapes and snapshots | B:/ace |
+| Dragon 32 and Dragon 64 | Dragon Data's computers of 1982 and 1983: the emulator XRoar, with DragonDOS, tapes and disks (bring the Dragon's ROMs) | B:/dragon |
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
@@ -51,6 +52,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
+| Dragon 32 and Dragon 64 | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
@@ -127,6 +129,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Apple //e | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Apple |
 | TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
 | Jupiter Ace | Ctrl+Alt+End, Exit to MMBasic in its menu (Alt+M), or Ctrl-] on the serial console. Ctrl-C is a key of the Ace |
+| Dragon 32 and Dragon 64 | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C does not end it |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
@@ -157,6 +160,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
 | Jupiter Ace | `OPTION RESOLUTION 640x480`, where it shows the Ace's 256x192 screen in MODE 5. It has not been tried at 720x576 |
+| Dragon 32 and Dragon 64 | `OPTION RESOLUTION 640x480`, where it shows the Dragon's screen in MODE 5, with the CPU at 378 MHz or more to draw every frame (see *The Dragon 32 and Dragon 64*). It has not been tried at 720x576 |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
@@ -164,7 +168,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -179,7 +183,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -209,6 +213,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Apple //e | Yes, its picture 280 dots across in the middle of the screen: 80 columns and double hi-res keep the brighter of each two dots. F11, the disks, is Ctrl+Shift+F1 (see *The Apple //e*) |
 | TRS-80 | No: it needs a screen 640 pixels across |
 | Jupiter Ace | It should: its 256x192 picture in the middle of the screen, with its two lines above and below it, as in pico-jupiter-ace's own firmware for the PicoCalc. It has not been tried here yet (see *The Jupiter Ace*) |
+| Dragon 32 and Dragon 64 | It should: its 320x240 picture in the middle of the screen, every frame drawn at the PicoCalc's 436 MHz. It has not been tried here yet (see *The Dragon 32 and Dragon 64*) |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -237,7 +242,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64 and the Jupiter Ace, where it is a key of the machine: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64 and the Jupiter Ace, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -1088,6 +1093,124 @@ The Ace's speaker comes through `OPTION AUDIO`'s output, at the volume the Setup
 | pico-ace.cfg | The settings |
 
 The emulator makes tapes, states and shots when it first writes to them. Make snaps and keymaps yourself, for the files you bring.
+
+## The Dragon 32 and Dragon 64
+
+This is XRoar, Ciaran Anscomb's emulator of the Dragon 32 and Dragon 64, the Welsh home computers that Dragon Data made in 1982 and 1983. Each has a Motorola 6809 at 0.89 MHz, the 6847 video chip with its green text screen and its graphics up to 256 x 192, Microsoft's Extended BASIC and a cassette port. The Dragon 64 has 64 KB of memory, with a second BASIC that uses all of it, and a serial port. XRoar emulates them cycle by cycle, with the DragonDOS disk controller, tapes, disks and the Dragon's sound.
+
+It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB with its PSRAM. It shows the Dragon's 256 x 192 screen in MODE 5, in the middle of a 320 x 240 picture with the Dragon's own border around it.
+
+XRoar follows every cycle of the Dragon's processor and every line of its video chip, which is more work than the other emulators here, so the CPU speed matters:
+
+<!-- widths: 40,60 -->
+| CPU speed | On a PicoComputer 3 |
+|---|---|
+| 472 MHz: `OPTION RESOLUTION 640,472000` | The Dragon's full speed, every frame drawn, with 23% of the time to spare. Firmware after V8.00.00RC5 |
+| 378 MHz: `OPTION RESOLUTION 640,378000` | The Dragon's full speed, every frame drawn, with 4% to 9% to spare |
+| 315 MHz, the usual 640x480 | The Dragon's full speed, but only about two frames in three are drawn, so movement is less smooth |
+
+When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. Later firmware has 472 MHz in its place.
+
+### What You Need
+
+No Dragon ROM comes with the emulator, as they are still copyright: Dragon Data's, with Microsoft's BASIC. Put the ROM files in `B:/dragon` with the program:
+
+<!-- widths: 35,65 -->
+| Machine | ROM files |
+|---|---|
+| Dragon 64 | d64rom1.rom (its 32K BASIC) and d64rom2.rom (its 64K BASIC) |
+| Dragon 32 | d32.rom |
+| DragonDOS, for disks | ddos10.rom (DragonDOS 1.0). It also takes ddos12a.rom, ddos12.rom, ddos40.rom or ddos15.rom |
+
+XRoar also knows the names other Dragon emulators use, such as d64_1.rom and d64_2.rom. If you have a Dragon, its ROMs can be read out with the usual tools. If you do not, copies are in the Color Computer Archive's folder for XRoar, colorcomputerarchive.com/coco/ROMs/XRoar/Dragon/ (BASIC_OS for the BASIC ROMs, DOS for DragonDOS), which you download and use at your own risk.
+
+Without its BASIC ROM the program says which files it needs, and goes back to MMBasic. Without DragonDOS the Dragon starts as well, with no disk drives.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/dragon"
+RUN "dragon.app"
+```
+
+Start it from its folder: it looks for the ROMs in the current folder, and finds tapes and disks there. It starts as a Dragon 64 with DragonDOS, at BASIC's OK prompt. `EXEC 48000` restarts a Dragon 64 in its 64K mode.
+
+The words after the comma, all in one string, choose the rest. These are the ones most used. XRoar has many more, which its manual at www.6809.org.uk/xroar describes, and most of them work here too:
+
+<!-- widths: 35,65 -->
+| Words | What they do |
+|---|---|
+| -machine dragon32 | A Dragon 32 in place of the Dragon 64 |
+| name | A tape (.cas or .wav), a disk (.vdk, .dsk, .dmk or .jvc), a program (.bin or .hex), a snapshot (.sna) or a cartridge (.rom), loaded as it starts and run |
+| -load name | The same, loaded but not run |
+| -load-fd0 name to -load-fd3 name | That disk in DragonDOS's drive 1 to 4 |
+| -tape-write name.cas | The tape file that CSAVE writes to |
+| -no-tape-fast | Tapes load as slowly as from a real cassette |
+| -nodos | No DragonDOS |
+| -kbd-translate | The keys type what is printed on them (see *The Keys*) |
+| -joy-right kjoy0 | The arrow keys are the right joystick, with Left Alt its button |
+| -stats | Its speed, the frames drawn and its time to spare, printed on the serial console every 5 seconds |
+| -noskip | Every frame drawn, however far behind it is |
+
+So, to start a Dragon 32 and run a tape:
+
+```
+RUN "dragon.app", "-machine dragon32 game.cas"
+```
+
+### Tapes
+
+A tape named after the comma is run as the Dragon starts: XRoar types CLOAD and RUN, or CLOADM and EXEC, for you. With -load it is only put in the cassette player, and `CLOAD` or `CLOADM` loads it. Tapes load fast unless -no-tape-fast is given.
+
+`CSAVE` writes to the file that -tape-write names, adding to it. Without -tape-write, what CSAVE writes is not kept.
+
+### Disks
+
+DragonDOS's drives 1 to 4 are -load-fd0 to -load-fd3. A disk named alone after the comma goes in drive 1, and XRoar types `BOOT` for you: a disk with no program to start that way answers ?BT ERROR, and `DIR` then lists it. DragonDOS's own commands work as on a real Dragon: `DIR`, `LOAD "name"`, `SAVE "name"`, `RUN "name"` and `DSKINIT` among them.
+
+What the Dragon writes to a disk goes back into its file on the card when you leave the program with Ctrl+Alt+End or Ctrl-]. XRoar keeps the file as it was as name.vdk.bak. A restart of the board loses what was written since the program started.
+
+For a disk of your own, copy `blank.vdk`, which comes with the program, to a name of your choice. It is a blank single-sided 40-track disk. Put it in a drive, and `DSKINIT` formats it:
+
+```
+RUN "dragon.app", "-load-fd0 mydisk.vdk"
+DSKINIT 1
+```
+
+### The Keys
+
+The keys are mapped by their place on the keyboard, as XRoar does on a PC: the letters and the numbers are as printed, but some symbols are where the Dragon has them, not where a PC does. With -kbd-translate the keys type what is printed on them instead; XRoar's manual says that this works in BASIC, not in every program.
+
+<!-- widths: 40,60 -->
+| On the Dragon | On the PicoMite |
+|---|---|
+| BREAK | Esc |
+| CLEAR | Home |
+| The arrows | The arrow keys |
+| ENTER | Enter |
+| Leave the program | Ctrl+Alt+End (or Ctrl-] on the serial console) |
+
+The Dragon has no Ctrl key, and Ctrl-C does not end the program. On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del.
+
+### The Serial Console
+
+What is typed on the serial console is typed on the Dragon, as XRoar's -type does. This works in BASIC on the Dragon 32 and in the Dragon 64's 32K mode, but not in its 64K mode after `EXEC 48000`: use the keyboard there. A few control characters are the program's own:
+
+<!-- widths: 35,65 -->
+| Character | What it does |
+|---|---|
+| Ctrl-\ (FS, 28) | Prints the Dragon's text screen on the console |
+| Ctrl-] (GS, 29) | Back to MMBasic, with the disks written back |
+
+XRoar's own messages, such as the ROMs it found, go to the serial console as it starts.
+
+### Sound
+
+The Dragon's sound, from its 6-bit sound output, its single-bit beeper and its cassette, comes through `OPTION AUDIO`'s output. If it says *dragon: no sound* as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3): restart the board and start it from the command prompt. Without sound it keeps time by the clock.
+
+### What Has Been Tried
+
+On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, and the messages when a ROM is missing. Not yet tried: a USB keyboard, the sound by ear, joysticks, the PicoCalc, the WebMiteRP2350USB and 720x576.
 
 ## CP/M
 
@@ -1989,6 +2112,10 @@ The ROMs built into `apple2.app` are not under the MIT licence. The Apple //e's 
 `ace.app`: pico-jupiter-ace by Blair Leduc, the GNU GPL version 3 (`GPL-3.0.txt`). Its source is github.com/BlairLeduc/pico-jupiter-ace at the commit named in `apps/ace/make.py` of the firmware's repository, with the patch and the files in `apps/ace`.
 
 The Ace's ROM built into `ace.app` is not under the GPL. It was written by Jupiter Cantab, the company of Richard Altwasser and Steven Vickers. When Jupiter Cantab went into liquidation, Boldfield Computing bought its remaining stock and assets, and in 1998 Paul Downham of Boldfield wrote to Edward Patel, the author of the xAce emulator: "I seem to remember that we gave the ROM listing away, but I am sure nobody is going to get upset about the emulator". The whole email is in `JupiterAce-ROM-COPYING.md`. It is informal, and it does not show that the ROM's copyright passed to Boldfield, but it is what Ace emulators have relied on for more than 25 years. The ROM is built in as pico-jupiter-ace has it, which checks it by its SHA-1, 597ba8a15a292688333c84dc9fd35172abe5e7e6.
+
+### The Dragon 32 and Dragon 64
+
+`dragon.app`: XRoar by Ciaran Anscomb, the GNU GPL version 3 or later (`GPL-3.0.txt`). Its source is XRoar 1.13.1 from www.6809.org.uk/xroar, as `apps/dragon/make.py` of the firmware's repository fetches it and checks it by its SHA-256, with the patches and the files in `apps/dragon`. No Dragon ROM and no Dragon software comes with it. `blank.vdk` is an empty disk image made for the firmware.
 
 ### CP/M
 
