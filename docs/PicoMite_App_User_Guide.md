@@ -129,7 +129,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Apple //e | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Apple |
 | TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
 | Jupiter Ace | Ctrl+Alt+End, Exit to MMBasic in its menu (Alt+M), or Ctrl-] on the serial console. Ctrl-C is a key of the Ace |
-| Dragon 32 and Dragon 64 | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C does not end it |
+| Dragon 32 and Dragon 64 | Ctrl+Alt+End, Exit to MMBasic in its menu (F1), or Ctrl-] on the serial console. Ctrl-C does not end it |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
@@ -1096,7 +1096,7 @@ The emulator makes tapes, states and shots when it first writes to them. Make sn
 
 ## The Dragon 32 and Dragon 64
 
-This is XRoar, Ciaran Anscomb's emulator of the Dragon 32 and Dragon 64, the Welsh home computers that Dragon Data made in 1982 and 1983. Each has a Motorola 6809 at 0.89 MHz, the 6847 video chip with its green text screen and its graphics up to 256 x 192, Microsoft's Extended BASIC and a cassette port. The Dragon 64 has 64 KB of memory, with a second BASIC that uses all of it, and a serial port. XRoar emulates them cycle by cycle, with the DragonDOS disk controller, tapes, disks and the Dragon's sound.
+This is XRoar, Ciaran Anscomb's emulator of the Dragon 32 and Dragon 64, the Welsh home computers that Dragon Data made in 1982 and 1983. Each has a Motorola 6809 at 0.89 MHz, the 6847 video chip with its green text screen and its graphics up to 256 x 192, Microsoft's Extended BASIC and a cassette port. The Dragon 64 has 64 KB of memory, with a second BASIC that uses all of it, and a serial port. XRoar emulates them cycle by cycle, with the DragonDOS disk controller, tapes, disks and the Dragon's sound, and the program has a menu for its tapes, disks and settings.
 
 It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB with its PSRAM. It shows the Dragon's 256 x 192 screen in MODE 5, in the middle of a 320 x 240 picture with the Dragon's own border around it.
 
@@ -1162,11 +1162,32 @@ So, to start a Dragon 32 and run a tape:
 RUN "dragon.app", "-machine dragon32 game.cas"
 ```
 
+### The Menu
+
+**F1**, or Alt+M, opens the menu over the Dragon's picture. The Dragon stops, silent, until it is closed. The arrows move, Enter chooses, left and right change a value, and Esc goes back, or closes the menu from its first page. F1 closes it too.
+
+<!-- widths: 32,68 -->
+| Entry | What it is for |
+|---|---|
+| Run a tape, disk or program | A list of the tapes, disks and programs in `B:/dragon`: the one chosen is loaded and run, as if named after RUN's comma |
+| CLOAD tape | The tape that `CLOAD` and `CLOADM` read, from a list of the .cas and .wav files |
+| Rewind it, Take it out | That tape back to its start, or out of the cassette player |
+| CSAVE tape | The tape that `CSAVE` writes to: a .cas file, to which it adds, or *(a new tape)*, which makes TAPE01.cas (or the next free number), or *(none)* |
+| Drive 1 to Drive 4 | The disk in each of DragonDOS's drives, from a list of the .vdk, .dsk, .dmk and .jvc files; *(empty the drive)*; or *(a new blank disk)*, which makes DISK01.vdk (or the next free number) for `DSKINIT` to format |
+| Machine | The Dragon 64 or the Dragon 32. Changing it restarts the Dragon as the other machine, if its ROM is in the folder |
+| Keys | By place, or as printed (see *The Keys*) |
+| Joystick | None, or the arrow keys as the right or the left joystick, with Left Alt its button |
+| Reset | The Dragon's reset button |
+| Switch off and on | The Dragon started again from cold |
+| Exit to MMBasic | Back to MMBasic, with the disks written back |
+
+A tape can be read or written, not both at once: choosing the CSAVE tape as the CLOAD tape, or the other way round, takes it from the other side first, as a real tape comes out of the recorder. The row at the bottom says what has happened, such as *CLOAD reads it*.
+
 ### Tapes
 
 A tape named after the comma is run as the Dragon starts: XRoar types CLOAD and RUN, or CLOADM and EXEC, for you. With -load it is only put in the cassette player, and `CLOAD` or `CLOADM` loads it. Tapes load fast unless -no-tape-fast is given.
 
-`CSAVE` writes to the file that -tape-write names, adding to it. Without -tape-write, what CSAVE writes is not kept.
+`CSAVE` writes to the file that -tape-write names, or the menu's CSAVE tape, adding to it. Without either, what CSAVE writes is not kept. The menu's CLOAD tape puts a tape in the cassette player, and rewinds it.
 
 ### Disks
 
@@ -1174,7 +1195,7 @@ DragonDOS's drives 1 to 4 are -load-fd0 to -load-fd3. A disk named alone after t
 
 What the Dragon writes to a disk goes back into its file on the card when you leave the program with Ctrl+Alt+End or Ctrl-]. XRoar keeps the file as it was as name.vdk.bak. A restart of the board loses what was written since the program started.
 
-For a disk of your own, copy `blank.vdk`, which comes with the program, to a name of your choice. It is a blank single-sided 40-track disk. Put it in a drive, and `DSKINIT` formats it:
+For a disk of your own, choose *(a new blank disk)* for a drive in the menu, or copy `blank.vdk`, which comes with the program, to a name of your choice. Either is a blank single-sided 40-track disk. Put it in a drive, and `DSKINIT` formats it:
 
 ```
 RUN "dragon.app", "-load-fd0 mydisk.vdk"
@@ -1192,9 +1213,21 @@ The keys are mapped by their place on the keyboard, as XRoar does on a PC: the l
 | CLEAR | Home |
 | The arrows | The arrow keys |
 | ENTER | Enter |
+| The menu | F1, or Alt+M |
 | Leave the program | Ctrl+Alt+End (or Ctrl-] on the serial console) |
 
-The Dragon has no Ctrl key, and Ctrl-C does not end the program. On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del.
+The Dragon has no Ctrl key. Ctrl with a key is one of XRoar's own commands, as on a PC, and Ctrl-C does nothing:
+
+<!-- widths: 30,70 -->
+| Keys | What they do |
+|---|---|
+| Ctrl+R | Reset. Shift+Ctrl+R: switch off and on |
+| Ctrl+Z | The keys by place, or as printed |
+| Ctrl+J | The arrow keys as the right joystick, then the left, then neither |
+| Shift+Ctrl+H | Pause, until pressed again |
+| Ctrl+Q | Back to MMBasic, with the disks written back |
+
+On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del.
 
 ### The Serial Console
 
@@ -1203,7 +1236,9 @@ What is typed on the serial console is typed on the Dragon, as XRoar's -type doe
 <!-- widths: 35,65 -->
 | Character | What it does |
 |---|---|
-| Ctrl-\ (FS, 28) | Prints the Dragon's text screen on the console |
+| Ctrl-^ (RS, 30) | The menu. In the menu, Ctrl-P, Ctrl-N, Ctrl-B and Ctrl-F are the arrows, and Enter and Esc as on the keyboard |
+| Ctrl-\ (FS, 28) | Prints the Dragon's text screen on the console, or the menu while it is open |
+| Ctrl-T (DC4, 20) | Saves the screen as `dragon.bmp` in the program's folder |
 | Ctrl-] (GS, 29) | Back to MMBasic, with the disks written back |
 
 XRoar's own messages, such as the ROMs it found, go to the serial console as it starts.
@@ -1214,7 +1249,7 @@ The Dragon's sound, from its 6-bit sound output, its single-bit beeper and its c
 
 ### What Has Been Tried
 
-On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, and the messages when a ROM is missing. Not yet tried: a USB keyboard, the sound by ear, joysticks, the PicoCalc, the WebMiteRP2350USB and 720x576.
+On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, the messages when a ROM is missing, and every entry of the menu. By hand with a USB keyboard: typing, the menu and the sound. Not yet tried: XRoar's Ctrl keys, joysticks, the PicoCalc, the WebMiteRP2350USB and 720x576.
 
 ## CP/M
 

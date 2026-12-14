@@ -12,16 +12,20 @@
      scancodes (hkbd.h): each key that goes down or up is given to hk_scan_press or hk_scan_release, and XRoar maps it to the Dragon's matrix.
      Ctrl-C is taken (the Dragon has no Ctrl: BREAK is Esc). Ctrl+Alt+End leaves.
    - The serial console types at the Dragon by XRoar's auto_kbd, as -type does; Ctrl-] leaves.
+   - The menu (F1 or Alt+M, RS on the console): the tapes, the disks, the machine and the settings, as XRoar's menus on a PC (below).
 
    The words after RUN's comma are XRoar's options ("-machine dragon32", "-tape-fast", a file to load and run...), and -stats, which prints
    the frames a second, the time to spare, the sound ring and the stack every 5 s. */
 #include "top-config.h"
 
+#include <ctype.h>
+#include <dirent.h>
 #include <malloc.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "cmm2.h"
 
@@ -29,14 +33,20 @@
 #include "auto_kbd.h"
 #include "events.h"
 #include "hkbd.h"
+#include "joystick.h"
 #include "logging.h"
 #include "machine.h"
+#include "mc6847/font-6847t1.h"
 #include "mc6847/mc6847.h"
+#include "messenger.h"
 #include "module.h"
 #include "romlist.h"
 #include "sds.h"
 #include "sound.h"
+#include "tape.h"
 #include "ui.h"
+#include "vdisk.h"
+#include "vdrive.h"
 #include "vo.h"
 #include "xalloc.h"
 #include "xroar.h"
@@ -62,6 +72,9 @@ static bool autoskip = true;                    /* (-noskip: every frame drawn, 
 static uint32_t frames_skipped;
 static bool behind(void);
 static uint32_t frames;
+static volatile bool menu_open;                 /* (the menu, below: the Dragon stopped, and silent) */
+static void notify_join(void);
+static const uint8_t menu_rgb[12];
 
 __attribute__((section(".sram"))) static void pico_render_line(void *sptr, unsigned burst, unsigned npixels, uint8_t const *data) {
     (void)sptr; (void)burst; (void)npixels;
@@ -144,6 +157,7 @@ static int display_setup(void) {
     x0_half = VDG_ACTIVE_LINE_START - (pic_w - 256);   /* ((pic_w - 256) / 2 pixels of border, two numbers a pixel) */
     y0_line = VDG_ACTIVE_AREA_START - (pic_h - 192) / 2;
     place();                                    /* (the machine's own, if XRoar has said it) */
+    memcpy(pal_rgb + 12 * 3, menu_rgb, sizeof(menu_rgb));   /* (the menu's four colours) */
     for(int c = 0; c < 16; c++) pal_byte_set(c);   /* (its colours too: given before has_palette was known) */
     pal_new = true;
     pic_to = video.fb + (video.height - pic_h) / 2 * video.pitch + (video.width - pic_w) / 2;
@@ -179,6 +193,7 @@ static void *pico_ui_new(void *cfg) {
     vo->palette_set_ybr = DELEGATE_AS4(void, uint8, float, float, float, pico_palette_set_ybr, vo);
     vo->set_active_area = DELEGATE_AS4(void, int, int, int, int, pico_set_active_area, vo);
     hk_init();
+    notify_join();
     return ui;
 }
 
@@ -220,6 +235,11 @@ static void fill(int16_t *buf, uint32_t frames_n) {
     }
     static bool playing;
     static int16_t v;
+    if(menu_open) {                             /* (the Dragon stopped: its last level, held) */
+        playing = false;
+        while(frames_n--) { *buf++ = v; *buf++ = v; }
+        return;
+    }
     uint32_t out = ring_out, in = ring_in;
     if(!playing && in - out >= RING_LEVEL / 2) playing = true;
     while(frames_n--) {
@@ -289,25 +309,444 @@ static void *pico_ao_new(void *cfg) {
 static void prof_write(void);
 int main(int argc, char **argv);
 
+/* ---- the menu ----
+   F1 or Alt+M (Ctrl-^, RS, on the serial console) opens it over the Dragon's picture, which stops while it is open, silent. It does what
+   XRoar's menus do on a PC, for the files in the program's folder: a tape, disk or program to run; the tape that CLOAD reads, rewound or
+   taken out; the tape that CSAVE writes, or a new one; the disk in each of DragonDOS's four drives, a new blank one, or none; the machine
+   (the Dragon 64 or 32, if its ROM is there); the keys by place or as printed; the arrow keys as a joystick; reset; and leaving. Drawn in
+   XRoar's 6847 font, the Dragon's own letters, in MAP colours 12-15 (the VDG has 0-11). What it shows of the tapes, the machine, the
+   keys and the joysticks is what XRoar says on its messenger, as to its menus on a PC; the disks are asked of the drives. */
+#define M_COLS 36
+#define M_ROWS 19
+#define C_BG 12
+#define C_FG 13
+#define C_SEL 14
+#define C_DIM 15
+static const uint8_t menu_rgb[12] = { 0, 0, 96,  235, 235, 235,  0, 120, 0,  150, 150, 170 };
+static bool menu_dirty;
+enum { P_MAIN, P_RUN, P_TAPE, P_TAPEOUT, P_DISK };
+static int menu_page, menu_sel, menu_top, menu_drive;
+static char menu_msg[M_COLS + 1];
+enum { R_RUN, R_TAPE, R_REWIND, R_EJECT, R_TAPEOUT, R_FD0, R_FD3 = R_FD0 + 3, R_MACHINE, R_KEYS, R_JOY, R_RESET, R_RESTART, R_EXIT, R_N };
+#define LIST_ROWS 15                            /* (rows 2-16: the main page's R_N, or a list's window) */
+static char tape_in[64], tape_out[64];          /* (XRoar's messenger's: the tapes, the machine, the keys, the joysticks) */
+static int machine_id = -1, kbd_translate, joy_id[2] = { -1, -1 };
+static char **files;                            /* (a list page: its entries, the first ones the page's own) */
+static int nfiles, nspecial;
+
+static const char *base_name(const char *p) {
+    const char *s = p;
+    for(; *p; p++) if(*p == '/' || *p == '\\' || *p == ':') s = p + 1;
+    return s;
+}
+
+static void notify(void *sptr, int tag, void *smsg) {
+    (void)sptr;
+    struct ui_state_message *m = smsg;
+    switch(tag) {
+    case ui_tag_tape_input_filename: snprintf(tape_in, sizeof(tape_in), "%s", m->data ? base_name(m->data) : ""); break;
+    case ui_tag_tape_output_filename: snprintf(tape_out, sizeof(tape_out), "%s", m->data ? base_name(m->data) : ""); break;
+    case ui_tag_machine: machine_id = m->value; break;
+    case ui_tag_kbd_translate: kbd_translate = m->value; break;
+    case ui_tag_joystick_port: if(m->value == 0 || m->value == 1) joy_id[m->value] = (int)(intptr_t)m->data; break;
+    }
+    menu_dirty = true;
+}
+
+static void notify_join(void) {
+    int id = messenger_client_register();
+    static const int tags[] = { ui_tag_tape_input_filename, ui_tag_tape_output_filename, ui_tag_machine, ui_tag_kbd_translate,
+                                ui_tag_joystick_port };
+    for(unsigned i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) ui_messenger_join_group(id, tags[i], MESSENGER_NOTIFY_DELEGATE(notify, NULL));
+}
+
+/* a character of the 6847T1's font (its 128: lower case at 0x00, the inverse 0x20-0x3F at 0x20, capitals at 0x40, 0x20-0x3F at 0x60),
+   6 x 12 in an 8 x 12 cell */
+static void glyph(int x, int y, char ch, int fg, int bg) {
+    unsigned c = (uint8_t)ch, i = c >= 0x60 && c < 0x80 ? c - 0x60 : c >= 0x40 && c < 0x60 ? c : c >= 0x20 && c < 0x40 ? c + 0x40 : 0x7F;
+    const uint8_t *g = &font_6847t1[i * 12];
+    uint8_t f = pal_byte[fg], b = pal_byte[bg];
+    for(int r = 0; r < 12; r++) {
+        uint8_t *d = video.fb + (y + r) * video.pitch + x;
+        for(int p = 0; p < 8; p++) d[p] = (p >= 1 && p <= 6 && (g[r] >> (6 - p) & 1)) ? f : b;
+    }
+}
+
+/* whether the tape that CLOAD reads (0) or CSAVE writes (1) is open: XRoar names it before it opens it, and the card's file system
+   refuses a file for reading while it is open for writing, or the other way round */
+static bool tape_open(int out) {
+    struct tape_interface *ti = xroar.tape_interface;
+    return ti && (out ? ti->tape_output : ti->tape_input) != NULL;
+}
+
+/* a tape taken from the other side first if it is there (CSAVE's to read it, CLOAD's to write to it), as a real one comes out of the
+   recorder: closing CSAVE's writes it to the card */
+static void tape_release(const char *f, int out) {
+    if(out == 1 && tape_open(1) && strcasecmp(f, tape_out) == 0) xroar_eject_output_tape();
+    if(out == 0 && tape_open(0) && strcasecmp(f, tape_in) == 0) xroar_eject_input_tape();
+}
+
+static const char *machine_label(int id) {
+    struct machine_config *mc = machine_config_by_id(id);
+    if(mc == NULL) return "?";
+    return strcmp(mc->name, "dragon64") == 0 ? "Dragon 64" : strcmp(mc->name, "dragon32") == 0 ? "Dragon 32" : mc->description;
+}
+
+static int joy_state(void) {                    /* 0 none, 1 the arrows as the right joystick, 2 as the left */
+    struct joystick_config *kj = joystick_config_by_name("kjoy0");
+    if(kj && joy_id[0] == kj->id) return 1;
+    if(kj && joy_id[1] == kj->id) return 2;
+    return 0;
+}
+
+/* a row's text, without its colours: the title, the rows, the message and the help */
+static void menu_row(int row, char *t, int *fg, int *bg) {
+    *fg = C_FG; *bg = C_BG; t[0] = 0;
+    static const char *const titles[] = { " XRoar: the Dragon 32 and Dragon 64", " Run a tape, disk or program", " The tape that CLOAD reads",
+                                          " The tape that CSAVE writes to", " Drive %d" };
+    if(row == 0) { snprintf(t, M_COLS + 1, titles[menu_page], menu_drive + 1); return; }
+    if(row == M_ROWS - 2) { snprintf(t, M_COLS + 1, " %.35s", menu_msg); return; }
+    if(row == M_ROWS - 1) {
+        *fg = C_DIM;
+        snprintf(t, M_COLS + 1, menu_page == P_MAIN ? " Arrows move, Enter chooses, Esc" : " Enter chooses, Esc goes back");
+        return;
+    }
+    int i = row - 2;
+    if(i < 0 || i >= LIST_ROWS) return;
+    if(menu_page == P_MAIN) {
+        if(i >= R_N) return;
+        char name[M_COLS + 1];
+        switch(i) {
+        case R_RUN: snprintf(t, M_COLS + 1, " Run a tape, disk or program"); break;
+        case R_TAPE: snprintf(t, M_COLS + 1, " CLOAD tape  %.22s", tape_in[0] && tape_open(0) ? tape_in : "(none)"); break;
+        case R_REWIND: snprintf(t, M_COLS + 1, "   Rewind it"); break;
+        case R_EJECT: snprintf(t, M_COLS + 1, "   Take it out"); break;
+        case R_TAPEOUT: snprintf(t, M_COLS + 1, " CSAVE tape  %.22s", tape_out[0] && tape_open(1) ? tape_out : "(none)"); break;
+        case R_MACHINE: snprintf(t, M_COLS + 1, " Machine     < %s >", machine_label(machine_id)); break;
+        case R_KEYS: snprintf(t, M_COLS + 1, " Keys        < %s >", kbd_translate ? "as printed" : "by place"); break;
+        case R_JOY: {
+            static const char *const js[] = { "none", "arrows: right", "arrows: left" };
+            snprintf(t, M_COLS + 1, " Joystick    < %s >", js[joy_state()]);
+            break;
+        }
+        case R_RESET: snprintf(t, M_COLS + 1, " Reset"); break;
+        case R_RESTART: snprintf(t, M_COLS + 1, " Switch off and on"); break;
+        case R_EXIT: snprintf(t, M_COLS + 1, " Exit to MMBasic"); break;
+        default: {                              /* the drives */
+            struct vdisk *d = vdrive_disk_in_drive(xroar.vdrive_interface, i - R_FD0);
+            snprintf(name, sizeof(name), "%s", d ? (d->filename ? base_name(d->filename) : "(a new disk)") : "(empty)");
+            snprintf(t, M_COLS + 1, " Drive %d     %.22s", i - R_FD0 + 1, name);
+        }
+        }
+        if(i == menu_sel) *bg = C_SEL;
+    } else {
+        int e = menu_top + i;
+        if(e >= nfiles) { if(nfiles == 0 && i == 0) { *fg = C_DIM; snprintf(t, M_COLS + 1, " (no files of this kind here)"); } return; }
+        snprintf(t, M_COLS + 1, " %.34s", files[e]);
+        if(e < nspecial) *fg = C_DIM;
+        if(e == menu_sel) { *bg = C_SEL; *fg = C_FG; }
+    }
+}
+
+static void menu_draw(void) {
+    if(!menu_dirty) return;
+    menu_dirty = false;
+    int x0 = (video.width - M_COLS * 8) / 2, y0 = (video.height - M_ROWS * 12) / 2;
+    for(int row = 0; row < M_ROWS; row++) {
+        char t[M_COLS + 2];
+        int fg, bg;
+        menu_row(row, t, &fg, &bg);
+        size_t n = strlen(t);
+        for(int c = 0; c < M_COLS; c++) glyph(x0 + c * 8, y0 + row * 12, c < (int)n ? t[c] : ' ', fg, bg);
+    }
+}
+
+static void menu_print(void) {                  /* (FS on the console while it is open: the menu as text) */
+    for(int row = 0; row < M_ROWS; row++) {
+        char t[M_COLS + 2];
+        int fg, bg;
+        menu_row(row, t, &fg, &bg);
+        printf("%c%-*s|\n", bg == C_SEL ? '>' : '|', M_COLS, t);
+    }
+}
+
+/* ---- the lists of files: the program's folder's, by their endings, after the page's own entries ---- */
+static void files_free(void) {
+    for(int i = 0; i < nfiles; i++) free(files[i]);
+    free(files);
+    files = NULL;
+    nfiles = nspecial = 0;
+}
+
+static int by_name(const void *a, const void *b) { return strcasecmp(*(char *const *)a, *(char *const *)b); }
+
+static void files_list(const char *const *special, const char *ends) {
+    files_free();
+    int cap = 16;
+    files = xmalloc(cap * sizeof(char *));
+    for(; special && *special; special++) files[nfiles++] = xstrdup(*special);
+    nspecial = nfiles;
+    DIR *dir = opendir(".");
+    struct dirent *e;
+    while(dir && (e = readdir(dir)) != NULL && nfiles < 500) {
+        const char *dot = strrchr(e->d_name, '.');
+        if(e->d_name[0] == '.' || dot == NULL || strlen(dot) > 5) continue;
+        char ext[8];
+        snprintf(ext, sizeof(ext), " %s ", dot + 1);   /* (" cas ": whole endings, in a list that starts and ends with a space) */
+        for(char *p = ext; *p; p++) *p = (char)tolower((unsigned char)*p);
+        if(dot[1] == 0 || strstr(ends, ext) == NULL) continue;
+        if(nfiles == cap) files = xrealloc(files, (cap *= 2) * sizeof(char *));
+        files[nfiles++] = xstrdup(e->d_name);
+    }
+    if(dir) closedir(dir);
+    qsort(files + nspecial, nfiles - nspecial, sizeof(char *), by_name);
+}
+
+static void menu_go(int page) {
+    static const char *const tape_out_special[] = { "(a new tape)", "(none)", NULL };
+    static const char *const disk_special[] = { "(empty the drive)", "(a new blank disk)", NULL };
+    menu_page = page;
+    menu_sel = menu_top = 0;
+    menu_msg[0] = 0;
+    if(page == P_RUN) files_list(NULL, " cas wav vdk dsk dmk jvc bin hex sna ");
+    else if(page == P_TAPE) files_list(NULL, " cas wav ");
+    else if(page == P_TAPEOUT) files_list(tape_out_special, " cas ");
+    else if(page == P_DISK) files_list(disk_special, " vdk dsk dmk jvc ");
+    else files_free();
+    menu_dirty = true;
+}
+
+static void menu_show(void) {
+    menu_open = true;
+    menu_go(P_MAIN);
+    menu_sel = R_RUN;
+}
+
+static void menu_close(void) {
+    menu_open = false;
+    files_free();
+}
+
+/* the next free name of a pattern ("TAPE%02d.cas"), or 0 */
+static bool free_name(char *name, size_t n, const char *pattern) {
+    for(int i = 1; i < 100; i++) {
+        snprintf(name, n, pattern, i);
+        FILE *f = fopen(name, "rb");
+        if(f == NULL) return true;
+        fclose(f);
+    }
+    return false;
+}
+
+/* a blank disk, as make.py's blank.vdk: one side, 40 tracks of 18 sectors of 256 bytes, all zero, for DSKINIT */
+static bool blank_disk(const char *name) {
+    static const uint8_t head[12] = { 0x64, 0x6B, 12, 0, 0x10, 0x10, 0x58, 0, 40, 1, 0, 0 };
+    uint8_t *zero = calloc(1, 4608);
+    FILE *f = fopen(name, "wb");
+    bool ok = f && zero && fwrite(head, 1, sizeof(head), f) == sizeof(head);
+    for(int t = 0; ok && t < 40; t++) ok = fwrite(zero, 1, 4608, f) == 4608;
+    if(f && fclose(f) != 0) ok = false;
+    free(zero);
+    return ok;
+}
+
+static void choose_machine(void) {
+    struct machine_config *now = machine_config_by_id(machine_id);
+    const char *want = now && strcmp(now->name, "dragon32") == 0 ? "dragon64" : "dragon32";
+    struct machine_config *mc = machine_config_by_name(want);
+    if(mc == NULL) return;
+    machine_config_complete(mc);
+    sds found = mc->extbas_rom ? romlist_find(mc->extbas_rom) : NULL;
+    if(found == NULL) {
+        snprintf(menu_msg, sizeof(menu_msg), "No %s here", strcmp(want, "dragon32") == 0 ? "d32.rom" : "d64rom1.rom");
+        menu_dirty = true;
+        return;
+    }
+    sdsfree(found);
+    menu_close();
+    ui_update_state(-1, ui_tag_machine, mc->id, NULL);
+}
+
+static void choose_joystick(int dir) {
+    struct joystick_config *kj = joystick_config_by_name("kjoy0");
+    if(kj == NULL) return;
+    int s = (joy_state() + 3 + dir) % 3;
+    ui_update_state(-1, ui_tag_joystick_port, 0, (void *)(intptr_t)(s == 1 ? kj->id : -1));
+    ui_update_state(-1, ui_tag_joystick_port, 1, (void *)(intptr_t)(s == 2 ? kj->id : -1));
+}
+
+/* Enter (or left and right, dir -1 or 1, on the rows that have values) on the main page */
+static void main_choose(int dir) {
+    switch(menu_sel) {
+    case R_RUN: if(!dir) menu_go(P_RUN); break;
+    case R_TAPE: if(!dir) menu_go(P_TAPE); break;
+    case R_REWIND:
+        if(dir) break;
+        if(xroar.tape_interface && xroar.tape_interface->tape_input) {
+            tape_rewind(xroar.tape_interface->tape_input);
+            snprintf(menu_msg, sizeof(menu_msg), "Rewound");
+        }
+        break;
+    case R_EJECT: if(!dir) xroar_eject_input_tape(); break;
+    case R_TAPEOUT: if(!dir) menu_go(P_TAPEOUT); break;
+    case R_MACHINE: choose_machine(); return;
+    case R_KEYS: ui_update_state(-1, ui_tag_kbd_translate, !kbd_translate, NULL); break;
+    case R_JOY: choose_joystick(dir ? dir : 1); break;
+    case R_RESET: if(!dir) { menu_close(); xroar_soft_reset(); } return;
+    case R_RESTART: if(!dir) { menu_close(); xroar_hard_reset(); } return;
+    case R_EXIT: if(!dir) exit(0); break;
+    default:
+        if(!dir) { menu_drive = menu_sel - R_FD0; menu_go(P_DISK); }
+    }
+    menu_dirty = true;
+}
+
+static void list_choose(void) {
+    if(menu_sel >= nfiles) return;
+    const char *f = files[menu_sel];          /* (freed by menu_go: used before it) */
+    char name[24];
+    int page = menu_page, choice = menu_sel;
+    if(page == P_RUN) {
+        char *keep = xstrdup(f);
+        tape_release(keep, 1);
+        menu_close();
+        xroar_load_file_by_type(keep, 1);
+        free(keep);
+        return;
+    }
+    if(page == P_TAPE) {
+        tape_release(f, 1);
+        xroar_insert_input_tape_file(f);
+        menu_go(P_MAIN);
+        menu_sel = R_TAPE;
+        snprintf(menu_msg, sizeof(menu_msg), tape_open(0) ? "CLOAD reads it" : "It could not be opened");
+    } else if(page == P_TAPEOUT) {
+        if(menu_sel == 0) {
+            if(free_name(name, sizeof(name), "TAPE%02d.cas")) xroar_insert_output_tape_file(name);
+        } else if(menu_sel == 1) xroar_eject_output_tape();
+        else { tape_release(f, 0); xroar_insert_output_tape_file(f); }
+        menu_go(P_MAIN);
+        menu_sel = R_TAPEOUT;
+        if(tape_open(1)) snprintf(menu_msg, sizeof(menu_msg), "CSAVE writes to %.18s", tape_out);
+        else if(choice != 1) snprintf(menu_msg, sizeof(menu_msg), "It could not be opened");
+    } else if(page == P_DISK) {
+        int d = menu_drive;
+        if(menu_sel == 0) xroar_eject_disk(d);
+        else if(menu_sel == 1) {
+            if(free_name(name, sizeof(name), "DISK%02d.vdk") && blank_disk(name)) {
+                xroar_insert_disk_file(d, name);
+                snprintf(menu_msg, sizeof(menu_msg), "%.12s: DSKINIT %c formats it", name, (char)('1' + d));
+            } else snprintf(menu_msg, sizeof(menu_msg), "No new disk: the card?");
+        } else xroar_insert_disk_file(d, f);
+        char keep[M_COLS + 1];
+        snprintf(keep, sizeof(keep), "%s", menu_msg);
+        menu_go(P_MAIN);
+        menu_sel = R_FD0 + d;
+        snprintf(menu_msg, sizeof(menu_msg), "%s", keep);
+    }
+    menu_dirty = true;
+}
+
+enum { K_UP = 1, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_PGUP, K_PGDN, K_HOME, K_END, K_MENU };
+static void menu_key(int k) {
+    int n = menu_page == P_MAIN ? R_N : nfiles;
+    switch(k) {
+    case K_MENU: menu_close(); return;
+    case K_ESC:
+        if(menu_page == P_MAIN) { menu_close(); return; }
+        { int back = menu_page == P_RUN ? R_RUN : menu_page == P_TAPE ? R_TAPE : menu_page == P_TAPEOUT ? R_TAPEOUT : R_FD0 + menu_drive;
+          menu_go(P_MAIN); menu_sel = back; }
+        return;
+    case K_UP: if(menu_sel > 0) menu_sel--; break;
+    case K_DOWN: if(menu_sel < n - 1) menu_sel++; break;
+    case K_PGUP: menu_sel = menu_sel > LIST_ROWS ? menu_sel - LIST_ROWS : 0; break;
+    case K_PGDN: menu_sel = menu_sel + LIST_ROWS < n ? menu_sel + LIST_ROWS : n - 1; break;
+    case K_HOME: menu_sel = 0; break;
+    case K_END: menu_sel = n - 1; break;
+    case K_LEFT: case K_RIGHT:
+        if(menu_page == P_MAIN) main_choose(k == K_LEFT ? -1 : 1);
+        else if(k == K_LEFT) menu_key(K_ESC);
+        return;
+    case K_ENTER:
+        if(menu_page == P_MAIN) main_choose(0); else list_choose();
+        return;
+    }
+    if(menu_sel < 0) menu_sel = 0;
+    if(menu_page != P_MAIN) {
+        if(menu_sel < menu_top) menu_top = menu_sel;
+        if(menu_sel >= menu_top + LIST_ROWS) menu_top = menu_sel - LIST_ROWS + 1;
+    }
+    menu_msg[0] = 0;
+    menu_dirty = true;
+}
+
+/* Ctrl-T on the serial console: the page as dragon.bmp, 8 bits a pixel, in the program's folder */
+static void screenshot(void) {
+    int w = video.width, h = video.height, row = (w + 3) & ~3;
+    uint32_t size = 54 + 1024 + (uint32_t)row * h;
+    uint8_t hd[54] = { 'B', 'M' };
+    #define PUT32(o, v) do { uint32_t v_ = (v); hd[o] = v_; hd[o + 1] = v_ >> 8; hd[o + 2] = v_ >> 16; hd[o + 3] = v_ >> 24; } while(0)
+    PUT32(2, size); PUT32(10, 54 + 1024); PUT32(14, 40); PUT32(18, w); PUT32(22, h);
+    hd[26] = 1; hd[28] = 8; PUT32(34, (uint32_t)row * h); PUT32(46, 256);
+    #undef PUT32
+    FILE *f = fopen("dragon.bmp", "wb");
+    if(f == NULL) return;
+    fwrite(hd, 1, sizeof(hd), f);
+    for(int i = 0; i < 256; i++) {
+        uint8_t q[4] = { 0, 0, 0, 0 };
+        if(has_palette) { if(i < 16) { q[0] = pal_rgb[i * 3 + 2]; q[1] = pal_rgb[i * 3 + 1]; q[2] = pal_rgb[i * 3]; } }
+        else { q[2] = (uint8_t)((i & 0xE0) | (i & 0xE0) >> 3); q[1] = (uint8_t)((i & 0x1C) << 3 | (i & 0x1C)); q[0] = (uint8_t)((i & 3) * 85); }
+        fwrite(q, 1, 4, f);
+    }
+    uint8_t pad[4] = { 0 };
+    for(int y = h - 1; y >= 0; y--) { fwrite(video.fb + y * video.pitch, 1, w, f); fwrite(pad, 1, row - w, f); }
+    fclose(f);
+    printf("dragon: dragon.bmp\n");
+}
+
 /* ---- the keyboard and the serial console ---- */
 static bool in_report(const uint8_t *r, uint8_t h) {
     for(int i = 2; i < 8; i++) if(r[i] == h) return true;
     return false;
 }
 
+static int usb_menu_key(uint8_t h) {
+    switch(h) {
+    case 0x52: return K_UP;   case 0x51: return K_DOWN;  case 0x50: return K_LEFT; case 0x4F: return K_RIGHT;
+    case 0x28: case 0x58: return K_ENTER; case 0x29: return K_ESC; case 0x4B: return K_PGUP; case 0x4E: return K_PGDN;
+    case 0x4A: return K_HOME; case 0x4D: return K_END; case 0x3A: return K_MENU;
+    }
+    return 0;
+}
+
+/* the keys that go down and up, to XRoar, or to the menu while it is open; F1 or Alt+M opens it, and the keys held then are let go of
+   in the Dragon, so that none sticks */
 static bool keys_poll(void) {
     static uint8_t prev[8];
     uint8_t r[8];
     memset(r, 0, sizeof(r));
     cmm2->keys_raw(r);
     if((r[0] & 0x11) && (r[0] & 0x44) && (in_report(r, 0x4D) || in_report(r, 0x59))) exit(0);   /* Ctrl+Alt+End leaves */
-    for(int b = 0; b < 8; b++) {
-        bool now = r[0] >> b & 1, was = prev[0] >> b & 1;
-        if(now && !was) hk_scan_press(0xE0 + b);
-        else if(!now && was) hk_scan_release(0xE0 + b);
+    bool was_open = menu_open;
+    for(int i = 2; i < 8; i++) {
+        uint8_t k = r[i];
+        if(k == 0 || in_report(prev, k)) continue;
+        if(menu_open) { int mk = usb_menu_key(k); if(mk) menu_key(mk); }
+        else if(k == 0x3A || ((r[0] & 0x44) && k == 0x10)) {
+            for(int j = 2; j < 8; j++) if(prev[j]) hk_scan_release(prev[j]);
+            for(int b = 0; b < 8; b++) if(prev[0] >> b & 1) hk_scan_release(0xE0 + b);
+            menu_show();
+        }
     }
-    for(int i = 2; i < 8; i++) if(prev[i] && !in_report(r, prev[i])) hk_scan_release(prev[i]);
-    for(int i = 2; i < 8; i++) if(r[i] && !in_report(prev, r[i])) hk_scan_press(r[i]);
+    if(!was_open && !menu_open) {
+        for(int b = 0; b < 8; b++) {
+            bool now = r[0] >> b & 1, was = prev[0] >> b & 1;
+            if(now && !was) hk_scan_press(0xE0 + b);
+            else if(!now && was) hk_scan_release(0xE0 + b);
+        }
+        for(int i = 2; i < 8; i++) if(prev[i] && !in_report(r, prev[i])) hk_scan_release(prev[i]);
+        for(int i = 2; i < 8; i++) if(r[i] && !in_report(prev, r[i])) hk_scan_press(r[i]);
+    }
     memcpy(prev, r, sizeof(prev));
     return r[2] != 0;
 }
@@ -337,10 +776,18 @@ static void console_poll(bool usb_held) {
     quiet = !usb_held;
     while((ch = cmm2->con_getc()) >= 0 && n < (int)sizeof(buf)) {
         if(!ok) continue;
-        if(ch == 0x1C) { screen_dump(); continue; }
+        if(ch == 0x1C) { if(menu_open) menu_print(); else screen_dump(); continue; }
+        if(ch == 0x14) { screenshot(); continue; }
         if(ch == 0x1D) {                        /* Ctrl-] leaves */
             if(prof) prof_write();
             exit(0);
+        }
+        if(ch == 0x1E) { if(menu_open) menu_close(); else menu_show(); continue; }   /* RS (Ctrl-^): the menu */
+        if(menu_open) {                         /* Ctrl-P, N, B, F the arrows, Enter, Esc */
+            int k = ch == 0x10 ? K_UP : ch == 0x0E ? K_DOWN : ch == 0x02 ? K_LEFT : ch == 0x06 ? K_RIGHT : ch == '\r' || ch == '\n' ? K_ENTER
+                  : ch == 0x1B ? K_ESC : 0;
+            if(k) menu_key(k);
+            continue;
         }
         buf[n++] = ch == '\n' ? '\r' : (char)ch;
     }
@@ -461,7 +908,8 @@ int main(int argc, char **argv) {
     uint32_t frames_from = frames;
     event_ticks ticks_from = event_current_tick;
     for(;;) {
-        xroar_run(EVENT_MS(10));
+        if(menu_open) { menu_draw(); cmm2->delay_us(10000); }
+        else xroar_run(EVENT_MS(10));
         cmm2->poll();
         cmm2->break_take();                     /* (Ctrl-C is not MMBasic's here) */
         console_poll(keys_poll());
