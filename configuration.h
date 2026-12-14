@@ -77,7 +77,7 @@ extern "C"
 
 #ifdef HDMI // RP2350 HDMI
 #define MAXMODES 5
-#define MAX_CPU 504000 // (see the PICOMITE block)
+#define MAX_CPU 472000 // (see the PICOMITE block)
 #define MIN_CPU FreqX
 #ifdef USBKEYBOARD
 #if defined(PICOMITEPC3)
@@ -257,7 +257,7 @@ extern "C"
 #endif
 #else // rp2350 VGA
 #define MAXMODES 3
-#define MAX_CPU 504000 // (see the PICOMITE block)
+#define MAX_CPU 472000 // (see the PICOMITE block)
 #define MIN_CPU 252000
 #ifdef USBKEYBOARD
    /* +32 KB (2026-09-29): Route B (P1-P5) went 19.5 KB over. */
@@ -379,7 +379,7 @@ extern "C"
    budgets are in the PICOMITE block. */
 #if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
 #ifdef rp2350
-#define MAX_CPU 504000 // (see the PICOMITE block)
+#define MAX_CPU 472000 // (see the PICOMITE block)
 #else
 #define MAX_CPU 396000
 #endif
@@ -464,9 +464,13 @@ extern "C"
       the CPU failed (a branch to a bad address in an interrupt) with the flash slowed to a crawl. So 444 MHz, a step
       below 456, for the builds without a display, PSRAM or not.
       504 MHz on every RP2350 build from 5 December 2026 (Peter): a Pico Computer 2 with its DVDD at 1.6 V from
-      its own regulator runs 640x480 at 504 MHz. A board on the RP2350's own regulator gets 1.60 V above
-      320 MHz (PicoMite.c); whether a chip runs at a given speed is for the user to find. */
-#define MAX_CPU 504000
+      its own regulator runs 640x480 at 504 MHz. 472 MHz from 14 December 2026 (Peter): at 504 a PC3 v3.4 (its
+      core from a 1.6 V regulator) faulted in a loadable program with its code in SRAM (the Dragon emulator), and
+      ran it at 472 without a fault; 640x480 at 472 MHz takes 315 MHz's 75 Hz timing, with HSTX or the VGA PIO at
+      clk_sys / 3 (graphics/Screens.h). Options saved above 472 MHz come back at 472 (PicoMite.c's boot). A board
+      on the RP2350's own regulator gets 1.60 V above 320 MHz (PicoMite.c); whether a chip runs at a given speed
+      is for the user to find. */
+#define MAX_CPU 472000
 #define MAXSUBFUN 512
 
 #if defined(PICOMITEWEBUSB)
@@ -522,7 +526,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 126000
 #undef MAX_CPU
-#define MAX_CPU 504000 // (see the PICOMITE block above)
+#define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0x51CA1C30
 #define FLASH_TARGET_OFFSET (1664 * 1024)
 #define HEAP_MEMORY_SIZE (300 * 1024)
@@ -539,7 +543,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 200000
 #undef MAX_CPU
-#define MAX_CPU 504000 // (see the PICOMITE block above)
+#define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0xEA895E8B
    /* +32 KB (2026-09-29): Route B (P1-P5) went 17.9 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
@@ -562,7 +566,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 200000
 #undef MAX_CPU
-#define MAX_CPU 504000 // (see the PICOMITE block above)
+#define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0x8D8186E6
    /* +32 KB (2026-09-29): Route B (P1-P5) went 15.7 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
