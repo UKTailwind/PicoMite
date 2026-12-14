@@ -1113,7 +1113,7 @@ When it falls behind, it leaves out drawing a frame, never two in a row, so that
 
 ### What You Need
 
-No Dragon ROM comes with the emulator, as they are still copyright: Dragon Data's, with Microsoft's BASIC. Put the ROM files in `B:/dragon` with the program:
+No Dragon ROM comes with the emulator, as they are still copyright: Dragon Data's, with Microsoft's BASIC. It needs these files in `B:/dragon`, beside the program:
 
 <!-- widths: 35,65 -->
 | Machine | ROM files |
@@ -1122,9 +1122,13 @@ No Dragon ROM comes with the emulator, as they are still copyright: Dragon Data'
 | Dragon 32 | d32.rom |
 | DragonDOS, for disks | ddos10.rom (DragonDOS 1.0). It also takes ddos12a.rom, ddos12.rom, ddos40.rom or ddos15.rom |
 
-XRoar also knows the names other Dragon emulators use, such as d64_1.rom and d64_2.rom. If you have a Dragon, its ROMs can be read out with the usual tools. If you do not, copies are in the Color Computer Archive's folder for XRoar, colorcomputerarchive.com/coco/ROMs/XRoar/Dragon/ (BASIC_OS for the BASIC ROMs, DOS for DragonDOS), which you download and use at your own risk.
+If you have a Dragon, its ROMs can be read out with the usual tools, and other Dragon emulators use the same files. If you do not, the Color Computer Archive has copies in its folder for XRoar, which you download and use at your own risk:
 
-Without its BASIC ROM the program says which files it needs, and goes back to MMBasic. Without DragonDOS the Dragon starts as well, with no disk drives.
+1. From colorcomputerarchive.com/repo/ROMs/XRoar/Dragon/BASIC_OS/ download d64rom1.rom, d64rom2.rom and d32.rom.
+2. From colorcomputerarchive.com/repo/ROMs/XRoar/Dragon/DOS/ download ddos10.rom.
+3. Copy the four files to the `dragon` folder of the SD card, keeping their names, with a card reader, or to `B:/dragon` with TFTP or ZMODEM.
+
+XRoar also knows the names other Dragon emulators use, such as d64_1.rom and d64_2.rom, so ROMs with those names need not be renamed. Without its BASIC ROM the program says which files it needs, and goes back to MMBasic. Without DragonDOS the Dragon starts as well, with no disk drives.
 
 ### Starting It
 
