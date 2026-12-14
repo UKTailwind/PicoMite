@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, and neural networks that name handwritten digits and what is in a picture. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, and neural networks that name handwritten digits and what is in a picture. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -21,6 +21,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Commodore 64 | The Commodore 64 emulator frank-c64, with its 1541 disk drive | B:/c64 |
 | Apple //e | The Apple //e emulator frank-apple, with two disk drives and two hard disks | B:/apple2 |
 | TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
+| Jupiter Ace | Jupiter Cantab's Forth computer of 1982: the emulator pico-jupiter-ace, with tapes and snapshots | B:/ace |
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
@@ -49,6 +50,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
+| Jupiter Ace | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
@@ -124,6 +126,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Commodore 64 | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the C64 |
 | Apple //e | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Apple |
 | TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
+| Jupiter Ace | Ctrl+Alt+End, Exit to MMBasic in its menu (Alt+M), or Ctrl-] on the serial console. Ctrl-C is a key of the Ace |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
@@ -153,6 +156,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
 | Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
+| Jupiter Ace | `OPTION RESOLUTION 640x480`, where it shows the Ace's 256x192 screen in MODE 5. It has not been tried at 720x576 |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
@@ -160,7 +164,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -175,7 +179,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -204,6 +208,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Commodore 64 | Yes, its 320x272 picture, all of the C64's border above and below, in the middle of the screen. F10 is Shift+F5; RUN/STOP and RESTORE cannot be pressed together (see *The Commodore 64*) |
 | Apple //e | Yes, its picture 280 dots across in the middle of the screen: 80 columns and double hi-res keep the brighter of each two dots. F11, the disks, is Ctrl+Shift+F1 (see *The Apple //e*) |
 | TRS-80 | No: it needs a screen 640 pixels across |
+| Jupiter Ace | It should: its 256x192 picture in the middle of the screen, with its two lines above and below it, as in pico-jupiter-ace's own firmware for the PicoCalc. It has not been tried here yet (see *The Jupiter Ace*) |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -232,7 +237,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum and the Commodore 64, where it is a key of the machine: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64 and the Jupiter Ace, where it is a key of the machine: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -913,6 +918,176 @@ Sound through the cassette port, which is how nearly all TRS-80 games make it, c
 ### What Has Been Tried
 
 On a PicoComputer 3: the Models I, III and 4P as they start with no ROM files, and LS-DOS 6.3.1 started on the Model 4P with the free boot ROM, typed at, with its cursor. Everything else is the Colour Maximite 2's emulator as it is, where Level II BASIC, Model III BASIC, LDOS 5.3.1, the menu, the sound, the mouse and a gamepad have been tried; the Tandy ROMs, the disk menu, cassettes and the rest have not yet been tried on the PicoMite.
+
+## The Jupiter Ace
+
+This is pico-jupiter-ace, Blair Leduc's emulator of the Jupiter Ace for the ClockworkPi PicoCalc. The Ace was Jupiter Cantab's computer of 1982, from Richard Altwasser and Steven Vickers, two of the ZX Spectrum's designers. Unlike the other home computers of its day it runs Forth, not BASIC. It has a Z80 at 3.25 MHz, a 32 x 24 character screen whose characters can all be redefined, and a one-bit speaker. The emulator runs it at its own 50 frames a second, with its sound, tapes and snapshots. The Ace's ROM is built in, so it needs nothing else on the card.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/ace"
+RUN "ace.app"
+```
+
+It has been tried on a PicoComputer 3 at `OPTION RESOLUTION 640x480`. There it shows the Ace's 256 x 192 screen in MODE 5, in the middle of the screen, with a line of the emulator's own above and below it. It should run as it is on the PicoCalc, and on the WebMiteRP2350USB with a buffered panel of at least 320 x 240, but it has not been tried on either yet.
+
+On a PicoComputer 3 at 315 MHz it has 83% of its time to spare. `RUN "ace.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
+
+The Ace starts with a blank screen and its cursor at the bottom. It prints OK only after a line has run: type `2 2 + .` and Enter, and it prints `4  OK`. `VLIST` lists every word it knows. **Jupiter Ace FORTH Programming** by Steven Vickers, the manual that came with the Ace, teaches Forth from the first line, and the Jupiter Ace Archive (www.jupiter-ace.co.uk) has it, with the Ace's programs, books and magazines.
+
+The program calls its folder /ace, and keeps its files there. Started from another folder, as `RUN "B:/ace/ace.app"`, it still uses its own.
+
+### The Keys
+
+The keys type what is printed on them, following `OPTION KEYBOARD`, and the emulator presses the Ace keys that give the same character. The ones that differ:
+
+<!-- widths: 40,60 -->
+| On the Ace | On the PicoMite |
+|---|---|
+| SHIFT | Shift |
+| SYMBOL SHIFT | Ctrl, held with a key |
+| DELETE | Backspace or Delete |
+| The cursor: left, right, up and down | The arrow keys |
+| BREAK, which stops a running word | Esc |
+| CAPS LOCK | Alt+L |
+| GRAPHICS | Alt+G |
+| INVERSE VIDEO (on, then off) | Alt+V |
+| DELETE LINE | Alt+X |
+| The pound sign | ` |
+| The copyright sign | Ctrl+I |
+
+These keys are the emulator's own:
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| Alt+M | The menu |
+| F1, F3, F4, F5 | The menu's Tapes, Snapshots, Setup and Machine pages, then back to the Ace |
+| F10 | The About page |
+| Alt+H | A list of these keys |
+| F6 | A screenshot, to `B:/ace/shots` |
+| Alt+P | Pause: any key carries on |
+| Alt+K | Reset the Ace, keeping its memory |
+| Ctrl+Alt+End | Back to MMBasic (or Ctrl-] on the serial console) |
+
+Ctrl-C is an Ace key here, SYMBOL SHIFT and C, which types a question mark, so it does not end the program.
+
+On the PicoCalc, F6 to F10 are Shift with F1 to F5, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. The emulator was written for the PicoCalc's keyboard, so its keys are as pico-jupiter-ace's own firmware has them there.
+
+### The Menu
+
+In the menu the arrows move, Enter chooses, left and right change a value, and Esc goes back a page, or to the Ace from the first page. A page opened with a function key or Alt+H goes back to the Ace when you leave it. The row at the bottom names the first problem the emulator has found, if there is one.
+
+<!-- widths: 30,70 -->
+| Entry | What it is for |
+|---|---|
+| Tapes | Putting a tape in the deck, playing it, rewinding it, taking it out, and starting a blank one |
+| Snapshots | Loading an .ace file, and saving and loading the whole machine in four slots |
+| Setup | The status line and the perf line, the volume, the game layout of the keys, and fast tape |
+| Machine | The 3K, 19K or 51K Ace |
+| Reset | Resets the Ace, keeping its memory |
+| Save settings | Keeps the settings in force for the next time (see *Settings* below) |
+| Exit to MMBasic | Back to MMBasic |
+| About | The emulator's version, the processor's clock, the machine and the ROM's SHA-1 |
+
+The line under the Ace's screen, the status line, shows the tape in the deck. The line above it, the perf line, shows the emulator's own figures: how much of the processor the Ace takes, how many times real time it could run, and the sound's underruns. The Setup page turns each on or off; the status line starts on and the perf line off.
+
+### Tapes
+
+Tapes are `.tap` files in `B:/ace/tapes`. `LOAD NAME` loads `NAME.tap`, or failing that the first tape whose first file is called NAME. `SAVE NAME` writes `NAME.tap`, adding to it if it is there. `BLOAD`, `BSAVE` and `VERIFY` work the same way.
+
+To use a tape whose file names do not match the program's, put it in the deck on the Tapes page, which shows each tape's first file. With a tape in the deck, `LOAD` reads it from where it stands, as a cassette would, unless the card has a file of the name asked for, and `SAVE` adds to the end of it. *Rewind* takes it back to the start, and *Eject* goes back to finding files by name. *New tape* makes `TAPE01.tap` (or the next free number) and puts it in the deck, and every `SAVE` adds to it.
+
+**Fast tape** is on unless you turn it off on the Setup page. With it on, a load or save takes a fraction of a second. With it off, the Ace reads and writes the tape's signal, as a real one does, and the emulator runs the Ace as fast as it can while the tape plays, without sound. A few programs load through a loader of their own, and need fast tape off and *Play* on the Tapes page.
+
+If `LOAD` asks for a name that is on no tape, the Ace waits for the tape's signal, as a real one does: Esc, its BREAK, stops it.
+
+### Snapshots and Saved States
+
+The Snapshots page loads `.ace` files from `B:/ace/snaps`, the snapshot format of the Ace's other emulators. A file saved on a 35K Ace loads into the 51K. A file for another machine is refused, and the page names the machine it needs: change it on the Machine page first.
+
+The same page saves the whole machine to one of four slots in `B:/ace/states`, and loads it back. These are the emulator's own files, and load only into the machine that saved them.
+
+### The Machine
+
+The Ace was sold with 1 KB of RAM for programs, and is called the 3K after its total memory. RAM packs made it the 19K and the 51K. The emulator starts as the **19K**, which most programs need. The Machine page changes it: left and right choose, and *Apply and restart* turns the Ace off and on again as the new machine. The program in memory is lost, so save it first. To start as another machine every time, choose *Save settings* afterwards.
+
+### Game Layouts
+
+Ace games read the keyboard themselves, and many move on keys that are awkward to reach. A game layout changes a few keys, and every other key types as before. The Keys row of the Setup page chooses one. Two are built in:
+
+<!-- widths: 16,14,14,14,14,28 -->
+| Layout | Left | Up | Down | Right | ] |
+|---|---|---|---|---|---|
+| CURSOR | 5 | 6 | 7 | 8 | 0 |
+| QAOP | O | Q | A | P | SPACE |
+
+CURSOR is for games that move on the keys the Ace's own cursor arrows are on, and QAOP for games that use those letters. Fire is ], away from the arrows.
+
+Further layouts are text files in `B:/ace/keymaps`, one key a line, as pico-jupiter-ace's README describes:
+
+```
+# Invaders: move on the arrows, fire on the space bar
+name  = INVADERS
+left  = Z
+right = X
+space = M
+tapes = invaders, invade2
+```
+
+On the left is a key: left, right, up, down, space, enter, backspace, tab, del, esc, or any single character. On the right is an Ace key: A to Z, 0 to 9, SPACE, ENTER, SHIFT or SYMBOL. `name` is what the menu shows, at most 16 characters. The `tapes` line names up to four files, without their `.tap` or `.ace`: putting one of them in the deck, or loading it on the Snapshots page, chooses the layout.
+
+### Settings
+
+The emulator reads `B:/ace/pico-ace.cfg` as it starts, if there is one. Each line sets one thing, and anything the file leaves out keeps its default. This file sets everything to its default:
+
+```
+ram       = 19k        # 3k, 19k or 51k
+volume    = 8          # 0-8
+layout    = standard   # or a layout's name, as the Setup page shows it
+boot_tape =            # a tape in tapes, in the deck at the start
+perf_line = off        # the emulator's own figures along the top
+status    = on         # the tape along the bottom
+fast_tape = on         # off: the Ace reads and writes the tape's signal
+```
+
+*Save settings* on the menu's first page writes what is in force. It edits the file rather than replacing it, and makes one if there is none. A line that is wrong is skipped, and the menu's bottom row and the About page name the first problem. The PicoCalc's `backlight` setting is ignored.
+
+### The Serial Console
+
+What is typed on the serial console is typed on the Ace too, a character at a time. A few control characters are the emulator's own:
+
+<!-- widths: 35,65 -->
+| Character | What it does |
+|---|---|
+| Ctrl-^ (RS, 30) | The menu. In the menu, Ctrl-P, Ctrl-N, Ctrl-B and Ctrl-F are the arrows, and Esc goes back |
+| Ctrl-_ (US, 31) | Pause |
+| Ctrl-\ (FS, 28) | Prints the Ace's screen on the console as text |
+| Ctrl-] (GS, 29) | Back to MMBasic |
+
+While a key of the keyboard is held, what it types reaches the serial console as well, and is left out there.
+
+`RUN "ace.app", "-log"` prints the emulator's own log on the serial console: the tapes, the snapshots, the menu and the settings.
+
+### Sound
+
+The Ace's speaker comes through `OPTION AUDIO`'s output, at the volume the Setup page sets. If it says *ace: no sound* as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3): restart the board and start it from the command prompt.
+
+### Its Files
+
+<!-- widths: 35,65 -->
+| In B:/ace | What it holds |
+|---|---|
+| ace.app | The emulator |
+| tapes | Tapes, `.tap` files |
+| snaps | Snapshots, `.ace` files |
+| states | The four saved states, `slot1.sav` to `slot4.sav` |
+| keymaps | Game layouts, `.map` files |
+| shots | Screenshots, `SHOT0001.bmp` onwards: 320 x 320, the PicoCalc's screen |
+| pico-ace.cfg | The settings |
+
+The emulator makes tapes, states and shots when it first writes to them. Make snaps and keymaps yourself, for the files you bring.
 
 ## CP/M
 
@@ -1808,6 +1983,12 @@ The ROMs built into `apple2.app` are not under the MIT licence. The Apple //e's 
 ### The TRS-80
 
 `trs80.app`: sdltrs by Mark Grebe and Jens Guenther, the BSD 2-Clause licence (`sdltrs-LICENSE.txt`); xtrs by Tim Mann and others, which it is made from, its own licence (`xtrs-LICENSE.txt`). Its source is gitlab.com/jengun/sdltrs at the commit named in `apps/trs80/make.py` of the firmware's repository, with the patches and the files in `apps/trs80`. The Model 4P boot ROM built in is copyright 1999 Peter W. Cervasio, free to copy, change and use with its notice. No Tandy ROM and no TRS-80 software comes with it.
+
+### The Jupiter Ace
+
+`ace.app`: pico-jupiter-ace by Blair Leduc, the GNU GPL version 3 (`GPL-3.0.txt`). Its source is github.com/BlairLeduc/pico-jupiter-ace at the commit named in `apps/ace/make.py` of the firmware's repository, with the patch and the files in `apps/ace`.
+
+The Ace's ROM built into `ace.app` is not under the GPL. It was written by Jupiter Cantab, the company of Richard Altwasser and Steven Vickers. When Jupiter Cantab went into liquidation, Boldfield Computing bought its remaining stock and assets, and in 1998 Paul Downham of Boldfield wrote to Edward Patel, the author of the xAce emulator: "I seem to remember that we gave the ROM listing away, but I am sure nobody is going to get upset about the emulator". The whole email is in `JupiterAce-ROM-COPYING.md`. It is informal, and it does not show that the ROM's copyright passed to Boldfield, but it is what Ace emulators have relied on for more than 25 years. The ROM is built in as pico-jupiter-ace has it, which checks it by its SHA-1, 597ba8a15a292688333c84dc9fd35172abe5e7e6.
 
 ### CP/M
 
