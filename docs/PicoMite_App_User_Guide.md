@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, and neural networks that name handwritten digits and what is in a picture. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -30,6 +30,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 | Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
+| GIT | GitHub from MMBasic: the GIT command's module and GitHub's root certificates | A:/git |
 
 ### Which Boards Run Them
 
@@ -54,6 +55,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Jupiter Ace | V8.00.00RC5 or later |
 | Dragon 32 and Dragon 64 | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
+| GIT | The release after V8.00.00RC5, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -137,6 +139,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 | nn_digits.bas, nn_xor.bas | Q, or Ctrl-C; nn_xor.bas waits for a key at the end |
+| GIT | Each GIT command ends when it has finished. Ctrl-C stops one |
 
 When a program ends, MMBasic tidies up after it: its files and directories are closed, its sound is stopped, its I/O pins, PWM, buses and serial ports are released, its network connections are closed, its memory is freed, and BASIC's display mode, colours and font are put back.
 
@@ -2082,6 +2085,97 @@ To run a network of your own with `nn.mod`, train it on a PC with Keras (TensorF
 | Working memory needs n KB: more than the module has | The network needs more than `nn.mod`'s 1 MB to run. |
 | nn_xor needs MATH SIGMOID and MATH V_OUTER | Update the firmware. |
 
+## GitHub
+
+GitHub (github.com) keeps programs safe on the internet, with every version that has been saved, and lets you work on them from a PC as well. MMBasic's GIT command keeps a folder of the SD card in step with a repository on GitHub: GIT CLONE copies one to the card, GIT PUSH sends your changes back as a new version, and GIT PULL brings in changes made elsewhere. GIT is part of MMBasic; the git folder holds the module it loads and the certificates it checks GitHub with. The User Manual's chapter GitHub has the commands in full, and the setting up step by step. GIT is the Colour Maximite 2's, and a folder works the same way on both.
+
+GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from the release after V8.00.00RC5, and needs the Wi-Fi (`OPTION WIFI`).
+
+### Installing It
+
+Copy the git folder to the SD card, then copy it to the A: drive at the command prompt:
+
+```
+MKDIR "A:/git"
+COPY "B:/git/*" TO "A:/git"
+```
+
+<!-- widths: 22,78 -->
+| File | What it is |
+|---|---|
+| git.mod | GIT's side of GitHub, which GIT loads by itself (it may stay in `B:/git` instead) |
+| cacert.pem | The root certificates GitHub's identity is checked against: it must be in `A:/git` |
+| README.txt | A short version of this chapter |
+
+GIT also needs the clock to be right, as GitHub's certificate is valid only between two dates. The PicoMitePicoCalc and the WebMiteRP2350USB set it by NTP as they start. On a PicoComputer 3 its real time clock keeps it (`OPTION RTC AUTO ENABLE`); otherwise set it after switching on with:
+
+```
+WEB NTP
+```
+
+### Setting Up GitHub
+
+Do these steps once, on a PC (or a tablet) with a web browser.
+
+**An account.** Go to github.com and click Sign up. It is free, and so are private repositories.
+
+**A repository.** Click the + at the top right of GitHub's page, then New repository. Give it a name, such as mygame, choose Private or Public, and click Create repository. Its full name is your account's name and its own, as in yourname/mygame: GIT uses that name. A repository is one folder of the card.
+
+**An access token.** GIT signs in to GitHub with an access token, not your password: a long string of characters that stands for you, for the repositories you choose, until a date you choose. Reading a public repository needs none; anything else does. To make one:
+
+1. On github.com click your picture at the top right, then Settings.
+2. At the bottom of the list on the left, click Developer settings.
+3. Click Personal access tokens, then Fine-grained tokens, then Generate new token.
+4. Token name: PicoMite (any name will do). Expiration: how long it is to work for; when it runs out, make another in the same way.
+5. Resource owner: your account. Repository access: Only select repositories, and choose the repositories the PicoMite is to use. (More can be added later: open the token, click Edit, and add them. The token itself does not change.)
+6. Permissions: under Repository permissions set Contents to Read and write. Nothing else is needed.
+7. Click Generate token. GitHub shows the token once: it begins github_pat_. Copy it now.
+
+**The token on the A: drive.** GIT reads it from `A:/git/token`, a text file with the token alone on its first line. On a PC, paste the token into Notepad, press Enter, and save the file as token, with no extension: set Save as type to All files, or Notepad calls it token.txt. Copy it into the git folder of the SD card, copy the folder to A: as above, and delete it from the card (`KILL "B:/git/token"`): A: is the PicoMite's own flash, which is not as easily lost as a card.
+
+**Keep it safe.** The token is plain text on A:: anyone with the PicoMite can use it until it runs out. Give it only the repositories it needs, never put it in a repository's folder, and if the PicoMite is lost delete the token on GitHub (on the same page, the token, Delete): it stops working at once.
+
+### The First Clone
+
+Go to the folder that is to hold the repository's folder, and clone it:
+
+```
+> CHDIR "B:/"
+> GIT CLONE "yourname/mygame"
+Cloning yourname/mygame, branch main, commit 3f2a1c4: 2 files
+  README.md
+  mygame.bas
+2 files, 1532 bytes in 4211 ms into B:/mygame
+```
+
+The folder is named after the repository. Work in it as usual, with EDIT, RUN and SAVE, then:
+
+<!-- widths: 28,72 -->
+| Command | What it does |
+|---|---|
+| GIT STATUS | Lists the files you have changed, added or deleted |
+| GIT PUSH "message" | Sends them to GitHub as one new version, described by the message |
+| GIT PULL | Brings in changes made on GitHub, or from a PC, since |
+| GIT LOG | Lists the latest versions |
+
+If you work on the repository from a PC too, GIT PULL before you start and GIT PUSH when you have finished. A file changed in both places is kept as you have it, with GitHub's version beside it, its name ending .remote: put what you want of it into your file, delete the .remote file, and GIT PUSH.
+
+On a PicoComputer 3, a clone of nine files, one of them 300 KB, took 8 seconds, and a push of four changes 5 seconds.
+
+### Leaving It
+
+Each GIT command ends when it has finished, and Ctrl-C stops one part way. GIT keeps its module loaded, with 1 MB of the memory for variables (from the PSRAM), until GIT CLOSE, RUN or NEW. A program's own USER module stays loaded beside it.
+
+### When Something Goes Wrong
+
+The User Manual's chapter GitHub has a list of what GIT says and what to do. The usual ones:
+
+- **GIT needs git.mod in A:/git or B:/git**: copy the git folder to the SD card and to A:, as above.
+- **Token refused (401: Bad credentials)**: the token in `A:/git/token` is wrong or has run out. Check the file, or make a new token.
+- **GitHub 403: Resource not accessible by personal access token**: the token does not include this repository, or does not have Contents: Read and write. Edit the token on GitHub.
+- **Certificate refused: clock ... right? WEB NTP sets it**: set the clock with WEB NTP.
+- **GIT PULL first**: something has changed on GitHub since your last pull: GIT PULL, then GIT PUSH again.
+
 ## Appendix A: Licences and Source Code
 
 The programs and games are free software or freely distributable, each under its own licence. The licences are in the `licences` folder of the zip.
@@ -2187,3 +2281,7 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 `nn.mod`: TinyMaix, copyright 2022 Sipeed Technology Co., Ltd., under the Apache License 2.0 (`TinyMaix-LICENSE.txt`), with the module, the programs and `train_digits.py` under the firmware's licence. Their source is `apps/nn` in the firmware's repository, which fetches TinyMaix from github.com/sipeed/TinyMaix at the commit named in `apps/nn/make.py`. The four networks in `models` are TinyMaix's examples.
 
 `nn_digits.bin` is a network trained on the MNIST digits, by Yann LeCun, Corinna Cortes and Christopher J.C. Burges, which are published under the Creative Commons Attribution-Share Alike 3.0 licence; the test digits in `nn_dtest.bin` are MNIST's own.
+
+### GIT
+
+`git.mod`: the GIT command's module, under the MIT licence: the Colour Maximite 2's, the same file on both. Its source is `apps/git` in the firmware's repository. `cacert.pem`: the roots GitHub's certificates come from, cut from curl's bundle of Mozilla's root certificates (curl.se/ca), under the Mozilla Public License 2.0 (`MPL-2.0.txt`).

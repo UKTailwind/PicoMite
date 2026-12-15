@@ -52,6 +52,12 @@ void FreeMemory(void *addr);
    (via TimeOffsetToUptime), otherwise fall back to uptime — uptime is fine
    for session resumption but cert expiry will fail unless NTP has been run. */
 #define MBEDTLS_HAVE_TIME
+/* A certificate's dates checked too (NotBefore and NotAfter, by gmtime_r of mbedtls_time), against the clock in UTC
+   (TimeOffsetToUptime: DATE$ and TIME$, the RTC, a GPS, WEB NTP, and NTP at power-up on the PicoMitePicoCalc and the
+   WebMiteRP2350USB). Peter, 14 December 2026, for the GIT command, as on the Colour Maximite 2: "it needs the clock
+   reasonably accurate for tls to work at all". Without it an expired certificate was taken if its chain and name were
+   right, by WEB's HTTPS as by a program's TLS. */
+#define MBEDTLS_HAVE_TIME_DATE
 #define MBEDTLS_PLATFORM_MS_TIME_ALT
 /* Pin mbedtls_time_t to long long so the prototype below doesn't depend on
    <time.h> being included in this header. Pico SDK's time_t is also 64-bit

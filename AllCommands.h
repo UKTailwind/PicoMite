@@ -187,6 +187,9 @@ void cmd_thread(void); /* THREAD START, YIELD, EXIT and the rest: threads for a 
 void cmd_user(void); /* USER and USER(: a USER module's (misc/User.c) */
 void fun_user(void);
 void cmd_sql(void); /* SQL and SQL(: SQLite, the SQL module's (misc/SQL.c) */
+#ifdef PICOMITEWEB
+void cmd_git(void); /* GIT: GitHub, A:/git/git.mod's (misc/User.c; the Colour Maximite 2's) */
+#endif
 void fun_sql(void);
 #endif
 void cmd_ctrlval(void);
@@ -739,6 +742,10 @@ void fun_frame(void);
 #endif
 #ifdef USE_THREADS
 	{(unsigned char *)"Thread", T_CMD, 0, cmd_thread},
+#endif
+#if defined(LOADER) && defined(PICOMITEWEB)
+	/* GIT CLONE|STATUS|PULL|PUSH|LOG|CLOSE (14 Dec 2026): last, so that no other keyword's token moves */
+	{(unsigned char *)"GIT", T_CMD, 0, cmd_git},
 #endif
 
 {

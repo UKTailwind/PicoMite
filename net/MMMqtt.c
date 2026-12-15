@@ -325,7 +325,11 @@ int cmd_mqtt(void)
        Whatever verification mode is in effect (no-verify by default, or
        REQUIRED if WEB TLS CA has been run) applies to this MQTTS session. */
     if (port == 8883)
+    {
       mqtt_client_info.tls_config = picomite_tls_get_client_config();
+      if (mqtt_client_info.tls_config == NULL) // (not a plain connection to the TLS port instead)
+        error("failed to create TLS config");
+    }
     else
       mqtt_client_info.tls_config = NULL;
 #endif

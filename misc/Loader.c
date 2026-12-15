@@ -1689,6 +1689,8 @@ LD_VENEER(v_socksend, LoaderSockSend)
 LD_VENEER(v_sockrecv, LoaderSockRecv)
 LD_VENEER(v_sockstate, LoaderSockState)
 LD_VENEER(v_sockclose, LoaderSockClose)
+LD_VENEER(v_tlsca, LoaderTlsCa)
+LD_VENEER(v_socktls, LoaderSockTls)
 LD_VENEER(v_poll, ld_poll)
 LD_VENEER(v_alloc, ld_alloc)
 LD_VENEER(v_release, ld_release)
@@ -1822,6 +1824,8 @@ static const struct cmm2_services ldsvc = {
     .sock_close = (int (*)(int))v_sockclose,
     .clock_ntp = (int (*)(int))v_clockntp,
     .touch = (int (*)(int *))v_touch,
+    .tls_ca = (int (*)(const char *, int))v_tlsca,
+    .sock_tls = (int (*)(int, const char *))v_socktls,
 };
 
 /*******************************************************************************************
@@ -2227,62 +2231,89 @@ void LoaderRun(char *fname, char *args)
 }
 
 /*******************************************************************************************
- a USER module (misc/User.c): loaded into the heap beside the BASIC program, and kept until USER CLOSE, another USER
- LOAD, or the heap's wipe (InitHeap: RUN, NEW, LOAD, CHAIN...). Its code and .bss are one block of the heap, its C
- library's heap another; it has no stack of its own, as its functions (and its start) run on MMBasic's, inside a
- statement. Its services' state is ldmod, which is ld whenever no program is running.
+ the USER-style modules (misc/User.c): each loaded into the heap beside the BASIC program, in a slot of its own
+ (Loader.h's LOADER_MOD_*: USER's, and the GIT command's, A:/git/git.mod, as the Colour Maximite 2 has them), and kept
+ until its CLOSE, another load into its slot, or the heap's wipe (InitHeap: RUN, NEW, LOAD, CHAIN...). Its code and
+ .bss are one block of the heap, its C library's heap another; it has no stack of its own, as its functions (and its
+ start) run on MMBasic's, inside a statement. Each has its services' state (its files, folders and blocks), made ld
+ while it runs (LoaderModuleEnter and Leave, round each call); between statements ld is the USER module's, or none.
 *******************************************************************************************/
-static ldstate_t *ldmod;
-static const cmm2mod_head *ldmodhead;
-static void *ldmodarea, *ldmodheap;
-
-const void *LoaderModuleTable(void) { return ldmodhead; }
-
-// the module gone: its forget() called (an error in it ignored), what it left given back, its memory freed
-void LoaderModuleDrop(void)
+static struct
 {
-    const cmm2mod_head *t = ldmodhead;
-    if (!ldmod)
+    ldstate_t *st;
+    const cmm2mod_head *head;
+    void *area, *heap;
+} ldm[LOADER_MODS];
+
+static void ld_idle(void) { ld = ldm[LOADER_MOD_USER].st; }
+
+const void *LoaderModuleTable(int slot) { return ldm[slot].head; }
+
+// a call into slot's module about to be made: ld its state, the one before given back for LoaderModuleLeave
+void *LoaderModuleEnter(int slot)
+{
+    void *was = ld;
+    if (ldm[slot].st)
+        ld = ldm[slot].st;
+    return was;
+}
+
+void LoaderModuleLeave(void *was) { ld = was; }
+
+// slot's module gone: its forget() called (an error in it ignored), what it left given back, its memory freed
+void LoaderModuleDrop(int slot)
+{
+    const cmm2mod_head *t = ldm[slot].head;
+    if (!ldm[slot].st)
         return;
-    ldmodhead = NULL;
-    ld = ldmod;
+    ldm[slot].head = NULL;
+    ld = ldm[slot].st;
     if (t && t->forget)
         ld_try((void (*)(void *))t->forget, NULL);
     ld_tidy();
-    FreeMemory(ldmodarea);
-    FreeMemory(ldmodheap);
-    FreeMemory(ldmod);
-    ldmod = NULL;
-    ldmodarea = ldmodheap = NULL;
-    ld = NULL;
+    FreeMemory(ldm[slot].area);
+    FreeMemory(ldm[slot].heap);
+    FreeMemory(ldm[slot].st);
+    ldm[slot].st = NULL;
+    ldm[slot].area = ldm[slot].heap = NULL;
+    ld_idle();
 }
 
-// the module in fname loaded (the one loaded before dropped first), basic its start block's: its table, or an
-// MMBasic error
-const void *LoaderModuleLoad(char *fname, const void *basic)
+// the heap's wipe (InitHeap): every module gone, and the sockets and TLS a module had, whose state is in this heap
+// (mbedTLS's: CallocMemory)
+void LoaderModuleForget(void)
+{
+    for (int s = LOADER_MODS - 1; s >= 0; s--)
+        LoaderModuleDrop(s);
+    LoaderNetClose();
+}
+
+// the module in fname loaded into slot (the one loaded there before dropped first), basic its start block's: its table,
+// or an MMBasic error
+const void *LoaderModuleLoad(int slot, char *fname, const void *basic)
 {
     ldload_t *L;
     const cmm2mod_head *t;
-    LoaderModuleDrop();
+    LoaderModuleDrop(slot);
     if (LoaderActive)
         error("A loadable program is running");
     L = GetTempMemory(sizeof(ldload_t));
     L->fname = fname;
     L->module = 1;
-    ldmod = GetMemory(sizeof(ldstate_t));
+    ldm[slot].st = GetMemory(sizeof(ldstate_t));
     if (!FileTry(ld_load, L))
     {
         char msg[MAXERRMSG];
         strcpy(msg, *L->msg ? L->msg : *MMErrMsg ? MMErrMsg : "Cannot read the module");
         FreeMemory(L->area);
         FreeMemory(L->heap);
-        FreeMemory(ldmod);
-        ldmod = NULL;
+        FreeMemory(ldm[slot].st);
+        ldm[slot].st = NULL;
         error("$", msg);
     }
-    ldmodarea = L->area;
-    ldmodheap = L->heap;
-    ld = ldmod;
+    ldm[slot].area = L->area;
+    ldm[slot].heap = L->heap;
+    ld = ldm[slot].st;
     ld->screen = 1;
     ld->start.svc = &ldsvc;
     ld->start.heap = L->heap;
@@ -2292,10 +2323,11 @@ const void *LoaderModuleLoad(char *fname, const void *basic)
     t = ((const cmm2mod_head *(*)(cmm2img_start *))(L->base + L->h.entry))(&ld->start);
     if (t == NULL || t->magic != CMM2MOD_MAGIC)
     {
-        LoaderModuleDrop();
+        LoaderModuleDrop(slot);
         error("$ is not a module", fname);
     }
-    ldmodhead = t;
+    ldm[slot].head = t;
+    ld_idle();
     return t;
 }
 

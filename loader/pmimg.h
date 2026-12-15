@@ -323,6 +323,16 @@ struct cmm2_services {
                                                   TOUCH(Y) give it), or an LCD panel's own, set up and calibrated
                                                   with OPTION TOUCH and GUI CALIBRATE. Read it a few tens of times
                                                   a second: an LCD panel's is a transfer on its bus */
+    /* TLS on a TCP handle (after 8.00.00RC5: check size first; the Colour Maximite 2's version 27, for the GIT command's
+       module), by the firmware's own mbedTLS, as WEB's HTTPS: the certificate always checked, against a bundle the
+       program gives, its dates against the clock, and the handshake done before sock_state reports the connection (a
+       refused certificate is an error there instead). The bundle and the handles go when the program ends, or when a
+       module goes (RUN, NEW). -19 in a build without Wi-Fi */
+    int      (*tls_ca)(const char *pem, int len);   /* len bytes of PEM certificates, the roots every TLS handle's
+                                                  server is checked against from now on (NULL: none); -22 if none of
+                                                  it is a certificate, -114 while a TLS handle is open */
+    int      (*sock_tls)(int h, const char *host);   /* TCP handle h, before sock_connect, made TLS to host: its name,
+                                                  for SNI and for the certificate's check. -22 with no bundle */
 };
 
 #define CMM2_PIN_OFF     0                     /* pin_setup's modes */

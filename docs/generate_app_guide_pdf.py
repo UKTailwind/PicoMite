@@ -19,7 +19,7 @@ OUT = os.path.join(HERE, '..', 'PDF', 'PicoMite_App_User_Guide.pdf')
 NAME = 'PicoMite App User Guide'
 SUBTITLE = 'The programs that come with the PicoMitePC3, PicoMiteHDMIUSB and PicoMitePicoCalc firmware'
 FIRMWARE = 'For firmware V8.00.00b5 and later'
-DATE = '14 December 2026'
+DATE = '15 December 2026'
 AUTHOR = 'Peter Mather'
 URL = 'https://github.com/UKTailwind/PicoMite'
 
@@ -35,7 +35,7 @@ FRONT = [
      'and the '
      'SQLite engine of '
      'MMBasic\'s SQL '
-     'command. '
+     'command, the neural networks, and the module of the GIT command for GitHub. '
      'It covers installing each one, starting it, its keys and leaving it. It assumes you can use the MMBasic '
      'command prompt and copy files to the SD card. The firmware, the programs and this guide are at ' + URL + '.'),
     ('Support',

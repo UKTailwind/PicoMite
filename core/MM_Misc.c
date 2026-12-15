@@ -8850,6 +8850,13 @@ void MIPS16 fun_info(void)
 {
     unsigned char *tp;
     sret = GetTempStrMemory(); // this will last for the life of the command
+#if defined(LOADER) && defined(PICOMITEWEB)
+    {
+        extern int GitInfo(unsigned char *p); // MM.INFO(GIT STATUS | BRANCH | REPO | COMMIT): the GIT module's (User.c)
+        if (GitInfo(ep))
+            return;
+    }
+#endif
 #if PICOCALC
     if (strcmp((char *)Option.platform, "PicoCalc") == 0)
     {

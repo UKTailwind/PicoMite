@@ -2134,10 +2134,13 @@ void InitHeap(bool all)
     /* A USER module (misc/Loader.c, User.c) lives in this heap: its forget()
        called and its files closed while its code is still there.  The next
        USER loads it again. */
-    extern void LoaderModuleDrop(void);
+    extern void LoaderModuleForget(void);
     extern void LoaderSqlDrop(void);
-    LoaderModuleDrop();
+    LoaderModuleForget(); /* (USER's and GIT's, and the sockets and TLS they had: their state is in this heap) */
     LoaderSqlDrop(); /* (the SQL module's the same way: its database closed by its forget()) */
+#endif
+#if defined(PICOMITEWEB) && defined(PICOMITEWEB_TLS)
+    picomite_tls_heap_wipe(); /* (WEB's TLS: its config, a CA bundle and its sessions are mbedTLS's, in this heap) */
 #endif
     /* The PLAY BBC engine's state block (AudioBBC.c) lives in this heap:
        hand it back while the bitmap is still valid, then wipe.          */

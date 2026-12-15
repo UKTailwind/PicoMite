@@ -6,10 +6,16 @@
 extern volatile int LoaderActive;           // 1 while a program runs: CheckAbort leaves a Ctrl-C to it
 int LoaderIsApp(const char *fname);         // the name ends in .APP (any case)
 void LoaderRun(char *fname, char *args);    // runs it with args's words as argv[1] on; returns when it ends
-const void *LoaderModuleLoad(char *fname, const void *basic);   // a USER module loaded (the last one dropped first): its
-                                            // table, or an MMBasic error
-const void *LoaderModuleTable(void);        // the USER module's table, or NULL if none is loaded (the heap gone since)
-void LoaderModuleDrop(void);                // the USER module gone: its forget(), its files closed, its memory freed
+#define LOADER_MOD_USER 0                   // the USER-style modules' slots (Loader.c): USER LOAD's,
+#define LOADER_MOD_GIT  1                   // and the GIT command's, A:/git/git.mod (User.c, as the CMM2's)
+#define LOADER_MODS     2
+const void *LoaderModuleLoad(int slot, char *fname, const void *basic);   // a module loaded into slot (the one there
+                                            // dropped first): its table, or an MMBasic error
+const void *LoaderModuleTable(int slot);    // slot's module's table, or NULL if none is loaded (the heap gone since)
+void LoaderModuleDrop(int slot);            // slot's module gone: its forget(), its files closed, its memory freed
+void *LoaderModuleEnter(int slot);          // round each call into slot's module: its services' state made the loader's,
+void LoaderModuleLeave(void *was);          // and the one before put back
+void LoaderModuleForget(void);              // the heap's wipe: every module gone, and the sockets and TLS they had
 extern volatile int LoaderModBusy;          // 1 while the SQL module runs: CheckAbort leaves a Ctrl-C to its poll
 const void *LoaderSqlLoad(char *fname, uint32_t heap);   // the SQL module loaded (the last one dropped first), heap its
                                             // C library's heap: its table, or an MMBasic error

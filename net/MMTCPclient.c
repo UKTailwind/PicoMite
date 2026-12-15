@@ -442,31 +442,31 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = NULL;
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         if (dots == 3 && ip4addr_aton(IP, &remote_addr))
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = NULL;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, NULL))
         {
+            close_tcpclient();
             error("Failed to open client");
         }
 
@@ -474,6 +474,8 @@ int cmd_tcpclient(void)
         while (!state->connected && Timer4)
             if (startupcomplete)
                 { cyw43_arch_poll(); NetYield(); }
+        if (!state->connected)
+            close_tcpclient(); // (before an error, as below: a refused connection as a timeout)
         web_async_check_error();
         if (!Timer4)
         {
@@ -494,31 +496,31 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = &streampointer;
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         if (dots == 3 && ip4addr_aton(IP, &remote_addr))
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = &streampointer;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, NULL))
         {
+            close_tcpclient();
             error("Failed to open client");
         }
 
@@ -556,33 +558,34 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = NULL;
-        state->tls = true;
+        picomite_tls_get_client_config(); // (its error, "Run WEB TLS CA again", here: tcp_client_open takes it again)
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         bool is_ip = (dots == 3 && ip4addr_aton(IP, &remote_addr));
         if (is_ip)
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = NULL;
+        state->tls = true;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
+            close_tcpclient();
             error("Failed to open TLS client");
         }
 
@@ -617,33 +620,34 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = &streampointer;
-        state->tls = true;
+        picomite_tls_get_client_config(); // (its error, "Run WEB TLS CA again", here: tcp_client_open takes it again)
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         bool is_ip = (dots == 3 && ip4addr_aton(IP, &remote_addr));
         if (is_ip)
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = &streampointer;
+        state->tls = true;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
+            close_tcpclient();
             error("Failed to open TLS client");
         }
 

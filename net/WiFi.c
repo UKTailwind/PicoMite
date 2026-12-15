@@ -105,6 +105,8 @@
     {
         if (picomite_tls_client_config == NULL)
         {
+            if (picomite_tls_verify_required) // (its CA bundle went with the heap: picomite_tls_heap_wipe)
+                error("Run WEB TLS CA again: RUN, NEW and LOAD clear it");
             picomite_tls_client_config = altcp_tls_create_config_client(NULL, 0);
         }
         return picomite_tls_client_config;
@@ -147,6 +149,28 @@
     bool picomite_tls_verify_is_required(void)
     {
         return picomite_tls_verify_required;
+    }
+
+    /* The heap's wipe (InitHeap: RUN, NEW, LOAD, CHAIN...). mbedTLS allocates in MMBasic's heap (net/mbedtls_config.h,
+       MBEDTLS_PLATFORM_CALLOC_MACRO CallocMemory), so the shared client config, the CA bundle WEB TLS CA parsed into
+       it, and every TLS session made with it would be left pointing at freed memory, and the next WEB TLS CA freed it
+       again (15 Dec 2026, found by reading while porting the GIT command, whose TLS goes with the heap the same way).
+       So they go first, while the heap is still there: a TLS client connection and an MQTT connection over TLS are
+       closed, then the config freed. A CA bundle that was loaded stays required: the next TLS connection is refused
+       until WEB TLS CA is run again (in the program: RUN wipes the heap), rather than made without the check. */
+    void picomite_tls_heap_wipe(void)
+    {
+        if (TCP_CLIENT != NULL && TCP_CLIENT->tls)
+            close_tcpclient();
+#if LWIP_ALTCP && LWIP_ALTCP_TLS
+        if (mqtt_tls_open())
+            closeMQTT();
+#endif
+        if (picomite_tls_client_config != NULL)
+        {
+            altcp_tls_free_config(picomite_tls_client_config);
+            picomite_tls_client_config = NULL;
+        }
     }
 #endif /* PICOMITEWEB_TLS */
 
