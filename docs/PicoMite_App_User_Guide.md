@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -23,6 +23,8 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
 | Jupiter Ace | Jupiter Cantab's Forth computer of 1982: the emulator pico-jupiter-ace, with tapes and snapshots | B:/ace |
 | Dragon 32 and Dragon 64 | Dragon Data's computers of 1982 and 1983: the emulator XRoar, with DragonDOS, tapes and disks (bring the Dragon's ROMs) | B:/dragon |
+| Acorn Electron | Acorn's smaller brother of the BBC Micro, of 1983: the emulator esp32electron, with tapes, discs and cartridges (bring the Electron's ROMs) | B:/electron |
+| MSX | The MSX and the MSX2, the home computers many makers built to one standard from 1983: the emulator esp32msx, with cartridges and disks, and a free BIOS built in | B:/msx |
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
@@ -54,6 +56,8 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
 | Dragon 32 and Dragon 64 | V8.00.00RC5 or later |
+| Acorn Electron | V8.00.00RC5 or later |
+| MSX | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | The release after V8.00.00RC5, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
@@ -132,6 +136,8 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
 | Jupiter Ace | Ctrl+Alt+End, Exit to MMBasic in its menu (Alt+M), or Ctrl-] on the serial console. Ctrl-C is a key of the Ace |
 | Dragon 32 and Dragon 64 | Ctrl+Alt+End, Exit to MMBasic in its menu (F1), or Ctrl-] on the serial console. Ctrl-C does not end it |
+| Acorn Electron | Ctrl+Alt+End, Exit to MMBasic in its menu (F12), or Ctrl-] on the serial console. Ctrl-C is a key of the Electron |
+| MSX | Ctrl+Alt+End, Exit to MMBasic in its menu (F12), or Ctrl-] on the serial console. Ctrl-C is a key of the MSX |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
@@ -147,7 +153,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython and the Commodore 64 use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
 
-**USB gamepads.** The NES, BBC Micro, ZX Spectrum and Commodore 64 emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
+**USB gamepads.** The NES, BBC Micro, ZX Spectrum, Commodore 64, Acorn Electron and MSX emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
 **The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Seven of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
 
@@ -164,6 +170,8 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
 | Jupiter Ace | `OPTION RESOLUTION 640x480`, where it shows the Ace's 256x192 screen in MODE 5. It has not been tried at 720x576 |
 | Dragon 32 and Dragon 64 | `OPTION RESOLUTION 640x480`, where it shows the Dragon's screen in MODE 5, with the CPU at 378 MHz or more to draw every frame (see *The Dragon 32 and Dragon 64*). It has not been tried at 720x576 |
+| Acorn Electron | Either. At 640x480 its 256 lines are spread over the screen's 480; at `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each is shown twice |
+| MSX | Either. Its screens are shown in MODE 5, 320x240, and those with 512 dots a line or 80 columns in MODE 3, 640 across, with each line twice |
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
@@ -171,7 +179,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -186,7 +194,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Electron, the MSX, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -217,6 +225,8 @@ So there is nothing to set before running the programs: copy them to the SD card
 | TRS-80 | No: it needs a screen 640 pixels across |
 | Jupiter Ace | It should: its 256x192 picture in the middle of the screen, with its two lines above and below it, as in pico-jupiter-ace's own firmware for the PicoCalc. It has not been tried here yet (see *The Jupiter Ace*) |
 | Dragon 32 and Dragon 64 | It should: its 320x240 picture in the middle of the screen, every frame drawn at the PicoCalc's 436 MHz. It has not been tried here yet (see *The Dragon 32 and Dragon 64*) |
+| Acorn Electron | It should: its modes 1, 2 and 4 to 6 whole, in the middle of the screen, and modes 0 and 3, 640 pixels across, at half their width, which makes 80 columns hard to read. It has not been tried here yet (see *The Acorn Electron*) |
+| MSX | It should: its 320x240 picture in the middle of the screen. The screens of 512 dots a line or 80 columns are shown at half their width, which makes 80 columns hard to read. F11 and F12 are Ctrl+Shift+F1 and Ctrl+Shift+F2. It has not been tried here yet (see *The MSX*) |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -245,7 +255,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64 and the Jupiter Ace, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -1254,6 +1264,310 @@ The Dragon's sound, from its 6-bit sound output, its single-bit beeper and its c
 
 On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, the messages when a ROM is missing, and every entry of the menu. By hand with a USB keyboard: typing, the menu and the sound. Not yet tried: XRoar's Ctrl keys, joysticks, the PicoCalc, the WebMiteRP2350USB and 720x576.
 
+## The Acorn Electron
+
+This is esp32electron, Robert Lucencic's emulator of the Acorn Electron, the smaller brother of the BBC Micro that Acorn made in 1983. The Electron has a 6502 processor, 32 KB of memory, BBC BASIC II in ROM, and one custom chip, the ULA, for its display, sound, cassette and keyboard. It has the BBC Micro's display modes 0 to 6, up to 640 x 256 in 2 colours and 160 x 256 in 16, but not the teletext mode 7. The emulator follows the ULA's timing, with the waits it makes the processor take in modes 0 to 3, and its author has matched its BASIC speed to two real Electrons in every mode. It has tapes, the Acorn Plus 1 with its cartridges and joystick port, Acorn's ADFS discs of the Plus 3, and ACP's DFS discs, and the program has a menu for them.
+
+It runs at the Electron's full speed, 50 fields a second, with every field drawn, at any of the PicoComputer 3's usual settings:
+
+<!-- widths: 46,27,27 -->
+| Setting | Time to spare | A tape loads |
+|---|---|---|
+| `OPTION RESOLUTION 640x480`, at 315 MHz | 51% to 55% | 3 times as fast |
+| `OPTION RESOLUTION 640,378000`, at 378 MHz | 55% to 58% | 3.6 times as fast |
+| `OPTION RESOLUTION 720x576`, at 404 MHz | 58% to 60% | 3.8 times as fast |
+
+At 640x480 the Electron's 256 lines are spread over the screen's 480, so some are shown twice and some once. At 720x576 each is shown twice, and letters look more even.
+
+### What You Need
+
+No Electron ROM comes with the emulator, as they are still copyright: Acorn's, and ACP's for its DFS. It needs the first two of these files in `B:/electron`, beside the program. The others are each for what the table says:
+
+<!-- widths: 25,75 -->
+| ROM file | What it is for |
+|---|---|
+| os | The Electron's operating system, 16 KB. It can also be named os.rom |
+| basic.rom | BBC BASIC II, 16 KB |
+| adfs.rom | Acorn's ADFS, 16 KB, for ADFS discs (.adf, .adl, .adm, .ads) |
+| dfs.rom | ACP's Advanced Electron DFS, 16 KB, for DFS discs (.ssd, .dsd). It can also be named acpdfs.rom |
+| plus1.rom | The Plus 1's own ROM, 4 KB, for its joystick port |
+
+`os_basic.ic2`, a single 32 KB file with BASIC and the operating system, as other emulators have it, does in place of os and basic.rom.
+
+If you have an Electron, its ROMs can be read out with the usual tools. If you do not, the Elkulator emulator's version 1.0 for Linux has all five in it, which you download and use at your own risk:
+
+1. Download elkulator.acornelectron.co.uk/ElkulatorV1.0Linux.tar.gz, and unpack it on a PC. Windows 11 opens it like a folder, and 7-Zip opens it on any Windows.
+2. From its `roms` folder copy os, basic.rom, adfs.rom, dfs.rom and plus1.rom to the `electron` folder of the SD card, keeping their names, with a card reader, or to `B:/electron` with TFTP or ZMODEM.
+3. Its `discs` folder has WelcomeDisc.adf, Acorn's introduction to the Electron. Copy it there too, as a first disc to try.
+
+Without os and basic.rom the program says which files it needs, and goes back to MMBasic.
+
+### Starting It
+
+```
+RUN "B:/electron/electron.app"
+```
+
+It looks for its ROMs, tapes and discs in its own folder, so you can start it from any folder. It starts at BASIC's `>` prompt. To run a tape, a disc or a cartridge as it starts, name it after the comma:
+
+```
+RUN "B:/electron/electron.app", "WelcomeDisc.adf"
+```
+
+The words after the comma, all in one string, can also be:
+
+<!-- widths: 25,75 -->
+| Words | What they do |
+|---|---|
+| name | A tape (.uef), a disc (.ssd, .dsd, .adf, .adl, .adm or .ads) or a cartridge (.rom or .bin), run as the Electron starts |
+| -adfs | Start with Acorn's ADFS fitted |
+| -dfs | Start with ACP's DFS fitted |
+| -real | Tapes play at the Electron's own speed |
+| -place | The keys by place (see *The Keys*) |
+| -pad cursor | A gamepad is the cursor keys, not Z X : / |
+| -pad plus1 | A gamepad is the Plus 1's joystick |
+| -stats | Its speed and its time to spare, printed on the serial console every 5 seconds |
+
+### The Menu
+
+**F12**, or Alt+M, opens the menu over the Electron's picture. The Electron stops, silent, until it is closed. The arrows move, Enter chooses, left and right change a value, and Esc goes back, or closes the menu from its first page. F12 closes it too.
+
+<!-- widths: 32,68 -->
+| Entry | What it is for |
+|---|---|
+| Run a tape, disc or cartridge | A list of those in `B:/electron`: the one chosen is run, as if named after RUN's comma |
+| Tape | The tape in the cassette recorder, from a list of the .uef files |
+| Rewind it, Take it out | That tape back to its start, or out of the recorder |
+| A new tape, to record on | Makes TAPE01.rec.uef (or the next free number) and puts it in the recorder, for `SAVE` |
+| Tape speed | Fast, or the Electron's own |
+| Drive 0, Drive 1 | The disc in each drive, from a list; *(empty the drive)*; or a new ADFS or DFS disc, DISC01.adl or DISC01.ssd (or the next free number), already formatted |
+| Disc system | None, Acorn ADFS or ACP DFS. Changing it switches the Electron off and on |
+| Cartridge 1, Cartridge 2 | The cartridge in each of the Plus 1's sockets, from a list of the .rom and .bin files. Changing one switches the Electron off and on |
+| Keys | As printed, or by place (see *The Keys*) |
+| Gamepad | Z X : / and RETURN, the cursor keys, or the Plus 1's joystick |
+| Press BREAK | The Electron's BREAK key |
+| Switch off and on | The Electron started again from cold |
+| Exit to MMBasic | Back to MMBasic, with what was written to tapes and discs saved |
+
+The row at the bottom says what has happened, such as *SAVE records on TAPE01.rec.uef*.
+
+### Tapes
+
+Tapes are .uef files, as the Electron archives on the internet have them, compressed or not. A tape that is run starts on an Electron with no disc system, as that gives a program the most memory, and the program types `CHAIN ""` for you, or `*RUN` if the tape starts with machine code. A tape chosen on the menu's Tape row is only put in the recorder: `LOAD "name"`, `CHAIN "name"` and `*CAT` read it.
+
+While the Electron reads a tape the emulator runs as fast as it can, with no sound, and goes back to the Electron's speed when the tape stops. The program on the tape cannot tell the difference. `-real`, or Tape speed in the menu, plays tapes at the Electron's own speed.
+
+To save on tape, choose *A new tape, to record on*, close the menu, type `SAVE "name"` and press Enter at *RECORD then RETURN*. Only tapes the program made, whose names end in .rec.uef, can be recorded on: what is saved goes after what is there, and nothing on them is lost. What is recorded is written to the card about a second after the recording ends.
+
+### Discs
+
+A disc that is run has its disc system fitted, and is started as SHIFT and BREAK start one: a disc with no !BOOT file just leaves you at the `>` prompt, where `*CAT` lists it. A disc chosen for a drive in the menu fits its disc system too, if another is fitted, or none, which switches the Electron off and on: a program in its memory is lost.
+
+<!-- widths: 22,39,39 -->
+| | Acorn ADFS | ACP DFS |
+|---|---|---|
+| Disc files | .adf, .adl, .adm, .ads | .ssd, .dsd |
+| A new disc | 640 KB, with folders | 200 KB |
+| Start with | `*MOUNT`, then `*CAT` | `*CAT` |
+
+With ADFS, type `*MOUNT` before the first `SAVE` on a disc, or it says *No directory*, as a real Electron does.
+
+What the Electron writes to a disc goes into its file about a second after it stops writing, and as you leave the program. Keep discs you write to on the SD card: on the A: drive each save stops the Electron for a few seconds, as the whole file is rewritten. A disc file that is read only is write protected.
+
+Discs for the BBC Micro are .ssd and .dsd files too, and BASIC programs on them often run, but many BBC games use hardware that the Electron does not have. Run those with *The BBC Micro*.
+
+### The Keys
+
+The keys type what is printed on them, in any `OPTION KEYBOARD` layout. The Electron starts with CAPS LK on, so letters are capitals, as BASIC wants them, and Shift with a letter types a small one, the other way round from a PC.
+
+Games care about where keys are, not what is on them. Many use Z and X for left and right, and : and / for up and down, beside each other on the Electron. For these choose *by place* on the menu's Keys row, or start with `-place`: each key is then the Electron's key in the same place, so : is the key to the right of ; whatever is printed on it.
+
+<!-- widths: 35,65 -->
+| On the Electron | On the PicoMite |
+|---|---|
+| CAPS LK / FUNC | Tab, held with another key for FUNC: Tab+P and the other letters type a BASIC word |
+| CAPS LK (SHIFT with that key) | Caps Lock |
+| f1 to f9, and f0 | F1 to F9, and F10 |
+| COPY | End, or Insert |
+| DELETE | Backspace, or Delete |
+| ESCAPE | Esc |
+| BREAK | F11, or Pause. Shift with it starts the disc in drive 0, and Ctrl with it is a hard reset |
+| CTRL, SHIFT, RETURN, the cursor keys | Ctrl, Shift, Enter, the arrows |
+| The menu | F12, or Alt+M |
+| Leave the program | Ctrl+Alt+End (or Ctrl-] on the serial console) |
+
+On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del, the menu is Alt+M, and BREAK is in the menu.
+
+### A Gamepad
+
+The first USB gamepad presses the keys most games use: its directions are Z, X, : and /, buttons A, B and Start are RETURN, and X, Y and Select are SPACE. The menu's Gamepad row, or `-pad cursor`, makes the directions the cursor keys.
+
+With *Plus 1 stick*, or `-pad plus1`, it is the joystick in the Plus 1's port, for the games that use one and for BASIC's `ADVAL(1)` and `ADVAL(2)`. This needs plus1.rom.
+
+### The Serial Console
+
+What is typed on the serial console is typed on the Electron, ten characters a second. A few control characters are the program's own:
+
+<!-- widths: 35,65 -->
+| Character | What it does |
+|---|---|
+| Ctrl-^ (RS, 30) | The menu. In the menu, the arrows or Ctrl-P, Ctrl-N, Ctrl-B and Ctrl-F move, and Enter and Esc as on the keyboard |
+| Ctrl-_ (US, 31) | BREAK |
+| Ctrl-\ (FS, 28) | Prints the text on the Electron's screen on the console, or the menu while it is open |
+| Ctrl-T (DC4, 20) | Saves the screen as `electron.bmp` in the program's folder |
+| Ctrl-] (GS, 29) | Back to MMBasic, with what was written to tapes and discs saved |
+
+### Sound
+
+The Electron's sound comes through `OPTION AUDIO`'s output. If it says *electron: no sound* on the serial console as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3): restart the board and start it from the command prompt.
+
+### What Has Been Tried
+
+On a PicoComputer 3 version 3.4 with V8.00.00RC5, at 315 and 378 MHz and at 720x576: BASIC, the Welcome disc, a tape loaded and run, and a program saved on a new DFS disc and loaded back after starting the emulator again. The other parts were tried with the same source built for a PC: every display mode, recording on a tape, a new ADFS disc, a cartridge, the keys of a UK keyboard, a gamepad and the Plus 1's joystick. Not yet tried: the keyboard, a gamepad and the sound by hand, games, the PicoCalc, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
+
+## The MSX
+
+This is esp32msx, Robert Lucencic's emulator of the MSX and the MSX2, the home computers that Sony, Philips, Panasonic, Toshiba and many others made to one standard from 1983. It has the Z80, the video chips of both machines with all their screens, the PSG sound chip, Konami's SCC in the cartridges that have one, two floppy disk drives, a hard disk, and cartridges of the common kinds. The Colour Maximite 2 has the same emulator.
+
+A free BIOS, C-BIOS, is built in, so MSX cartridge games run with nothing else on the card. MSX BASIC and most disks need an MSX's own BIOS, which you provide.
+
+It runs at the MSX's own speed, 59.9 frames a second, with every frame that changes drawn. In the games it has been tried with, a PicoComputer 3 has from 30% to two thirds of its time to spare at 315 MHz, the usual 640x480, and more at 378 MHz or at 720x576.
+
+### Starting It
+
+Put the cartridges (.rom files) and disks (.dsk files) in `B:/msx` with the program, and name one to start with it:
+
+```
+RUN "B:/msx/msx.app", "game.rom"
+```
+
+It looks for them, and for an MSX's BIOS, in its own folder, so you can start it from any folder. With nothing after the name it starts with no cartridge, and you choose one from the menu. The words after the comma, all in one string, can also be:
+
+<!-- widths: 25,75 -->
+| Words | What they do |
+|---|---|
+| name.rom | That cartridge. Its kind is found from the program in it |
+| name.dsk | That disk in drive A, and a second one in drive B |
+| -msx1, -msx2 | The machine. Without either it is an MSX2 |
+| -50, -60 | 50 Hz or 60 Hz video, in place of the BIOS's own |
+| -joy | The arrow keys are joystick 1 (as F11) |
+| -nodisk | No disk drives, which leaves an MSX with more memory for BASIC |
+| -hd name | A hard disk image (needs nextor.rom) |
+| -cbios | The built-in C-BIOS, even if your own BIOS is there |
+| -stats | Its speed and its time to spare, printed on the serial console every 5 seconds |
+
+Many games are free to download from their authors. www.msxdev.org has the entries of the MSXdev competitions, which are a good place to begin.
+
+### Your Own BIOS
+
+With C-BIOS there is no MSX BASIC. For BASIC, and for nearly all disks, copy an MSX's own ROMs to `B:/msx`, with these names:
+
+<!-- widths: 30,70 -->
+| File | What it is |
+|---|---|
+| msx.rom | An MSX's BIOS and BASIC, 32 KB |
+| msx2.rom, msx2ext.rom | An MSX2's BIOS and BASIC, 32 KB, and its extension ROM, 16 KB. Both are needed |
+| disk.rom | A disk drive's ROM, 16 KB, for an interface of the kind Philips and Sony made |
+| nextor.rom | Nextor for the Sunrise IDE, 128 KB, for a hard disk. Nextor is free, at github.com/Konamiman/Nextor |
+
+They are still copyright, and none comes with the emulator. If you have an MSX, its ROMs can be read out with the usual tools, and other MSX emulators use the same files. If you do not, the MSX archive at download.file-hunter.com has them by maker, under *System ROMs*, *machines*, which you download, with a web browser, and use at your own risk. These, from its `philips` folder, are of the kinds that the emulator takes, but they have not been tried here:
+
+<!-- widths: 50,50 -->
+| From the site | Name in B:/msx |
+|---|---|
+| vg8020_basic-bios1.rom | msx.rom |
+| nms8250_basic-bios2.rom | msx2.rom |
+| nms8250_msx2sub.rom | msx2ext.rom |
+| nms8250_disk.rom | disk.rom |
+
+The emulator uses the MSX2's if they are there, otherwise the MSX's, otherwise C-BIOS as an MSX2. What an MSX does as it starts, its keyboard layout and 50 or 60 Hz, is the BIOS's.
+
+### Other Versions of C-BIOS
+
+The C-BIOS built in is version 0.34, for a US MSX at 60 Hz. Versions for European, Japanese and Brazilian machines, of the older C-BIOS 0.29, are free to download from the same archive, under *System ROMs*, *machines*, *cbios*. They go in `B:/msx` under the same names as an MSX's own:
+
+<!-- widths: 50,50 -->
+| From the site | Name in B:/msx |
+|---|---|
+| cbios_main_msx1_eu.rom (or _jp, _br) | msx.rom |
+| cbios_main_msx2_eu.rom (or _jp, _br) | msx2.rom |
+| cbios_sub.rom | msx2ext.rom, which goes with msx2.rom |
+
+The European ones run at 50 Hz, as European games expect. These too start cartridges only: they have no MSX BASIC, and cbios_basic.rom from the same place is an unfinished experiment, not a BASIC you can use. Leave cbios_disk.rom out as well. With the files in place, -cbios starts the built-in one.
+
+### Disks with C-BIOS
+
+The built-in C-BIOS has a disk ROM of its own that starts MSX-DOS 1 disks. With no cartridge and no disk it first asks *Enter date (M-D-Y):*. Press Enter to go on, or start with -nodisk. A disk whose program is in BASIC makes it start again and again: that disk needs your own BIOS.
+
+### The Menu
+
+**F12** opens the menu over the MSX's picture. The MSX stops, silent, until it is closed. The arrows move, Enter chooses, left and right change a value, and Esc goes back, or closes the menu from its first page. F12 closes it too.
+
+<!-- widths: 28,72 -->
+| Entry | What it is for |
+|---|---|
+| Cartridge | A list of the .rom files. The one chosen goes in, and the MSX starts again with it |
+| Drive A, Drive B | A list of the .dsk files; *(empty the drive)*; or *(a new blank disk)*, which makes DISK01.dsk (or the next free number), 720 KB and ready to use |
+| Machine | The MSX2 or the MSX. Changing it starts the other one |
+| Video | The BIOS's own, 50 Hz or 60 Hz |
+| Arrow keys | The cursor keys, or joystick 1 |
+| Reset | The MSX started again |
+| Exit to MMBasic | Back to MMBasic |
+
+In the lists, the names in < > are folders, and <..> goes back up.
+
+What an MSX program writes to a disk goes into its file a few seconds after it has finished, and when you open the menu or leave. Keep the disks on the SD card: on the A: drive writing one back stops the MSX for a moment.
+
+### The Keys
+
+The keys type what is printed on them, in any `OPTION KEYBOARD` layout. The MSX's own keys:
+
+<!-- widths: 35,65 -->
+| On the MSX | On the PicoMite |
+|---|---|
+| F1 to F5 | F1 to F5. F6 to F10 are F6 to F10 |
+| STOP | End, or Pause. CTRL+STOP, which stops a BASIC program, is Ctrl with it |
+| SELECT | Page Up |
+| CLS/HOME, INS, DEL | Home, Insert, Delete |
+| BS | Backspace |
+| CAPS | Caps Lock |
+| GRAPH | The left Alt |
+| CODE | The right Alt |
+| The arrows | The arrow keys |
+| The menu | F12 |
+| Leave the program | Ctrl+Alt+End (or Ctrl-] on the serial console) |
+
+F11 makes the arrow keys joystick 1, with the space bar and the left Alt its two buttons, and F11 again makes them the cursor keys.
+
+### Joysticks
+
+The first two USB gamepads are the MSX's joysticks 1 and 2. The d-pad or the left stick moves, A and B (circle and cross) are the first button, X and Y (triangle and square) the second. Start is the space bar, which starts most games, and Select is Esc.
+
+### The Screen
+
+Each of the MSX2's 512 colours is shown as it is, and a program can change its colours up to 14 times down the screen. SCREEN 6, SCREEN 7 and SCREEN 0 at WIDTH 80 are shown in MODE 3, which has 16 colours at once: the MSX has no more in them, but if a program changes one part of the way down the screen, the whole screen shows its last one.
+
+### The Serial Console
+
+What is typed on the serial console is typed on the MSX. A few control characters are the program's own:
+
+<!-- widths: 35,65 -->
+| Character | What it does |
+|---|---|
+| Ctrl-C | CTRL+STOP |
+| Ctrl-^ (RS, 30) | The menu. In the menu, the arrows or Ctrl-P, Ctrl-N, Ctrl-B and Ctrl-F move, and Enter and Esc are as on the keyboard |
+| Ctrl-\ (FS, 28) | Prints the MSX's text screen on the console, or the menu while it is open |
+| Ctrl-T (DC4, 20) | Saves the screen as `msx.bmp` in the program's folder |
+| Ctrl-] (GS, 29) | Back to MMBasic, with the disks written back |
+
+### What Is Not There
+
+Cassettes, the MSX2+ and the turbo R, and the FM music of MSX-MUSIC cartridges: a game with FM music plays its PSG sounds alone.
+
+### What Has Been Tried
+
+On a PicoComputer 3 version 3.4 with V8.00.00RC5, at 315 and 378 MHz and at 720x576, with C-BIOS: the games Tales of Popolon and The Menace from Triton, the MSX2 game Lilly's Saga on its 1.2 MB MegaROM cartridge, and the MSX2's screens from SCREEN 5 to SCREEN 8 and 80 columns. The same source, built for a PC, was tried with the keys of a UK keyboard, the menu, a new blank disk and the American and European versions of C-BIOS 0.29 as the user's own BIOS, and its pictures were compared with those of the original emulator's own drawing, and were the same. Not yet tried: an MSX maker's own BIOS with its BASIC and disks, a USB keyboard and gamepads by hand, cartridges with the SCC, a hard disk, the PicoCalc, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
+
 ## CP/M
 
 CP/M 2.2, the operating system of most 8-bit business computers of the late 1970s and early 1980s, with thousands of programs written for it: WordStar, dBase II, SuperCalc, Turbo Pascal, Microsoft BASIC, assemblers, compilers and the Infocom games among them. The PicoMite runs it with RunCPM, which emulates a Z80 processor and gives CP/M's programs what they ask of the system. The screen is an 80 x 24 terminal. It is the Colour Maximite 2's CP/M, built for the PicoMite.
@@ -2249,6 +2563,16 @@ The Ace's ROM built into `ace.app` is not under the GPL. It was written by Jupit
 ### The Dragon 32 and Dragon 64
 
 `dragon.app`: XRoar by Ciaran Anscomb, the GNU GPL version 3 or later (`GPL-3.0.txt`). Its source is XRoar 1.13.1 from www.6809.org.uk/xroar, as `apps/dragon/make.py` of the firmware's repository fetches it and checks it by its SHA-256, with the patches and the files in `apps/dragon`. No Dragon ROM and no Dragon software comes with it. `blank.vdk` is an empty disk image made for the firmware.
+
+### The Acorn Electron
+
+`electron.app`: esp32electron and the 6502 emulation of esp32emu, both by Robert Lucencic, and the program around them, all under the MIT licence (`esp32electron-LICENSE.txt`); with miniz, also under the MIT licence (`miniz-LICENSE.txt`). Their source is github.com/rlucencic/esp32electron and github.com/rlucencic/esp32emu at the commits named in `apps/electron/make.py` of the firmware's repository, with the patches and the files in `apps/electron`. No Electron ROM and no Electron software comes with it.
+
+### The MSX
+
+`msx.app`: esp32msx and the Z80 emulation of esp32emu, both by Robert Lucencic, and the program around them, all under the MIT licence (`esp32msx-LICENSE.txt`). Their source is github.com/rlucencic/esp32msx and github.com/rlucencic/esp32emu at the commits named in `apps/msx/make.py` of the firmware's repository, with the patches and the files in `apps/msx`.
+
+C-BIOS 0.34, the BIOS built into `msx.app`, is by BouKiCHi, Reikan, Maarten ter Huurne, Albert Beevendorp and others, under the BSD 2-Clause licence (`C-BIOS-LICENSE.txt`). Its ROMs are those in openMSX's repository, checked by their SHA-1s. No MSX BIOS, BASIC or disk ROM of Microsoft's or of an MSX's maker comes with it.
 
 ### CP/M
 

@@ -1,0 +1,92 @@
+diff --git a/components/msx/include/msx.h b/components/msx/include/msx.h
+index ccaa306..9c15b2d 100644
+--- a/components/msx/include/msx.h
++++ b/components/msx/include/msx.h
+@@ -41,8 +41,10 @@ typedef struct {
+     uint32_t ram_kb;            /* MSX2: the mapper's size (128 ... 4096); MSX1: 64 */
+     bool hz50;                  /* 50 Hz video (TMS9929A; the V9938's NT bit held set), else 60 Hz */
+     const uint8_t *bios;        /* 32 KB */
++    const uint8_t *logo;        /* (the CMM2's) C-BIOS's 16 KB at $8000 of slot 0, or NULL */
+     const uint8_t *sub_rom;     /* MSX2: 16 KB */
+     const uint8_t *disk_rom;    /* 16 KB, or NULL: no floppy drives */
++    bool disk_national;         /* (the CMM2's) its WD2793 is where National had it ($7FB8), as C-BIOS's disk ROM wants */
+     const uint8_t *nextor;      /* the Sunrise IDE's 128 KB flash, or NULL */
+     uint8_t *ram;               /* ram_kb KB, PSRAM */
+     uint8_t *vram;              /* 128 KB */
+diff --git a/components/msx/msx.c b/components/msx/msx.c
+index bcf3f95..fee38db 100644
+--- a/components/msx/msx.c
++++ b/components/msx/msx.c
+@@ -129,6 +129,17 @@ static void slot_rom(slot_t *s, const uint8_t *rom, int first_block, int blocks)
+ /* The disk ROM in page 1, its last block with the controller's registers */
+ static uint8_t disk_read(uint16_t a)
+ {
++    if (msx.cfg.disk_national) {
++        /* (the CMM2's) National's: the controller at $7FB8-$7FBB; $7FBC: bit 7 INTRQ, bit 6 DRQ (active low) */
++        if (a >= 0x7FB8 && a <= 0x7FBB) {
++            return fdc_read(a + 0x40);
++        }
++        if (a == 0x7FBC) {
++            uint8_t s = fdc_read(0x7FFF);       /* Philips's: bit 6 INTRQ, bit 7 DRQ, both active low */
++            return 0x3F | ((s & 0x40) ? 0 : 0x80) | ((s & 0x80) ? 0x40 : 0);
++        }
++        return a >= 0x4000 && a < 0x8000 ? msx.cfg.disk_rom[a - 0x4000] : 0xFF;
++    }
+     if (a >= 0x7FF8 && a <= 0x7FFF) {
+         return fdc_read(a);
+     }
+@@ -140,6 +151,15 @@ static uint8_t disk_read(uint16_t a)
+ 
+ static void disk_write(uint16_t a, uint8_t v)
+ {
++    if (msx.cfg.disk_national) {
++        if (a >= 0x7FB8 && a <= 0x7FBB) {
++            fdc_write(a + 0x40, v);
++        } else if (a == 0x7FBC) {               /* bits 0, 1: the drive; 2: the side; 3: the motor */
++            fdc_write(0x7FFC, (v >> 2) & 1);
++            fdc_write(0x7FFD, ((v & 2) ? 1 : 0) | ((v & 8) ? 0x80 : 0));
++        }
++        return;
++    }
+     if (a >= 0x7FF8 && a <= 0x7FFF) {
+         fdc_write(a, v);
+     }
+@@ -154,6 +174,9 @@ static void setup_slots(void)
+         msx.expanded[p] = false;
+     }
+     slot_rom(&slots[0][0], msx.cfg.bios, 0, 4);
++    if (msx.cfg.logo) {
++        slot_rom(&slots[0][0], msx.cfg.logo, 4, 2);
++    }
+     if (cart_present()) {
+         cart_setup(&slots[1][0]);
+     }
+@@ -355,8 +378,8 @@ bool msx_typing(void)
+         || s_type.key >= 0;
+ }
+ 
+-/* Each key held for 2 frames, then 2 frames up: the BIOS scans the keyboard
+- * once a frame
++/* Each key held for 3 frames, then 3 frames up (the CMM2's; they were 2): a
++ * BIOS scans the keyboard once a frame, or once in 3 (C-BIOS's MSX1)
+  */
+ static void type_frame(void)
+ {
+@@ -370,7 +393,7 @@ static void type_frame(void)
+                 msx_key(MSX_KEY_SHIFT, false);
+             }
+             s_type.key = -1;
+-            s_type.phase = 2;
++            s_type.phase = 3;
+             return;
+         }
+     }
+@@ -387,7 +410,7 @@ static void type_frame(void)
+             msx_key(MSX_KEY_SHIFT, true);
+         }
+         msx_key(k, true);
+-        s_type.phase = 2;
++        s_type.phase = 3;
+         return;
+     }
+ }
