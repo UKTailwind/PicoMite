@@ -1,0 +1,598 @@
+diff --git a/src/6502.c b/src/6502.c
+index d3cac48..b69e1d5 100644
+--- a/src/6502.c
++++ b/src/6502.c
+@@ -877,6 +877,8 @@ void exec6502(int linenum, int cpl)
+ 						temp |= 1;
+ 					if (p.z)
+ 						temp |= 2;
++					if (p.i)
++						temp |= 4;
+ 					if (p.d)
+ 						temp |= 8;
+ 					if (p.v)
+@@ -891,7 +893,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x01:         /*ORA (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					a |= readmem(addr);
+ 					setzn(a);
+ 					polltime(6);
+@@ -984,7 +986,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x11:         /*ORA (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					a |= readmem(addr + y);
+@@ -996,7 +998,7 @@ void exec6502(int linenum, int cpl)
+ 					addr = readmem(pc); pc++;
+ 					a |= ram[(addr + x) & 0xFF];
+ 					setzn(a);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0x16:         /*ASL zp,x*/
+@@ -1006,7 +1008,7 @@ void exec6502(int linenum, int cpl)
+ 					temp <<= 1;
+ 					setzn(temp);
+ 					ram[addr] = temp;
+-					polltime(5);
++					polltime(6);
+ 					break;
+ 
+ 				case 0x18:         /*CLC*/
+@@ -1053,7 +1055,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x21:         /*AND (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					a &= readmem(addr);
+ 					setzn(a);
+ 					polltime(6);
+@@ -1156,7 +1158,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x31:         /*AND (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					a &= readmem(addr + y);
+@@ -1168,7 +1170,7 @@ void exec6502(int linenum, int cpl)
+ 					addr = readmem(pc); pc++;
+ 					a &= ram[(addr + x) & 0xFF];
+ 					setzn(a);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0x36:         /*ROL zp,x*/
+@@ -1182,7 +1184,7 @@ void exec6502(int linenum, int cpl)
+ 						temp |= 1;
+ 					setzn(temp);
+ 					ram[addr] = temp;
+-					polltime(5);
++					polltime(6);
+ 					break;
+ 
+ 				case 0x38:         /*SEC*/
+@@ -1236,7 +1238,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x41:         /*EOR (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					a ^= readmem(addr);
+ 					setzn(a);
+ 					polltime(6);
+@@ -1319,7 +1321,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x51:         /*EOR (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					a ^= readmem(addr + y);
+@@ -1331,7 +1333,7 @@ void exec6502(int linenum, int cpl)
+ 					addr = readmem(pc); pc++;
+ 					a ^= ram[(addr + x) & 0xFF];
+ 					setzn(a);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0x56:         /*LSR zp,x*/
+@@ -1341,7 +1343,7 @@ void exec6502(int linenum, int cpl)
+ 					temp >>= 1;
+ 					setzn(temp);
+ 					ram[addr] = temp;
+-					polltime(5);
++					polltime(6);
+ 					break;
+ 
+ 				case 0x58:         /*CLI*/
+@@ -1389,7 +1391,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x61:         /*ADC (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					temp = readmem(addr);
+ 					ADC(temp);
+ 					polltime(6);
+@@ -1484,7 +1486,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x71:         /*ADC (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					temp = readmem(addr + y);
+@@ -1510,7 +1512,7 @@ void exec6502(int linenum, int cpl)
+ 						temp |= 0x80;
+ 					setzn(temp);
+ 					ram[addr] = temp;
+-					polltime(5);
++					polltime(6);
+ 					break;
+ 
+ 				case 0x78:         /*SEI*/
+@@ -1554,7 +1556,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x81:         /*STA (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					writemem(addr, a);
+ 					polltime(6);
+ 					break;
+@@ -1625,7 +1627,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0x91:         /*STA (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8) + y;
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8) + y;
+ 					writemem(addr, a);
+ 					polltime(6);
+ 					break;
+@@ -1682,7 +1684,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0xA1:         /*LDA (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					a = readmem(addr);
+ 					setzn(a);
+ 					polltime(6);
+@@ -1718,6 +1720,7 @@ void exec6502(int linenum, int cpl)
+ 				case 0xA8:         /*TAY*/
+ 					y = a;
+ 					setzn(y);
++					polltime(2);
+ 					break;
+ 
+ 				case 0xA9:         /*LDA imm*/
+@@ -1771,7 +1774,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0xB1:         /*LDA (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					a = readmem(addr + y);
+@@ -1783,21 +1786,21 @@ void exec6502(int linenum, int cpl)
+ 					addr = readmem(pc); pc++;
+ 					y = ram[(addr + x) & 0xFF];
+ 					setzn(y);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0xB5:         /*LDA zp,x*/
+ 					addr = readmem(pc); pc++;
+ 					a = ram[(addr + x) & 0xFF];
+ 					setzn(a);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0xB6:         /*LDX zp,y*/
+ 					addr = readmem(pc); pc++;
+ 					x = ram[(addr + y) & 0xFF];
+ 					setzn(x);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0xB8:         /*CLV*/
+@@ -1857,7 +1860,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0xC1:         /*CMP (,x)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					temp = readmem(addr);
+ 					setzn(a - temp);
+ 					p.c = (a >= temp);
+@@ -1949,7 +1952,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0xD1:         /*CMP (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					temp = readmem(addr + y);
+@@ -1963,14 +1966,14 @@ void exec6502(int linenum, int cpl)
+ 					temp = ram[(addr + x) & 0xFF];
+ 					setzn(a - temp);
+ 					p.c = (a >= temp);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0xD6:         /*DEC zp,x*/
+ 					addr = readmem(pc); pc++;
+ 					ram[(addr + x) & 0xFF]--;
+ 					setzn(ram[(addr + x) & 0xFF]);
+-					polltime(5);
++					polltime(6);
+ 					break;
+ 
+ 				case 0xD8:         /*CLD*/
+@@ -2003,21 +2006,21 @@ void exec6502(int linenum, int cpl)
+ 					temp = readmem(addr) - 1;
+ 					writemem(addr, temp);
+ 					setzn(temp);
+-					polltime(6);
++					polltime(7);
+ 					break;
+ 
+ 				case 0xE0:         /*CPX imm*/
+ 					temp = readmem(pc); pc++;
+ 					setzn(x - temp);
+ 					p.c = (x >= temp);
+-					polltime(3);
++					polltime(2);
+ 					break;
+ 
+ 	/*SP8 CHANGE SBC(oper,X) */
+ 
+ 				case 0xE1:         /*SBC (,x)*/
+ 				temp = readmem(pc) + x; pc++;
+-				addr = readmem(temp) | (readmem(temp + 1) << 8);
++				addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 				temp = readmem(addr);
+ 				SBC(temp);
+ 				polltime(6);
+@@ -2069,7 +2072,7 @@ void exec6502(int linenum, int cpl)
+ 					temp = readmem(addr);
+ 					setzn(x - temp);
+ 					p.c = (x >= temp);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0xED:         /*SBC abs*/
+@@ -2105,7 +2108,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0xF1:         /*SBC (),y*/
+ 					temp = readmem(pc); pc++;
+-					addr = readmem(temp) + (readmem(temp + 1) << 8);
++					addr = readmem(temp) + (readmem((temp + 1) & 0xFF) << 8);
+ 					if ((addr & 0xFF00) ^ ((addr + y) & 0xFF00))
+ 						polltime(1);
+ 					temp = readmem(addr + y);
+@@ -2117,14 +2120,14 @@ void exec6502(int linenum, int cpl)
+ 					addr = readmem(pc); pc++;
+ 					temp = ram[(addr + x) & 0xFF];
+ 					SBC(temp);
+-					polltime(3);
++					polltime(4);
+ 					break;
+ 
+ 				case 0xF6:         /*INC zp,x*/
+ 					addr = readmem(pc); pc++;
+ 					ram[(addr + x) & 0xFF]++;
+ 					setzn(ram[(addr + x) & 0xFF]);
+-					polltime(5);
++					polltime(6);
+ 					break;
+ 
+ 				case 0xF8:         /*SED*/
+@@ -2155,7 +2158,7 @@ void exec6502(int linenum, int cpl)
+ 					temp = readmem(addr) + 1;
+ 					writemem(addr, temp);
+ 					setzn(temp);
+-					polltime(6);
++					polltime(7);
+ 					break;
+ 
+ 				case 0x04:         /*Undocumented - NOP zp*/
+@@ -2170,7 +2173,7 @@ void exec6502(int linenum, int cpl)
+ 
+ 				case 0xA3:         /*Undocumented - LAX (,y)*/
+ 					temp = readmem(pc) + x; pc++;
+-					addr = readmem(temp) | (readmem(temp + 1) << 8);
++					addr = readmem(temp) | (readmem((temp + 1) & 0xFF) << 8);
+ 					a = x = readmem(addr);
+ 					setzn(a);
+ 					polltime(6);
+diff --git a/src/6522via.c b/src/6522via.c
+index 65d7633..8d9d142 100644
+--- a/src/6522via.c
++++ b/src/6522via.c
+@@ -130,7 +130,7 @@ void writevia(uint16_t addr, uint8_t val)
+ 	case ORB:
+ 		via.orb = val;
+ 		via.portb = (via.portb & ~via.ddrb) | (via.orb & via.ddrb);
+-		via.ifr &= 0xfe; //~PORTBINT;
++		via.ifr &= ~PORTBINT;
+ 		updateIFR();
+ 		break;
+ 
+@@ -257,7 +257,7 @@ uint8_t readvia(uint16_t addr)
+ 		// DMB: The timer output is only mixed in if ACR bit 7 is '1'
+ 		if (via.acr & 0x80) {
+ 			temp &= 0x7f;
+-			temp != (timerout << 7);
++			temp |= (timerout << 7);
+ 		}
+ //                printf("ORB read %02X\n",temp);
+ //                temp|=0xF0;
+@@ -311,6 +311,9 @@ uint8_t readvia(uint16_t addr)
+ void resetvia()
+ {
+ 	via.ora = 0x80;
++	via.orb = 0;
++	via.ddra = via.ddrb = 0;
++	via.pcr = 0;
+ 	via.ifr = via.ier = 0;
+ 	via.t1c = via.t1l = 0x1FFFE;
+ 	via.t2c = via.t2l = 0x1FFFE;
+diff --git a/src/8255.c b/src/8255.c
+index 2f2c4ac..2aba6f4 100644
+--- a/src/8255.c
++++ b/src/8255.c
+@@ -52,6 +52,8 @@ void write8255(uint16_t addr, uint8_t val)
+ //		rpclog("Speaker %i\n", (val & 4) >> 2);
+ 		break;
+ 	case 3:
++		if (val & 0x80)		/* a mode, not a bit of port C */
++			break;
+ 		switch (val & 0xE)
+ 		{
+ 		case 0x4:
+diff --git a/src/atommc/atmmc2wfn.c b/src/atommc/atmmc2wfn.c
+index 9033428..552a2d2 100644
+--- a/src/atommc/atmmc2wfn.c
++++ b/src/atommc/atmmc2wfn.c
+@@ -69,7 +69,7 @@ void at_initprocessor(void)
+   f_mount(0, &fatfs);
+ 
+   for (i = 0; i < 4; i++) {
+-    fildata[i].fs = NULL;
++    f_close(&fildata[i]);
+   }
+ }
+ 
+diff --git a/src/csw.c b/src/csw.c
+index ca26d8e..19b1016 100644
+--- a/src/csw.c
++++ b/src/csw.c
+@@ -84,21 +84,23 @@ void closecsw()
+ 	cswdat = (uint8_t*)NULL;
+ }
+ 
++static int cswpulse(int *at)
++{
++	int d = cswdat[(*at)++];
++
++	if (!d && *at + 4 <= cswsize)
++	{
++		d = cswdat[*at] | (cswdat[*at + 1] << 8) | (cswdat[*at + 2] << 16) | (cswdat[*at + 3] << 24);
++		*at += 4;
++	}
++	return (int)((float)d * cswmul);
++}
++
+ int getcsw()
+ {
+ 	if (cswpoint >= cswsize)		/*the end of the tape: round again, as a UEF is*/
+ 		cswpoint = 0;
+-	while (!cswdat[cswpoint])
+-	{
+-		cswpoint++;
+-		if (cswpoint >= cswsize)
+-		{
+-			cswpoint = 0;
+-			break;
+-		}
+-	}
+-//        rpclog("%i %i\n",cswdat[cswpoint],(int)((float)cswdat[cswpoint]*cswmul));
+-	return (int)((float)cswdat[cswpoint++] * cswmul);
++	return cswpulse(&cswpoint);
+ }
+ 
+ int fpoint = 0;
+@@ -116,7 +118,7 @@ uint8_t findcswbyte()
+ //        rpclog("Getting fnames\n");
+ 	while (fpoint < cswsize)
+ 	{
+-		d = (int)((float)cswdat[fpoint++] * cswmul);
++		d = cswpulse(&fpoint);
+ //                if (output) rpclog("%i - %i %02X  %i %i %i\n",fpoint,d,byte,c,bitsleft,count);
+ 		if (header < 1000)
+ 		{
+diff --git a/src/uef.c b/src/uef.c
+index aaa3da9..f237975 100644
+--- a/src/uef.c
++++ b/src/uef.c
+@@ -27,6 +27,8 @@ void inituef()
+ static int inchunk = 0, chunkid = 0, chunklen = 0;
+ static int chunkpos = 0, chunkdatabits = 8;
+ static float chunkf;
++static int chunkafter;		/* chunk 0x111's tone after its dummy byte */
++#define TICKS	4807.7f		/* polltape's a second: half waves of the 2.4 kHz tone */
+ 
+ int getftell()
+ {
+@@ -137,6 +139,11 @@ void polluef()
+ 			dcdlow();
+ 			startchunk = 0;
+ 		}
++		if (chunklen <= 0)
++		{
++			inchunk = 0;
++			return;
++		}
+ 		chunklen--;
+ 		if (!chunklen)
+ 		{
+@@ -175,72 +182,48 @@ void polluef()
+ 		hicycles|=(gzgetc(uef)<<8);
+ 		if (!infilenames)
+ 			dcd(hicycles);
+-		if (infilenames)
+-			inchunk = 0;
++		inchunk = 0;		/* (polltape comes back when the tone is over) */
+ 		return;
+ 
+-// DMB: The handling of chunk 0x111 is currently very broken
+ 	case 0x111:         /*High tone with dummy byte*/
+-//                if (!intone)
+-//                {
+-		if (!infilenames)
+-			dcd(15000);
+-/*                        intone=3;
+-                }
+-                else
+-                {
+-                        if (intone==4)
+-                           dcd();
+-                        intone--;
+-                        if (intone==0 && inchunk==2)
+-                        {
+-                                inchunk=0;
+-                                gzgetc(uef); gzgetc(uef);
+-                                gzgetc(uef); gzgetc(uef);
+-                        }
+-                        else if (!intone)
+-                        {
+-                                inchunk=2;
+-                                intone=4;
+-                                receive(0xAA);
+-                        }
+-                }*/
++		if (!chunkpos)
++		{
++			hicycles = gzgetc(uef);
++			hicycles |= (gzgetc(uef) << 8);
++			chunkafter = gzgetc(uef);
++			chunkafter |= (gzgetc(uef) << 8);
++			chunkpos = 1;
++			if (infilenames)
++				inchunk = 0;
++			else
++				dcd(hicycles);
++		}
++		else if (chunkpos == 1)
++		{
++			chunkpos = 2;
++			receive(0xAA);
++		}
++		else
++		{
++			dcd(chunkafter);
++			inchunk = 0;
++		}
+ 		return;
+ 
+ 	case 0x112:         /*Gap*/
+-		if (!infilenames)
+-			dcdlow();
+-/*                if (!intone)
+-                {
+-   //                        dcd();
+-                        intone=gzgetc(uef);
+-                        intone|=(gzgetc(uef)<<8);
+-                        intone>>=2;
+-   //                        printf("gap intone %i\n",intone);
+-                        if (!intone) intone=1;
+-                }
+-                else
+-                {
+-                        intone--;
+-                        if (intone==0)
+-                        {
+-                                inchunk=0;
+-                        }
+-                }*/
+-		return;
+-/*                if (!intone)
+-                {
+-                        intone=3;
+-                }
+-                else
+-                {
+-                        intone--;
+-                        if (intone==0)
+-                        {
+-                                inchunk=0;
+-                                gzgetc(uef); gzgetc(uef);
+-                        }
+-                }*/
++		if (!chunkpos)
++		{
++			hicycles = gzgetc(uef);
++			hicycles |= (gzgetc(uef) << 8);
++			chunkf = hicycles * 2;
++			chunkpos = 1;
++			if (infilenames)
++				inchunk = 0;
++			else
++				dcdlow();
++		}
++		else if (--chunkf <= 0)
++			inchunk = 0;
+ 		return;
+ 
+ 	case 0x113:         /*Float baud rate*/
+@@ -263,7 +246,7 @@ void polluef()
+ 			templ |= (gzgetc(uef) << 16);
+ 			templ |= (gzgetc(uef) << 24);
+ 			tempf = (float*)&templ;
+-			chunkf = *tempf;
++			chunkf = *tempf * TICKS;
+ //                        printf("Gap %f\n",chunkf);
+ 			chunkpos = 1;
+ 			if (infilenames)
+@@ -272,8 +255,7 @@ void polluef()
+ 		else
+ 		{
+ //                        printf("Gap now %f\n",chunkf);
+-			chunkf -= ((float)1 / (float)pps);
+-			if (chunkf <= 0)
++			if (--chunkf <= 0)
+ 				inchunk = 0;
+ 		}
+ 		return;
+@@ -281,7 +263,7 @@ void polluef()
+ 	case 0x114:             /*Security waves*/
+ 	case 0x115:             /*Polarity change*/
+ 	case 0x117:             /*Data encoding change*/
+-//                default:
++	default:                /*and what is not known*/
+ 		for (c = 0; c < chunklen; c++)
+ 			gzgetc(uef);
+ 		inchunk = 0;
