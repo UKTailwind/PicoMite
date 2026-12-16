@@ -81,6 +81,7 @@ static uint32_t drawn;                          /* (-stats: the frames with some
    the page's RGB332 itself. MAP is changed for many colours at once and in the time to spare (map_show), as the service waits for the display's next
    frame, 13 ms at 75 Hz */
 #define MENU_AT 252
+#define BLACK 251                               /* (around the picture, on a page taller or wider than it) */
 #define VERSIONS 15
 static bool g7, g7_seen;                        /* (g7_seen: a line of SCREEN 8 in this frame) */
 static bool recolour;                           /* (all to be drawn again, in new numbers) */
@@ -159,7 +160,13 @@ static void colours_again(void) {               /* (after a change of mode, or o
     recolour = false;
     if(!wide) {
         if(g7) for(int c = 0; c < 256; c++) map_set(c, g7_rgb(c));
-        else for(int i = 0; i < 4; i++) map_set(MENU_AT + i, menu_rgb[i]);
+        else {
+            static const uint8_t black[3] = { 0, 0, 0 };
+            map_set(BLACK, black);
+            for(int i = 0; i < 4; i++) map_set(MENU_AT + i, menu_rgb[i]);
+        }
+        if(screen.height > FRAME_H || screen.width > NARROW_W)   /* (number 0 is the MSX's colour 0, any colour, but SCREEN 8's is black) */
+            memset(screen.fb, has_palette && !g7 ? BLACK : 0, screen.height * screen.pitch);
     }
     vdp_recolour();
 }

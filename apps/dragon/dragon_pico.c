@@ -161,7 +161,9 @@ static int display_setup(void) {
     for(int c = 0; c < 16; c++) pal_byte_set(c);   /* (its colours too: given before has_palette was known) */
     pal_new = true;
     pic_to = video.fb + (video.height - pic_h) / 2 * video.pitch + (video.width - pic_w) / 2;
-    memset(video.fb, 0, video.height * video.pitch);
+    /* (black around the picture, where the page is larger: colour 0 is the Dragon's green, 16 is none of its or the menu's) */
+    if(has_palette) cmm2->video_palette(16, 1, black);
+    memset(video.fb, has_palette ? 16 : 0, video.height * video.pitch);
     return 0;
 }
 
