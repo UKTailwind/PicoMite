@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -23,6 +23,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
 | Jupiter Ace | Jupiter Cantab's Forth computer of 1982: the emulator pico-jupiter-ace, with tapes and snapshots | B:/ace |
 | Dragon 32 and Dragon 64 | Dragon Data's computers of 1982 and 1983: the emulator XRoar, with DragonDOS, tapes and disks (bring the Dragon's ROMs) | B:/dragon |
+| Acorn Atom | Acorn's first home computer, of 1980: the emulator Atomulator, with AtoMMC's SD card, tapes and discs (bring the Atom's ROMs) | B:/atom |
 | Acorn Electron | Acorn's smaller brother of the BBC Micro, of 1983: the emulator esp32electron, with tapes, discs and cartridges (bring the Electron's ROMs) | B:/electron |
 | MSX | The MSX and the MSX2, the home computers many makers built to one standard from 1983: the emulator esp32msx, with cartridges and disks, and a free BIOS built in | B:/msx |
 | CP/M | CP/M 2.2 on RunCPM, with CP/M's tools, Microsoft BASIC and assemblers | B:/cpm |
@@ -56,6 +57,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
 | Dragon 32 and Dragon 64 | V8.00.00RC5 or later |
+| Acorn Atom | V8.00.00RC6 or later |
 | Acorn Electron | V8.00.00RC5 or later |
 | MSX | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
@@ -136,6 +138,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
 | Jupiter Ace | Ctrl+Alt+End, Exit to MMBasic in its menu (Alt+M), or Ctrl-] on the serial console. Ctrl-C is a key of the Ace |
 | Dragon 32 and Dragon 64 | Ctrl+Alt+End, Exit to MMBasic in its menu (F1), or Ctrl-] on the serial console. Ctrl-C does not end it |
+| Acorn Atom | Ctrl+Alt+End, Exit to MMBasic in its menu (F12), or Ctrl-] on the serial console. Ctrl-C is a key of the Atom |
 | Acorn Electron | Ctrl+Alt+End, Exit to MMBasic in its menu (F12), or Ctrl-] on the serial console. Ctrl-C is a key of the Electron |
 | MSX | Ctrl+Alt+End, Exit to MMBasic in its menu (F12), or Ctrl-] on the serial console. Ctrl-C is a key of the MSX |
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
@@ -153,7 +156,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython and the Commodore 64 use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
 
-**USB gamepads.** The NES, BBC Micro, ZX Spectrum, Commodore 64, Acorn Electron and MSX emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
+**USB gamepads.** The NES, BBC Micro, ZX Spectrum, Commodore 64, Acorn Atom, Acorn Electron and MSX emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
 **The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Seven of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
 
@@ -170,6 +173,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
 | Jupiter Ace | `OPTION RESOLUTION 640x480`, where it shows the Ace's 256x192 screen in MODE 5. It has not been tried at 720x576 |
 | Dragon 32 and Dragon 64 | `OPTION RESOLUTION 640x480`, where it shows the Dragon's screen in MODE 5, with the CPU at 378 MHz or more to draw every frame (see *The Dragon 32 and Dragon 64*). It has not been tried at 720x576 |
+| Acorn Atom | `OPTION RESOLUTION 640x480`, where it shows the Atom's screen in MODE 5. It has not been tried at 720x576 |
 | Acorn Electron | Either. At 640x480 its 256 lines are spread over the screen's 480; at `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each is shown twice |
 | MSX | Either. Its screens are shown in MODE 5, 320x240, and those with 512 dots a line or 80 columns in MODE 3, 640 across, with each line twice |
 
@@ -179,7 +183,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -194,7 +198,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Electron, the MSX, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -225,6 +229,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | TRS-80 | No: it needs a screen 640 pixels across |
 | Jupiter Ace | Yes, its 256x192 picture in the middle of the screen, with its two lines above and below it, as in pico-jupiter-ace's own firmware for the PicoCalc (see *The Jupiter Ace*) |
 | Dragon 32 and Dragon 64 | Yes, its 320x240 picture in the middle of the screen, every frame drawn, with 18% of its time to spare at the PicoCalc's 436 MHz (see *The Dragon 32 and Dragon 64*) |
+| Acorn Atom | Yes, its 256x192 picture in the middle of the screen, with two thirds of its time to spare (see *The Acorn Atom*) |
 | Acorn Electron | Yes, its modes 1, 2 and 4 to 6 whole, in the middle of the screen, and modes 0 and 3, 640 pixels across, at half their width, which makes 80 columns hard to read (see *The Acorn Electron*) |
 | MSX | Yes, its 320x240 picture in the middle of the screen. The screens of 512 dots a line or 80 columns are shown at half their width, which makes 80 columns hard to read. F11 and F12 are Ctrl+Shift+F1 and Ctrl+Shift+F2 (see *The MSX*) |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
@@ -255,7 +260,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Atom, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -1263,6 +1268,235 @@ The Dragon's sound, from its 6-bit sound output, its single-bit beeper and its c
 ### What Has Been Tried
 
 On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, the messages when a ROM is missing, and every entry of the menu. By hand with a USB keyboard: typing, the menu and the sound. On a PicoCalc, from the serial console: BASIC and PMODE 4 graphics. Not yet tried: XRoar's Ctrl keys, joysticks, the PicoCalc's own keyboard, the WebMiteRP2350USB and 720x576.
+
+## The Acorn Atom
+
+This is Atomulator, Tom Walker's emulator of the Acorn Atom, which David Banks (hoglet67) now looks after. The Atom, of 1980, was Acorn's first home computer, and the BBC Micro followed it. It has a 6502 processor at 1 MHz, a screen of 32 by 16 characters with graphics up to 256 x 192, and a BASIC of its own, small and fast, with a 6502 assembler built in.
+
+The emulator has tapes, two disc drives, and two boards that many Atoms have today: AtoMMC, which gives the Atom an SD card, and the RAM and ROM board that goes with it. On the PicoMite the Atom's SD card is a folder, so a program copied there is a program the Atom can load.
+
+It runs at the Atom's own speed, 59.9 fields a second, with every field drawn:
+
+<!-- widths: 62,38 -->
+| Board | Time to spare |
+|---|---|
+| PicoComputer 3, `OPTION RESOLUTION 640,378000`, at 378 MHz | 59% to 68% |
+| PicoCalc, at 436 MHz | 65% to 74% |
+
+### What You Need
+
+The `atom` folder joined the programs zip of V8.00.00RC6 on 16 December 2026. If you downloaded the zip before then, download it again and copy that folder to the root of the SD card, so that the program is `B:/atom/atom.app`.
+
+No Acorn ROM comes with the emulator, as they are still copyright. It needs two files, which you download and use at your own risk. Put them in `B:/atom/roms`, or beside the program:
+
+<!-- widths: 22,78 -->
+| ROM file | What it is for |
+|---|---|
+| ramrom.rom | The Atom's BASIC, its operating system, AtoMMC and the BBC BASIC mode, 128 KB in one file. Needed |
+| dosrom.rom | AtomDOS, 4 KB. Only for disc images |
+
+Both are in Atomulator's own repository:
+
+1. On a PC, download github.com/hoglet67/Atomulator/raw/master/roms/ramrom.rom and github.com/hoglet67/Atomulator/raw/master/roms/dosrom.rom
+2. Copy them to the `atom/roms` folder of the SD card, keeping their names, with a card reader, or to `B:/atom/roms` with TFTP or ZMODEM.
+
+An Atom with no such board needs akernel.rom and abasic.rom in place of ramrom.rom, with afloat.rom for its floating point. They are in the same place. They give the tape and disc machine alone.
+
+Without its ROMs the program says which files it needs, and goes back to MMBasic.
+
+### Starting It
+
+```
+RUN "B:/atom/atom.app"
+```
+
+The Atom says *ACORN ATOM + ATOMMC2*, and is ready at its `>` prompt. Try `PRINT 6*7`, or `PRINT $7`, which beeps.
+
+To load and run a tape as it starts, or to put a disc in drive 0 and list it, name the file after the comma:
+
+```
+RUN "B:/atom/atom.app", "chuckie.uef"
+```
+
+The words after the comma, all in one string, can also be:
+
+<!-- widths: 22,78 -->
+| Words | What they do |
+|---|---|
+| name | A tape (.uef or .csw) or a disc (.ssd, .dsd, .dsk or .40t). The name must have no spaces in it here. The menu takes any name |
+| -disc | Start as the tape and disc machine |
+| -bbc | Start in the BBC BASIC mode |
+| -real | Tapes play at the Atom's own speed |
+| -place | The keys by place (see *The Keys*) |
+| -mono | An Atom with no colour board |
+| -pad keys | A gamepad is the keyboard's joystick, not AtoMMC's |
+| -stats | Its speed and its time to spare, printed on the serial console every 5 seconds |
+
+### The Three Machines
+
+The menu's Machine row chooses which Atom you have. Changing it switches the Atom off and on, so save your program first.
+
+<!-- widths: 28,72 -->
+| Machine | What it is |
+|---|---|
+| SD card, AtoMMC | The one it starts as. `LOAD "NAME"` and `SAVE "NAME"` use the files in `B:/atom/mmc` |
+| Tape and disc | The Atom as it was sold. `LOAD "NAME"` reads the cassette, and `*DOS` starts the disc system |
+| BBC BASIC | The RAM and ROM board's other mode: a BBC-like operating system with BBC BASIC |
+
+### Programs on the SD Card
+
+The folder `B:/atom/mmc` is the Atom's SD card. File names there must be short: 8 characters, with no extension or one of up to 3. `*CAT` lists them, `*CWD NAME` goes into a folder, and `*CWD ..` comes back out.
+
+There are two kinds of program, and they start differently:
+
+<!-- widths: 30,30,40 -->
+| Kind | To start it | If you get it wrong |
+|---|---|---|
+| Machine code | `*NAME` | |
+| BASIC | `LOAD "NAME"`, then `RUN` | `*NAME` gives *ERROR 85*, or does nothing useful |
+
+For a BASIC program use `LOAD "NAME"`, not `*LOAD NAME`. `*LOAD` does not tell BASIC where the program ends, and a program that then assembles machine code writes it over itself and stops with *ERROR 174*. *NOT FOUND* and *ERROR 161* mean there is no file of that name in the folder you are in. A real Atom does the same. Its own manual, *Atomic Theory and Practice*, teaches its BASIC and its assembler from the first line: archive.org/details/atomic_theory_and_practice
+
+`SAVE "NAME"` saves your own program there, ready to be copied off the card on a PC.
+
+### The Atom Software Archive
+
+Almost everything written for the Atom is in the Atom Software Archive, which hoglet67 looks after. It has over a thousand titles, laid out for AtoMMC, with a menu of its own:
+
+1. On a PC, open github.com/hoglet67/AtomSoftwareArchive/releases and download the zip whose name ends with the version and nothing more, such as AtomSoftwareArchive_20250717_1734_V13.01.zip, the one tried here (17 MB).
+2. Unzip it into the `atom/mmc` folder of the SD card, so that its MENU file is `B:/atom/mmc/MENU`. It is nearly 6,000 small files, so use a card reader. Or copy the zip itself to the card, and let the unzip program unpack it there, which took 8 minutes on a PicoCalc (see *Archives: zip, unzip, gzip and tar*).
+3. Start the Atom, and type `*MENU`
+
+<!-- widths: 24,76 -->
+| Key in its menu | What it does |
+|---|---|
+| A to G | On the first page, chooses a list: commercial programs, modern ones, utilities, or all of them |
+| A to M | In a list, starts that program. Enter starts the one under the bar |
+| . and , | The next page, and the one before |
+| Ctrl and Shift | Move the bar down and up |
+| / | Shows its other keys, with a search |
+
+To come back from a program, press BREAK and type `*MENU` again. A few of the programs need hardware this Atom does not have, such as the SID sound chip.
+
+### Tapes
+
+Tapes are .uef files, compressed or not, or .csw files (version 2). Put them in `B:/atom`, or in `B:/atom/tapes`. When you run one, from the menu or after the comma, the Atom is switched to the tape and disc machine, the name of the tape's first file is typed for you, and the program is run when it has loaded.
+
+A tape chosen on the menu's Tape row is only put in the recorder. Type `LOAD "NAME"` and, at *PLAY TAPE*, press the space bar. An Atom needs the name: `LOAD ""` does not mean the next file.
+
+While the Atom reads a tape the emulator runs as fast as it can, with no sound: about 6 times as fast on a PicoComputer 3. `-real`, or Tape speed in the menu, plays tapes at the Atom's own speed. The emulator cannot save on tape: save to the SD card or a disc.
+
+### Discs
+
+Disc images are .ssd, .dsd, .dsk and .40t files, in `B:/atom` or `B:/atom/discs`. They need dosrom.rom and the tape and disc machine. As on a real Atom, the disc system waits to be started:
+
+```
+*DOS
+*CAT
+LOAD "NAME"
+RUN
+```
+
+When you run a disc from the menu or after the comma, `*DOS` and `*CAT` are typed for you. `SAVE "NAME"` saves on the disc, and `*DRIVE 1` goes to the other drive. The menu makes a new, empty disc of 100 KB, already formatted. What the Atom writes goes into the disc's file within a second. A disc file that is read only is write protected.
+
+### The Menu
+
+**F12**, or Alt+M, opens the menu over the Atom's picture. The Atom stops, silent, until it is closed. The arrows move, Enter chooses, left and right change a value, and Esc goes back, or closes the menu from its first page.
+
+<!-- widths: 32,68 -->
+| Entry | What it is for |
+|---|---|
+| Run a tape or disc | A list of those in `B:/atom`, and in its `tapes` and `discs` folders: the one chosen is run |
+| Tape | The tape in the cassette recorder |
+| Rewind it, Take it out | That tape back to its start, or out of the recorder |
+| Tape speed | Fast, or the Atom's own |
+| Drive 0, Drive 1 | The disc in each drive, from a list; none; or a new one, DISC01.dsk (or the next free number) |
+| Machine | Which of the three Atoms it is. Changing it switches the Atom off and on |
+| Screen | Colour, or mono: an Atom with no colour board |
+| Keys | As printed, or by place (see *The Keys*) |
+| Gamepad | AtoMMC's joystick, or the keyboard's |
+| Press BREAK | The Atom's BREAK key |
+| Switch off and on | The Atom started again from cold |
+| Exit to MMBasic | Back to MMBasic, with what was written to discs saved |
+
+The settings are not kept: each time it starts they are as the words after the comma have them.
+
+### The Keys
+
+The keys type what is printed on them, in any `OPTION KEYBOARD` layout. Letters are capitals without Shift, as BASIC wants them, and Shift with a letter types it in inverse.
+
+For a game that cares where keys are rather than what is on them, choose *by place* on the menu's Keys row, or start with `-place`: ' is then the Atom's : key, = its @ key, and the key left of 1 its ^ key.
+
+<!-- widths: 30,35,35 -->
+| On the Atom | On a USB keyboard | On the PicoCalc |
+|---|---|---|
+| REPT | Alt, or Tab | Tab, or Alt |
+| COPY | End, or Insert | Shift+Del, or Alt+I |
+| DELETE | Backspace, or Delete | Backspace, or Del |
+| LOCK | Caps Lock | Caps Lock |
+| BREAK | F11, or Pause | Ctrl+Shift+F1 |
+| ESC, CTRL, SHIFT, RETURN | Esc, Ctrl, Shift, Enter | The same |
+| The arrows | The arrow keys | The arrow keys |
+| The menu | F12, or Alt+M | Alt+M |
+| Leave the program | Ctrl+Alt+End | Ctrl+Alt+Shift+Del |
+
+REPT repeats the key held with it, and many games fire with it. Acornsoft's Space Invaders, for one, moves with Ctrl and Shift and fires with REPT.
+
+Ctrl-C is a key of the Atom here, so it does not end the program.
+
+### The Assembler
+
+Atom BASIC assembles 6502 code written between `[` and `]` in a program. This one prints a message. It is assembled twice, as its first line uses the label LL3 before it is reached:
+
+```
+10 DIM LL(3);FOR I=0 TO 3;LL(I)=#FFFF;NEXT
+20 FOR N=1 TO 2;DIM P(-1);IF N=1 PRINT $21
+30 [
+40 :LL0 LDX @0
+50 :LL1 LDA LL3,X;BEQ LL2
+60 JSR #FFF4;INX;BNE LL1
+70 :LL2 RTS
+80 :LL3
+90 ]
+100 PRINT $6;NEXT N
+110 $LL3="ASSEMBLED";?(LL3+9)=0
+120 LINK LL0;PRINT'
+130 END
+```
+
+`@` marks a number, where other assemblers have `#`, and `#` marks hexadecimal, where BBC BASIC has `&`. `PRINT $21` turns the listing off and `PRINT $6` turns it on again.
+
+### A Gamepad
+
+The first USB gamepad is the joystick of AtoMMC, for the programs that read one. The menu's Gamepad row, or `-pad keys`, makes it the joystick that some programs read on the keyboard instead.
+
+### The Serial Console
+
+What is typed on the serial console is typed on the Atom, with small letters as capitals. Long text typed or pasted there goes in faster than the Atom's own speed, and each line waits until the Atom is ready for it. A few control characters are the program's own:
+
+<!-- widths: 35,65 -->
+| Character | What it does |
+|---|---|
+| Ctrl-^ (RS, 30) | The menu. In the menu, the arrows or Ctrl-P, Ctrl-N, Ctrl-B and Ctrl-F move, and Enter and Esc as on the keyboard |
+| Ctrl-_ (US, 31) | BREAK |
+| Ctrl-\ (FS, 28) | Prints the text on the Atom's screen on the console, or the menu while it is open |
+| Ctrl-T (DC4, 20) | Saves the screen as atom00.png, atom01.png and so on in the program's folder |
+| Ctrl-] (GS, 29) | Back to MMBasic, with what was written to discs saved |
+
+### Sound
+
+The Atom's sound is its loudspeaker's, which programs click on and off, and it comes through `OPTION AUDIO`'s output. Some games have none. If it says *atom: no sound* on the serial console as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3): restart the board and start it from the command prompt.
+
+### What It Does Not Do
+
+- It does not save on tape.
+- It has no SID sound chip, which some recent Atom programs use.
+- The border round the picture is always black. A real Atom's is green or buff in its graphics modes.
+- It has no printer.
+
+### What Has Been Tried
+
+On a PicoComputer 3 version 3.4 and a PicoCalc, with V8.00.00RC6: every display mode in both sets of colours, compared pixel for pixel with a drawing made from the rules of the Atom's video chip; the assembler; tapes, with compressed and .csw ones; a new disc, written and read back; the menu; and Space Invaders and Galaxian. On the PicoCalc also its keyboard and its sound by hand, Snapper, Pinball, the Software Archive's menu and the BBC BASIC mode. On a Colour Maximite 2 the same program passed Klaus Dormann's test of the 6502's instructions. Not yet tried: a USB keyboard, gamepads, 720x576, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 ## The Acorn Electron
 
@@ -2563,6 +2797,10 @@ The Ace's ROM built into `ace.app` is not under the GPL. It was written by Jupit
 ### The Dragon 32 and Dragon 64
 
 `dragon.app`: XRoar by Ciaran Anscomb, the GNU GPL version 3 or later (`GPL-3.0.txt`). Its source is XRoar 1.13.1 from www.6809.org.uk/xroar, as `apps/dragon/make.py` of the firmware's repository fetches it and checks it by its SHA-256, with the patches and the files in `apps/dragon`. No Dragon ROM and no Dragon software comes with it. `blank.vdk` is an empty disk image made for the firmware.
+
+### The Acorn Atom
+
+`atom.app`: Atomulator by Tom Walker and David Banks (hoglet67), with AtoMMC by SirMorris and Phill Harvey-Smith as Atomulator has it, and the program around them, under the GNU GPL version 2 (`GPL-2.0.txt`); with miniz, under the MIT licence (`miniz-LICENSE.txt`). Their source is github.com/hoglet67/Atomulator at the commit named in `apps/atom/make.py` of the firmware's repository, with the patches and the files in `apps/atom`. No Acorn ROM and no Atom software comes with it.
 
 ### The Acorn Electron
 
