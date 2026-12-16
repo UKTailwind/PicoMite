@@ -59,7 +59,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Acorn Electron | V8.00.00RC5 or later |
 | MSX | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
-| GIT | The release after V8.00.00RC5, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
+| GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
 | All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
@@ -223,10 +223,10 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Commodore 64 | Yes, its 320x272 picture, all of the C64's border above and below, in the middle of the screen. F10 is Shift+F5; RUN/STOP and RESTORE cannot be pressed together (see *The Commodore 64*) |
 | Apple //e | Yes, its picture 280 dots across in the middle of the screen: 80 columns and double hi-res keep the brighter of each two dots. F11, the disks, is Ctrl+Shift+F1 (see *The Apple //e*) |
 | TRS-80 | No: it needs a screen 640 pixels across |
-| Jupiter Ace | It should: its 256x192 picture in the middle of the screen, with its two lines above and below it, as in pico-jupiter-ace's own firmware for the PicoCalc. It has not been tried here yet (see *The Jupiter Ace*) |
-| Dragon 32 and Dragon 64 | It should: its 320x240 picture in the middle of the screen, every frame drawn at the PicoCalc's 436 MHz. It has not been tried here yet (see *The Dragon 32 and Dragon 64*) |
-| Acorn Electron | It should: its modes 1, 2 and 4 to 6 whole, in the middle of the screen, and modes 0 and 3, 640 pixels across, at half their width, which makes 80 columns hard to read. It has not been tried here yet (see *The Acorn Electron*) |
-| MSX | It should: its 320x240 picture in the middle of the screen. The screens of 512 dots a line or 80 columns are shown at half their width, which makes 80 columns hard to read. F11 and F12 are Ctrl+Shift+F1 and Ctrl+Shift+F2. It has not been tried here yet (see *The MSX*) |
+| Jupiter Ace | Yes, its 256x192 picture in the middle of the screen, with its two lines above and below it, as in pico-jupiter-ace's own firmware for the PicoCalc (see *The Jupiter Ace*) |
+| Dragon 32 and Dragon 64 | Yes, its 320x240 picture in the middle of the screen, every frame drawn, with 18% of its time to spare at the PicoCalc's 436 MHz (see *The Dragon 32 and Dragon 64*) |
+| Acorn Electron | Yes, its modes 1, 2 and 4 to 6 whole, in the middle of the screen, and modes 0 and 3, 640 pixels across, at half their width, which makes 80 columns hard to read (see *The Acorn Electron*) |
+| MSX | Yes, its 320x240 picture in the middle of the screen. The screens of 512 dots a line or 80 columns are shown at half their width, which makes 80 columns hard to read. F11 and F12 are Ctrl+Shift+F1 and Ctrl+Shift+F2 (see *The MSX*) |
 | CP/M | No: its terminal's 80 columns need a screen 640 pixels across |
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
@@ -948,7 +948,7 @@ DRIVE "B:" : CHDIR "/ace"
 RUN "ace.app"
 ```
 
-It has been tried on a PicoComputer 3 at `OPTION RESOLUTION 640x480`. There it shows the Ace's 256 x 192 screen in MODE 5, in the middle of the screen, with a line of the emulator's own above and below it. It should run as it is on the PicoCalc, and on the WebMiteRP2350USB with a buffered panel of at least 320 x 240, but it has not been tried on either yet.
+It has been tried on a PicoComputer 3 at `OPTION RESOLUTION 640x480`. There it shows the Ace's 256 x 192 screen in MODE 5, in the middle of the screen, with a line of the emulator's own above and below it. It runs on the PicoCalc too. It should run as it is on the WebMiteRP2350USB with a buffered panel of at least 320 x 240, but it has not been tried there yet.
 
 On a PicoComputer 3 at 315 MHz it has 83% of its time to spare. `RUN "ace.app", "-stats"` prints its frames a second and its time to spare every 5 seconds.
 
@@ -1118,11 +1118,11 @@ XRoar follows every cycle of the Dragon's processor and every line of its video 
 <!-- widths: 40,60 -->
 | CPU speed | On a PicoComputer 3 |
 |---|---|
-| 472 MHz: `OPTION RESOLUTION 640,472000` | The Dragon's full speed, every frame drawn, with 23% of the time to spare. Firmware after V8.00.00RC5 |
+| 472 MHz: `OPTION RESOLUTION 640,472000` | The Dragon's full speed, every frame drawn, with 23% of the time to spare. Firmware V8.00.00RC6 or later |
 | 378 MHz: `OPTION RESOLUTION 640,378000` | The Dragon's full speed, every frame drawn, with 4% to 9% to spare |
 | 315 MHz, the usual 640x480 | The Dragon's full speed, but only about two frames in three are drawn, so movement is less smooth |
 
-When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. Later firmware has 472 MHz in its place.
+When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place.
 
 ### What You Need
 
@@ -1262,7 +1262,7 @@ The Dragon's sound, from its 6-bit sound output, its single-bit beeper and its c
 
 ### What Has Been Tried
 
-On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, the messages when a ROM is missing, and every entry of the menu. By hand with a USB keyboard: typing, the menu and the sound. Not yet tried: XRoar's Ctrl keys, joysticks, the PicoCalc, the WebMiteRP2350USB and 720x576.
+On a PicoComputer 3 at 315, 378 and 472 MHz: the Dragon 64 and Dragon 32 starting with their ROMs and DragonDOS 1.0, BASIC, PMODE 4 graphics, the 64K mode starting, a tape saved with CSAVE and run back from the command line, a blank disk formatted with DSKINIT, a program saved to it, and loaded back from it after leaving the program and starting it again, the messages when a ROM is missing, and every entry of the menu. By hand with a USB keyboard: typing, the menu and the sound. On a PicoCalc, from the serial console: BASIC and PMODE 4 graphics. Not yet tried: XRoar's Ctrl keys, joysticks, the PicoCalc's own keyboard, the WebMiteRP2350USB and 720x576.
 
 ## The Acorn Electron
 
@@ -1423,7 +1423,7 @@ The Electron's sound comes through `OPTION AUDIO`'s output. If it says *electron
 
 ### What Has Been Tried
 
-On a PicoComputer 3 version 3.4 with V8.00.00RC5, at 315 and 378 MHz and at 720x576: BASIC, the Welcome disc, a tape loaded and run, and a program saved on a new DFS disc and loaded back after starting the emulator again. The other parts were tried with the same source built for a PC: every display mode, recording on a tape, a new ADFS disc, a cartridge, the keys of a UK keyboard, a gamepad and the Plus 1's joystick. Not yet tried: the keyboard, a gamepad and the sound by hand, games, the PicoCalc, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
+On a PicoComputer 3 version 3.4 with V8.00.00RC5, at 315 and 378 MHz and at 720x576: BASIC, the Welcome disc, a tape loaded and run, and a program saved on a new DFS disc and loaded back after starting the emulator again. The other parts were tried with the same source built for a PC: every display mode, recording on a tape, a new ADFS disc, a cartridge, the keys of a UK keyboard, a gamepad and the Plus 1's joystick. On a PicoCalc, from the serial console: BASIC and the Welcome disc, with 60% of its time to spare. Not yet tried: a keyboard, a gamepad and the sound by hand, games, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 ## The MSX
 
@@ -1566,7 +1566,7 @@ Cassettes, the MSX2+ and the turbo R, and the FM music of MSX-MUSIC cartridges: 
 
 ### What Has Been Tried
 
-On a PicoComputer 3 version 3.4 with V8.00.00RC5, at 315 and 378 MHz and at 720x576, with C-BIOS: the games Tales of Popolon and The Menace from Triton, the MSX2 game Lilly's Saga on its 1.2 MB MegaROM cartridge, and the MSX2's screens from SCREEN 5 to SCREEN 8 and 80 columns. The same source, built for a PC, was tried with the keys of a UK keyboard, the menu, a new blank disk and the American and European versions of C-BIOS 0.29 as the user's own BIOS, and its pictures were compared with those of the original emulator's own drawing, and were the same. Not yet tried: an MSX maker's own BIOS with its BASIC and disks, a USB keyboard and gamepads by hand, cartridges with the SCC, a hard disk, the PicoCalc, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
+On a PicoComputer 3 version 3.4 with V8.00.00RC5, at 315 and 378 MHz and at 720x576, with C-BIOS: the games Tales of Popolon and The Menace from Triton, the MSX2 game Lilly's Saga on its 1.2 MB MegaROM cartridge, and the MSX2's screens from SCREEN 5 to SCREEN 8 and 80 columns. The same source, built for a PC, was tried with the keys of a UK keyboard, the menu, a new blank disk and the American and European versions of C-BIOS 0.29 as the user's own BIOS, and its pictures were compared with those of the original emulator's own drawing, and were the same. On a PicoCalc, from the serial console: Lilly's Saga, with 60% of its time to spare. Not yet tried: an MSX maker's own BIOS with its BASIC and disks, a USB keyboard and gamepads by hand, cartridges with the SCC, a hard disk, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 ## CP/M
 
@@ -2403,7 +2403,7 @@ To run a network of your own with `nn.mod`, train it on a PC with Keras (TensorF
 
 GitHub (github.com) keeps programs safe on the internet, with every version that has been saved, and lets you work on them from a PC as well. MMBasic's GIT command keeps a folder of the SD card in step with a repository on GitHub: GIT CLONE copies one to the card, GIT PUSH sends your changes back as a new version, and GIT PULL brings in changes made elsewhere. GIT is part of MMBasic; the git folder holds the module it loads and the certificates it checks GitHub with. The User Manual's chapter GitHub has the commands in full, and the setting up step by step. GIT is the Colour Maximite 2's, and a folder works the same way on both.
 
-GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from the release after V8.00.00RC5, and needs the Wi-Fi (`OPTION WIFI`).
+GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V8.00.00RC6, and needs the Wi-Fi (`OPTION WIFI`).
 
 ### Installing It
 

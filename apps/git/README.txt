@@ -2,7 +2,7 @@ GIT: GitHub from the PicoMite
 =============================
 
 This folder is for MMBasic's GIT command, in the PicoMitePC3, PicoMitePicoCalc and
-WebMiteRP2350USB firmware after 8.00.00RC5. GIT keeps a folder of the card in step with a
+WebMiteRP2350USB firmware from 8.00.00RC6. GIT keeps a folder of the card in step with a
 repository on GitHub. Copy the folder to the A: drive as A:/git. The User Manual's section on
 GIT, and the App User Guide's chapter, say how to set it all up.
 
