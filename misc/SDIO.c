@@ -885,11 +885,21 @@ void MIPS16 sdio_init_pins(void)
 
 /*----------------------------------------------------------------------------------------------------------------------
  Mount
+
+ It takes nearly 200 commands, most of them ACMD41 asking whether the card is ready, and it used to end at the first
+ reply that was lost or damaged: on wiring where that happens now and then, a card that reads (a read is tried four
+ times) might not be mounted again ("SD Card not found" time after time, 17 December 2026). So a few lost replies in a
+ row are allowed while the card gets ready, and the whole is done up to MOUNT_TRIES times, but not after a second: a
+ card that never gets ready, or whose data lines are not all connected, takes that long to fail once. With no card it
+ is over in about 10 ms.
 ----------------------------------------------------------------------------------------------------------------------*/
-DSTATUS MIPS16 sdio_disk_initialize(void)
+#define MOUNT_TRIES 4
+#define MOUNT_LOST 4 /* replies lost one after another before the card is taken not to be there */
+
+static DSTATUS MIPS16 sdio_mount(void)
 {
     uint32_t r, f = clock_get_hz(clk_sys);
-    int v2, e;
+    int v2, e, lost = 0;
     uint64_t limit;
     SDCardStat |= STA_NOINIT;
     stream_open = false;
@@ -912,8 +922,12 @@ DSTATUS MIPS16 sdio_disk_initialize(void)
     limit = time_us_64() + 1000000;
     do
     {
-        if (sdio_acmd(41, v2 ? 0x50FF8000 : 0x00FF8000, R_48RAW, &r))
+        if (!sdio_acmd(41, v2 ? 0x50FF8000 : 0x00FF8000, R_48RAW, &r))
+            lost = 0;
+        else if (++lost > MOUNT_LOST)
             return SDCardStat; /* no card, or one that is in SPI mode until its power is cycled */
+        else
+            r = 0; /* ask again */
         if (time_us_64() > limit)
             return SDCardStat;
     } while (!(r & 0x80000000u));
@@ -962,6 +976,14 @@ DSTATUS MIPS16 sdio_disk_initialize(void)
         return SDCardStat; /* most likely D0-D3 are not all connected */
     sdio_info.type = card_type;
     SDCardStat &= ~STA_NOINIT;
+    return SDCardStat;
+}
+
+DSTATUS MIPS16 sdio_disk_initialize(void)
+{
+    uint64_t limit = time_us_64() + 1000000;
+    for (int i = 0; i < MOUNT_TRIES && (sdio_mount() & STA_NOINIT) && time_us_64() < limit; i++)
+        ;
     return SDCardStat;
 }
 
@@ -1053,9 +1075,10 @@ DRESULT MIPS16 sdio_disk_ioctl(BYTE cmd, void *buff)
         memcpy(buff, card_cid, 16);
         return RES_OK;
     case MMC_GET_OCR:
-        /* CheckSDCard uses this to see whether the card is still there, so ask the card something */
+        /* CheckSDCard uses this, twice a second, to see whether the card is still there, so ask the card something.
+           A failure has the card taken as removed, so one lost reply is not enough: sdio_stop asks four times more */
         stream_close();
-        if (sdio_command(13, card_rca << 16, R_48, &r))
+        if (sdio_command(13, card_rca << 16, R_48, &r) && sdio_stop())
             return RES_ERROR;
         for (int i = 0; i < 4; i++)
             ((BYTE *)buff)[i] = card_ocr >> (24 - 8 * i);
