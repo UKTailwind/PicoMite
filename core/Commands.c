@@ -10883,6 +10883,27 @@ void execute_one_command(unsigned char *p)
 	ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
 }
 
+#ifdef LOADER
+/* EXECUTE "RUN ...": the text after RUN if it names a loadable program, else NULL. Such a program comes back, so EXECUTE
+   runs it as RUN itself does and the BASIC program goes on; its jump to the prompt's level is for a BASIC program, which
+   replaces this one, and after it the statements that follow were never reached. The text is in a buffer of its own, as
+   at the prompt those statements are in tknbuf, and a string left open at its end is closed, as EXECUTE does below. RUN
+   alone, or with only arguments, has no name. (A function of its own for its stack: an EXECUTE can be inside another) */
+static __attribute__((noinline)) unsigned char *ExecuteRunApp(unsigned char *p)
+{
+	unsigned char *text = GetTempStrMemory(), *copy = GetTempStrMemory();
+	int open = 0;
+	strcpy((char *)text, (char *)p);
+	for (unsigned char *q = text; *q; q++)
+		open ^= (*q == '"');
+	if (open)
+		strcat((char *)text, "\"");
+	strcpy((char *)copy, (char *)text);
+	getcsargs(&copy, 3);
+	return (argc & 1) && *argv[0] && LoaderIsApp((char *)getCstring(argv[0])) ? text : NULL;
+}
+#endif
+
 void execute(char *mycmd)
 {
 	//    char *temp_tknbuf;
@@ -10965,6 +10986,15 @@ void execute(char *mycmd)
 	}
 	else
 	{
+#ifdef LOADER
+		unsigned char *run = ExecuteRunApp(rp);
+		if (run)
+		{
+			THREAD_MAIN_ONLY(); // (RUN's: cmd_run)
+			do_run(run, false);
+			return;
+		}
+#endif
 		// the RUN token, then the text after the word (fixed offsets assumed "RUN" and one space:
 		// a bare RUN had strlen - 4 = (size_t)-1 bytes moved)
 		unsigned short tkn = GetCommandValue((unsigned char *)"RUN");

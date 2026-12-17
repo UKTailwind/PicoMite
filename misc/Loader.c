@@ -2107,13 +2107,15 @@ void LoaderRun(char *fname, char *args)
     unsigned char *area, *stack, *sram;
     int argc, len, needpanel;
     volatile int code = 0, out = 0;
-    unsigned int wd;
+    unsigned int wd, screwup;
     jmp_buf savemark, savenext;
     if (LoaderActive)
         error("A loadable program is running");
     if (!PSRAMsize)
         error("Loadable programs need PSRAM, enabled with OPTION PSRAM PIN");
     CloseAudio(1);                                                  // (its refills would stop while the program runs)
+    screwup = ScrewUpTimer;                                         // EXECUTE's second, which restarts the board when it
+    ScrewUpTimer = 0;                                               // is up, held: RUN in a SUB that an EXECUTE called
     strncpy(name, fname, sizeof(name) - 1);
     name[sizeof(name) - 1] = 0;
 
@@ -2163,6 +2165,7 @@ void LoaderRun(char *fname, char *args)
         FreeMemory(L->sram);
         FreeMemory(ld);
         ld = was;
+        ScrewUpTimer = screwup;
         if (MMAbort)
             return;
         error("$", msg);
@@ -2213,6 +2216,7 @@ void LoaderRun(char *fname, char *args)
     ld = was;
     ConsoleRxBufTail = ConsoleRxBufHead;
     WDTimer = wd;
+    ScrewUpTimer = screwup;
     LoaderActive = 0;
     if (out)
         longjmp(out == 1 ? mark : ErrNext, 1);
