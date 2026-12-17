@@ -11,6 +11,7 @@ extern "C" {
 #endif
 void cmm2_sound_lock(void);
 void cmm2_sound_unlock(void);
+unsigned cmm2_heap_size(void);                          /* what malloc and new have */
 void cmm2_psram_region(void *base, unsigned size);   /* the allocator's "PSRAM": a block of the loader's heap */
 #ifdef __cplusplus
 }

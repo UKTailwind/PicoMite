@@ -1,15 +1,16 @@
 """make.py: builds apps/scummvm/out/scummvm.app, ScummVM's SCUMM engine (the LucasArts adventures) for the PicoMite (the
 PC3), from the Colour Maximite 2's port of frank-quest (rh1tech's port of Cabal, a fork of ScummVM, to the RP2350).
 frank-quest is fetched the first time into apps/scummvm/frank-quest (git ignores it) at the commit below, and ScummVM's
-core and the SCUMM engines (v1-v6, and v7 for Full Throttle) are built unaltered from the source lists in its
-CMakeLists.txt. The other engines (AGI, SCI, GOB, KYRA) are left out, to leave the PSRAM to the games.
+core and the SCUMM engines (v1-v6, and v7 for Full Throttle) are built from the source lists in its CMakeLists.txt,
+unaltered but for the files of overlay/src/engines. The other engines (AGI, SCI, GOB, KYRA) are left out, to leave the PSRAM to the games.
 
 What touches the RP2350 is replaced by a file of the same path in overlay/, as on the CMM2: the display (MODE 5,
 320x240 in 256 colours, 320x200 letterboxed), the input, the sound mixer's connection to the stream, the files, and the
 PSRAM heap, on the loader's services. stub/ holds the few Pico SDK headers the engines include. Two more overlay files
 keep the speech off the SD card while the sound is made, as the sound stream's fill runs in an interrupt and may call no
 service: audio/decoders/voc.cpp reads each line of speech into memory before it plays, and frank_quest_fs.c refuses
-a read made in an interrupt.
+a read made in an interrupt. Three of engines/scumm are for Full Throttle, which wants more memory than there is: resource.cpp
+keeps its resources within the heap, and sound.cpp and imuse_digi/dimuse_sndmgr.cpp play its long tunes from the card.
 
 The program is GPL-2.0-or-later, as ScummVM is: its source must go with any copy given out (frank-quest's, at that
 commit, and this directory).

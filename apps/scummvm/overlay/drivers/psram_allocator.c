@@ -26,8 +26,9 @@
  *                          psram_reset; HDMI DMA scans this or fb 1
  *                          continuously)
  *   [96        .. 192 kB)  HDMI framebuffer 1 (back buffer)
- *   [192       .. 512 kB)  reserved (legacy scratch regions, unused)
- *   [512 kB    .. 8 MB)    dlmalloc mspace
+ *   [192 kB    .. its end) dlmalloc mspace
+ *
+ * PicoMite: frank-quest kept 320 kB more for scratch regions that nothing uses; the games have them here.
  */
 
 #include "psram_allocator.h"
@@ -57,8 +58,10 @@ void cmm2_psram_region(void *base, unsigned size) {
     psram_size = size;
 }
 
-// Reserve 512KB for scratch buffers at the beginning
-#define SCRATCH_SIZE     (512u * 1024u)
+// The two framebuffers at the beginning
+#define SCRATCH_SIZE     (2u * 96u * 1024u)
+
+unsigned cmm2_heap_size(void) { return psram_size - SCRATCH_SIZE; }   /* what malloc and new have (resource.cpp) */
 
 
 // ---- dlmalloc mspace glue ------------------------------------
@@ -437,10 +440,8 @@ void psram_reset(void) {
  * framebuffer. Fixed address so HDMI DMA can keep scanning it even
  * while the mspace is wiped and re-initialized on a return-to-selector
  * transition. 320x240 @ 8 bpp = 75 kB, rounded up to 96 kB for
- * alignment and headroom. Legacy scratch_1 (128 kB at the same base)
- * is no longer used — the framebuffer slot now owns the first 96 kB
- * and scratch_1 maps to the same address so accidental callers still
- * return a valid pointer. */
+ * alignment and headroom. (PicoMite: the legacy scratch regions after
+ * them, which nothing called for, are gone: SCRATCH_SIZE.) */
 #define FRAMEBUFFER_SIZE (96u * 1024u)
 void *psram_get_framebuffer(void) {
     return psram_start;
@@ -450,19 +451,6 @@ void *psram_get_framebuffer_back(void) {
 }
 size_t psram_framebuffer_size(void) {
     return FRAMEBUFFER_SIZE;
-}
-
-void *psram_get_scratch_1(size_t size) {
-    if (size > 128u * 1024u) return NULL;
-    return psram_start;
-}
-void *psram_get_scratch_2(size_t size) {
-    if (size > 128u * 1024u) return NULL;
-    return psram_start + 128u * 1024u;
-}
-void *psram_get_file_buffer(size_t size) {
-    if (size > 256u * 1024u) return NULL;
-    return psram_start + 256u * 1024u;
 }
 
 // ---- compat shims kept so existing code keeps building -------
