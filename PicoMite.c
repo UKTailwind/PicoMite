@@ -1041,7 +1041,12 @@ uint8_t PSRAMpin;
 #ifdef USBKEYBOARD
         if (USBenabled && mSecTimer > 2000)
         {
+#ifdef USBBLUETOOTH
+            extern void USBTask(void); // (input/USBBluetooth.c: tuh_task(), but not from inside itself)
+            USBTask();
+#else
             tuh_task();
+#endif
             hid_app_task();
             /* Play any pending USB connect/disconnect chime here, AFTER
                tuh_task() has returned - never from inside a mount callback,
@@ -1053,6 +1058,12 @@ uint8_t PSRAMpin;
                (these used to be a silent, fatal panic - see tinyusb-patches/). */
             extern void USB_fault_service(void);
             USB_fault_service();
+        }
+#endif
+#ifdef USBBLUETOOTH
+        {
+            extern void btc_service(void); // bluetooth/BTController.c: Bluetooth started, on a USB dongle or the CYW43
+            btc_service();
         }
 #endif
         /* The Bluetooth-host builds (BTH/HDMIBTH) are not polled here: like
@@ -4535,7 +4546,11 @@ uint32_t testPSRAM(void)
         if (cyw43_arch_init() == 0)
         {
             if (CYW43Responds()) // else reported after the banner
+#ifdef USBBLUETOOTH
+                btc_chip_ready(); // (started by btc_service, unless there is a USB dongle)
+#else
                 bt_keyboard_init();
+#endif
         }
         else
             CYW43Failed(); // reported after the banner
@@ -4956,7 +4971,7 @@ uint32_t testPSRAM(void)
                         WebConnect();
                     }
                     if (PC3_BT_ON)
-                        bt_keyboard_init(); /* the Bluetooth host on the same radio */
+                        btc_chip_ready(); /* the Bluetooth host on the same radio, unless there is a USB dongle (btc_service) */
 #else
                     startupcomplete = 1;
                     WebConnect();

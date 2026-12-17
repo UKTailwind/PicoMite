@@ -727,7 +727,9 @@ static void AppSoundRefill(void)
 /* the rate in Hz, or -1 no output for it (no OPTION AUDIO, a VS1053), -2 sound already playing, -3 no room */
 int AppSoundStart(void (*fill)(int16_t *buf, uint32_t frames))
 {
-	if (fill == NULL || !AUDIO_CONFIGURED || AUDIO_USES_VS1053 || AUDIO_BLUETOOTH)
+	/* (with OPTION AUDIO BLUETOOTH the speaker's encoder takes the samples, bt_audio_pull: it steps the same two
+	   buffers, so it pends the refill as the wrap interrupt does) */
+	if (fill == NULL || !AUDIO_CONFIGURED || AUDIO_USES_VS1053)
 		return -1;
 	if (CurrentlyPlaying != P_NOTHING && CurrentlyPlaying != P_STOP)
 		return -2;

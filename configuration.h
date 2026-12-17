@@ -137,7 +137,9 @@ extern "C"
       development"): Thread.c and its hooks, about 13 KB. */
    /* +16 KB (2026-12-05, Peter): the SD card in 4-bit SD mode (OPTION SDCARD SDIO, misc/SDIO.c, 7.2 KB) went
       5.8 KB over 1536 KB. */
-#define FLASH_TARGET_OFFSET (1552 * 1024)
+   /* +16 KB (2026-12-17, Peter): a USB Bluetooth dongle (input/USBBluetooth.c, bluetooth/BTController.c) went 3.2 KB over
+      1552 KB. */
+#define FLASH_TARGET_OFFSET (1568 * 1024)
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~5.2 KB of RAM margin left for the stack. */
    /* -12 KB (2026-10-06, bt-audio): dual-mode btstack for Bluetooth speaker
       output added ~12.6 KB of BSS (less what dropping VS1053 and PWM/SPI

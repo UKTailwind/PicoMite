@@ -7112,7 +7112,7 @@ void MIPS16 cmd_option(void)
             radio = RADIO_WIFI_OFF | RADIO_BT_OFF;
         else
             error("Syntax: OPTION RADIO BOTH @ WEB @ BLUETOOTH @ NONE", '|', '|', '|'); // error()'s codes as text go in as @ arguments (issue #111)
-        if ((radio & RADIO_BT_OFF) && AUDIO_BLUETOOTH)
+        if ((radio & RADIO_BT_OFF) && AUDIO_BLUETOOTH && BTController != BTC_DONGLE)
             error("Audio is on Bluetooth (OPTION AUDIO)");
         Option.Radio = radio;
         SaveOptions();
@@ -7970,7 +7970,7 @@ void MIPS16 cmd_option(void)
             if (*p)
                 idle = getint(p, 0, 250);
 #ifdef PICOMITEPC3
-            if (!PC3_BT_ON)
+            if (!btc_available())
                 error("Bluetooth is off (OPTION RADIO)");
 #endif
             if (AUDIO_BLUETOOTH)

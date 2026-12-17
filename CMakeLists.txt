@@ -729,6 +729,17 @@ endif()
 if(USES_USB_HOST)
 	target_sources(PicoMite PRIVATE input/USBKeyboard.c)
 	target_sources(PicoMite PRIVATE input/USBXInput.c) # Xbox controllers: a TinyUSB class driver, not HID
+	if(IS_BTH)
+		# USBBLUETOOTH: the Bluetooth host on a USB dongle if there is one, else on the CYW43 (bluetooth/BTController.c,
+		# which sets BTstack up for either in the SDK's btstack_cyw43_init()'s place)
+		target_sources(PicoMite PRIVATE input/USBBluetooth.c bluetooth/BTController.c)
+		target_compile_definitions(PicoMite PRIVATE USBBLUETOOTH)
+		target_link_options(PicoMite PRIVATE
+			"LINKER:--wrap=btstack_cyw43_init"
+			"LINKER:--wrap=btstack_cyw43_deinit"
+			"LINKER:--wrap=cyw43_bluetooth_hci_process"
+		)
+	endif()
 else()
 	target_sources(PicoMite PRIVATE
 		input/Keyboard.c

@@ -215,6 +215,7 @@ int LoaderNetPoll(void)
     if (!startupcomplete)
         return 0;
     ProcessWeb(1);
+    ProcessBT(); // (a program that waits on the network keeps a Bluetooth speaker fed)
     struct netif *n = netif_list;
     return (WIFIconnected && n && netif_is_link_up(n) && !ip4_addr_isany_val(*netif_ip4_addr(n))) ? 2 : 1;
 }

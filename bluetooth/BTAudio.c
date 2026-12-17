@@ -206,12 +206,20 @@ static uint32_t lead_in_samples;
  */
 static inline void bta_lock(void)
 {
+#ifdef USBBLUETOOTH
+    btc_lock();
+#else
     async_context_acquire_lock_blocking(cyw43_arch_async_context());
+#endif
 }
 
 static inline void bta_unlock(void)
 {
+#ifdef USBBLUETOOTH
+    btc_unlock();
+#else
     async_context_release_lock(cyw43_arch_async_context());
+#endif
 }
 
 /* Wait in the interpreter until cond() holds, keeping Ctrl-C and the
@@ -469,6 +477,25 @@ static void send_media_packet(void)
 static volatile uint32_t tick_gap_max_us; /* longest gap between ticks (BLUETOOTH STATUS) */
 static uint32_t tick_last_us;
 
+bool bt_audio_packet_waiting(void) /* a packet made, and not yet taken by the controller */
+{
+    return spk_state == SPK_STREAMING && sbc_ready_to_send;
+}
+
+/* The sound that is due encoded, and a packet of it queued once there is one */
+static void queue_media_packet(void)
+{
+    if (sbc_ready_to_send)
+        return;
+    fill_sbc_audio_buffer();
+    if (packet_full())
+    {
+        sbc_ready_to_send = true;
+        send_requested_us = time_us_32();
+        a2dp_source_stream_endpoint_request_can_send_now(a2dp_cid, local_seid);
+    }
+}
+
 static void audio_timeout_handler(btstack_timer_source_t *timer)
 {
     uint32_t t0 = time_us_32();
@@ -504,16 +531,7 @@ static void audio_timeout_handler(btstack_timer_source_t *timer)
     }
     adapt_bitpool(now, rate, sbc_encoder->num_audio_frames(&sbc_encoder_state));
 
-    if (!sbc_ready_to_send)
-    {
-        fill_sbc_audio_buffer();
-        if (packet_full())
-        {
-            sbc_ready_to_send = true;
-            send_requested_us = time_us_32();
-            a2dp_source_stream_endpoint_request_can_send_now(a2dp_cid, local_seid);
-        }
-    }
+    queue_media_packet();
     load_busy_us += time_us_32() - t0;
 }
 
@@ -668,7 +686,14 @@ static void a2dp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *
 
     case A2DP_SUBEVENT_STREAMING_CAN_SEND_MEDIA_PACKET_NOW:
         if (spk_state == SPK_STREAMING && sbc_ready_to_send)
+        {
             send_media_packet();
+            /* Polled late, more than one packet is due (a program that polls
+               every 20 ms has 1.4 of them waiting each time): the next is made
+               at once, not at the next tick, and so on until less than one is
+               left or the controller has all it will take. */
+            queue_media_packet();
+        }
         break;
 
     case A2DP_SUBEVENT_STREAM_SUSPENDED:
@@ -748,7 +773,8 @@ static void a2dp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *
 static void reconnect_timeout(btstack_timer_source_t *ts)
 {
     if (AUDIO_BLUETOOTH && auto_reconnect && have_remembered_speaker &&
-        spk_state == SPK_NONE && !inquiry_active && !name_request_active)
+        spk_state == SPK_NONE && !inquiry_active && !name_request_active &&
+        hci_get_state() == HCI_STATE_WORKING)
     {
         uint16_t cid;
         if (a2dp_source_establish_stream(remembered_speaker, &cid) == ERROR_CODE_SUCCESS)
@@ -1007,7 +1033,11 @@ void bt_audio_service(void)
        never from a btstack callback.  The chip comes up in mode 1. */
     {
         static int coex_mode = 1;
+#ifdef USBBLUETOOTH /* (on a USB dongle the CYW43 is the WiFi's alone) */
+        int want = (spk_state == SPK_STREAMING && BTController == BTC_CHIP) ? 3 : 1;
+#else
         int want = (spk_state == SPK_STREAMING) ? 3 : 1;
+#endif
         if (want != coex_mode && !WebScanActive) /* (WEB SCAN has it off: net/WiFi.c) */
         {
             uint8_t buf[16];
@@ -1439,6 +1469,21 @@ static void bta_connect(unsigned char *tp)
         bta_error_status("Connect failed", status);
 
     bool answered = bta_wait(cond_not_connecting, 30000);
+    if (answered && spk_state == SPK_NONE && spk_last_status == L2CAP_CONNECTION_PIN_OR_LINK_KEY_MISSING)
+    { /* the speaker no longer has its half of the pairing (it was reset, or has paired with too many others since): it is
+         being connected by name or address, so it is paired again */
+        bta_lock();
+        gap_drop_link_key_for_bd_addr(addr);
+        status = a2dp_source_establish_stream(addr, &a2dp_cid);
+        if (status == ERROR_CODE_SUCCESS)
+        {
+            spk_last_status = 0;
+            spk_state = SPK_CONNECTING;
+        }
+        bta_unlock();
+        if (status == ERROR_CODE_SUCCESS)
+            answered = bta_wait(cond_not_connecting, 30000);
+    }
     spk_pairing_allowed = false;
     if (!answered)
     {
@@ -1622,7 +1667,16 @@ static void bta_status(unsigned char *tp)
     tp = OutputRedirect(tp); // BLUETOOTH STATUS #n
     checkend(tp);
     MMPrintString("Bluetooth: ");
-    MMPrintString(bta_ready && hci_get_state() == HCI_STATE_WORKING ? "on" : "not available");
+    bool working = bta_ready && hci_get_state() == HCI_STATE_WORKING;
+    MMPrintString(working ? "on" : "not available");
+#ifdef USBBLUETOOTH
+    if (working)
+    {
+        MMPrintString(" (");
+        MMPrintString((char *)btc_name());
+        MMPrintString(")");
+    }
+#endif
     MMPrintString("\r\nKeyboard:  ");
     MMPrintString(bt_keyboard_ready() ? "connected" : "not connected");
     {
@@ -1764,7 +1818,7 @@ void cmd_bluetooth(void)
 {
     unsigned char *tp;
 #ifdef PICOMITEPC3
-    if (!PC3_BT_ON)
+    if (!btc_available())
         error("Bluetooth is off (OPTION RADIO)");
 #endif
     if ((tp = checkstring(cmdline, (unsigned char *)"SCAN")))

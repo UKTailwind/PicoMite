@@ -40,6 +40,7 @@ const char *bt_connect_pin(void);
 void bt_audio_service(void);
 
 /* The BLUETOOTH command. */
+bool bt_audio_packet_waiting(void); /* a sound packet made, and not yet taken by the controller */
 void cmd_bluetooth(void);
 
 /* MM.INFO(BLUETOOTH SPEAKER | KEYBOARD | SERIAL): the connected device's

@@ -926,6 +926,9 @@ void clearrepeat(void);
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
 void bt_keyboard_poll(void);
 #define ProcessBT() bt_keyboard_poll()
+#ifdef USBBLUETOOTH
+#include "bluetooth/BTController.h"
+#endif
 #elif defined(PICOMITEBT)
 void bt_console_process(void);
 #define ProcessBT() bt_console_process()

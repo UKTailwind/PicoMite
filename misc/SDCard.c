@@ -608,7 +608,11 @@ bool bt_audio_playing(void)
 		return false;
 	return CurrentlyPlaying == P_WAV || CurrentlyPlaying == P_FLAC || CurrentlyPlaying == P_MOD ||
 		   CurrentlyPlaying == P_MP3 || CurrentlyPlaying == P_TONE || CurrentlyPlaying == P_SOUND ||
-		   CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_SAMPLE;
+		   CurrentlyPlaying == P_BBC || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_SAMPLE
+#ifdef LOADER
+		   || CurrentlyPlaying == P_APP // a loadable program's stream
+#endif
+		;
 }
 
 /* Bluetooth output: BTAudio asks for `frames` stereo frames at out_rate

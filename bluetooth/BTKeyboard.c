@@ -2256,7 +2256,13 @@ void bt_keyboard_poll(void)
     }
     lastusec = timenow + 1000;
     testcount = 1;
+#ifdef USBBLUETOOTH
+    if (btc_radio_up()) /* (BTstack is on a USB dongle, and OPTION RADIO NONE) */
+        cyw43_arch_poll();
+    btc_poll();
+#else
     cyw43_arch_poll();
+#endif
     if (bt_notice_buf[0])
     {
         char msg[sizeof(bt_notice_buf)];
