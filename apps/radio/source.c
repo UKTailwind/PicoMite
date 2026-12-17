@@ -204,6 +204,7 @@ static uint64_t dry_first;
 static int start(const char *url, int what);
 static uint64_t hls_hold;                       /* no segment asked for before then: a second after one failed */
 static char *pl, pl_url[sizeof sinfo.url];      /* the media playlist, and where it came from */
+static int pl_len;
 static long hls_first, hls_count, hls_next = -1, hls_target;
 static uint64_t hls_loaded;
 static long seg_ms = 6000;                      /* a segment's length, from the playlist's first #EXTINF */
@@ -219,23 +220,65 @@ static const char *attr(const char *line, const char *name) {
     return NULL;
 }
 
-/* the media playlist's segment numbered seq: 1 with its address, 0 if the playlist does not reach it */
+/* in the long searches of a playlist (the BBC's lists six hours): the firmware's poll every 2 ms, which feeds a Bluetooth
+   speaker */
+static void breathe(void) {
+#ifndef HOST
+    static uint64_t last;
+    uint64_t now = now_us();
+    if(now - last >= 2000) { last = now; cmm2->net_poll(); }
+#endif
+}
+
+/* the media playlist's segment numbered seq: 1 with its address, 0 if the playlist does not reach it. Looked for from
+   whichever end is nearer: a live station's next is among the last of the BBC's six hours */
 static int hls_find(long seq, char *url, size_t size) {
-    const char *p = pl;
-    long n = hls_first;
-    while(*p) {
-        const char *e = p + strcspn(p, "\r\n");
-        if(*p != '#' && e > p) {
-            if(n++ == seq) {
-                char rel[sizeof sinfo.url];
-                snprintf(rel, sizeof rel, "%.*s", (int)(e - p), p);
-                url_join(url, size, pl_url, rel);
-                return 1;
-            }
+    const char *p, *e;
+    char rel[sizeof sinfo.url];
+    long n;
+    if(pl == NULL || seq < hls_first || seq >= hls_first + hls_count) return 0;
+    if(seq - hls_first > hls_count / 2) {
+        n = hls_first + hls_count - 1;
+        for(e = pl + pl_len; e > pl; e = p) {
+            while(e > pl && (e[-1] == '\r' || e[-1] == '\n')) e--;
+            for(p = e; p > pl && p[-1] != '\r' && p[-1] != '\n'; ) p--;
+            if(e > p && *p != '#' && n-- == seq) goto found;
+            breathe();
         }
-        p = e + strspn(e, "\r\n");
+        return 0;
+    }
+    n = hls_first;
+    for(p = pl; *p; p = e + strspn(e, "\r\n")) {
+        e = p + strcspn(p, "\r\n");
+        if(*p != '#' && e > p && n++ == seq) goto found;
+        breathe();
     }
     return 0;
+found:
+    snprintf(rel, sizeof rel, "%.*s", (int)(e - p), p);
+    url_join(url, size, pl_url, rel);
+    return 1;
+}
+
+/* a playlist's lines gone through once, for all that is wanted of them */
+typedef struct { int master, map, endlist; const char *key; long first, target, count; double inf; } hls_lines;
+static void hls_scan(const char *p, hls_lines *s) {
+    const char *e;
+    memset(s, 0, sizeof *s);
+    s->target = 6;
+    for(; *p; p = e + strspn(e, "\r\n")) {
+        e = p + strcspn(p, "\r\n");
+        breathe();
+        if(*p != '#') { if(e > p) s->count++; continue; }
+        if(strncmp(p, "#EXT", 4) != 0) continue;
+        if(s->inf == 0 && !strncmp(p, "#EXTINF:", 8)) s->inf = atof(p + 8);
+        else if(!strncmp(p, "#EXT-X-STREAM-INF", 17)) s->master = 1;
+        else if(s->key == NULL && !strncmp(p, "#EXT-X-KEY", 10)) s->key = p;
+        else if(!strncmp(p, "#EXT-X-MAP", 10)) s->map = 1;
+        else if(!strncmp(p, "#EXT-X-MEDIA-SEQUENCE:", 22)) s->first = atol(p + 22);
+        else if(!strncmp(p, "#EXT-X-TARGETDURATION:", 22)) s->target = atol(p + 22);
+        else if(!strncmp(p, "#EXT-X-ENDLIST", 14)) s->endlist = 1;
+    }
 }
 
 static void hls_fail(const char *why) {
@@ -254,7 +297,9 @@ static void hls_fail(const char *why) {
 /* a playlist with #EXT-X- lines, read whole into text: a master's variant chosen and fetched, or a media playlist kept */
 static void hls_playlist(const char *from) {
     char *line, *save = NULL;
-    if(strstr(text, "#EXT-X-STREAM-INF") != NULL) {
+    hls_lines s;
+    hls_scan(text, &s);
+    if(s.master) {
         char best[sizeof sinfo.url] = "", next[sizeof sinfo.url];
         long bw = 0, best_bw = -1, most = hls_cap > 0 && hls_cap < hls_max ? hls_cap : hls_max;
         int video = 0, best_video = 1, pending = 0;
@@ -288,28 +333,26 @@ static void hls_playlist(const char *from) {
         start(next, 2);
         return;
     }
-    if((line = strstr(text, "#EXT-X-KEY")) != NULL && strncmp(attr(line, "METHOD") ? attr(line, "METHOD") : "NONE", "NONE", 4) != 0) { hls_fail("an encrypted HLS station"); return; }
-    if(strstr(text, "#EXT-X-MAP") != NULL) { hls_fail("an HLS station in fragmented MP4: not played yet"); return; }
+    if(s.key != NULL) {
+        const char *m = attr(s.key, "METHOD");
+        if(m != NULL && strncmp(m, "NONE", 4) != 0) { hls_fail("an encrypted HLS station"); return; }
+    }
+    if(s.map) { hls_fail("an HLS station in fragmented MP4: not played yet"); return; }
     {
-        long first = 0, count = 0, old_end = hls_first + hls_count;
-        const char *p;
+        long first = s.first, count = s.count, old_end = hls_first + hls_count;
         char *copy = realloc(pl, (size_t)text_len + 1);
         if(copy == NULL) { hls_fail("no memory for the playlist"); return; }
         pl = copy;
-        memcpy(pl, text, (size_t)text_len + 1);
-        snprintf(pl_url, sizeof pl_url, "%s", from);
-        if((p = strstr(pl, "#EXT-X-MEDIA-SEQUENCE:")) != NULL) first = atol(p + 22);
-        hls_target = (p = strstr(pl, "#EXT-X-TARGETDURATION:")) != NULL ? atol(p + 22) : 6;
-        if(hls_target < 1) hls_target = 1;
-        hls_endlist = strstr(pl, "#EXT-X-ENDLIST") != NULL;
-        for(p = pl; *p; ) {
-            const char *e = p + strcspn(p, "\r\n");
-            if(*p != '#' && e > p) count++;
-            p = e + strspn(e, "\r\n");
+        for(int at = 0; at <= text_len; at += 16384) {
+            memcpy(pl + at, text + at, (size_t)(text_len + 1 - at > 16384 ? 16384 : text_len + 1 - at));
+            breathe();
         }
+        pl_len = text_len;
+        snprintf(pl_url, sizeof pl_url, "%s", from);
+        hls_target = s.target < 1 ? 1 : s.target;
+        hls_endlist = s.endlist;
         if(count == 0) { hls_fail("an HLS playlist with no segments"); return; }
-        if((p = strstr(pl, "#EXTINF:")) != NULL && atof(p + 8) > 0.5) seg_ms = (long)(atof(p + 8) * 1000.0);
-        else seg_ms = hls_target * 1000;
+        seg_ms = s.inf > 0.5 ? (long)(s.inf * 1000.0) : hls_target * 1000;
         hls_changed = hls_next < 0 || first + count != old_end;
         hls_first = first;
         hls_count = count;
@@ -394,11 +437,20 @@ static void step_down(void) {
 /* between transfers: the next segment if the playlist has it and the stream ring has room for one, the playlist
    again when it has run out (after its target duration, or half that if it had not changed) */
 static void hls_step(void) {
+    static long looked = -1;                    /* the segment last looked for, in the playlist read when, and whether it was there: */
+    static uint64_t looked_at;                  /* the search is 20 ms and more of the BBC's six hours, too long for every pass */
+    static int there;
     char url[sizeof sinfo.url];
     if(now_us() < hls_hold) return;
-    if(hls_find(hls_next, url, sizeof url)) {
+    if(looked != hls_next || looked_at != hls_loaded) {
+        there = hls_find(hls_next, url, sizeof url);
+        looked = hls_next;
+        looked_at = hls_loaded;
+    }
+    if(there) {
         uint32_t need = seg_size + seg_size / 4 > (96u << 10) ? seg_size + seg_size / 4 : 96u << 10;
         if((uint32_t)player_room() < need && player_stream_bytes() > (32 << 10)) return;
+        hls_find(hls_next, url, sizeof url);
         hls = H_SEGMENT;
         seg_skip = hls_tries ? seg_got : 0;
         seg_got = 0;
@@ -522,6 +574,7 @@ static size_t write_cb(char *p, size_t size, size_t nmemb, void *user) {
         if(text_len + n > TEXT_MAX) return 0;
         memcpy(text + text_len, p, (size_t)n);
         text_len += n;
+        breathe();                              /* (the BBC's 10 KB unpacks to 217) */
         return (size_t)n;
     }
     if(player_room() < n) { paused = 1; return CURL_WRITEFUNC_PAUSE; }

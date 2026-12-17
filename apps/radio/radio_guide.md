@@ -15,8 +15,12 @@ touch screen needs no keyboard: `radio_touch.md` has that side, and what has bee
 service for it (the PicoMite's after 8.00.00RC2, the Colour Maximite 2's services 25).
 
 **Sound** goes to the machine's own output: PWM, an SPI DAC or I2S on the PicoMite; the DACs (and a G3's HDMI) on
-the CMM2. It does not play through a VS1053 or through `OPTION AUDIO BLUETOOTH`: the firmware's sound service for
-programs does not feed either.
+the CMM2. It does not play through a VS1053.
+
+**To a Bluetooth speaker** (the PicoMitePC3, with firmware newer than V8.00.00RC6 and `OPTION AUDIO BLUETOOTH`) it needs a
+USB Bluetooth dongle, with `OPTION RADIO WEB`: the WiFi then has the board's radio chip to itself. A TP-Link UB500 was used
+for the tests; BBC Radio 3 at 320 kbit/s played for minutes with nothing lost. Without a dongle the one chip has both to do
+and a live station does not play properly. The CMM2 sends nothing to Bluetooth yet.
 
 ## What it plays
 

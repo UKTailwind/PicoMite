@@ -205,7 +205,7 @@ static int play(const char *url, const char *path, const entry *fav) {
         }
         if(pinfo.why != NULL && !pinfo.ended) { printf("Cannot play it: %s\n", pinfo.why); failed = 1; break; }
         if(pinfo.ended) break;
-        if(now - t_poll >= 20000) {
+        if(now - t_poll >= 2000) {              /* (often: a Bluetooth speaker is fed by the firmware's poll) */
             t_poll = now;
             if(stop_asked()) { ended_program = 1; break; }
             while((c = key()) >= 0) {
@@ -432,7 +432,7 @@ int main(int argc, char **argv) {
     }
 #endif
     if((rate = player_init(out, heap_room() > (3u << 20) ? 512u << 10 : 192u << 10, heap_room() > (3u << 20) ? 131072 : 65536)) < 0) {
-        printf("%s\n", rate == -12 ? "Not enough memory" : rate == -1 ? "No sound output for a program: OPTION AUDIO with PWM, an SPI DAC or I2S (not a VS1053 or Bluetooth)" :
+        printf("%s\n", rate == -12 ? "Not enough memory" : rate == -1 ? "No sound output for a program: OPTION AUDIO with PWM, an SPI DAC, I2S or Bluetooth (not a VS1053; Bluetooth needs firmware newer than V8.00.00RC6)" :
                rate == -2 ? "Sound is already playing" : "The sound could not start");
         return 1;
     }

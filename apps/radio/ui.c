@@ -869,7 +869,7 @@ static void take(int c) {
 }
 
 int ui_run(const char *datadir, int *volume_kept, int verbose) {
-    uint64_t t, t_keys = 0, t_panel = 0, t_stat = 0, t_find = 0;
+    uint64_t t, t_poll = 0, t_keys = 0, t_panel = 0, t_stat = 0, t_find = 0;
     int c;
     if(scr_open() != 0) return -1;
     dir = datadir;
@@ -893,9 +893,12 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
     while(!quit) {
         pump();
         t = now_us();
+        if(t - t_poll >= 2000) {                /* (often: a Bluetooth speaker is fed by the firmware's poll) */
+            t_poll = t;
+            if(cmm2->poll()) { ended_program = 1; break; }
+        }
         if(t - t_keys >= 20000) {
             t_keys = t;
-            if(cmm2->poll()) { ended_program = 1; break; }
             while((c = cmm2->con_getc()) >= 0) take(c);
             if(esc_n && now_us() - esc_at > 80000) {                       /* Esc with nothing after it (or half a sequence) */
                 int alone = esc_n == 1;

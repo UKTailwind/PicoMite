@@ -425,7 +425,7 @@ int player_step(void) {
             break;
         }
         did = 1;
-        if((now = now_us()) - t0 > 15000) break;
+        if((now = now_us()) - t0 > 3000) break;     /* (a frame a time: the caller polls the firmware between) */
     }
     if(did) pinfo.decode_us += now_us() - t0;
     /* Playing starts (and starts again after the ring has run dry) with 1.5 s decoded and 4 s in hand in all, or
