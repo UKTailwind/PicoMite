@@ -30,7 +30,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
 | Internet Radio | Plays internet radio stations and podcasts through the board's own sound | B:/radio |
-| The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style (a separate download) | B:/orchestra |
+| The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style | B:/orchestra |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 | Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
@@ -74,11 +74,31 @@ The programs are in the programs zip posted with each release of the firmware, n
 2. Unzip the file on a PC.
 3. Copy everything in it to the root of the SD card, keeping the folders. Use a card reader: Doom's game data alone is 28 MB.
 
-The Maximite Orchestra is not in that zip: its chapter says where to get it.
+4. Start roms.bas, in the root of the card, if the Wi-Fi is set up (see below):
+
+```
+RUN "B:/roms.bas"
+```
 
 You need only copy the folders you want. Keep the `licences` folder with the programs if you pass them on to anyone else.
 
 A program can also be on the A: drive or a USB flash drive (C:), except Doom, Heretic and Hexen, whose game data is too big for A:. Copy a program to the board only with a transfer that keeps its exact size, such as TFTP. XMODEM pads a file to a whole number of blocks, and `RUN` then refuses it.
+
+### The ROMs and Game Data That Are Not in the Zip
+
+Some of the emulators need files that cannot come with them, as they are still copyright. The program roms.bas, in the root of the zip, fetches them with curl, from the places that each emulator's chapter names, and puts each in its folder. It needs the firmware to have Wi-Fi, and `OPTION WIFI` set. It says which files are there and which are not, so it can be run again at any time, and asks first whether you may have them: use it at your own risk.
+
+<!-- widths: 28,72 -->
+| For | What it fetches |
+|---|---|
+| Dragon 32 and 64 | The BASIC ROMs and DragonDOS |
+| Acorn Atom | ramrom.rom and dosrom.rom |
+| Acorn Electron | The operating system, BASIC, both disc systems, the Plus 1 and the Welcome disc |
+| TRS-80 | The Model I and Model III ROMs, and the LDOS and LS-DOS system disks, which may be copied freely |
+| Hexen | The game data of its demo, with four levels |
+| MSX | The BIOS and BASIC of an MSX and of an MSX2, and a disk ROM. The emulator then starts in MSX BASIC |
+
+It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch games for ScummVM.
 
 ### Starting a Program
 
@@ -488,7 +508,7 @@ Run it from its folder: its settings and saved games are kept in the `idtech1` f
 
 The game data is not in the programs zip: copy `hexen.wad` into `B:/Hexen` yourself. It can be either:
 
-- The 4-level demo's, a free download: `idstuff/hexen/hexndemo.zip` in the idgames archive (www.doomworld.com/idgames). It has no licence to pass it on, which is why it is not in the programs zip.
+- The 4-level demo's, a free download: `idstuff/hexen/hexndemo.zip` in the idgames archive (www.doomworld.com/idgames). It has no licence to pass it on, which is why it is not in the programs zip. `roms.bas`, in the root of the programs zip, fetches it.
 - The full game's, *Hexen: Beyond Heretic*, from Steam or GOG.
 
 Or name a WAD when you start the game:
@@ -830,6 +850,8 @@ No Tandy ROM comes with the emulator, as they are still copyright. What you need
 
 Put the ROM files in `B:/trs80` with the program. If you have a TRS-80, its ROMs can be read out with the usual tools; other TRS-80 emulators use the same files.
 
+`roms.bas`, in the root of the programs zip, fetches the first two for you, and the system disks below (see *The ROMs and Game Data That Are Not in the Zip*).
+
 If you do not have them, copies are in the repository https://github.com/asig/xtrs-roms, which you download and use at your own risk: level2rom.hex is the Model I's Level II ROM and romimage.m3 the Model III's. Copy them to `B:/trs80` and rename them level2.rom and model3.rom. The emulator reads them as they are.
 
 **System disks.** LDOS 5.3.1 (for the Models I and III) and LS-DOS 6.3.1 (for the Models 4 and 4P) may be copied freely, by permission of their owners. Tim Mann keeps them on his Misosys page (www.tim-mann.org/misosys.html) as ld1-531.zip, ld3-531.zip and ld4-631.zip. Unzip them and put the .dsk files in `B:/trs80`.
@@ -1149,6 +1171,8 @@ No Dragon ROM comes with the emulator, as they are still copyright: Dragon Data'
 
 If you have a Dragon, its ROMs can be read out with the usual tools, and other Dragon emulators use the same files. If you do not, the Color Computer Archive has copies in its folder for XRoar, which you download and use at your own risk:
 
+`roms.bas`, in the root of the programs zip, fetches these files for you (see *The ROMs and Game Data That Are Not in the Zip*). To do it by hand:
+
 1. From colorcomputerarchive.com/repo/ROMs/XRoar/Dragon/BASIC_OS/ download d64rom1.rom, d64rom2.rom and d32.rom.
 2. From colorcomputerarchive.com/repo/ROMs/XRoar/Dragon/DOS/ download ddos10.rom.
 3. Copy the four files to the `dragon` folder of the SD card, keeping their names, with a card reader, or to `B:/dragon` with TFTP or ZMODEM.
@@ -1303,6 +1327,8 @@ No Acorn ROM comes with the emulator, as they are still copyright. It needs two 
 | dosrom.rom | AtomDOS, 4 KB. Only for disc images |
 
 Both are in Atomulator's own repository:
+
+`roms.bas`, in the root of the programs zip, fetches these files for you (see *The ROMs and Game Data That Are Not in the Zip*). To do it by hand:
 
 1. On a PC, download github.com/hoglet67/Atomulator/raw/master/roms/ramrom.rom and github.com/hoglet67/Atomulator/raw/master/roms/dosrom.rom
 2. Copy them to the `atom/roms` folder of the SD card, keeping their names, with a card reader, or to `B:/atom/roms` with TFTP or ZMODEM.
@@ -1535,6 +1561,8 @@ No Electron ROM comes with the emulator, as they are still copyright: Acorn's, a
 
 `os_basic.ic2`, a single 32 KB file with BASIC and the operating system, as other emulators have it, does in place of os and basic.rom.
 
+`roms.bas`, in the root of the programs zip, fetches them all for you (see *The ROMs and Game Data That Are Not in the Zip*).
+
 If you have an Electron, its ROMs can be read out with the usual tools. If you do not, the Elkulator emulator's version 1.0 for Linux has all five in it, which you download and use at your own risk:
 
 1. Download elkulator.acornelectron.co.uk/ElkulatorV1.0Linux.tar.gz, and unpack it on a PC. Windows 11 opens it like a folder, and 7-Zip opens it on any Windows.
@@ -1711,7 +1739,9 @@ With C-BIOS there is no MSX BASIC. For BASIC, and for nearly all disks, copy an 
 | disk.rom | A disk drive's ROM, 16 KB, for an interface of the kind Philips and Sony made |
 | nextor.rom | Nextor for the Sunrise IDE, 128 KB, for a hard disk. Nextor is free, at github.com/Konamiman/Nextor |
 
-They are still copyright, and none comes with the emulator. If you have an MSX, its ROMs can be read out with the usual tools, and other MSX emulators use the same files. If you do not, the MSX archive at download.file-hunter.com has them by maker, under *System ROMs*, *machines*, which you download, with a web browser, and use at your own risk. These, from its `philips` folder, are of the kinds that the emulator takes, but they have not been tried here:
+They are still copyright, and none comes with the emulator. `roms.bas`, in the root of the programs zip, fetches the first four for you, from the repository of the fMSX emulator (see *The ROMs and Game Data That Are Not in the Zip*).
+
+If you have an MSX, its ROMs can be read out with the usual tools, and other MSX emulators use the same files. If you do not, the MSX archive at download.file-hunter.com has them by maker, under *System ROMs*, *machines*, which you download, with a web browser, and use at your own risk. These, from its `philips` folder, are of the kinds that the emulator takes, but they have not been tried here:
 
 <!-- widths: 50,50 -->
 | From the site | Name in B:/msx |
@@ -2354,19 +2384,19 @@ On a PicoComputer 3 at 315 MHz an MP3 station takes about 15% of the processor, 
 
 orchestra.app plays your songs with a band. You touch the chords, and a tune if you have one, choose a style such as a bossa nova, a waltz or a blues, and sampled drums, bass, guitar, piano, strings and others play it, with an introduction, fills and an ending. It needs no knowledge of music: the buttons offer the chords that fit the song's key.
 
-This chapter gets you started. Everything else is in its own manual, *The Maximite Orchestra User Manual, PicoMite Edition*, which is in its zip: the four screens, a way of working that gets the best out of it, and how to change its styles and write your own.
+This chapter gets you started. Everything else is in its own manual, *The Maximite Orchestra User Manual, PicoMite Edition*, a PDF in its folder: the four screens, a way of working that gets the best out of it, and how to change its styles and write your own.
 
 It is worked with a USB touch screen or a mouse, and needs no keyboard. It needs firmware V8.00.00RC6 or later, `OPTION RESOLUTION 640x480` and `OPTION AUDIO`. It has been run on a PicoComputer 3 with I2S sound, and has not been tried on the PicoComputer 2, the Olimex RP2350pc, the PicoMiteHDMIUSB firmware or with PWM sound. It does not run on the PicoCalc, or with an LCD panel.
 
 ### Installing It
 
-It is not in the programs zip. Download PicoMite_Maximite_Orchestra.zip, about 7.5 MB, from:
+The orchestra folder joined the programs zip of V8.00.00RC6 on 17 December 2026. Copy it to the root of the SD card, so that the card has B:/orchestra. It is also a download of its own, PicoMite_Maximite_Orchestra.zip, about 7.5 MB, from:
 
 ```
 https://github.com/UKTailwind/CMM2V1.5/releases/tag/orchestra
 ```
 
-Unzip it to the root of the SD card, so that the card has B:/orchestra. Keep it on the SD card and not on A:, as the sound stops while A: is written to.
+Keep it on the SD card and not on A:, as the sound stops while A: is written to.
 
 ### Starting It
 
@@ -2698,7 +2728,7 @@ GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V
 
 ### Installing It
 
-Copy the git folder to the SD card, then copy it to the A: drive at the command prompt:
+Copy the git folder to the SD card. `roms.bas`, in the root of the programs zip, then copies it to the A: drive, or you can do it at the command prompt:
 
 ```
 MKDIR "A:/git"
@@ -2889,7 +2919,7 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 
 ### The Maximite Orchestra
 
-`orchestra.app`, its styles, its demonstration and its own songs: copyright 2026 Peter Mather, the MIT licence. The instruments are made from MuseScore_General.sf2 by S. Christian Collins, from Frank Wen's FluidR3 and Michael Cowgill's mono version of it: the MIT licence. The lettering is the DejaVu fonts, under their own licence, free to use, copy and change. The licences are in the `licences` folder of its own zip.
+`orchestra.app`, its styles, its demonstration and its own songs: copyright 2026 Peter Mather, the MIT licence. The instruments are made from MuseScore_General.sf2 by S. Christian Collins, from Frank Wen's FluidR3 and Michael Cowgill's mono version of it: the MIT licence. The lettering is the DejaVu fonts, under their own licence, free to use, copy and change. The licences are in its folder, in `orchestra/licences`.
 
 ### zip, unzip, gzip and tar
 

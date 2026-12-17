@@ -1,0 +1,44 @@
+Getting started with the programs for the PicoMite
+==================================================
+
+1. Format an SD card on your PC as FAT32. It can be up to 32 GB.
+
+2. Unzip this file onto the card, straight to its root, so that the card has
+   the folders B:/Doom, B:/nes and so on.
+
+3. Put the card in your Pico Computer 3, PicoCalc or other board, and switch
+   it on. It needs firmware V8.00.00RC6.
+
+4. Set up your network. At the prompt type:
+
+     OPTION WIFI "your network", "its password"
+
+   It restarts. After half a minute
+
+     PRINT MM.INFO(IP ADDRESS)
+
+   shows an address when it has joined.
+
+5. Type:
+
+     RUN "B:/roms.bas"
+
+   This fetches the files that some of the emulators need and that cannot
+   come in the zip, and puts the GIT command's files where it looks for them.
+
+That is all. Now start a program from its folder:
+
+     DRIVE "B:" : CHDIR "/nes"
+     RUN "nes.app"
+
+On a board with HDMI most of them need OPTION RESOLUTION 640x480, and for
+their sound OPTION AUDIO.
+
+No WiFi? Leave out steps 4 and 5. Most of the programs need nothing more.
+
+README.txt has a few lines on every program, and the App User Guide
+(PicoMite_App_User_Guide.pdf, in the supplementary manuals zip posted with
+the firmware) has a chapter on each.
+
+ScummVM still needs games of your own, and Hexen its full game (roms.bas
+fetches the demo's four levels). The guide says where to get them.
