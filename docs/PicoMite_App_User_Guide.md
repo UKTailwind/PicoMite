@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -30,6 +30,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
 | Internet Radio | Plays internet radio stations and podcasts through the board's own sound | B:/radio |
+| The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style (a separate download) | B:/orchestra |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 | Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
@@ -37,9 +38,9 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro, CP/M and the TRS-80 run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
+The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
 
-The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro, CP/M or the TRS-80, which need MODE 3, 640 pixels across.
+The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro, CP/M, the TRS-80 or The Maximite Orchestra, which need MODE 3, 640 pixels across.
 
 The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
@@ -54,6 +55,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
+| The Maximite Orchestra | V8.00.00RC6 or later, PicoMitePC3 (PicoMiteHDMIUSB not tried) |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
 | Dragon 32 and Dragon 64 | V8.00.00RC5 or later |
@@ -62,7 +64,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | MSX | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
-| All but the BBC Micro, CP/M and the TRS-80, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
+| All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 
 ### Installing the Programs
 
@@ -71,6 +73,8 @@ The programs are in the programs zip posted with each release of the firmware, n
 1. Update the firmware first. Some of these programs need the firmware of the same release.
 2. Unzip the file on a PC.
 3. Copy everything in it to the root of the SD card, keeping the folders. Use a card reader: Doom's game data alone is 28 MB.
+
+The Maximite Orchestra is not in that zip: its chapter says where to get it.
 
 You need only copy the folders you want. Keep the `licences` folder with the programs if you pass them on to anyone else.
 
@@ -145,6 +149,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
 | Internet Radio | Q, or Ctrl-C |
+| The Maximite Orchestra | Its Quit button, which asks first if anything is not saved, or Ctrl-C, which does not |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 | nn_digits.bas, nn_xor.bas | Q, or Ctrl-C; nn_xor.bas waits for a key at the end |
@@ -154,11 +159,11 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 ### What the Programs Use
 
-**The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython and the Commodore 64 use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys.
+**The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython and the Commodore 64 use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys. The Maximite Orchestra is worked with a mouse or a USB touch screen and needs no keyboard, and the internet radio can be worked by touch too (see *With a Touch Screen* in its chapter).
 
 **USB gamepads.** The NES, BBC Micro, ZX Spectrum, Commodore 64, Acorn Atom, Acorn Electron and MSX emulators use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Seven of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Eight of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum and CP/M need it for their memory:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
@@ -171,6 +176,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
 | Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
+| The Maximite Orchestra | `OPTION RESOLUTION 640x480`: its screen is MODE 3, 640x480 in 16 colours |
 | Jupiter Ace | `OPTION RESOLUTION 640x480`, where it shows the Ace's 256x192 screen in MODE 5. It has not been tried at 720x576 |
 | Dragon 32 and Dragon 64 | `OPTION RESOLUTION 640x480`, where it shows the Dragon's screen in MODE 5, with the CPU at 378 MHz or more to draw every frame (see *The Dragon 32 and Dragon 64*). It has not been tried at 720x576 |
 | Acorn Atom | `OPTION RESOLUTION 640x480`, where it shows the Atom's screen in MODE 5. It has not been tried at 720x576 |
@@ -183,7 +189,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -198,13 +204,13 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, CP/M or the internet radio. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, CP/M, the internet radio or The Maximite Orchestra. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum and CP/M need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
 ## The PicoCalc
 
-The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro, CP/M and the TRS-80. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
+The PicoCalc is ClockworkPi's handheld computer, with a 320x320 screen, a keyboard and an SD card. With the **PicoMitePicoCalc** firmware it runs all of these programs but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra. The firmware was first posted on the Back Shed forum, with these programs, and is in the firmware's releases after V8.00.00b6.
 
 ### The Firmware
 
@@ -236,6 +242,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
 | Internet Radio | Yes, with Wi-Fi. Its screen fills the 320x320 panel, with a longer list (see *Internet Radio*) |
+| The Maximite Orchestra | No: it needs a screen 640 pixels across, and a touch screen or a mouse |
 | SQL | Yes |
 | zip, unzip, gzip, tar | Yes |
 
@@ -2343,6 +2350,56 @@ RUN "B:/radio/radio.app", "-vol 30"
 
 On a PicoComputer 3 at 315 MHz an MP3 station takes about 15% of the processor, AAC about 20%, and HE-AAC about 40%. BBC Radio 3 at 320 kbit/s takes 24%.
 
+## The Maximite Orchestra
+
+orchestra.app plays your songs with a band. You touch the chords, and a tune if you have one, choose a style such as a bossa nova, a waltz or a blues, and sampled drums, bass, guitar, piano, strings and others play it, with an introduction, fills and an ending. It needs no knowledge of music: the buttons offer the chords that fit the song's key.
+
+This chapter gets you started. Everything else is in its own manual, *The Maximite Orchestra User Manual, PicoMite Edition*, which is in its zip: the four screens, a way of working that gets the best out of it, and how to change its styles and write your own.
+
+It is worked with a USB touch screen or a mouse, and needs no keyboard. It needs firmware V8.00.00RC6 or later, `OPTION RESOLUTION 640x480` and `OPTION AUDIO`. It has been run on a PicoComputer 3 with I2S sound, and has not been tried on the PicoComputer 2, the Olimex RP2350pc, the PicoMiteHDMIUSB firmware or with PWM sound. It does not run on the PicoCalc, or with an LCD panel.
+
+### Installing It
+
+It is not in the programs zip. Download PicoMite_Maximite_Orchestra.zip, about 7.5 MB, from:
+
+```
+https://github.com/UKTailwind/CMM2V1.5/releases/tag/orchestra
+```
+
+Unzip it to the root of the SD card, so that the card has B:/orchestra. Keep it on the SD card and not on A:, as the sound stops while A: is written to.
+
+### Starting It
+
+```
+RUN "B:/orchestra/orchestra.app"
+```
+
+To see what it can do, touch **Song** at the top right and then **Demo**, which takes about three and a half minutes. Touch the screen, click or press a key to stop it. For a show, this plays the demonstration again and again until it is touched:
+
+```
+RUN "B:/orchestra/orchestra.app", "-demo"
+```
+
+If a touch presses the wrong place, use **Line up touch...** on the Song screen.
+
+### A Song in a Minute
+
+1. Touch the song's title, at the top left, and then **New**.
+2. Touch four of the large coloured buttons, such as C, Am, F and G. Each chord is heard and goes into a bar.
+3. Touch **Play**.
+4. While it plays, touch **Band** and then another style. The new band comes in at a bar line.
+5. Touch **Song** and then **Save** to keep it, or **WAV file** to make a sound file of it, which is put in B:/orchestra/export and can be played with `PLAY WAV`.
+
+Songs and styles are text files, the same as the Colour Maximite 2's, so yours can go from one machine to the other.
+
+### Leaving It
+
+Touch **Quit**, which asks first if the song is not saved. Ctrl-C leaves at once, without asking.
+
+### Speed
+
+On a PicoComputer 3 at 378 MHz a whole band takes about a fifth of the processor. It has not been tried at other speeds.
+
 ## Archives: zip, unzip, gzip and tar
 
 Four programs for archives and compressed files, named after the tools they copy and taking the commonest of those tools' options: zip and unzip for .zip files, gzip for .gz, and tar for .tar and .tar.gz (or .tgz). With them you can unpack a .zip or .tar.gz you have downloaded (with curl, say), put a whole drive into one file as a backup, or squeeze a big log file.
@@ -2829,6 +2886,10 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 ### Internet Radio
 
 `radio.app`: the radio itself, under the MIT licence, with its source in `apps/radio` and `apps/codecbench` of the firmware's repository. Its MP3 decoder is dr_mp3 by David Reid, public domain or MIT No Attribution. Its AAC decoder is RealNetworks' Helix through Earle F. Philhower's BackgroundAudio, under the RealNetworks Public Source License (the licence whose text is `Helix-MP3-RPSL.txt`), fetched at the commit named in `apps/codecbench/make.py`. It has curl, Mbed TLS and zlib in it, under their licences as for curl above, and its characters are the Spleen font by Frederic Cambus, the BSD 2-Clause licence (`spleen-LICENSE.txt`). `cacert.pem` is curl's.
+
+### The Maximite Orchestra
+
+`orchestra.app`, its styles, its demonstration and its own songs: copyright 2026 Peter Mather, the MIT licence. The instruments are made from MuseScore_General.sf2 by S. Christian Collins, from Frank Wen's FluidR3 and Michael Cowgill's mono version of it: the MIT licence. The lettering is the DejaVu fonts, under their own licence, free to use, copy and change. The licences are in the `licences` folder of its own zip.
 
 ### zip, unzip, gzip and tar
 
