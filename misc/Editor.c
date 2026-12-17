@@ -3544,6 +3544,47 @@ static int fm_move_selected(fm_panel_t *src, fm_panel_t *dst, char *status, int 
     return 1;
 }
 
+/* M with entries marked: all of them, as Y and DEL do.  The panel's cache is
+   as it was read until the caller drops it, so the indices hold while the
+   entries go.  A marked directory cannot go to another drive
+   (fm_move_selected): nothing is moved then, rather than some of them. */
+static int fm_move_marked(fm_panel_t *src, fm_panel_t *dst, char *status, int statuslen)
+{
+    int i, moved = 0, above = 0;
+    int old_selected = src->selected;
+
+    if (!fm_build_panel_cache(src, status, statuslen))
+        return 0;
+    if (src->marked_count <= 0)
+        return fm_move_selected(src, dst, status, statuslen);
+
+    if (src->filesystem != dst->filesystem)
+        for (i = 1; i < src->entry_count; i++)
+            if (src->marks[i] && src->entries[i].is_dir)
+            {
+                snprintf(status, statuslen, "Cross-drive move for directories not supported");
+                return 0;
+            }
+
+    for (i = 1; i < src->entry_count; i++)
+    {
+        if (!src->marks[i] || !fm_entry_is_markable(&src->entries[i]))
+            continue;
+        src->selected = i;
+        if (!fm_move_selected(src, dst, status, statuslen))
+            break; // the status says why
+        moved++;
+        if (i <= old_selected)
+            above++;
+    }
+
+    src->selected = old_selected - above; // the entry the cursor was on, or the one before it
+    if (i < src->entry_count)
+        return 0;
+    snprintf(status, statuslen, "Moved %d marked item%s", moved, moved == 1 ? "" : "s");
+    return moved > 0;
+}
+
 static void fm_draw_ui(fm_panel_t *panels, int active, const char *status)
 {
     char line[STRINGSIZE * 2];
@@ -5452,7 +5493,7 @@ fm_relaunch:
             need_full_redraw = 1;
             break;
         case 'M':
-            fm_move_selected(&panels[active], &panels[active ^ 1], status, sizeof(status));
+            fm_move_marked(&panels[active], &panels[active ^ 1], status, sizeof(status));
             panels[active].count = 0;
             panels[active ^ 1].count = 0;
             panels[active].cache_valid = 0;
