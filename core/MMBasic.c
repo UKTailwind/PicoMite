@@ -7003,6 +7003,9 @@ void MIPS16 error(char *msg, ...)
     // say) would print with the interrupts off: USB stops and core 0 hangs
     if (irqs_off_pico)
         enable_interrupts_pico();
+#if defined(PICOMITE) || defined(HDMI)
+    FlashHold = 0; // (and core 1 let back into the flash: no write is under way now, and core 1 would wait for ever)
+#endif
     SymPreparing = 0; // (see PrepareProgram)
     ScrewUpTimer = 0;
 #ifdef USE_THREADS

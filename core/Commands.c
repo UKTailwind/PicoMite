@@ -2071,7 +2071,7 @@ unsigned char *OutputRedirect(unsigned char *p)
 /* MM.INFO(PINNO "GPn") for LIST PINS: the physical pin of GPn, the radio's and HDMI's reserved ones included */
 static int ListPinNo(int gp)
 {
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
 	if (gp == 23)
 		return 41;
 	if (gp == 24)

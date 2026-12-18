@@ -3265,7 +3265,7 @@ void InitReservedIO(void)
 	}
 #endif
 
-#if !defined(PICOMITEWEB) && !defined(PICOMITEBT) && !defined(PICOMITEBTH) && !defined(PICOMITEHDMIBTH)
+#if !defined(CYW43_ON_BOARD)
 	/* GP23 is the cyw43 WL_ON line on Pico W / Pico 2 W — don't drive
 	   it manually in the wireless builds. CheckPin would refuse anyway
 	   (the radio's pins are boot reserved), but be explicit. */

@@ -444,7 +444,7 @@ void psram_retime(uint32_t fast_hz, uint32_t slow_hz)
 		qmi_hw->m[1].timing = psram_timing(psram_chip, fast_hz, slow_hz);
 }
 
-#ifdef PICOMITEPC3
+#if defined(PICOMITEPC3) || defined(USBWIFI) // (USBWIFI: a Pico Computer 2's PSRAM, fitted or not)
 /* The PC3 firmware's boot names the board from where its PSRAM is (TestPicoComputer3): only the
    read-ID, with QMI chip select 1 on GPgp, and the pin handed back.  Nothing is set up; the board's
    OPTION RESET puts the pin in the options and the next boot brings the PSRAM up as usual. */

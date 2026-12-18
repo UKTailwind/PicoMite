@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.13)
 
 # Valid builds are PICO, PICOUSB, PICOMIN, VGA, VGAUSB, WEB,
 # PICORP2350, PICOUSBRP2350, VGARP2350, VGAUSBRP2350, WEBRP2350, PICOCALC, HDMI, HDMIUSB,
-# PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB, PC3, WEBUSBRP2350.
+# PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB, PC3, WEBUSBRP2350, HDMIUSBWIFI.
 set(VALID_COMPILE_VARIANTS
 	PICO
 	PICOUSB
@@ -24,6 +24,7 @@ set(VALID_COMPILE_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 # VS Code uses this default when COMPILE is not supplied explicitly.
@@ -197,6 +198,7 @@ set(RP2350_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(BT_VARIANTS
@@ -225,6 +227,7 @@ set(WEB_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(GUI_VARIANTS
@@ -249,6 +252,7 @@ set(USB_HOST_VARIANTS
 	HDMIWEB
 	PC3
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(UPNG_VARIANTS
@@ -266,6 +270,7 @@ set(UPNG_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(RAYCASTER_VARIANTS
@@ -282,6 +287,7 @@ set(RAYCASTER_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 # Loadable programs, RUN "name.app" (docs/Loader_Plan.md): the PC3 first, the
@@ -291,6 +297,7 @@ set(LOADER_VARIANTS
 	HDMIUSB
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI # (Peter, 18 December 2026: "The build should support loadable programs when run on a machine with psram")
 )
 
 # BASIC threads, THREAD START and the rest (docs/Threads_PicoMite_Review.md): every
@@ -317,6 +324,7 @@ set(THREADS_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(VGA_PIO_VARIANTS
@@ -339,6 +347,7 @@ set(HDMI_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	HDMIUSBWIFI
 )
 
 set(PICOMITE_VARIANTS
@@ -380,6 +389,7 @@ set(PICO_RAND_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 set(USES_SUBPROFILE_VARIANTS
 	HDMIUSB
@@ -396,6 +406,7 @@ set(USES_SUBPROFILE_VARIANTS
 	PC3
 	PICOCALC
 	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 compile_is_in(IS_RP2350 ${RP2350_VARIANTS})
 compile_is_in(IS_WEB ${WEB_VARIANTS})
@@ -413,7 +424,11 @@ compile_is_in(IS_PICOCALC PICOCALC)
 # Waveshare RP2350B-Plus-W (OPTION CYW43 PINS GP36, GP37, GP38, GP39). Its own block below gives PICOMITE and
 # PICOMITEWEBUSB; the IS_WEB block gives PICOMITEWEB, and the USB host list USBKEYBOARD.
 compile_is_in(IS_WEBUSB WEBUSBRP2350)
-compile_is_in(IS_HDMIWEB HDMIWEB)
+# HDMIUSBWIFI = HDMIWEB with no radio on the board: the network on a USB Wi-Fi adapter (usbwifi/: a Pico W as a USB
+# network card) instead of a CYW43, for the Pico Computers, with a Pico 2 (RP2350A) or an RP2350B, with or without PSRAM.
+# It is HDMIWEB everywhere but the board (pga2350's, as HDMIUSB: no CYW43), the CYW43's code and its pins (USBWIFI).
+compile_is_in(IS_USBWIFI HDMIUSBWIFI)
+compile_is_in(IS_HDMIWEB HDMIWEB HDMIUSBWIFI)
 compile_is_in(IS_PC3 PC3)
 compile_is_in(HAS_GUI ${GUI_VARIANTS})
 compile_is_in(IS_PICOMIN PICOMIN)
@@ -494,7 +509,7 @@ endif()
 # RP2350B + CYW43 board.
 if(IS_RP2350)
 	set(PICO_PLATFORM rp2350)
-	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC OR IS_WEBUSB)
+	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC OR IS_WEBUSB) AND NOT IS_USBWIFI)
 		set(_PM_BOARD pimoroni_pico_plus2_w_rp2350)
 	else()
 		set(_PM_BOARD pimoroni_pga2350)
@@ -532,7 +547,11 @@ message(STATUS "PicoMite: COMPILE=${COMPILE} -> PICO_PLATFORM=${PICO_PLATFORM} P
 # CACHE FORCE for the same reason as PICO_BOARD above: the build dir is
 # reused across variants. Rollback = ../tinyusb-0.21 (TinyUSB 0.21.0 with all
 # the workarounds).
-set(PICO_TINYUSB_PATH ${CMAKE_CURRENT_LIST_DIR}/../tinyusb-master CACHE PATH "TinyUSB master efab607b8 (PicoMite-patched)" FORCE)
+# PICOMITE_TINYUSB_DIR: another copy, for trying a change to it without touching the shared one (-D on the cmake line)
+if(NOT PICOMITE_TINYUSB_DIR)
+	set(PICOMITE_TINYUSB_DIR ${CMAKE_CURRENT_LIST_DIR}/../tinyusb-master)
+endif()
+set(PICO_TINYUSB_PATH ${PICOMITE_TINYUSB_DIR} CACHE PATH "TinyUSB master efab607b8 (PicoMite-patched)" FORCE)
 
 include(pico_sdk_import.cmake)
 project(PicoMite C CXX ASM)
@@ -1020,7 +1039,7 @@ if(IS_HDMI)
 		HDMI
 		GUICONTROLS
 	)
-	if(NOT COMPILE STREQUAL "HDMIBTH" AND NOT COMPILE STREQUAL "HDMIWEB" AND NOT IS_PC3)
+	if(NOT COMPILE STREQUAL "HDMIBTH" AND NOT IS_HDMIWEB AND NOT IS_PC3)
 		target_compile_definitions(PicoMite PRIVATE
 			PICO_HEAP_SIZE=0x800
 			PICO_CORE0_STACK_SIZE=0x2000
@@ -1035,7 +1054,9 @@ if(IS_HDMI)
 	# (combined with a runtime clk_sys change between the per-resolution CPU
 	# speeds). This is purely the display concern; the BLE-HID-host concern
 	# stays gated on PICOMITEHDMIBTH so HDMIWEB does not pull in btstack.
-	if(COMPILE STREQUAL "HDMIBTH" OR COMPILE STREQUAL "HDMIWEB")
+	# HDMIUSBWIFI has the full one, as HDMIUSB: its TCP/IP and TLS are on the USB Wi-Fi adapter, and the RAM they took
+	# here is the framebuffer's (Peter, 18 December 2026: "use the freed ram to revert to the full hdmi buffer").
+	if(COMPILE STREQUAL "HDMIBTH" OR (IS_HDMIWEB AND NOT IS_USBWIFI))
 		target_compile_definitions(PicoMite PRIVATE HDMICUTDOWN)
 	endif()
 endif()
@@ -1086,7 +1107,7 @@ if(IS_WEB)
 			PICO_CORE0_STACK_SIZE=0x2000
 		)
 	endif()
-	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC OR IS_WEBUSB)
+	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC OR IS_WEBUSB) AND NOT IS_USBWIFI)
 		# OPTION CYW43 PINS: the radio's pins are set at run time
 		# (cyw43_set_pins_wl, InitCYW43PIO). The RP2040 WebMite keeps them fixed.
 		target_compile_definitions(PicoMite PRIVATE CYW43_PIN_WL_DYNAMIC=1)
@@ -1105,10 +1126,18 @@ if(IS_WEB)
 		# configuration.h) preserves that gap so a deep mbedtls TLS handshake
 		# stack does not collide with the C heap. A trial at 0x2C00/0x3400 +
 		# 144 KB MMBasic heap shrank the gap by 8 KB and hung mid-handshake.
-		target_compile_definitions(PicoMite PRIVATE
-			PICOMITEHDMIWEB
-			CYW43_HOST_NAME="PicoMiteHDMIWEB"
-		)
+		target_compile_definitions(PicoMite PRIVATE PICOMITEHDMIWEB)
+		if(IS_USBWIFI)
+			# USBWIFI: no CYW43 on the board (usbwifi/host/pico/cyw43_arch.h stands in for pico-sdk's, ahead of it)
+			target_compile_definitions(PicoMite PRIVATE USBWIFI PICOMITEUSBWIFI CYW43_HOST_NAME="PicoMiteUSBWiFi")
+			# TinyUSB's interrupt path in the SRAM: the adapter's bulk IN must not wait on the XIP cache, which a loadable
+			# program running from the PSRAM shares with the firmware (Peter: "anything time critical should be" in RAM)
+			target_compile_definitions(PicoMite PRIVATE PICO_RP2040_USB_FAST_IRQ=1)
+			target_include_directories(PicoMite BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/usbwifi/host)
+			target_sources(PicoMite PRIVATE net/USBWiFi.c)
+		else()
+			target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="PicoMiteHDMIWEB")
+		endif()
 	elseif(NOT IS_PC3 AND NOT IS_PICOCALC AND NOT IS_WEBUSB)
 		target_compile_definitions(PicoMite PRIVATE
 			CYW43_HOST_NAME="WebMite"
@@ -1248,7 +1277,29 @@ if(USES_PICO_RAND)
 	target_link_libraries(PicoMite pico_rand)
 endif()
 
-if(IS_WEB)
+if(IS_USBWIFI)
+	# Part of lwIP: TCP/IP is on the USB Wi-Fi adapter (usbwifi/README.md), and net/USBWiFi.c does tcp_*, udp_*, raw_*,
+	# dns_* and dhcp_* by messages to it, and TLS too (altcp_tls). Here only lwIP's buffers, timers and altcp.
+	target_link_libraries(PicoMite pico_lwip_arch pico_lwip_core_headers)
+	target_sources(PicoMite PRIVATE
+		${PICO_LWIP_PATH}/src/core/def.c
+		${PICO_LWIP_PATH}/src/core/inet_chksum.c
+		${PICO_LWIP_PATH}/src/core/mem.c
+		${PICO_LWIP_PATH}/src/core/memp.c
+		${PICO_LWIP_PATH}/src/core/pbuf.c
+		${PICO_LWIP_PATH}/src/core/stats.c
+		${PICO_LWIP_PATH}/src/core/altcp.c
+		${PICO_LWIP_PATH}/src/core/altcp_alloc.c
+		${PICO_LWIP_PATH}/src/core/altcp_tcp.c
+		${PICO_LWIP_PATH}/src/core/timeouts.c
+		${PICO_LWIP_PATH}/src/core/ipv4/ip4_addr.c
+	)
+	target_compile_definitions(PicoMite PRIVATE CYW43_LWIP=1)
+	target_link_options(PicoMite PRIVATE
+		"LINKER:--wrap=cyw43_arch_poll"
+		"LINKER:--wrap=cyw43_cb_process_ethernet"
+	)
+elseif(IS_WEB)
 	target_link_libraries(PicoMite pico_cyw43_arch_lwip_poll)
 	# WebInCallback set for as long as any poll runs or a packet is being handed to lwIP (net/WiFi.c)
 	target_link_options(PicoMite PRIVATE
@@ -1317,10 +1368,16 @@ endif()
 # hardware-accel ALTs are enabled in mbedtls_config.h). Entropy is get_rand_64()
 # (pico_rand: ROSC on RP2040, TRNG on RP2350), pulled in by pico_mbedtls.
 if(IS_WEB)
-	target_link_libraries(PicoMite
-		pico_lwip_mbedtls
-		pico_mbedtls
-	)
+	if(IS_USBWIFI)
+		# TLS is on the USB Wi-Fi adapter (usbwifi/README.md): here only mbedTLS's headers, for the altcp_tls and mbedTLS
+		# calls net/USBWiFi.c stands in for
+		target_link_libraries(PicoMite pico_mbedtls_headers)
+	else()
+		target_link_libraries(PicoMite
+			pico_lwip_mbedtls
+			pico_mbedtls
+		)
+	endif()
 	# TLS record input buffer: 16 KB on RP2350 (PSRAM-backed heap) to accept
 	# large cert chains; 8 KB on RP2040 to fit the no-PSRAM 88 KB heap — ample
 	# for Gmail/SMTP2GO certs (~4-6.5 KB). mbedtls_config.h #ifndef-guards its

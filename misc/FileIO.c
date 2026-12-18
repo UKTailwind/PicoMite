@@ -8473,7 +8473,7 @@ void ResetOptions(bool startup)
     Option.repeat = 0b101100;
     Option.VGA_HSYNC = 21;
     Option.VGA_BLUE = 24;
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
     /* CYW43 builds: the heartbeat LED is on the wireless chip, there is
        no GPIO heartbeat, so don't default to GP25 — a non-zero pin here
        makes OPTION LIST report a phantom HEARTBEAT PIN. The boot-time
