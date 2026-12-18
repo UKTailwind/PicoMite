@@ -75,8 +75,9 @@ void tcp_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
     else
         tcp_dns_result = -1;
 }
-// The address of the TCP or TLS server called name, into *addr, waiting up to timeout ms for the DNS (tcp_dns_found)
-static void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfound)
+/* The address of the TCP or TLS server called name, into *addr, waiting up to timeout ms for the DNS (tcp_dns_found).
+   what names it in the status line ("tcp address ..."); WEB TFTP's lookup is this one too (MMtftpclient.c). */
+void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfound, const char *what)
 {
     static uint32_t count = 0;
     ip_addr_t found;
@@ -103,14 +104,14 @@ static void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfo
     tcp_dns_wait = 0; // from here on an answer is late
     web_async_check_error();
     if (tcp_dns_result < 0)
-        error("tcp dns request failed");
+        error("$ dns request failed", what);
     if (tcp_dns_result == 0)
         error("Failed to convert web address");
     *addr = tcp_dns_addr;
     if (!optionsuppressstatus)
     {
         char buff[STRINGSIZE] = {0};
-        sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(addr));
+        sprintf(buff, "%s address %s\r\n", what, ip4addr_ntoa(addr));
         MMPrintString(buff);
     }
 }
@@ -456,7 +457,7 @@ int cmd_tcpclient(void)
         if (dots == 3 && ip4addr_aton(IP, &remote_addr))
             addr = remote_addr;
         else
-            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address");
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address", "tcp");
         if (TCP_CLIENT)
             close_tcpclient();
         TCP_CLIENT_T *state = tcp_client_init();
@@ -510,7 +511,7 @@ int cmd_tcpclient(void)
         if (dots == 3 && ip4addr_aton(IP, &remote_addr))
             addr = remote_addr;
         else
-            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address");
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address", "tcp");
         if (TCP_CLIENT)
             close_tcpclient();
         TCP_CLIENT_T *state = tcp_client_init();
@@ -574,7 +575,7 @@ int cmd_tcpclient(void)
         if (is_ip)
             addr = remote_addr;
         else
-            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address");
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address", "tcp");
         if (TCP_CLIENT)
             close_tcpclient();
         TCP_CLIENT_T *state = tcp_client_init();
@@ -636,7 +637,7 @@ int cmd_tcpclient(void)
         if (is_ip)
             addr = remote_addr;
         else
-            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address");
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address", "tcp");
         if (TCP_CLIENT)
             close_tcpclient();
         TCP_CLIENT_T *state = tcp_client_init();

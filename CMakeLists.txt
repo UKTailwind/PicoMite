@@ -118,6 +118,7 @@ set(WEB_SOURCES
 	net/MMtcpserver.c
 	third_party_mod/tftp.c
 	net/MMtftp.c
+	net/MMtftpclient.c
 	net/MMudp.c
 )
 
@@ -159,6 +160,7 @@ set(OPTIMIZED_SOURCES
 	net/MMping.c
 	net/MMudp.c
 	net/MMtftp.c
+	net/MMtftpclient.c
 )
 # net/MMntp.c, MMping.c, MMudp.c and MMtftp.c (2026-11-24) make room on WebMiteRP2350 for FORMAT$'s exact conversion
 # (MM_Misc.c format_digits): none is speed-critical, and none reads a char array as words (ntp_stamps is decoded byte

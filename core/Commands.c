@@ -3739,6 +3739,7 @@ void do_end(bool ecmd)
 	SSPrintString("\033[97;40m");
 #ifdef PICOMITEWEB
 	close_tcpclient();
+	tftp_client_stop(); // a WEB TFTP transfer that an error or Ctrl-C ended: its socket and file
 #endif
 #ifndef USBKEYBOARD
 	if (mouse0 == false && Option.MOUSE_CLOCK)

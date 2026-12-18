@@ -230,6 +230,8 @@ bool mqtt_tls_open(void); // an MQTT connection over TLS is open (TLS builds onl
 
 /* TFTP functions */
 int cmd_tftp_server_init(void);
+void cmd_tftp_client(unsigned char *tp); // WEB TFTP GET / PUT (MMtftpclient.c)
+void tftp_client_stop(void);
 
 /* TLS functions */
 int cmd_tls(void);
