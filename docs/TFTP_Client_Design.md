@@ -292,7 +292,7 @@ second PicoMite's own server:
 - `ON ERROR SKIP` with `MM.ERRNO` and `MM.ERRMSG$`; a GET from a second thread;
   RUN, NEW and an error while a transfer is open.
 - **The server.** Its files are unchanged (diff), and its existing tests pass
-  as before (tools/ymodem_test/tftp_err_test.py, tftp_drive_test.py).
+  as before (tools/transfer_test/tftp_err_test.py, tftp_drive_test.py).
 
 ### Results (18 December 2026)
 

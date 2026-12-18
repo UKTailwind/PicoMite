@@ -180,6 +180,9 @@ void cmd_spi(void);
 void cmd_spi2(void);
 void cmd_xmodem(void);
 void cmd_zmodem(void);
+#if defined(rp2350) && !defined(USBKEYBOARD)
+void cmd_ymodem(void); // (YMODEM's place in the table, kept so that no token moves: XModem.c)
+#endif
 #ifdef USE_THREADS
 void cmd_thread(void); /* THREAD START, YIELD, EXIT and the rest: threads for a BASIC program (core/Thread.c) */
 #endif
@@ -688,7 +691,7 @@ void fun_frame(void);
 #endif
 	{(unsigned char *)"Fill", T_CMD, 0, cmd_fill},
 #if defined(rp2350) && !defined(USBKEYBOARD)
-	{(unsigned char *)"YModem", T_CMD, 0, cmd_xmodem},
+	{(unsigned char *)"YModem", T_CMD, 0, cmd_ymodem}, // removed: kept here so that the commands after it keep their tokens
 #endif
 #if (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)) && !defined(PICOMITEMIN)
 	{(unsigned char *)"Turtle", T_CMD, 0, cmd_turtle},

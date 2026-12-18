@@ -3,7 +3,7 @@ PicoMite MMBasic
 
 ZModem.c
 
-The ZMODEM command over the console, in the forms XMODEM and YMODEM take:
+The ZMODEM command over the console, in the forms XMODEM takes:
   ZMODEM SEND file$      send a file to a ZMODEM receiver (Tera Term, lrzsz rz)
   ZMODEM SEND            send the program in memory
   ZMODEM RECEIVE file$   receive a file from a ZMODEM sender (Tera Term, lrzsz sz)
@@ -1164,7 +1164,7 @@ void cmd_zmodem(void)
     }
     else
     {
-        // no file name: the program in memory, as XMODEM and YMODEM
+        // no file name: the program in memory, as XMODEM
         if (CurrentLinePtr)
             StandardError(10);
         if (send)
@@ -1185,7 +1185,7 @@ void cmd_zmodem(void)
             CrunchData(&z->progp, 0); // start afresh
         zbasename(z->name, progname); // the file the program was loaded from, if it says
         if (!*z->name)
-            strcpy(z->name, "FILE.DAT"); // what YMODEM calls it
+            strcpy(z->name, "FILE.DAT"); // (as the removed YMODEM called it)
     }
     else
     {
@@ -1248,7 +1248,7 @@ void cmd_zmodem(void)
     }
     if (prog && !send)
     {
-        // into program memory, as XMODEM and YMODEM
+        // into program memory, as XMODEM
         if (!z->files)
             error("Nothing received");
         *z->progp = 0;
@@ -1280,6 +1280,6 @@ void cmd_zmodem(void)
     {
         cmdline = NULL;
         do_end(false);
-        longjmp(mark, 1); // back to the prompt, as XMODEM and YMODEM
+        longjmp(mark, 1); // back to the prompt, as XMODEM
     }
 }
