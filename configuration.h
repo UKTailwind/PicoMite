@@ -30,6 +30,13 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #ifndef __CONFIGURATION_H
 #define __CONFIGURATION_H
 
+/* A CYW43 radio on the board (Pico W, Pico 2 W, Pico Plus 2 W): its pins, its PIO, the heartbeat LED on it. Every
+   WiFi and Bluetooth build has one, except HDMIUSBWIFI (USBWIFI), whose network is a USB adapter (net/USBWiFi.c) and
+   whose pins are a Pico Computer's, as on the PicoMiteHDMIUSB. */
+#if (defined(PICOMITEWEB) && !defined(USBWIFI)) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#define CYW43_ON_BOARD 1
+#endif
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -192,12 +199,23 @@ extern "C"
    /* +4 KB heap and +4 KB program (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4 KB of RAM margin left for the stack.  The larger program size moves the flash layout and A:. */
    /* -4 KB (2026-11-26, Peter): threads left 840 bytes of RAM margin for the stack, 4.8 KB now (a stack margin, not the TLS tension
       above: the C heap between BSS and the stack gains the 4 KB). MAX_PROG_SIZE is pinned. */
+#ifdef USBWIFI
+/* HDMIUSBWIFI: the full HDMI framebuffer (153,600 bytes, HDMIUSB's, not HDMIWEB's 96,000), its TCP/IP and TLS being on
+   the USB Wi-Fi adapter. 180 KB leaves about 16 KB of RAM margin above the C heap's 16 KB, for the data the adapter has
+   sent that a program has not yet read: up to its TCP window, 23 KB, a connection (net/USBWiFi.c). */
+#define HEAP_MEMORY_SIZE (180 * 1024)
+#else
 #define HEAP_MEMORY_SIZE (204 * 1024)
+#endif
 #define MAX_PROG_SIZE (156 * 1024) // (144 KB until 2026-10-01, 152 KB until 2026-10-02: each larger heap took 4 KB more of program; each move moved the flash layout and A:)
    /* Bumped 0x57EB1A44 -> 0x57EB1A45 when the factory default resolution
       changed from 1024x600 to 640x480@315000 so existing devices pick up
       the new default via ResetOptions on first boot. */
+#ifdef USBWIFI
+#define MagicKey 0x3B7E52C1 /* HDMIUSBWIFI: HDMIWEB's budget, its own options (a Pico Computer's) */
+#else
 #define MagicKey 0x59213D2A
+#endif
 #else
    /* HDMIUSB: full 153600-byte framebuffer pool (unlike HDMIBTH/HDMIWEB,
       which use the shrunk 96000-byte one) plus the TinyUSB host stack's

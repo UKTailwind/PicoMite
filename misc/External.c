@@ -1163,7 +1163,7 @@ void MIPS16 ExtCfg(int pin, int cfg, int option)
         ana = 1;
         gpio_set_drive_strength(PinDef[pin].GPno, GPIO_DRIVE_STRENGTH_8MA);
         break;
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: a Pico Computer's heartbeat, GP25)
     case EXT_HEARTBEAT:
         if (!(pin = HEARTBEATpin))
             StandardError(8);
@@ -5952,7 +5952,7 @@ void MIPS16 ClearExternalIO(void)
             ExtCfg(58, EXT_ANA_IN, 0);
     }
 #endif
-#if !defined(PICOMITEWEB) && !defined(PICOMITEBT) && !defined(PICOMITEBTH) && !defined(PICOMITEHDMIBTH)
+#if !defined(CYW43_ON_BOARD)
     /* Pins 41/42/44 are the Pico's SMPS, VBUS and VSYS lines, and the
        wireless interface on Pico W / Pico 2 W: the wireless builds have no
        Pico power pins and no GPIO heartbeat (the LED is on the radio). */

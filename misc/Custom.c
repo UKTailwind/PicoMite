@@ -129,7 +129,7 @@ bool PIO2 = false;
 /* HDMIWEB also defines PICOMITEVGA, but its PIO flags must come from the
    PICOMITEWEB block below (cyw43 WiFi SPI and I2S audio share PIO2, hidden
    from MMBasic). Exclude it here so PIO0/PIO1/PIO2 aren't defined twice. */
-#if defined(PICOMITEVGA) && !defined(PICOMITEHDMIWEB)
+#if defined(PICOMITEVGA) && (!defined(PICOMITEHDMIWEB) || defined(USBWIFI)) // (USBWIFI: no radio on a PIO)
 #ifdef rp2350
 #ifdef HDMI
 bool PIO0 = true;
@@ -151,7 +151,9 @@ bool PIO2 = false;
 #endif
 #endif
 #ifdef PICOMITEWEB
-#ifdef rp2350
+#if defined(USBWIFI)
+// (the PIO flags are the HDMI build's, above: the network is on the USB)
+#elif defined(rp2350)
 // WEBRP2350 / HDMIWEB: the cyw43 SPI driver claims the highest-numbered PIO
 // with a free SM (SDK scans PIO2 -> PIO1 -> PIO0) so it lands on PIO2, and
 // I2S audio shares that block on another SM (start_i2s(2, 1)). PIO2 must be
@@ -569,7 +571,7 @@ void start_i2s(int pior, int sm)
 #else
         pioi2s = (pior == 0 ? pio0 : pio1);
 #endif
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
         /* I2S shares the CYW43 radio's PIO block. The radio's SM is claimed
            through the SDK, which hands out the lowest unclaimed SM - including
            to a second bus start after a failed one - so claim this one too. */

@@ -3086,7 +3086,7 @@ void MIPS16 printoptions(void)
         PO2Str("KEYBOARD", "PICOCALC");
 #endif
 #ifdef rp2350
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
     /* CYW43 builds: heartbeat LED is on the wireless chip, present on
        both A and B packages, so don't gate the listing on rp2350a. */
     if (Option.NoHeartbeat)
@@ -3670,7 +3670,7 @@ void MIPS16 printoptions(void)
         PRet();
     }
 #endif
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
     /* CYW43 builds have no GPIO heartbeat (LED is on the wireless chip)
        so never report a HEARTBEAT PIN, even for legacy saved options
        that still hold the old GP25 default. */
@@ -4515,7 +4515,7 @@ void MIPS16 configure(unsigned char *p, bool noask)
         */
         if (checkstring(p, (unsigned char *)"HDMIUSB") || checkstring(p, (unsigned char *)"PICO COMPUTER"))
         {
-            format = testMODBUFF(true, 192, false);
+            format = testMODBUFF(true, 192, noask); /* noask: applied at boot by TestPicoComputer3 (HDMIUSBWIFI build) */
             if (checkstring(p, (unsigned char *)"HDMIUSB"))
                 strcpy((char *)Option.platform, "HDMIUSB");
             else
@@ -4536,7 +4536,8 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.SerialRX = PINMAP[9];
             Option.SerialConsole = 2;
             SaveOptions();
-            printoptions();
+            if (!noask)
+                printoptions();
             uSec(100000);
             doreset(format);
         }
@@ -4551,6 +4552,11 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.PSRAM_CS_PIN = PINMAP[47];             /* this firmware runs only with its PSRAM */
 #else
             Option.heartbeatpin = PINMAP[25];
+#ifdef USBWIFI
+            extern bool psram_probe(uint gp); // (io/psram.c)
+            if (psram_probe(47))
+                Option.PSRAM_CS_PIN = PINMAP[47]; /* a Pico Computer 2 with its PSRAM fitted */
+#endif
 #endif
             Option.NoHeartbeat = false;
             Option.ColourCode = 1;
@@ -6008,7 +6014,7 @@ void MIPS16 cmd_option(void)
     {
         if (checkstring(tp, (unsigned char *)"OFF"))
         {
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
             /* CYW43 builds keep their heartbeat: the LED on the radio is
                there on every W board, not just the Pico Plus 2 W. */
             Option.NoHeartbeat = true;
@@ -6022,14 +6028,14 @@ void MIPS16 cmd_option(void)
                 error("Invalid for RP2350A");
             if (ExtCurrentConfig[58] != EXT_NOT_CONFIG)
                 error("Pin | is in use", 58);
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
             if (ExtCurrentConfig[43] != EXT_NOT_CONFIG)
                 error("Pin | is in use", PINMAP[25]);
 #endif
             if (ExtCurrentConfig[PINMAP[47]] != EXT_NOT_CONFIG)
                 error("Pin | is in use", PINMAP[47]);
             Option.NoHeartbeat = false;
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             /* Pico Plus 2 W: GP25 is the CYW43 chip select and the LED is
                the radio's WL_GPIO 0, which the CYW43 heartbeat blinks while
                NoHeartbeat is clear. No GPIO heartbeat, so no pin. */
@@ -6587,7 +6593,7 @@ void MIPS16 cmd_option(void)
         SaveOptions();
         return;
     }
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: a Pico 2's own GP23-25 and GP29, as on the HDMIUSB build)
     tp = checkstring(cmdline, (unsigned char *)"PICO");
     if (tp)
     {
@@ -6784,7 +6790,7 @@ void MIPS16 cmd_option(void)
         if (checkstring(tp, (unsigned char *)"OFF") || checkstring(tp, (unsigned char *)"DISABLE"))
         {
             Option.NoHeartbeat = 1;
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             /* CYW43 builds skip the pin-reconfigure path below (which is
                where the non-CYW43 OFF path saves), so save here or the
                option is lost on reboot. No GPIO heartbeat on these
@@ -6800,7 +6806,7 @@ void MIPS16 cmd_option(void)
         }
         else
         {
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             /* CYW43-bearing builds — the heartbeat LED is on the
                wireless chip, not a GPIO, so OPTION HEARTBEAT ON/OFF
                only toggles Option.NoHeartbeat. The polling functions
@@ -7766,7 +7772,7 @@ void MIPS16 cmd_option(void)
 #if CYW43_PIN_WL_DYNAMIC
         if (!CheckPin(41, CP_NOABORT | CP_IGNORE_INUSE | CP_IGNORE_RESERVED)) // GP23: the radio's WL_ON on a Pico 2 W
             error("Pin %/| is reserved", 41, 41);
-#elif defined(PICOMITEWEB)
+#elif defined(PICOMITEWEB) && !defined(USBWIFI)
         /* RP2040 WebMite: GP23 is the radio's WL_ON, always (no PinDef entry
            to check); the Pico W's SMPS mode pin is on the radio, not GP23. */
         error("GP23 is the wireless chip's power-on pin");
@@ -8731,6 +8737,8 @@ void MIPS16 fun_device(void)
     strcpy((char *)sret, "PicoMitePC3");
 #elif defined(PICOMITEHDMIBTH)
     strcpy((char *)sret, "PicoMiteHDMIBTH");
+#elif defined(USBWIFI)
+    strcpy((char *)sret, "PicoMiteUSBWiFi");
 #elif defined(PICOMITEHDMIWEB)
     strcpy((char *)sret, "PicoMiteHDMIWEB");
 #else
@@ -8819,7 +8827,7 @@ void PinStatusText(int pin, char *s)
         return;
     }
 #endif
-#if (defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)) && !CYW43_PIN_WL_DYNAMIC
+#if defined(CYW43_ON_BOARD) && !CYW43_PIN_WL_DYNAMIC
     /* Same widening as MM.INFO(PINNO) — CYW43 pins are reserved on every cyw43-bearing variant. */
     if (pin >= 41 && pin <= 44)
     {
@@ -9701,7 +9709,7 @@ void MIPS16 fun_info(void)
             char code, *ptr;
             char *string = GetTempStrMemory();
             skipspace(tp);
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             iret = 0;
             if ((tp[0] == 'G' || tp[0] == 'g') && (tp[1] == 'P' || tp[1] == 'p') && tp[2] == '2' && tp[3] == '3')
                 iret = 41;
@@ -9752,7 +9760,7 @@ void MIPS16 fun_info(void)
             {
                 strcpy(string, (char *)tp);
             }
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             iret = 0;
             if ((string[0] == 'G' || string[0] == 'g') && (string[1] == 'P' || string[1] == 'p') && string[2] == '2' && string[3] == '3')
                 iret = 41;
@@ -9800,7 +9808,7 @@ void MIPS16 fun_info(void)
             pin = getinteger((unsigned char *)string);
             if (!code)
                 pin = codemap(pin);
-#if (defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)) && !CYW43_PIN_WL_DYNAMIC
+#if defined(CYW43_ON_BOARD) && !CYW43_PIN_WL_DYNAMIC
             /* GP23/24/25/29 are CYW43-wireless on every cyw43-bearing
                variant (Pico W / Pico 2 W / Pimoroni Pico Plus 2W). Not in
                the RP2350 builds, where OPTION CYW43 PINS can move the radio:

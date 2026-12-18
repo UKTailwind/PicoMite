@@ -215,6 +215,8 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMitePC3 MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #elif defined(PICOMITEHDMIBTH)
 #define MES_SIGNON "\rPicoMiteHDMIBTH MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#elif defined(USBWIFI) /* (as long as "PicoMiteHDMIWEB": the A or B below goes in the same place) */
+#define MES_SIGNON "\rPicoMiteUSBWiFi MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #elif defined(PICOMITEHDMIWEB)
 #define MES_SIGNON "\rPicoMiteHDMIWEB MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #else
@@ -711,7 +713,7 @@ uint8_t PSRAMpin;
     {43, 25, "GP25", DIGITAL_IN | DIGITAL_OUT | UART1RX | I2C0SCL | PWM4B, 99, 132},            // pseudo pin 43
     {44, 29, "GP29", DIGITAL_IN | DIGITAL_OUT | ANALOG_IN | UART0RX | I2C0SCL | PWM6B, 3, 134}, // pseudo pin 44
 #else
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: no radio on the board, so the four are a Pico Computer's)
     {41, 23, "GP23", DIGITAL_IN | DIGITAL_OUT | SPI0TX | I2C1SCL | PWM3B, 99, 131},             // pseudo pin 41
     {42, 24, "GP24", DIGITAL_IN | DIGITAL_OUT | SPI1RX | UART1TX | I2C0SDA | PWM4A, 99, 4},     // pseudo pin 42
     {43, 25, "GP25", DIGITAL_IN | DIGITAL_OUT | UART1RX | I2C0SCL | PWM4B, 99, 132},            // pseudo pin 43
@@ -969,7 +971,7 @@ uint8_t PSRAMpin;
             CursorRefresh();
         }
 #endif
-#ifdef PICOMITEWEB
+#if defined(PICOMITEWEB) && !defined(USBWIFI)
         WebHeartbeat(timenow); // the LED is on the WiFi chip; blinks connected or not
 #endif
 #if defined(TOUCH_GESTURES) && !defined(PICOMITEVGA)
@@ -1041,8 +1043,8 @@ uint8_t PSRAMpin;
 #ifdef USBKEYBOARD
         if (USBenabled && mSecTimer > 2000)
         {
-#ifdef USBBLUETOOTH
-            extern void USBTask(void); // (input/USBBluetooth.c: tuh_task(), but not from inside itself)
+#if defined(USBBLUETOOTH) || defined(USBWIFI)
+            extern void USBTask(void); // (input/USBBluetooth.c, net/USBWiFi.c: tuh_task(), but not from inside itself)
             USBTask();
 #else
             tuh_task();
@@ -2816,7 +2818,7 @@ int __not_in_flash_func(MMInkey)(void)
             // keep an occasional eye on heap usage so that we can check for the stack hitting the heap
             // used by TestStackOverflow()
 
-#if !defined(PICOMITEWEB) && !defined(PICOMITEHDMIBTH)
+#if (!defined(PICOMITEWEB) || defined(USBWIFI)) && !defined(PICOMITEHDMIBTH)
             /* HDMIBTH: default Option.heartbeatpin=43 (GP25) is the
                CYW43 chip select line. Even though ExtCurrentConfig[43]
                should stay EXT_NOT_CONFIG (the gpio_init in External.c
@@ -2837,7 +2839,7 @@ int __not_in_flash_func(MMInkey)(void)
     }
     void __not_in_flash_func(uSec)(int us)
     {
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
         if (us < 500)
         {
             busy_wait_us(us);
@@ -3750,7 +3752,7 @@ uint32_t testPSRAM(void)
         }
     }
 
-#if defined(PICOMITEBT) || defined(PICOMITEWEB) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
     extern PIO pioi2s;    // I2S audio's PIO and SM (Custom.c start_i2s), which
     extern uint8_t i2ssm; // share the cyw43 PIO - see the retune below
 #endif
@@ -3845,7 +3847,7 @@ uint32_t testPSRAM(void)
            mid-flight). I2S audio shares that PIO on its own SM with its own
            divider (ResetAudioRate() re-derives it below), so only the radio's
            SM is retuned: the one the SDK claimed that isn't the I2S one. */
-#if defined(PICOMITEBT) || defined(PICOMITEWEB) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
         uint32_t cyw43_div = (speed + 79999) / 80000; // gSPI at most 40 MHz on every build, as at boot
         if (cyw43_div < 2)
             cyw43_div = 2;
@@ -3999,6 +4001,13 @@ uint32_t testPSRAM(void)
         else if (!pc3 && psram_probe(8))
             configure((unsigned char *)"RP2350PC", true);
 #endif
+#ifdef USBWIFI
+        /* This firmware is for the Pico Computers. One that has not been set up (a fresh flash: no platform) is a Pico
+           Computer 2 if it is an RP2350B, its own console on GP8/GP9 and its PSRAM on GP47 if it has one; with a Pico 2
+           (RP2350A) it is the original Pico Computer. Either restarts once, set up. */
+        else if (!pc3 && !*Option.platform)
+            configure((unsigned char *)(rp2350a ? "PICO COMPUTER" : "HDMIUSBI2S"), true);
+#endif
     }
 #ifdef RES640_472
     /* Peter, 5 December 2026: a Pico Computer 3 whose radio's clock is GP29 has its DVDD from a fixed
@@ -4082,7 +4091,7 @@ uint32_t testPSRAM(void)
                else is corruption, and it decides whether the image below is
                walked at all */
             !(Option.LIBRARY_FLASH_SIZE == 0 || Option.LIBRARY_FLASH_SIZE == MAX_PROG_SIZE) ||
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
             /* CYW43 builds legitimately run with heartbeatpin==0 and
                NoHeartbeat==0 (LED on the wireless chip), so this pair
                can't be used as a corruption check there. */
@@ -4157,6 +4166,9 @@ uint32_t testPSRAM(void)
 #endif
           ))
     {
+        /* The resolution too, not only its speed (18 December 2026: a PicoMiteUSBWiFi that had run as a cut-down build
+           kept that build's R640x480x8, 11, which this one has no scan-out for, and resynced thousands of times) */
+        Option.Resolution = R640x480f315;
         Option.CPU_Speed = Freq480P;
         SaveOptions();
     }
@@ -4601,6 +4613,7 @@ uint32_t testPSRAM(void)
         //        bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS;
 #ifdef HDMI
         //    bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS | BUSCTRL_BUS_PRIORITY_PROC1_BITS;
+        Core1Busy = 1; // (it runs from the flash until its first scan-out loop starts: graphics/HDMI.c)
         multicore_launch_core1_with_stack(HDMICore, core1stack, 512);
         core1stack[0] = 0x12345678;
         uSec(1000);
@@ -4672,11 +4685,11 @@ uint32_t testPSRAM(void)
 #if defined(PICOMITEPC3)
         /* "PicoMitePC3" is one char shorter than "PicoMiteHDMI" */
         banner[31] = (rp2350a ? 'A' : 'B');
-#elif defined(HDMICUTDOWN)
-        /* "PicoMiteHDMIBTH" / "PicoMiteHDMIWEB" are both 3 chars longer
+#elif defined(HDMICUTDOWN) || defined(USBWIFI)
+        /* "PicoMiteHDMIBTH" / "PicoMiteHDMIWEB" / "PicoMiteUSBWiFi" are all 3 chars longer
            than "PicoMiteHDMI", so the A/B insertion point shifts by 3:
            banner[35] is the trailing space inside the CHIP macro
-           "RP2350 ". */
+           "RP2350 ". (PicoMiteUSBWiFi has the full HDMI, not HDMICUTDOWN.) */
         banner[35] = (rp2350a ? 'A' : 'B');
 #else
         banner[32] = (rp2350a ? 'A' : 'B');

@@ -64,5 +64,23 @@ extern char MMErrMsg[];
    (TCP server, TCP client, NTP) stay on the C heap via calloc precisely because
    any of them can outlive a RUN. Size the C heap to hold pbufs + DHCP + those
    calloc'd structs. */
+#ifdef USBWIFI
+/* HDMIUSBWIFI: TCP/IP and TLS are on the USB Wi-Fi adapter (usbwifi/README.md). Here only lwIP's buffers, timers and
+   altcp are compiled, with net/USBWiFi.c in place of tcp, udp, raw, dns, dhcp and altcp_tls: no packet pool, no
+   segments, no reassembly. Received data is a pbuf from the C heap (PBUF_RAM) until the program takes it. */
+#undef PBUF_POOL_SIZE
+#define PBUF_POOL_SIZE 1
+#undef MEMP_NUM_TCP_SEG
+#define MEMP_NUM_TCP_SEG 1
+#undef MEMP_NUM_TCP_PCB
+#define MEMP_NUM_TCP_PCB 1
+#define MEMP_NUM_TCP_PCB_LISTEN 1
+#define MEMP_NUM_UDP_PCB 1
+#define MEMP_NUM_RAW_PCB 1
+#define MEMP_NUM_ALTCP_PCB 8       /* (one a connection: TLS is the adapter's) */
+#define TCP_QUEUE_OOSEQ 0
+#define IP_REASSEMBLY 0
+#define IP_FRAG 0
+#endif
 #endif
 /*  @endcond */

@@ -103,6 +103,13 @@
        After WEB TLS CA loads a bundle, the config requires verification. */
     struct altcp_tls_config *picomite_tls_get_client_config(void)
     {
+#ifdef USBWIFI
+        {
+            extern bool usbwifi_tls_config_lost(struct altcp_tls_config *conf);
+            if (usbwifi_tls_config_lost(picomite_tls_client_config)) // (net/USBWiFi.c: its certificates were on the adapter)
+                error("Run WEB TLS CA again: the Wi-Fi adapter has started again");
+        }
+#endif
         if (picomite_tls_client_config == NULL)
         {
             if (picomite_tls_verify_required) // (its CA bundle went with the heap: picomite_tls_heap_wipe)
