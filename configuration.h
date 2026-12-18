@@ -502,7 +502,10 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 126000
 #define MagicKey 0x5EB0A35C
-#define FLASH_TARGET_OFFSET (1680 * 1024)
+   /* +16 KB (2026-12-18, Peter: "move the flash offset for all affected"): the TFTP client (WEB TFTP GET and PUT,
+      net/MMtftpclient.c) went 1956 bytes over 1680 KB; 196 bytes had been left. A: starts 16 KB higher, so the
+      upgrade finds it unformatted. */
+#define FLASH_TARGET_OFFSET (1696 * 1024)
 #define HEAP_MEMORY_SIZE (288 * 1024)
 #define MAX_PROG_SIZE (256 * 1024)
 #elif defined(USBKEYBOARD)

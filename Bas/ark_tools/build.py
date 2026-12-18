@@ -46,9 +46,12 @@ slot 1 the first time the game runs and checked, not rewritten, after that;
 flash slots 2 and 3 are left alone either way, so a LIBRARY and this game
 can live together.
 
-Needs an RP2350 (the brick field is a TILEMAP), MODE 2, firmware 6.03.02b11
-or later - the release that brought the RAM image slots, which the game
-checks for and refuses to run without - and a mouse.
+Needs an HDMI build of the firmware (PicoMiteHDMI, HDMIUSB, HDMIBTH,
+HDMIWEB or the PicoComputer 3): the game sets its own 75 Hz display with
+RESOLUTION, which only the HDMI builds have, and says so on any other.
+Also MODE 2, firmware 6.03.02b11 or later - the release that brought the
+RAM image slots, which the game checks for and refuses to run without -
+and a mouse.
 
 Player's guide: docs/Picanoid_Player_Guide.md in the PicoMite repository.
 """

@@ -842,6 +842,12 @@ void cmd_web(void)
                 cmd_udp(tp);
                 return;
         }
+        tp = checkstring(cmdline, (unsigned char *)"TFTP"); // the client: WEB TFTP GET / PUT (MMtftpclient.c)
+        if (tp)
+        {
+                cmd_tftp_client(tp);
+                return;
+        }
         if (cmd_mqtt())
                 return;
         if (cmd_tcpclient())
