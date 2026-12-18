@@ -115,7 +115,7 @@ int  lib_save(const char *file, const entry *e, int n, int volume);   /* volume:
 /* ---- radio.c, for the screens (ui.c) ---- */
 #define FAVS  40
 #define FOUND 20
-#define EPS   20
+#define EPS   100
 extern entry favs[FAVS], subs[FAVS], found[FOUND];
 extern episode eps[EPS];
 const char *radio_format(char *buf, size_t size);                  /* "AAC, 48000 Hz stereo, 320 kbit/s (Helix AAC)" */

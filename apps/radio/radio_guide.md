@@ -52,7 +52,7 @@ it was on 7 December, saved by the program itself, and `screens/` here of the fi
   chosen; `F` keeps a station found (or the one playing) as a favourite; `A` plays an address typed in; `D` drops a
   favourite.
 - **Podcasts** (Tab, or the left and right arrows, changes between the two) lists those followed. Enter shows a
-  podcast's newest 20 episodes, and Enter there plays one. `S` searches Apple's podcast directory; `F` follows one
+  podcast's newest 100 episodes, and Enter there plays one. `S` searches Apple's podcast directory; `F` follows one
   found; `D` drops one.
 - **What is playing** is shown below the list, and goes on playing while the lists are looked through: its state, its
   name, the title the station sends (or how far an episode has got), its format, how much sound is in hand, and

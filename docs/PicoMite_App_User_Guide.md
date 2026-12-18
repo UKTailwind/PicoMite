@@ -2242,7 +2242,7 @@ D drops the favourite on the bar. The favourites are in stations.txt in the radi
 
 Tab goes to the podcasts you follow. S searches Apple's podcast directory; on a podcast it has found, F follows it and Enter lists its episodes. D drops one you follow.
 
-Enter on a podcast lists its newest 20 episodes, with their dates and lengths, and Enter on an episode plays it. The episode is downloaded to the card and played as it arrives, so it starts within a few seconds. Space pauses it, and the comma and full stop keys go back and on 30 seconds within what has arrived.
+Enter on a podcast lists its newest 100 episodes, with their dates and lengths, and Enter on an episode plays it. The episode is downloaded to the card and played as it arrives, so it starts within a few seconds. Space pauses it, and the comma and full stop keys go back and on 30 seconds within what has arrived.
 
 If you stop an episode before its end, the radio remembers the place: the next time you play it, it goes on from there, and the download carries on from where it stopped. The episodes are kept in B:/radio/pod, about 1 MB for each minute, and the radio does not delete them: delete them from there when the card fills.
 
