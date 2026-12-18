@@ -2869,7 +2869,11 @@ int __not_in_flash_func(MMInkey)(void)
     void __not_in_flash_func(CheckAbort)(void)
     {
 #ifdef PICOMITEWEB
+#ifdef USBWIFI
+        if (WIFIconnected || WebScanActive || UsbWifiLookAt) // (UsbWifiLookAt: the adapter is to be looked for again)
+#else
         if (WIFIconnected || WebScanActive) // no network work without a connection
+#endif
             ProcessWeb(1);
 #endif
         ProcessBT();
@@ -4998,6 +5002,12 @@ uint32_t testPSRAM(void)
 #endif
                 }
             }
+#ifdef USBWIFI
+            else
+                UsbWifiLookAt = time_us_64() + 5000000; /* the adapter was not ready (USB devices come a second or two
+                                                           after the start): not waited for, but looked for again 5 s
+                                                           from now (net/WiFi.c, UsbWifiLook) */
+#endif
 #if CYW43_PIN_WL_DYNAMIC
             else
                 CYW43Failed();

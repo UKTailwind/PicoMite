@@ -1678,16 +1678,21 @@ int cyw43_arch_init(void)
     return cyw43_arch_init_with_country(CYW43_COUNTRY_WORLDWIDE);
 }
 
-/* The radio's start: the adapter must be there. It is looked for for up to 4 s, as USB devices come a second or two
-   after the PicoMite has started, behind a hub. Every socket it may still have from before is closed. */
+/* The radio's start: the adapter must be there, and is not waited for (Peter, 18 December 2026: "Don't wait for the
+   wifi on boot, set a timer and try 5 seconds later. That way a board without the wifi connected will start up
+   immediately"). USB devices come a second or two after the PicoMite has started, behind a hub, so at boot it is
+   usually not ready yet: the boot then looks again 5 s later (UsbWifiLook, net/WiFi.c), which calls usbwifi_start. */
 static uint32_t country_code = CYW43_COUNTRY_WORLDWIDE;
 int cyw43_arch_init_with_country(uint32_t country)
 {
     country_code = country;
     lwip_init();
-    uint32_t t0 = time_us_32();
-    while (!ready && time_us_32() - t0 < 4000000)
-        USBTask();
+    return usbwifi_start();
+}
+
+// the adapter, if it is ready, taken into use: every socket it may still have from before is closed
+int usbwifi_start(void)
+{
     if (!ready)
         return PICO_ERROR_NO_DATA;
     uw_restart(true); // (a new epoch: what the adapter sent before the reset is not taken)

@@ -268,6 +268,24 @@
         return -1;
     }
 
+#ifdef USBWIFI
+    /* The USB Wi-Fi adapter is not waited for at the start (net/USBWiFi.c, cyw43_arch_init_with_country), so that a
+       board without one starts at once: if it was not ready then, it is looked for once more 5 s later, from the poll
+       (ProcessWeb, and CheckAbort while that is waiting), and the network is started as the boot would have started it.
+       An adapter plugged in after that is used from the next start. */
+    volatile uint64_t UsbWifiLookAt;
+    void UsbWifiLook(void)
+    {
+        UsbWifiLookAt = 0; // (once: not again from inside WebConnect's waits)
+        if (usbwifi_start() == 0)
+        {
+            startupcomplete = 1;
+            WebConnect();
+        }
+        else if (*Option.SSID)
+            MMPrintString("WiFi adapter not found\r\n");
+    }
+#endif
     void WebConnect(void)
     {
         if (*Option.SSID)
@@ -379,6 +397,10 @@
         static uint64_t lastusec = 0;
         static uint64_t nexthousekeeping = 0;
         static int testcount = 0;
+#ifdef USBWIFI
+        if (UsbWifiLookAt && time_us_64() >= UsbWifiLookAt)
+            UsbWifiLook(); // (the adapter was not ready at the start)
+#endif
         if (!startupcomplete || WebInCallback || !(WIFIconnected || WebScanActive))
             return;
         uint64_t timenow = time_us_64();

@@ -149,4 +149,5 @@ static inline uint32_t cyw43_hal_ticks_ms(void)
 /* the adapter: net/USBWiFi.c */
 bool usbwifi_here(void);                  // an adapter is plugged in and has answered
 const char *usbwifi_version(void);        // its firmware's (MM.INFO, and the start-up)
+int usbwifi_start(void);                  // takes it into use if it is ready (0), else PICO_ERROR_NO_DATA
 #endif

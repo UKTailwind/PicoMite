@@ -24,5 +24,11 @@ int wifi_country_from_string(const char *iso);
    Called from core/MM_Misc.c (the OPTION command), defined in net/WiFi.c. */
 void setwifi(unsigned char *tp);
 
+#ifdef USBWIFI
+/* The USB Wi-Fi adapter, looked for again 5 s after the start if it was not ready then (net/WiFi.c). */
+extern volatile uint64_t UsbWifiLookAt; // when, by time_us_64(); 0: not to
+void UsbWifiLook(void);
+#endif
+
 #endif // PICOMITEWEB
 #endif // WIFI_H
