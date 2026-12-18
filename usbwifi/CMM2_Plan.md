@@ -229,5 +229,12 @@ hasn't done any damage"):
   KB/s; with a 512 KB ring every byte arrived (2,001,302 three times, BBC 1,063,252). Not changed here: a fix (holding
   the window shut while the ring is full) would be the PicoMite's, taken by port_net.py.
 
-Not yet done: a UB500 beside the adapter; a static address (OPTION WIFI with the password); the Pico W as the
-adapter on a CMM2.
+The Pico W (RP2040) as the adapter, on the G2 (Peter: "We should check the cmm2 with the rp2040 dongle"): updated
+from 0.4 to 0.5 by its probe (its flash saved first: usb-wifi-dongle/PicoW_flash_20261218_before_v05.bin). HTTPS 2 MB at
+417-430 KB/s (its TLS handshake 0.68 s), BBC News 1.06 MB at 329 KB/s, curl.app 2,000,000 bytes exact at 320 KB/s, TFTP
+with the G3 both ways byte-exact, PING and NTP. Restarted by its watchdog: back in 4.8 s, silently. After openocd's
+reset at the end of programming (the cores reset while the USB stays attached), the G2 did not take it again until
+CPU RESTART, even through a later watchdog reset of the adapter: a debugger's reset only, but a wedge of the CMM2's
+USB host to watch for.
+
+Not yet done: a UB500 beside the adapter; a static address (OPTION WIFI with the password).
