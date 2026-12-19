@@ -187,7 +187,10 @@ extern "C"
       build (the manual's; it had 63) went 92 over (Peter: move it when a change needs the room). */
    /* +16 KB (2026-12-12, Peter: "Move both offsets"): the six NN MATH commands and the Xbox controller driver went
       1,564 bytes over 1616 KB. */
-#define FLASH_TARGET_OFFSET (1632 * 1024)
+   /* -16 KB (2026-12-19, Peter: "review the flash offset for all web builds and reduce it where possible by 16K"): the
+      TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1616 KB, with 12.6 (HDMIWEB; HDMIUSBWIFI shares it) KB left. Options and
+      A: start again on the first boot after the update. */
+#define FLASH_TARGET_OFFSET (1616 * 1024)
    /* 136 KB MMBasic program/variable heap (arrays, strings, max program size) —
       kept large deliberately. This is NOT the framebuffer (the 96 KB cut-down HDMI
       pool is added separately in AllMemory[]). NOTE the TLS tension: a handshake
@@ -445,7 +448,10 @@ extern "C"
       development"): threads Stage P5 went 400 bytes over. */
    /* +16 KB (2026-12-10, Peter: "All variants that need more flash get it"): the clock in UTC's core (OPTION
       TIMEZONE on every build, core/Zone.c) went 504 bytes over. */
-#define FLASH_TARGET_OFFSET (1584 * 1024)
+   /* -16 KB (2026-12-19, Peter: "review the flash offset for all web builds and reduce it where possible by 16K"): the
+      TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1568 KB, with 12.0 KB left. Options and
+      A: start again on the first boot after the update. */
+#define FLASH_TARGET_OFFSET (1568 * 1024)
 #else
 #define MagicKey 0x060B6881
 #define MAXSUBFUN 256
@@ -462,7 +468,10 @@ extern "C"
    /* +16 KB (2026-12-10, Peter: "You can't leave bugs in ... Increase its flash offset by 16K"): 80 bytes were left,
       and OPTION LCD320's console fixes (about 200 bytes) had been left out of the RP2040 builds for want of them.
       The room is also for the clock in UTC, which this build needs for TLS (docs/Time_UTC_Plan.md). */
-#define FLASH_TARGET_OFFSET (1360 * 1024)
+   /* -16 KB (2026-12-19, Peter: "review the flash offset for all web builds and reduce it where possible by 16K"): the
+      TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1344 KB, with 8.1 KB left. Options and
+      A: start again on the first boot after the update. */
+#define FLASH_TARGET_OFFSET (1344 * 1024)
 #endif
 #endif /* !PICOMITEHDMIWEB && !PICOMITEPICOCALC && !PICOMITEWEBUSB */
 
@@ -522,7 +531,10 @@ extern "C"
    /* +16 KB (2026-12-18, Peter: "move the flash offset for all affected"): the TFTP client (WEB TFTP GET and PUT,
       net/MMtftpclient.c) went 1956 bytes over 1680 KB; 196 bytes had been left. A: starts 16 KB higher, so the
       upgrade finds it unformatted. */
-#define FLASH_TARGET_OFFSET (1696 * 1024)
+   /* -16 KB (2026-12-19, Peter: "review the flash offset for all web builds and reduce it where possible by 16K"): the
+      TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1680 KB, with 16.0 KB left. Options and
+      A: start again on the first boot after the update. */
+#define FLASH_TARGET_OFFSET (1680 * 1024)
 #define HEAP_MEMORY_SIZE (288 * 1024)
 #define MAX_PROG_SIZE (256 * 1024)
 #elif defined(USBKEYBOARD)
@@ -568,7 +580,10 @@ extern "C"
 #undef MAX_CPU
 #define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0x51CA1C30
-#define FLASH_TARGET_OFFSET (1664 * 1024)
+   /* -16 KB (2026-12-19, Peter: "review the flash offset for all web builds and reduce it where possible by 16K"): the
+      TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1648 KB, with 29.6 KB left. Options and
+      A: start again on the first boot after the update. */
+#define FLASH_TARGET_OFFSET (1648 * 1024)
 #define HEAP_MEMORY_SIZE (300 * 1024)
 #define MAX_PROG_SIZE (256 * 1024)
 #elif defined(PICOMITEBT)
