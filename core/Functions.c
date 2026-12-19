@@ -77,7 +77,7 @@ const char *overlaid_functions[] = {
 	"MM.HEIGHT",
 	"MM.PERSISTENT",
 	"MM.CODE",
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI)
 	"MM.SUPPLY",
 #endif
 	"MM.ErrLine", // appended (not inserted) so the ~() codes of the entries above stay stable
@@ -768,7 +768,7 @@ void fun_tilde(void)
 		iret = (int64_t)stepper_gcode_buffer_space;
 		break;
 #endif
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: the Pico 2's own GP29, no radio chip on it)
 	case MMSUPPLY:
 		if (ExtCurrentConfig[44] == EXT_ANA_IN
 #ifdef rp2350

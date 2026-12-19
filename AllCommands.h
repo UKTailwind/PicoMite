@@ -652,9 +652,10 @@ void fun_frame(void);
 	{(unsigned char *)"Backlight", T_CMD, 0, cmd_backlight},
 #endif
 	{(unsigned char *)"WEB", T_CMD, 0, cmd_web},
-#ifdef PICOMITEHDMIWEB
+#if defined(PICOMITEHDMIWEB) || defined(USBWIFI)
 	/* HDMIWEB carries the full 3D feature like HDMIBTH, so register Draw3D
-	   even though it is a PICOMITEWEB build. */
+	   even though it is a PICOMITEWEB build. So does the PicoMite USB RP2350, whose WiFi on a USB adapter (USBWIFI) did
+	   not take it away (19 December 2026: it had DRAW3D, TURTLE and TILEMAP() before, and their code stayed linked). */
 	{(unsigned char *)"Draw3D", T_CMD, 0, cmd_3D},
 #endif
 #else
@@ -693,7 +694,7 @@ void fun_frame(void);
 #if defined(rp2350) && !defined(USBKEYBOARD)
 	{(unsigned char *)"YModem", T_CMD, 0, cmd_ymodem}, // removed: kept here so that the commands after it keep their tokens
 #endif
-#if (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)) && !defined(PICOMITEMIN)
+#if (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(USBWIFI)) && !defined(PICOMITEMIN)
 	{(unsigned char *)"Turtle", T_CMD, 0, cmd_turtle},
 #endif
 	{(unsigned char *)"LMid(", T_CMD | T_FUN, 0, cmd_lmid},
@@ -926,7 +927,7 @@ void fun_frame(void);
 	{(unsigned char *)"Frame(", T_FUN | T_INT | T_NBR | T_STR, 0, fun_frame},
 #endif
 	// RAY( has no token of its own: tokenise() writes it SPRITE(RAY, and fun_sprite hands it to fun_ray (as on the CMM2)
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(USBWIFI)
 	{(unsigned char *)"Tilemap(", T_FUN | T_INT, 0, fun_tilemap},
 #endif
 #ifdef LOADER

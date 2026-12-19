@@ -515,8 +515,10 @@ extern "C"
 #define MagicKey 0x6B1D2E94
    /* +32 KB on the PicoMite USB RP2350's 1232: the network, 34 KB, from 1219.7 KB used to 1253.7 KB. -20 KB of heap on
       its 356: its RAM (12.4 KB, net/USBWiFi.c's 7.3 of it) and the C heap's 8 KB more (0x2800, every WiFi build's, for
-      received data and the network's state), leaving 2.6 KB of RAM margin for the stack (3.0 KB before). */
-#define FLASH_TARGET_OFFSET (1264 * 1024)
+      received data and the network's state), leaving 2.6 KB of RAM margin for the stack (3.0 KB before).
+      1280 KB from 19 December 2026 (Peter: "Restore them, 1280 KB"): DRAW3D, TURTLE and TILEMAP(), which it had before
+      the WiFi and the WiFi builds leave out (AllCommands.h), are 23.3 KB more; MM.SUPPLY is back too. */
+#define FLASH_TARGET_OFFSET (1280 * 1024)
 #define HEAP_MEMORY_SIZE (336 * 1024)
 #define MAX_PROG_SIZE (208 * 1024) // (see RB_STREAM_SLOTS)
 #elif defined(PICOMITEWEBUSB)
@@ -1272,7 +1274,7 @@ extern "C"
       MMHEIGHT,
       MMPERSISTENT,
       MMCODE,
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: the Pico 2's own GP29, as in core/Functions.c)
       MMSUPPLY,
 #endif
       MMERRLINE, // appended (not inserted) so the ~() codes of the entries above stay stable

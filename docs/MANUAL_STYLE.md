@@ -7,11 +7,11 @@ One rule, adopted at V6.03.02 (phase 02 of the manual audit):
 Where an entry in **Commands**, **Functions**, **Options**, **Predefined Read Only
 Variables** or **Obsolete Commands and Functions** is not available everywhere, the
 restriction is written as an underlined label at the **start** of the description.
-An entry with no label is available in all sixteen firmware images.
+An entry with no label is available in all twenty-one firmware images.
 
 A label is one of two kinds, and an entry may carry one of each:
 
-- a **version label** — which of the sixteen images provide the feature. Drawn from
+- a **version label** — which of the twenty-one images provide the feature. Drawn from
   the closed list below; no other wording is used.
 - a **condition** — a hardware or configuration requirement (PSRAM fitted, a touch
   panel configured, a buffered driver selected).

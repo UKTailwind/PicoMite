@@ -56,7 +56,8 @@ chip's pins are never probed on the other two, and the heartbeat stays on GP25.
   would), takes the pool's entries under the struct off its free list, and lays the struct down; nothing of the adapter's
   touches it before (its USB callbacks wait for radioready 2). The look 5 s after the start is made from the USB task
   (input/USBBluetooth.c's USBTask), as the poll and CheckAbort run from RAM. The firmware's static RAM is to the byte what
-  it was. Flash: 16 KB more (FLASH_TARGET_OFFSET 1840 to 1856 KB, Peter: "you can increase the flash offset by 16k").
+  it was. Flash: it fits at the PC3's FLASH_TARGET_OFFSET of 1840 KB with 11.3 KB to spare (the TLS change gave the room;
+  Peter had allowed "you can increase the flash offset by 16k").
 
 Tried on a Pico Computer 2 (RP2350B, 5 MB PSRAM) with a Pico W adapter and a TP-Link UB500, 18 December 2026: the
 prompt 2.5 s after a restart, the dongle at 3.1 s, the WiFi joined at 16.5 s; WEB SCAN; TLS connections in 0.86-1.1 s;
@@ -74,8 +75,9 @@ bt_keyboard_poll on the Bluetooth host builds, core/MMBasic.h).
 PICOUSBRP2350 (Peter, 19 December 2026: "I would like the wifi functionality added to the PICOUSBRP2350 build. That will
 then cover users who want an LCD rather than hdmi") has WEBUSBRP2350's shape (PICOMITE, PICOMITEWEB and USBKEYBOARD,
 with PICOMITEWEBUSB where they meet) and USBWIFI's network, and keeps its own name (PicoMiteUSB), program size (208 KB)
-and freedom from PSRAM: it runs on a plain Pico 2. Its options are new (MagicKey 0x6B1D2E94), its flash offset 1264 KB
-(1232 before: the network is 34 KB) and its BASIC heap 336 KB (356 before: the network's 12.4 KB of RAM and the WiFi
+and freedom from PSRAM: it runs on a plain Pico 2. Its options are new (MagicKey 0x6B1D2E94), its flash offset 1280 KB
+(1232 before: the network is 34 KB, and DRAW3D, TURTLE and TILEMAP(), which the WiFi builds leave out, were given back
+with 23.3 KB more, as was MM.SUPPLY: Peter, 19 December 2026, "Restore them, 1280 KB") and its BASIC heap 336 KB (356 before: the network's 12.4 KB of RAM and the WiFi
 builds' C heap of 0x2800). PICOMITEUSBWIFI now marks only what is HDMIUSBWIFI's own (the Pico Computer's set-up at the
 first boot, its PSRAM probe). Not yet run on a board.
 
