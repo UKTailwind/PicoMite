@@ -274,13 +274,6 @@ bool bt_audio_inquiry_busy(void)
     return inquiry_active || name_request_active;
 }
 
-/* BLUETOOTH SCAN's inquiry or a speaker connection being made: the keyboard's LE scan gives way to them
-   (BTKeyboard.c, set_scan_parameters) */
-bool bt_audio_classic_busy(void)
-{
-    return inquiry_active || name_request_active || spk_state == SPK_CONNECTING;
-}
-
 const char *bt_connect_pin(void)
 {
     return connect_pin;

@@ -29,7 +29,6 @@ bool bt_audio_streaming(void);
 /* True while BLUETOOTH SCAN runs its inquiry or asks for names: automatic
    reconnects wait (BTSerial.c). */
 bool bt_audio_inquiry_busy(void);
-bool bt_audio_classic_busy(void);
 
 /* The PIN BLUETOOTH CONNECT gives a device that asks for legacy (pre-2.1)
    PIN pairing: its pin$, or "0000" (BTSerial.c answers with it too). */
