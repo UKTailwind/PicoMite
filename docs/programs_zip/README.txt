@@ -1,4 +1,4 @@
-Loadable programs for the PicoMite, firmware 8.00.00RC6
+Loadable programs for the PicoMite, firmware 8.00.00RC7
 =====================================================
 
 These programs are written in C and C++ and run with MMBasic's RUN command

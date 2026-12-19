@@ -45,7 +45,7 @@ The programs run on five builds of the firmware, each with PSRAM:
 |---|---|---|
 | PicoMitePC3 | The PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc | All of them. The Wi-Fi is the PicoComputer 3's module, or a USB Wi-Fi adapter on the PicoComputer 2 and the RP2350pc, which have no module |
 | PicoMiteHDMIUSB | A board with HDMI and PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN` | All but those that need Wi-Fi: curl, the internet radio, roms.bas and GIT |
-| PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them: it is the PicoMiteHDMIUSB with Wi-Fi, from the release after V8.00.00RC6 |
+| PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them: it is the PicoMiteHDMIUSB with Wi-Fi, from V8.00.00RC7 |
 | PicoMitePicoCalc | The PicoCalc | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra (see *The PicoCalc*) |
 | WebMiteRP2350USB | An RP2350B board with Wi-Fi and PSRAM, an LCD panel and a USB keyboard | As the PicoCalc, with a buffered panel (see below) |
 
@@ -62,10 +62,10 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Heretic, Hexen | V8.00.00b1 or later, from the programs zip after V8.00.00b5 |
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
-| curl | V8.00.00b5 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from the release after V8.00.00RC6 |
+| curl | V8.00.00b5 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
-| Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from the release after V8.00.00RC6 |
+| Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | The Maximite Orchestra | V8.00.00RC6 or later, PicoMitePC3 (PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB not tried) |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
@@ -74,9 +74,9 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Acorn Electron | V8.00.00RC5 or later |
 | MSX | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
-| GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from the release after V8.00.00RC6 |
+| GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
-| All of them, on the PicoMiteHDMIUSBWEB | The release after V8.00.00RC6 |
+| All of them, on the PicoMiteHDMIUSBWEB | V8.00.00RC7 or later |
 
 ### Installing the Programs
 
@@ -217,7 +217,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
-**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S, and on the PicoMitePC3, from the release after V8.00.00RC6, a Bluetooth speaker (`OPTION AUDIO BLUETOOTH`). A program's sound does not go to a VS1053. The PicoComputer 3's module shares one radio between the Wi-Fi and Bluetooth, so a program that plays from the internet, such as the internet radio, needs a USB Bluetooth dongle for the speaker (the PicoMite User Manual's *A USB Bluetooth Dongle*); the internet radio has been played that way on a PicoComputer 2.
+**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S, and on the PicoMitePC3, from V8.00.00RC7, a Bluetooth speaker (`OPTION AUDIO BLUETOOTH`). A program's sound does not go to a VS1053. The PicoComputer 3's module shares one radio between the Wi-Fi and Bluetooth, so a program that plays from the internet, such as the internet radio, needs a USB Bluetooth dongle for the speaker (the PicoMite User Manual's *A USB Bluetooth Dongle*); the internet radio has been played that way on a PicoComputer 2.
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
@@ -2060,7 +2060,7 @@ Saved games are kept in `/quest/saves`. You cannot save during a cutscene.
 
 curl fetches files and pages from the internet over HTTP and HTTPS, and sends forms and data to web servers. It is the same curl that is on almost every other computer, version 8.23.0, with the same options, so the examples you find on the web work here too.
 
-It runs on the builds that have both loadable programs and Wi-Fi: the PicoMitePC3 with firmware V8.00.00b5 or later, the PicoMitePicoCalc, the WebMiteRP2350USB and, from the release after V8.00.00RC6, the PicoMiteHDMIUSBWEB. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB), the Wi-Fi: the module's (a Pico 2 W or RM2 on the PicoComputer 3), or a USB Wi-Fi adapter's (on the PicoMiteHDMIUSBWEB, and on the PicoMitePC3 on a PicoComputer 2 or RP2350pc), and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. On a build without Wi-Fi curl says so and stops.
+It runs on the builds that have both loadable programs and Wi-Fi: the PicoMitePC3 with firmware V8.00.00b5 or later, the PicoMitePicoCalc, the WebMiteRP2350USB and, from V8.00.00RC7, the PicoMiteHDMIUSBWEB. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB), the Wi-Fi: the module's (a Pico 2 W or RM2 on the PicoComputer 3), or a USB Wi-Fi adapter's (on the PicoMiteHDMIUSBWEB, and on the PicoMitePC3 on a PicoComputer 2 or RP2350pc), and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. On a build without Wi-Fi curl says so and stops.
 
 ### Installing It
 
@@ -2208,7 +2208,7 @@ While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) an
 
 radio.app plays internet radio stations and podcasts through the board's own sound. It finds stations in the radio-browser directory and podcasts in Apple's, keeps your favourites, and plays a podcast's episode while it downloads it to the card.
 
-It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later, and on the PicoMiteHDMIUSBWEB from the release after V8.00.00RC6. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB), the Wi-Fi (the module's, or a USB Wi-Fi adapter's) with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S, or on the PicoMitePC3, from the release after V8.00.00RC6, a Bluetooth speaker (see *Sound* in *What the Programs Use*). It has been run on a PicoComputer 2 with a Pico W as the Wi-Fi adapter, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3, there through a Bluetooth speaker on a USB Bluetooth dongle too. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF): it has been run there with a 320x240 ILI9341 panel, from a USB keyboard and from the panel's own touch.
+It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later, and on the PicoMiteHDMIUSBWEB from V8.00.00RC7. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB), the Wi-Fi (the module's, or a USB Wi-Fi adapter's) with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S, or on the PicoMitePC3, from V8.00.00RC7, a Bluetooth speaker (see *Sound* in *What the Programs Use*). It has been run on a PicoComputer 2 with a Pico W as the Wi-Fi adapter, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3, there through a Bluetooth speaker on a USB Bluetooth dongle too. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF): it has been run there with a 320x240 ILI9341 panel, from a USB keyboard and from the panel's own touch.
 
 With firmware newer than V8.00.00RC2 it can be worked from a touch screen, with no keyboard: see *With a Touch Screen* below.
 
@@ -2736,7 +2736,7 @@ To run a network of your own with `nn.mod`, train it on a PC with Keras (TensorF
 
 GitHub (github.com) keeps programs safe on the internet, with every version that has been saved, and lets you work on them from a PC as well. MMBasic's GIT command keeps a folder of the SD card in step with a repository on GitHub: GIT CLONE copies one to the card, GIT PUSH sends your changes back as a new version, and GIT PULL brings in changes made elsewhere. GIT is part of MMBasic; the git folder holds the module it loads and the certificates it checks GitHub with. The User Manual's chapter GitHub has the commands in full, and the setting up step by step. GIT is the Colour Maximite 2's, and a folder works the same way on both.
 
-GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V8.00.00RC6, and in the PicoMiteHDMIUSBWEB from the release after V8.00.00RC6, and needs the Wi-Fi (`OPTION WIFI`).
+GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V8.00.00RC6, and in the PicoMiteHDMIUSBWEB from V8.00.00RC7, and needs the Wi-Fi (`OPTION WIFI`).
 
 ### Installing It
 

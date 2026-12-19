@@ -7,7 +7,7 @@ Getting started with the programs for the PicoMite
    the folders B:/Doom, B:/nes and so on.
 
 3. Put the card in your Pico Computer 3, PicoCalc or other board, and switch
-   it on. It needs firmware V8.00.00RC6.
+   it on. It needs firmware V8.00.00RC7.
 
 4. Set up your network. At the prompt type:
 
