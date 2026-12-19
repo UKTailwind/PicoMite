@@ -980,6 +980,7 @@ typedef struct
     int filesystem;
     char path[FF_MAX_LFN];
     char filter[FF_MAX_LFN];
+    char *offline_context; // Saved panel while its drive is unavailable
     int selected;
     int top;
     int count;
@@ -1424,10 +1425,19 @@ static int fm_parse_panel_context_line(const char *line, fm_panel_t *panel)
     if (!fm_filesystem_supported(fs))
         return 0;
     if (!fm_drive_available(fs))
+    {
+        // Keep the original record until the user chooses another location.
+        if (!panel->offline_context && f1[0] == '/' && strlen(line) < sizeof(tmp))
+        {
+            panel->offline_context = GetMemory(strlen(line) + 1);
+            strcpy(panel->offline_context, line);
+        }
         return 0;
+    }
     if (!fm_path_exists_dir(fs, f1))
         return 0;
 
+    FreeMemorySafe((void **)&panel->offline_context);
     panel->filesystem = fs;
     strncpy(panel->path, f1, FF_MAX_LFN - 1);
     panel->path[FF_MAX_LFN - 1] = 0;
@@ -1525,28 +1535,26 @@ static void fm_save_context(const fm_panel_t *panels, int active)
     if (!panels)
         return;
 
-    n = snprintf(data, sizeof(data),
-                 "%s\n"
-                 "P0=%d|%s|%s|%d|%d|%d\n"
-                 "P1=%d|%s|%s|%d|%d|%d\n"
-                 "ACTIVE=%d\n",
-                 FM_CONTEXT_MAGIC,
-                 panels[0].filesystem,
-                 panels[0].path,
-                 panels[0].filter,
-                 panels[0].selected < 0 ? 0 : panels[0].selected,
-                 panels[0].top < 0 ? 0 : panels[0].top,
-                 (panels[0].sortorder >= FM_SORT_NAME && panels[0].sortorder <= FM_SORT_TYPE) ? panels[0].sortorder : FM_SORT_NAME,
-                 panels[1].filesystem,
-                 panels[1].path,
-                 panels[1].filter,
-                 panels[1].selected < 0 ? 0 : panels[1].selected,
-                 panels[1].top < 0 ? 0 : panels[1].top,
-                 (panels[1].sortorder >= FM_SORT_NAME && panels[1].sortorder <= FM_SORT_TYPE) ? panels[1].sortorder : FM_SORT_NAME,
-                 (active == 1) ? 1 : 0);
-
-    if (n <= 0 || n >= (int)sizeof(data))
+    n = snprintf(data, sizeof(data), "%s\n", FM_CONTEXT_MAGIC);
+    for (int i = 0; i < 2; i++)
+    {
+        const fm_panel_t *p = &panels[i];
+        int len;
+        if (p->offline_context)
+            len = snprintf(data + n, sizeof(data) - n, "P%d=%s\n", i, p->offline_context);
+        else
+            len = snprintf(data + n, sizeof(data) - n, "P%d=%d|%s|%s|%d|%d|%d\n",
+                           i, p->filesystem, p->path, p->filter,
+                           p->selected < 0 ? 0 : p->selected, p->top < 0 ? 0 : p->top,
+                           (p->sortorder >= FM_SORT_NAME && p->sortorder <= FM_SORT_TYPE) ? p->sortorder : FM_SORT_NAME);
+        if (len < 0 || len >= (int)sizeof(data) - n)
+            return;
+        n += len;
+    }
+    int len = snprintf(data + n, sizeof(data) - n, "ACTIVE=%d\n", active == 1);
+    if (len < 0 || len >= (int)sizeof(data) - n)
         return;
+    n += len;
     uint32_t crc = lfs_crc(0xffffffff, data, n);
     if (n == prev_len && crc == prev_crc)
         return; // unchanged -> skip the flash write
@@ -5270,6 +5278,7 @@ fm_relaunch:
             if (!fm_path_is_root(p->path))
             {
                 fm_parent_path(p->path);
+                FreeMemorySafe((void **)&p->offline_context);
                 p->selected = p->top = 0;
                 p->cache_valid = 0;
                 snprintf(status, sizeof(status), "%c:%s", fm_drive_letter(p->filesystem), p->path);
@@ -5340,9 +5349,11 @@ fm_relaunch:
                     else
                     {
                         char np[FF_MAX_LFN];
-                        if (fm_make_child_path(p->path, entry.name, np, sizeof(np)))
-                            strcpy(p->path, np);
+                        if (!fm_make_child_path(p->path, entry.name, np, sizeof(np)))
+                            break;
+                        strcpy(p->path, np);
                     }
+                    FreeMemorySafe((void **)&p->offline_context);
                     p->selected = p->top = 0;
                     p->cache_valid = 0;
                     snprintf(status, sizeof(status), "%c:%s", fm_drive_letter(p->filesystem), p->path);
@@ -5401,6 +5412,8 @@ fm_relaunch:
                     break;
                 }
             }
+            else
+                FreeMemorySafe((void **)&p->offline_context);
             p->filesystem = newfs;
             p->selected = p->top = 0;
             p->count = 0;
@@ -5412,7 +5425,8 @@ fm_relaunch:
             break;
         }
         case 'G':
-            fm_go_to_path(p, status, sizeof(status));
+            if (fm_go_to_path(p, status, sizeof(status)))
+                FreeMemorySafe((void **)&p->offline_context);
             p->cache_valid = 0;
             need_full_redraw = 1;
             break;
@@ -5744,7 +5758,10 @@ fm_relaunch:
     cmdlinebuff[0] = 0;
     memset(inpbuf, 0, STRINGSIZE);
     for (pi = 0; pi < 2; pi++)
+    {
+        FreeMemorySafe((void **)&panels[pi].offline_context);
         fm_free_panel_cache(&panels[pi]);
+    }
     fm_local_cache_release();
 
     BreakKey = break_key_save;
