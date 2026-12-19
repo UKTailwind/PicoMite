@@ -228,6 +228,7 @@ set(WEB_VARIANTS
 	PICOCALC
 	WEBUSBRP2350
 	HDMIUSBWIFI
+	PICOUSBRP2350 # (Peter, 18 December 2026: the WiFi on a USB adapter, "for users who want an LCD rather than hdmi")
 )
 
 set(GUI_VARIANTS
@@ -423,11 +424,16 @@ compile_is_in(IS_PICOCALC PICOCALC)
 # PicoMite RP2350 with WiFi. On an RP2350B board with a CYW43 (and PSRAM, for loadable programs), such as the
 # Waveshare RP2350B-Plus-W (OPTION CYW43 PINS GP36, GP37, GP38, GP39). Its own block below gives PICOMITE and
 # PICOMITEWEBUSB; the IS_WEB block gives PICOMITEWEB, and the USB host list USBKEYBOARD.
-compile_is_in(IS_WEBUSB WEBUSBRP2350)
+# PICOUSBRP2350 has the WiFi too, on a USB Wi-Fi adapter (Peter, 18 December 2026: "I would like the wifi functionality
+# added to the PICOUSBRP2350 build. That will then cover users who want an LCD rather than hdmi"): WEBUSBRP2350's shape
+# (PICOMITE, PICOMITEWEB and USBKEYBOARD together, PICOMITEWEBUSB where they meet) with USBWIFI's network and none of
+# the CYW43's, and its own name, budget and options (configuration.h). Not its loadable programs (LOADER_VARIANTS), and
+# nothing that needs PSRAM: it runs on a plain Pico 2.
+compile_is_in(IS_WEBUSB WEBUSBRP2350 PICOUSBRP2350)
 # HDMIUSBWIFI = HDMIWEB with no radio on the board: the network on a USB Wi-Fi adapter (usbwifi/: a Pico W as a USB
 # network card) instead of a CYW43, for the Pico Computers, with a Pico 2 (RP2350A) or an RP2350B, with or without PSRAM.
 # It is HDMIWEB everywhere but the board (pga2350's, as HDMIUSB: no CYW43), the CYW43's code and its pins (USBWIFI).
-compile_is_in(IS_USBWIFI HDMIUSBWIFI)
+compile_is_in(IS_USBWIFI HDMIUSBWIFI PICOUSBRP2350)
 compile_is_in(IS_HDMIWEB HDMIWEB HDMIUSBWIFI)
 compile_is_in(IS_PC3 PC3)
 compile_is_in(HAS_GUI ${GUI_VARIANTS})
@@ -1088,6 +1094,28 @@ if(IS_PC3)
 		PICOMITEPC3
 		CYW43_HOST_NAME="PicoMitePC3"
 	)
+	# The USB Wi-Fi adapter (usbwifi/: a Pico W or Pico 2 W running usbwifi/dongle) as the WiFi of a board without the
+	# radio chip: a Pico Computer 2 or the Olimex RP2350pc, which the platform names (PC3_HAS_CHIP), so that each is
+	# "effectively a real PC3" (Peter, 18 December 2026). The adapter's driver (net/USBWiFi.c, USBWIFI_DUAL) is beside
+	# lwIP, mbedTLS and the chip's driver: its stand-ins are named uw_... (net/usbwifi_names.h), and each call reaches
+	# them or the real one by the linker's --wrap (net/uw_dispatch.c) as radioready says (2: the adapter). Its state is
+	# laid over lwIP's PBUF_POOL, the chip's, which nothing else uses on those boards: no RAM of its own (and the look
+	# 5 s after the start is made from the USB task, not from the poll in RAM). FLASH_TARGET_OFFSET went up 16 KB for it
+	# (configuration.h). Bluetooth on those boards is a USB dongle's (input/USBBluetooth.c), as it already was.
+	target_compile_definitions(PicoMite PRIVATE USBWIFI_DUAL USBWIFI_HOST)
+	target_sources(PicoMite PRIVATE net/USBWiFi.c net/uw_dispatch.c)
+	foreach(fn IN ITEMS tcp_new_ip_type tcp_new tcp_arg tcp_recv tcp_sent tcp_err tcp_poll tcp_accept tcp_setprio
+	        tcp_bind tcp_listen_with_backlog_and_err tcp_listen_with_backlog tcp_connect tcp_write tcp_output tcp_recved
+	        tcp_close tcp_shutdown tcp_abort tcp_tcp_get_tcp_addrinfo udp_new_ip_type udp_new udp_bind udp_connect
+	        udp_disconnect udp_recv udp_sendto udp_send udp_remove raw_new raw_bind raw_recv raw_sendto raw_remove
+	        dns_gethostbyname dns_getserver dns_setserver netif_set_addr dhcp_start dhcp_stop altcp_tls_free_config
+	        altcp_tls_create_config_client altcp_tls_wrap altcp_tls_context mbedtls_ssl_set_hostname
+	        mbedtls_ssl_conf_authmode cyw43_arch_init cyw43_arch_init_with_country cyw43_arch_deinit
+	        cyw43_arch_enable_sta_mode cyw43_arch_disable_sta_mode cyw43_arch_wifi_connect_timeout_ms
+	        cyw43_arch_gpio_put cyw43_arch_gpio_get cyw43_wifi_pm cyw43_wifi_link_status cyw43_tcpip_link_status
+	        cyw43_wifi_leave cyw43_wifi_get_rssi cyw43_ioctl cyw43_wifi_scan)
+		target_link_options(PicoMite PRIVATE "LINKER:--wrap=${fn}")
+	endforeach()
 endif()
 
 if(IS_WEB)
@@ -1128,13 +1156,11 @@ if(IS_WEB)
 		# 144 KB MMBasic heap shrank the gap by 8 KB and hung mid-handshake.
 		target_compile_definitions(PicoMite PRIVATE PICOMITEHDMIWEB)
 		if(IS_USBWIFI)
-			# USBWIFI: no CYW43 on the board (usbwifi/host/pico/cyw43_arch.h stands in for pico-sdk's, ahead of it)
-			target_compile_definitions(PicoMite PRIVATE USBWIFI PICOMITEUSBWIFI CYW43_HOST_NAME="PicoMiteUSBWiFi")
+			# HDMIUSBWIFI (PICOMITEUSBWIFI: the Pico Computers' build, its board set up at the first boot)
+			target_compile_definitions(PicoMite PRIVATE PICOMITEUSBWIFI CYW43_HOST_NAME="PicoMiteHDMIUSBWEB")
 			# TinyUSB's interrupt path in the SRAM: the adapter's bulk IN must not wait on the XIP cache, which a loadable
 			# program running from the PSRAM shares with the firmware (Peter: "anything time critical should be" in RAM)
 			target_compile_definitions(PicoMite PRIVATE PICO_RP2040_USB_FAST_IRQ=1)
-			target_include_directories(PicoMite BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/usbwifi/host)
-			target_sources(PicoMite PRIVATE net/USBWiFi.c)
 		else()
 			target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="PicoMiteHDMIWEB")
 		endif()
@@ -1143,6 +1169,14 @@ if(IS_WEB)
 			CYW43_HOST_NAME="WebMite"
 		)
 	endif()
+endif()
+
+if(IS_USBWIFI)
+	# USBWIFI: the network on a USB Wi-Fi adapter, no CYW43 on the board (HDMIUSBWIFI, PICOUSBRP2350):
+	# usbwifi/host/pico/cyw43_arch.h stands in for pico-sdk's, ahead of it
+	target_compile_definitions(PicoMite PRIVATE USBWIFI USBWIFI_HOST)
+	target_include_directories(PicoMite BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/usbwifi/host)
+	target_sources(PicoMite PRIVATE net/USBWiFi.c)
 endif()
 
 if(USES_USB_HOST)
@@ -1183,8 +1217,12 @@ if(IS_WEBUSB)
 		PICOMITE
 		PICOMITEWEBUSB
 		GUICONTROLS
-		CYW43_HOST_NAME="WebMiteUSB"
 	)
+	if(IS_USBWIFI) # (PICOUSBRP2350: the WiFi on a USB adapter)
+		target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="PicoMiteUSB")
+	else()
+		target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="WebMiteUSB")
+	endif()
 endif()
 
 if(IS_BT)

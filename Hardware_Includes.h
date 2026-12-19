@@ -717,7 +717,12 @@ extern int radioready;
 #define RADIO_BT_OFF 2
 #define PC3_WIFI_ON (!(Option.Radio & RADIO_WIFI_OFF))
 #define PC3_BT_ON (!(Option.Radio & RADIO_BT_OFF))
-#define PC3_RADIO_USED (PC3_WIFI_ON || PC3_BT_ON)
+/* The board has the radio chip: every board this firmware runs on but the two without one, the Pico Computer 2
+   (HDMIUSBI2S) and the Olimex RP2350pc (RP2350PC), whose platforms say which they are. On those the WiFi half of
+   OPTION RADIO is a USB Wi-Fi adapter (net/USBWiFi.c), and Bluetooth is a USB dongle's; the chip's four pins are
+   never touched and the heartbeat is GP25. */
+#define PC3_HAS_CHIP (strcmp((char *)Option.platform, "HDMIUSBI2S") && strcmp((char *)Option.platform, "RP2350PC"))
+#define PC3_RADIO_USED ((PC3_WIFI_ON || PC3_BT_ON) && PC3_HAS_CHIP) /* the chip is started */
 #define PC3_HEARTBEAT_GP 25 /* OPTION RADIO NONE: the LED on GP25 instead of the chip's GPIO0 */
 #endif
 #ifdef PICOMITEPICOCALC

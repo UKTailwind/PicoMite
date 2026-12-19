@@ -4548,11 +4548,12 @@ void MIPS16 configure(unsigned char *p, bool noask)
             format = testMODBUFF(true, 512, noask); /* noask: applied at boot by TestPicoComputer3 (PC3 build) */
             strcpy((char *)Option.platform, "HDMIUSBI2S");
 #ifdef PICOMITEPC3
-            Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF; /* the Pico Computer 2 has no radio: the heartbeat is GP25 */
+            Option.Radio = 0; /* no radio chip (PC3_HAS_CHIP): the WiFi is a USB Wi-Fi adapter and Bluetooth a USB dongle, as
+                                 on a PC3 with both on; the chip's pins are free and the heartbeat is GP25 */
             Option.PSRAM_CS_PIN = PINMAP[47];             /* this firmware runs only with its PSRAM */
 #else
             Option.heartbeatpin = PINMAP[25];
-#ifdef USBWIFI
+#ifdef PICOMITEUSBWIFI
             extern bool psram_probe(uint gp); // (io/psram.c)
             if (psram_probe(47))
                 Option.PSRAM_CS_PIN = PINMAP[47]; /* a Pico Computer 2 with its PSRAM fitted */
@@ -4601,7 +4602,8 @@ void MIPS16 configure(unsigned char *p, bool noask)
                 error("RP2350B chips only");
             format = testMODBUFF(true, 512, noask);
             strcpy((char *)Option.platform, "RP2350PC");
-            Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF; /* no radio: the heartbeat is GP25 */
+            Option.Radio = 0; /* no radio chip (PC3_HAS_CHIP): the WiFi is a USB Wi-Fi adapter and Bluetooth a USB dongle,
+                                 as on a PC3 with both on; the heartbeat is GP25 */
             Option.NoHeartbeat = false;
             Option.ColourCode = 1;
             Option.PSRAM_CS_PIN = PINMAP[8];
@@ -8738,7 +8740,7 @@ void MIPS16 fun_device(void)
 #elif defined(PICOMITEHDMIBTH)
     strcpy((char *)sret, "PicoMiteHDMIBTH");
 #elif defined(USBWIFI)
-    strcpy((char *)sret, "PicoMiteUSBWiFi");
+    strcpy((char *)sret, "PicoMiteHDMIUSBWEB"); /* (Peter, 18 December 2026: as the HDMIUSB and HDMIWEB builds' names) */
 #elif defined(PICOMITEHDMIWEB)
     strcpy((char *)sret, "PicoMiteHDMIWEB");
 #else
@@ -8756,7 +8758,7 @@ void MIPS16 fun_device(void)
 #endif
 #endif
 #ifdef PICOMITE
-#if defined(PICOMITEWEBUSB)
+#if defined(PICOMITEWEBUSB) && !defined(USBWIFI) // (USBWIFI: the PicoMite USB RP2350, below)
     strcpy((char *)sret, "WebMite USB"); // (then " RP2350B", below)
 #elif defined(USBKEYBOARD)
     strcpy((char *)sret, "PicoMiteUSB");

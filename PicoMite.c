@@ -215,8 +215,8 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMitePC3 MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #elif defined(PICOMITEHDMIBTH)
 #define MES_SIGNON "\rPicoMiteHDMIBTH MMBasic USB " CHIP " Edition V" VERSION "\r\n"
-#elif defined(USBWIFI) /* (as long as "PicoMiteHDMIWEB": the A or B below goes in the same place) */
-#define MES_SIGNON "\rPicoMiteUSBWiFi MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#elif defined(USBWIFI) /* (the A or B below goes 6 characters further on than "PicoMiteHDMI"'s) */
+#define MES_SIGNON "\rPicoMiteHDMIUSBWEB MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #elif defined(PICOMITEHDMIWEB)
 #define MES_SIGNON "\rPicoMiteHDMIWEB MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #else
@@ -261,7 +261,7 @@ uint8_t PSRAMpin;
 #ifdef USBKEYBOARD
 #include "tusb.h"
 #include "host/hcd.h"
-#if defined(PICOMITEWEBUSB)
+#if defined(PICOMITEWEBUSB) && !defined(USBWIFI) // (USBWIFI: the PicoMite USB RP2350, its WiFi on a USB adapter)
 #define MES_SIGNON "\rWebMite MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic USB " CHIP " Edition V" VERSION "\r\n"
@@ -2870,7 +2870,7 @@ int __not_in_flash_func(MMInkey)(void)
     {
 #ifdef PICOMITEWEB
 #ifdef USBWIFI
-        if (WIFIconnected || WebScanActive || UsbWifiLookAt) // (UsbWifiLookAt: the adapter is to be looked for again)
+        if (WIFIconnected || WebScanActive || USBWIFI_LOOKING) // (the USB Wi-Fi adapter is to be looked for again)
 #else
         if (WIFIconnected || WebScanActive) // no network work without a connection
 #endif
@@ -4005,7 +4005,7 @@ uint32_t testPSRAM(void)
         else if (!pc3 && psram_probe(8))
             configure((unsigned char *)"RP2350PC", true);
 #endif
-#ifdef USBWIFI
+#ifdef PICOMITEUSBWIFI
         /* This firmware is for the Pico Computers. One that has not been set up (a fresh flash: no platform) is a Pico
            Computer 2 if it is an RP2350B, its own console on GP8/GP9 and its PSRAM on GP47 if it has one; with a Pico 2
            (RP2350A) it is the original Pico Computer. Either restarts once, set up. */
@@ -4170,7 +4170,7 @@ uint32_t testPSRAM(void)
 #endif
           ))
     {
-        /* The resolution too, not only its speed (18 December 2026: a PicoMiteUSBWiFi that had run as a cut-down build
+        /* The resolution too, not only its speed (18 December 2026: a PicoMiteHDMIUSBWEB that had run as a cut-down build
            kept that build's R640x480x8, 11, which this one has no scan-out for, and resynced thousands of times) */
         Option.Resolution = R640x480f315;
         Option.CPU_Speed = Freq480P;
@@ -4689,11 +4689,15 @@ uint32_t testPSRAM(void)
 #if defined(PICOMITEPC3)
         /* "PicoMitePC3" is one char shorter than "PicoMiteHDMI" */
         banner[31] = (rp2350a ? 'A' : 'B');
-#elif defined(HDMICUTDOWN) || defined(USBWIFI)
-        /* "PicoMiteHDMIBTH" / "PicoMiteHDMIWEB" / "PicoMiteUSBWiFi" are all 3 chars longer
+#elif defined(USBWIFI)
+        /* "PicoMiteHDMIUSBWEB" is 6 chars longer than "PicoMiteHDMI": banner[38] is the trailing space inside the CHIP
+           macro "RP2350 ". (It has the full HDMI, not HDMICUTDOWN.) */
+        banner[38] = (rp2350a ? 'A' : 'B');
+#elif defined(HDMICUTDOWN)
+        /* "PicoMiteHDMIBTH" / "PicoMiteHDMIWEB" are both 3 chars longer
            than "PicoMiteHDMI", so the A/B insertion point shifts by 3:
            banner[35] is the trailing space inside the CHIP macro
-           "RP2350 ". (PicoMiteUSBWiFi has the full HDMI, not HDMICUTDOWN.) */
+           "RP2350 ". */
         banner[35] = (rp2350a ? 'A' : 'B');
 #else
         banner[32] = (rp2350a ? 'A' : 'B');
@@ -4709,7 +4713,7 @@ uint32_t testPSRAM(void)
 #endif
 #endif
 #else
-#if defined(PICOMITEWEBUSB)
+#if defined(PICOMITEWEBUSB) && !defined(USBWIFI)
         /* "WebMite" is a char shorter than "PicoMite": banner[27] is the space after "RP2350". */
         banner[27] = (rp2350a ? 'A' : 'B');
 #elif defined(USBKEYBOARD)
@@ -4954,6 +4958,17 @@ uint32_t testPSRAM(void)
                     gpio_set_dir(PC3_HEARTBEAT_GP, GPIO_OUT);
                     ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] = EXT_HEARTBEAT;
                 }
+#ifdef USBWIFI_DUAL
+                /* A board without the radio chip (a Pico Computer 2, the RP2350pc: PC3_HAS_CHIP) with the WiFi half of
+                   OPTION RADIO on: its WiFi is a USB Wi-Fi adapter (Peter, 18 December 2026: the PC2 and the Olimex
+                   "effectively become a real PC3"). Taken now, in the RAM the chip's would have had, and not waited
+                   for: looked for again 5 s from now (net/WiFi.c, UsbWifiLook), as HDMIUSBWIFI's is. */
+                if (!PC3_HAS_CHIP && PC3_WIFI_ON)
+                {
+                    usbwifi_take(wifi_country_to_cyw43(Option.wifi_country_code));
+                    USBWIFI_LOOK_AT(time_us_64() + 5000000);
+                }
+#endif
             }
             else
 #endif
@@ -5001,10 +5016,18 @@ uint32_t testPSRAM(void)
 #endif
 #endif
                 }
+#ifdef USBWIFI_DUAL
+                else if (PC3_WIFI_ON)
+                { /* A Pico Computer 3 whose chip did not answer (none fitted): its WiFi is a USB Wi-Fi adapter, as on a
+                     board that has no chip (above), looked for 5 s from now */
+                    usbwifi_take(wifi_country_to_cyw43(Option.wifi_country_code));
+                    USBWIFI_LOOK_AT(time_us_64() + 5000000);
+                }
+#endif
             }
 #ifdef USBWIFI
             else
-                UsbWifiLookAt = time_us_64() + 5000000; /* the adapter was not ready (USB devices come a second or two
+                USBWIFI_LOOK_AT(time_us_64() + 5000000); /* the adapter was not ready (USB devices come a second or two
                                                            after the start): not waited for, but looked for again 5 s
                                                            from now (net/WiFi.c, UsbWifiLook) */
 #endif

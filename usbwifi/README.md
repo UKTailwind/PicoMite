@@ -1,7 +1,14 @@
 # usbwifi: the network on a Pico W, over USB
 
-For the Pico Computers, whose RP2350 has no radio: the build HDMIUSBWIFI (COMPILE=HDMIUSBWIFI, define USBWIFI) uses a
-Raspberry Pi Pico W plugged into its USB host as its Wi-Fi. The Pico W runs `dongle/` (copy its .uf2 to it once).
+A Raspberry Pi Pico W or Pico 2 W plugged into the PicoMite's USB host as its Wi-Fi, for a board whose RP2350 has no
+radio. The Pico W runs `dongle/` (copy its .uf2 to it once). Three builds use it:
+
+- HDMIUSBWIFI (COMPILE=HDMIUSBWIFI, define USBWIFI; MM.DEVICE$ "PicoMiteHDMIUSBWEB"): the Pico Computers, with HDMI;
+  the adapter is its only network.
+- PICOUSBRP2350 (the PicoMite USB RP2350, an LCD and a USB keyboard): the adapter is its network too, from 19 December
+  2026 (below).
+- PC3 (define USBWIFI_DUAL): the Pico Computer 3's firmware, which uses its own radio chip, and the adapter on a board
+  without one (a Pico Computer 2, the RP2350pc) or a PC3 whose chip does not answer (In the PC3 firmware, below).
 
 ## Where the work is done
 
@@ -24,10 +31,53 @@ does the handshake's arithmetic several times faster; it has about 339 KB of C h
 What it frees on the PicoMite: lwIP's packet pool (32 buffers, 49 KB), its TCP segments and reassembly, ARP, DHCP and
 the IP layer's code, and mbedTLS (about 130 KB of flash, and the 20-35 KB of heap each TLS connection took). Received
 data is held only until the program has taken it, and no more than 8 KB of a connection's at once. With that RAM the
-PicoMiteUSBWiFi has the full HDMI framebuffer (153,600 bytes, as the PicoMiteHDMIUSB) and a 180 KB BASIC heap.
+PicoMiteHDMIUSBWEB has the full HDMI framebuffer (153,600 bytes, as the PicoMiteHDMIUSB) and a 180 KB BASIC heap.
 
 Measured on a Pico Computer 2 with a Pico W, 18 December 2026: HTTPS at 260-360 KB/s (letsencrypt.org, BBC News,
 Wikipedia, raw.githubusercontent.com, Cloudflare), plain HTTP at 509 KB/s; the PicoMite's C heap peaked at 6 KB.
+
+## In the PC3 firmware
+
+The PicoMitePC3 firmware also runs on the two Pico Computers' relations without the radio chip, the Pico Computer 2
+(platform HDMIUSBI2S) and the Olimex RP2350pc (RP2350PC). On those the WiFi half of OPTION RADIO is the adapter, as the
+Bluetooth half is a USB dongle (input/USBBluetooth.c), so that each is, in effect, a Pico Computer 3 (Peter, 18 December
+2026). A fresh one of either now starts with OPTION RADIO BOTH. On a Pico Computer 3 the chip is used as before, and an
+adapter plugged in is not taken. Which board it is comes from the platform (PC3_HAS_CHIP, Hardware_Includes.h): the
+chip's pins are never probed on the other two, and the heartbeat stays on GP25.
+
+- **Beside the chip's network.** That firmware has lwIP, mbedTLS and the chip's driver. net/USBWiFi.c is built with
+  USBWIFI_DUAL: its stand-ins are named uw_... (net/usbwifi_names.h), and each of the 61 calls they stand in for is a
+  --wrap of the linker's that goes to the stand-in or the real one (net/uw_dispatch.c, as the CMM2's), as radioready
+  says: 1 the chip, 2 the adapter. net/WiFi.c's wrap of cyw43_arch_poll does the same for the poll.
+- **No RAM of its own** (Peter: "use ram that would normally be for the onboard radio ... and not allocate any more
+  ram"). Every variable of net/USBWiFi.c is a field of one struct, uw_vars_t (about 7 KB). In HDMIUSBWIFI it is a static;
+  in the PC3 firmware it lies over the start of lwIP's PBUF_POOL (49 KB), the pool the chip's frames come in, which
+  nothing uses without the chip. usbwifi_take, at the start, starts lwIP and the async context (as the chip's start
+  would), takes the pool's entries under the struct off its free list, and lays the struct down; nothing of the adapter's
+  touches it before (its USB callbacks wait for radioready 2). The look 5 s after the start is made from the USB task
+  (input/USBBluetooth.c's USBTask), as the poll and CheckAbort run from RAM. The firmware's static RAM is to the byte what
+  it was. Flash: 16 KB more (FLASH_TARGET_OFFSET 1840 to 1856 KB, Peter: "you can increase the flash offset by 16k").
+
+Tried on a Pico Computer 2 (RP2350B, 5 MB PSRAM) with a Pico W adapter and a TP-Link UB500, 18 December 2026: the
+prompt 2.5 s after a restart, the dongle at 3.1 s, the WiFi joined at 16.5 s; WEB SCAN; TLS connections in 0.86-1.1 s;
+HTTPS (Wikipedia) at 278 KB/s; TFTP both ways, byte for byte; curl.app 2,000,000 bytes exact; radio.app's BBC Radio 3
+at 322 kbit/s through I2S, then through a Bluetooth speaker on the dongle with OPTION AUDIO BLUETOOTH. On a Pico Computer 3 with its chip (19 December 2026) the chip is used as before and an adapter
+plugged in is left alone; on a PC3 without its chip the firmware falls back to the adapter; the RP2350pc runs it too.
+
+Two hold-ups found on the way, which held up a Bluetooth speaker on a USB dongle (and anything else fed from the main
+loop) during HTTPS: the ACKs and window updates waited for an adapter busy with a TLS handshake (now uw_send_now: sent
+only when the last block has gone), and the WEB commands' waits did not feed Bluetooth (now NetYield calls
+bt_keyboard_poll on the Bluetooth host builds, core/MMBasic.h).
+
+## In the PicoMite USB RP2350
+
+PICOUSBRP2350 (Peter, 19 December 2026: "I would like the wifi functionality added to the PICOUSBRP2350 build. That will
+then cover users who want an LCD rather than hdmi") has WEBUSBRP2350's shape (PICOMITE, PICOMITEWEB and USBKEYBOARD,
+with PICOMITEWEBUSB where they meet) and USBWIFI's network, and keeps its own name (PicoMiteUSB), program size (208 KB)
+and freedom from PSRAM: it runs on a plain Pico 2. Its options are new (MagicKey 0x6B1D2E94), its flash offset 1264 KB
+(1232 before: the network is 34 KB) and its BASIC heap 336 KB (356 before: the network's 12.4 KB of RAM and the WiFi
+builds' C heap of 0x2800). PICOMITEUSBWIFI now marks only what is HDMIUSBWIFI's own (the Pico Computer's set-up at the
+first boot, its PSRAM probe). Not yet run on a board.
 
 ## The USB
 
@@ -120,7 +170,7 @@ the host's next block but one could be written over a message while the adapter 
 2 hit this on 18 December 2026 (usbwifi/CMM2_Plan.md, section 8): a TLS connection's port was read as 256, the ACK sent
 after it. With the filler, a message is never a block's last frame, so its block is kept until the adapter is done.
 
-Measured after (18 December 2026, PicoMiteUSBWiFi with 8 MB PSRAM on GP47, Pico W at 378 MHz): curl.app fetched 226 KB,
+Measured after (18 December 2026, PicoMiteHDMIUSBWEB with 8 MB PSRAM on GP47, Pico W at 378 MHz): curl.app fetched 226 KB,
 1.38 MB and 2,000,000 bytes over HTTPS exactly, radio.app played BBC Radio 3 (AAC 320 kbit/s HLS), and no frame was bad
 or missing; WEB downloads at 416 KB/s (HTTP) and 368-376 KB/s (HTTPS, TLS on the Pico W).
 

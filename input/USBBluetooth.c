@@ -207,6 +207,10 @@ void USBTask(void)
     in_task = true;
     tuh_task();
     in_task = false;
+#ifdef USBWIFI_DUAL
+    extern void usbwifi_service(void); /* (net/USBWiFi.c: the USB Wi-Fi adapter looked for again, 5 s after the start) */
+    usbwifi_service();
+#endif
 }
 
 /* ---- before BTstack has it ---- */

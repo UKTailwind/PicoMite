@@ -109,7 +109,7 @@ int dma_rx_pio;
 int dma_rx_sm;
 /* The PicoMitePicoCalc and the WebMite USB define PICOMITE too, but their PIO flags are the WebMite's (below): the
    CYW43 radio is on PIO2. */
-#if defined(PICOMITE) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
+#if defined(PICOMITE) && !defined(PICOMITEPICOCALC) && (!defined(PICOMITEWEBUSB) || defined(USBWIFI)) // (USBWIFI: no radio on a PIO)
 #ifdef rp2350
 bool PIO0 = true;
 bool PIO1 = true;
@@ -152,7 +152,7 @@ bool PIO2 = false;
 #endif
 #ifdef PICOMITEWEB
 #if defined(USBWIFI)
-// (the PIO flags are the HDMI build's, above: the network is on the USB)
+// (the PIO flags are the HDMI build's or the PicoMite's, above: the network is on the USB)
 #elif defined(rp2350)
 // WEBRP2350 / HDMIWEB: the cyw43 SPI driver claims the highest-numbered PIO
 // with a free SM (SDK scans PIO2 -> PIO1 -> PIO0) so it lands on PIO2, and

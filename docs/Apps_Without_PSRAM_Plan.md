@@ -17,7 +17,7 @@ checkout, uncommitted). None was measured on a board. What this session checked 
 - **Compressing** (zip, gzip, `tar -cz`) **does not fit**: miniz's compressor alone needs 164-312 KB.
 - They are command-line tools already: nothing has to be locked out beyond refusing programs that are flagged as
   needing PSRAM (curl, radio, the games).
-- The target is the **PicoMiteUSBWiFi** (HDMIUSBWIFI) on the original Pico Computer: RP2350A, 4 MB flash, no PSRAM, a
+- The target is the **PicoMiteHDMIUSBWEB** (HDMIUSBWIFI) on the original Pico Computer: RP2350A, 4 MB flash, no PSRAM, a
   BASIC heap of 177 KB at 640x480, TLS on the USB Wi-Fi adapter. The loader change would serve every LOADER_VARIANT, so a
   WebMiteRP2350USB on a plain Pico 2 W gains as well.
 
@@ -36,7 +36,7 @@ checkout, uncommitted). None was measured on a board. What this session checked 
   so a command-line program needs nothing of PSRAM for it. The HDMI framebuffer is outside the BASIC heap.
 - **GIT's certificates**: `gitmod.c` reads `A:/git/cacert.pem` whole into its heap (`load_ca`), and `LoaderTlsCa`
   copies it again before giving it to TLS. With curl's bundle (200 KB) that is about 400 KB at once. On the
-  PicoMiteUSBWiFi the bundle then goes to the adapter, which parses every certificate in its own RAM: about 140 roots is
+  PicoMiteHDMIUSBWEB the bundle then goes to the adapter, which parses every certificate in its own RAM: about 140 roots is
   too many for a Pico W (83 KB of C heap), and perhaps enough for a Pico 2 W (339 KB).
 
 ## 3. What fits
@@ -53,7 +53,7 @@ KB: the image, .bss and stack from each header; "total" adds the peak C heap and
 | zip, gzip, tar -cz (compress) | - | - | 275-450 | **no** |
 
 Notes:
-- GIT's TLS costs 70-80 KB of MMBasic's heap on a WebMite; on the PicoMiteUSBWiFi it is on the adapter.
+- GIT's TLS costs 70-80 KB of MMBasic's heap on a WebMite; on the PicoMiteHDMIUSBWEB it is on the adapter.
 - unzip reads the central directory whole: about 55 KB for 20 entries, 220 KB for 1,000.
 - newlib-nano's malloc never gives memory back, so the peak is what counts.
 - The stacks are the default 32 KB each; how much they use was not measured.
@@ -67,7 +67,7 @@ Notes:
    streaming path.
 3. A small `A:/git/cacert.pem`: GitHub's current roots only (to be read from api.github.com's chain when it is made, a
    few KB), shipped in the programs zip beside `git.mod`. The full bundle stays usable on boards with PSRAM.
-4. Optional, PicoMiteUSBWiFi only: `LoaderTlsCa` need not copy the bundle there, as the adapter's stand-in sends it
+4. Optional, PicoMiteHDMIUSBWEB only: `LoaderTlsCa` need not copy the bundle there, as the adapter's stand-in sends it
    straight on.
 
 ### 4.2 The loader's SRAM placement (every LOADER_VARIANT)
@@ -101,7 +101,7 @@ The App User Guide and the User Manual: which programs run without PSRAM, and wh
 - At 720x576 the heap is about 50 KB smaller (HDMIUSB's framebuffer for it comes from the heap).
 - Buffered LCD panels (on WebMite builds) take 75-150 KB of the heap.
 - `audio_start` takes 2 x 4 KB of the heap (none of these tools uses it).
-- Without PSRAM mbedTLS's own allocations come from MMBasic's heap; on the PicoMiteUSBWiFi no TLS runs on the PicoMite.
+- Without PSRAM mbedTLS's own allocations come from MMBasic's heap; on the PicoMiteHDMIUSBWEB no TLS runs on the PicoMite.
 - Threads and core 1 were not looked at.
 
 ## 6. Tests
@@ -117,7 +117,7 @@ On the Pico Computer (COM9 console, the Pico 2 W adapter), then a board with PSR
 ## 7. Decisions for Peter
 
 - **F1** Do GIT first (no firmware change), or everything together?
-- **F2** The loader's SRAM placement for every LOADER_VARIANT, or the PicoMiteUSBWiFi first?
+- **F2** The loader's SRAM placement for every LOADER_VARIANT, or the PicoMiteHDMIUSBWEB first?
 - **F3** Compressing without PSRAM: refuse it with a message (as above), or try with miniz's smaller compressor
   (`TDEFL_LESS_MEMORY`, 164 KB) and accept that it fits only with almost nothing else in memory?
 - **F4** GIT's certificates: a small GitHub-only `cacert.pem` for every board, or for boards without PSRAM only?

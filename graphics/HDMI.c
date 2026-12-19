@@ -139,7 +139,7 @@
     /* Core 1 and the flash (18 December 2026). The scan-out loops and the DMA's handler are in the SRAM, but HDMICore's
        set-up, and so every rebuild (hdmi_resync, a live RESOLUTION switch), runs from the flash, which cannot be read
        while core 0 erases or programs it (FileIO.c: the QMI in direct mode). A rebuild that started during a write to
-       A: faulted core 1 (an instruction bus error, then lockup: a PicoMiteUSBWiFi whose resolution, left from another
+       A: faulted core 1 (an instruction bus error, then lockup: a PicoMiteHDMIUSBWEB whose resolution, left from another
        build, made it resync thousands of times), and the screen stopped with core 0 waiting on v_scanline. So core 1
        and the flash's writes keep out of each other's way, as on the PICOMITE builds (PicoMite.c, above UpdateCore):
        Core1Busy is set while core 1 runs from the flash, from before it starts (PicoMite.c) and from the moment a loop

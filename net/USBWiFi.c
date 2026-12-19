@@ -42,6 +42,9 @@ Here:
 Everything is done on the main thread, from cyw43_arch_poll() (ProcessWeb and the waits) and the USB task: TinyUSB's
 callbacks only note what has happened, and lwIP's callbacks into the network code run from the poll.
 ***********************************************************************************************************************/
+#ifdef USBWIFI_DUAL
+#include "usbwifi_names.h" // (first: every stand-in's prototype renamed with it)
+#endif
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
 #include "tusb.h"
@@ -54,7 +57,12 @@ callbacks only note what has happened, and lwIP's callbacks into the network cod
 #include "lwip/dns.h"
 #include "lwip/dhcp.h"
 #include "lwip/memp.h"
+#ifdef USBWIFI_DUAL
+#include "lwip/priv/memp_priv.h" // (usbwifi_take: the PBUF_POOL's free list)
+#include "pico/lwip_nosys.h"
+#endif
 #include "lwip/timeouts.h"
+#include "lwip/sys.h"
 #include "lwip/altcp.h"
 #include "lwip/altcp_tcp.h"
 #include "lwip/altcp_tls.h"
@@ -65,39 +73,176 @@ callbacks only note what has happened, and lwIP's callbacks into the network cod
 #define CYW43_HOST_NAME "PicoMite"
 #endif
 
+#ifndef USBWIFI_DUAL
 cyw43_t cyw43_state;
+#endif
 
 #define FILLER_LEN 14 // (a frame the adapter leaves: uw_send)
 #define NTB_SIZE 2048 // (the adapter's NTBs, each way: usbwifi/dongle/tusb_config.h)
 #define NTH16_SIG 0x484D434Eu // "NCMH"
 #define NDP16_SIG 0x304D434Eu // "NCM0"
 
-static struct
+/* The adapter's state, all of it: every variable of this file is a field of uw_vars_t, named by a macro below, and there
+   are no others. In HDMIUSBWIFI it is a static. In the PC3 build (USBWIFI_DUAL) it lies over the start of lwIP's
+   PBUF_POOL, the pool that the radio chip's frames come in, which nothing uses on a board without the chip (a Pico
+   Computer 2, the RP2350pc), so that the adapter takes no RAM of its own (Peter, 18 December 2026: "You must be able to
+   use ram that would normally be for the onboard radio for this build and not allocate any more ram"). There it is laid
+   down by usbwifi_take (below), at the start, only on such a board, and nothing here touches it before that (radioready
+   is 2 from then on). */
+typedef struct
 {
-    uint8_t daddr; // 0: none
-    uint8_t itf_comm, itf_data, data_alt;
-    uint8_t ep_notif, ep_in, ep_out, mac_idx;
-    uint16_t notif_size;
-} ad;
-static volatile bool ready;     // the adapter is set up and has answered (USBWIFI_REQ_INFO)
-static volatile bool link_up;   // its Wi-Fi link, from its notifications
-static volatile bool link_seen; // link_up has changed and lwIP has not been told
-static volatile bool in_ready;  // ntb_in holds an NTB: not read again until its frames are with lwIP
-static volatile bool out_busy;  // ntb_out is on its way
-static volatile bool tls_lost;  // the adapter has started again, or been told to (UW_RESET): its TLS configurations gone
-static volatile bool came_back; // an adapter has come after one had gone: set up again as the last was (adapter_back)
-static volatile bool went;      // the adapter has gone: its connections ended (adapter_went)
-static bool ever_ready;         // an adapter has been set up since the PicoMite started
-static uint16_t in_len, seq;
-static uint32_t errors;
-static usbwifi_info_t info;
-static int8_t join_result = CYW43_LINK_DOWN; // (cyw43_wifi_link_status's, from the adapter)
-CFG_TUSB_MEM_ALIGN static uint8_t ntb_in[NTB_SIZE];
-CFG_TUSB_MEM_ALIGN static uint8_t ntb_out[NTB_SIZE];
-CFG_TUSB_MEM_ALIGN static uint8_t notif[16];
-CFG_TUSB_MEM_ALIGN static uint16_t mac_str[1 + 12];
+#ifdef USBWIFI_DUAL
+    uint64_t look_at; // when the adapter is looked for again (UsbWifiLook, net/WiFi.c): 0 not to
+#endif
+    CFG_TUSB_MEM_ALIGN uint8_t ntb_in[NTB_SIZE];
+    CFG_TUSB_MEM_ALIGN uint8_t ntb_out[NTB_SIZE];
+    CFG_TUSB_MEM_ALIGN uint8_t notif[16];
+    CFG_TUSB_MEM_ALIGN uint16_t mac_str[1 + 12];
+    CFG_TUSB_MEM_ALIGN tusb_control_request_t vendor_rq; // (vendor's: the transfer keeps a pointer to it)
+    CFG_TUSB_MEM_ALIGN tusb_control_request_t ask_rq[2]; // (ask's: one each for the status and the results, both may be under way)
+    struct
+    {
+        uint8_t daddr; // 0: none
+        uint8_t itf_comm, itf_data, data_alt;
+        uint8_t ep_notif, ep_in, ep_out, mac_idx;
+        uint16_t notif_size;
+    } ad;
+    volatile bool ready;     // the adapter is set up and has answered (USBWIFI_REQ_INFO)
+    volatile bool link_up;   // its Wi-Fi link, from its notifications
+    volatile bool link_seen; // link_up has changed and lwIP has not been told
+    volatile bool in_ready;  // ntb_in holds an NTB: not read again until its frames are with lwIP
+    volatile bool out_busy;  // ntb_out is on its way
+    volatile bool tls_lost;  // the adapter has started again, or been told to (UW_RESET): its TLS configurations gone
+    volatile bool came_back; // an adapter has come after one had gone: set up again as the last was (adapter_back)
+    volatile bool went;      // the adapter has gone: its connections ended (adapter_went)
+    bool ever_ready;         // an adapter has been set up since the PicoMite started
+    uint16_t in_len, ntb_seq; // (ntb_seq: the NTBs sent, numbered)
+    uint32_t errors;
+    usbwifi_info_t info;
+    int8_t join_result; // (cyw43_wifi_link_status's, from the adapter)
+    volatile xfer_result_t ctl_result; // (control's)
+    // the adapter's state, read in the background (below)
+    usbwifi_status_t status;
+    uint32_t status_ms, status_count; // (when the last was asked for; answers so far)
+    volatile bool status_busy, results_busy, results_new;
+    usbwifi_results_t results;
+    int (*scan_cb)(void *, const cyw43_ev_scan_result_t *);
+    void *scan_env;
+    bool scan_on;
+    int scan_given;
+    uint32_t results_ms;
+    // the adapter's frames (below)
+    uint32_t rx_expect, ack_sent, nak_at, nak_us;
+    uint8_t rx_epoch;
+    uint32_t frames_bad, frames_gap; // (CRC or length wrong; one or more missing)
+    // the sockets (below)
+    struct
+    {
+        uint8_t kind;
+        void *p;
+    } socks[UW_SOCKS];
+    uint8_t next_sock;
+    struct altcp_tls_config *tls_cfgs[UW_TLS_CONFIGS];
+    int poll_depth; // (cyw43_arch_poll's: a wait for the adapter is not done from inside it)
+    uint32_t poll_last_ms; // (cyw43_arch_poll's)
+    struct
+    {
+        dns_found_callback found;
+        void *arg;
+        char name[64];
+    } dns_wait[4];
+    ip_addr_t dns_server;
+    uint8_t ip_cfg[16]; // the last given (all 0: DHCP), for an adapter that comes back
+    bool ip_cfg_given;
+    bool sta_on;
+    uint32_t join_count;
+    usbwifi_join_t last_join; // the last network joined, for an adapter that comes back (it is in RAM only)
+    bool join_wanted;
+    bool ip_cfg_due; // a static address to give again once the link is up
+    uint32_t country_code;
+} uw_vars_t;
+
+#ifdef USBWIFI_DUAL
+extern u8_t memp_memory_PBUF_POOL_base[]; // (lwIP's memp.c: the pool, by the linker's address of it, 4-byte aligned)
+#define UW ((uw_vars_t *)(((uintptr_t)memp_memory_PBUF_POOL_base + 7) & ~(uintptr_t)7))
+#define ADAPTER_MODE (radioready == 2) // usbwifi_take has laid the state down: the WiFi is the adapter
+#define SCAN_STATE(v) (cyw43_state.wifi_scan_state = (v)) // (the radio's own cyw43_wifi_scan_active, cyw43.h, reads it)
+#else
+#define SCAN_STATE(v) ((void)0)
+static uw_vars_t uw_vars;
+#define UW (&uw_vars)
+#define ADAPTER_MODE 1
+#endif
+
+// the state to start with (usbwifi_init, or usbwifi_take): all 0 but these
+static void uw_vars_clear(void)
+{
+    memset(UW, 0, sizeof(uw_vars_t));
+    UW->join_result = CYW43_LINK_DOWN;
+    UW->nak_at = 0xFFFFFFFF;
+    UW->next_sock = 1;
+    UW->country_code = CYW43_COUNTRY_WORLDWIDE;
+}
+
+#define ntb_in (UW->ntb_in)
+#define ntb_out (UW->ntb_out)
+#define notif (UW->notif)
+#define mac_str (UW->mac_str)
+#define vendor_rq (UW->vendor_rq)
+#define ask_rq (UW->ask_rq)
+#define ad (UW->ad)
+#define ready (UW->ready)
+#define link_up (UW->link_up)
+#define link_seen (UW->link_seen)
+#define in_ready (UW->in_ready)
+#define out_busy (UW->out_busy)
+#define tls_lost (UW->tls_lost)
+#define came_back (UW->came_back)
+#define went (UW->went)
+#define ever_ready (UW->ever_ready)
+#define in_len (UW->in_len)
+#define ntb_seq (UW->ntb_seq)
+#define errors (UW->errors)
+#define info (UW->info)
+#define join_result (UW->join_result)
+#define ctl_result (UW->ctl_result)
+#define status (UW->status)
+#define status_ms (UW->status_ms)
+#define status_count (UW->status_count)
+#define status_busy (UW->status_busy)
+#define results_busy (UW->results_busy)
+#define results_new (UW->results_new)
+#define results (UW->results)
+#define scan_cb (UW->scan_cb)
+#define scan_env (UW->scan_env)
+#define scan_on (UW->scan_on)
+#define scan_given (UW->scan_given)
+#define results_ms (UW->results_ms)
+#define rx_expect (UW->rx_expect)
+#define ack_sent (UW->ack_sent)
+#define nak_at (UW->nak_at)
+#define nak_us (UW->nak_us)
+#define rx_epoch (UW->rx_epoch)
+#define frames_bad (UW->frames_bad)
+#define frames_gap (UW->frames_gap)
+#define socks (UW->socks)
+#define next_sock (UW->next_sock)
+#define tls_cfgs (UW->tls_cfgs)
+#define poll_depth (UW->poll_depth)
+#define poll_last_ms (UW->poll_last_ms)
+#define dns_wait (UW->dns_wait)
+#define dns_server (UW->dns_server)
+#define ip_cfg (UW->ip_cfg)
+#define ip_cfg_given (UW->ip_cfg_given)
+#define sta_on (UW->sta_on)
+#define join_count (UW->join_count)
+#define last_join (UW->last_join)
+#define join_wanted (UW->join_wanted)
+#define ip_cfg_due (UW->ip_cfg_due)
+#define country_code (UW->country_code)
 
 static void uw_restart(bool reset); // (below: the frames' numbering starts again)
+int usbwifi_start(void);           // (below; net/WiFi.h)
 
 static void in_listen(void)
 {
@@ -118,8 +263,15 @@ static void notif_listen(void)
 /* ---- the class driver ---- */
 bool usbwifi_init(void)
 {
+#ifdef USBWIFI_DUAL
+    return true; // (the state is not laid down yet: usbwifi_take does it)
+#else
+    static bool set;
+    if (!set)
+        uw_vars_clear(), set = true;
     memset(&ad, 0, sizeof(ad));
     return true;
+#endif
 }
 
 bool usbwifi_deinit(void)
@@ -132,8 +284,8 @@ bool usbwifi_deinit(void)
 uint16_t usbwifi_open(uint8_t rhport, uint8_t daddr, const tusb_desc_interface_t *itf, uint16_t max_len)
 {
     (void)rhport;
-    if (itf->bInterfaceClass != TUSB_CLASS_CDC || itf->bInterfaceSubClass != 0x0D || ad.daddr)
-        return 0;
+    if (!ADAPTER_MODE || itf->bInterfaceClass != TUSB_CLASS_CDC || itf->bInterfaceSubClass != 0x0D || ad.daddr)
+        return 0; // (in the PC3 build, a board with the radio chip, or one that has not yet started: not taken)
     uint16_t len = tu_desc_len(itf);
     const uint8_t *p = tu_desc_next(itf);
     const tusb_desc_endpoint_t *e_notif = NULL, *e_in = NULL, *e_out = NULL;
@@ -187,12 +339,11 @@ static void set_done(tuh_xfer_t *x);
 
 static bool vendor(uint8_t req, bool in, void *buf, uint16_t len, tuh_xfer_cb_t cb)
 {
-    static tusb_control_request_t rq; // (the transfer keeps a pointer to it)
-    rq.bmRequestType = in ? 0xC0 : 0x40;
-    rq.bRequest = req;
-    rq.wValue = rq.wIndex = 0;
-    rq.wLength = len;
-    tuh_xfer_t x = {.daddr = ad.daddr, .ep_addr = 0, .setup = &rq, .buffer = buf, .complete_cb = cb, .user_data = req};
+    vendor_rq.bmRequestType = in ? 0xC0 : 0x40;
+    vendor_rq.bRequest = req;
+    vendor_rq.wValue = vendor_rq.wIndex = 0;
+    vendor_rq.wLength = len;
+    tuh_xfer_t x = {.daddr = ad.daddr, .ep_addr = 0, .setup = &vendor_rq, .buffer = buf, .complete_cb = cb, .user_data = req};
     return tuh_control_xfer(&x);
 }
 
@@ -246,14 +397,14 @@ static void set_done(tuh_xfer_t *x)
 
 bool usbwifi_set_config(uint8_t daddr, uint8_t itf_num)
 {
-    if (daddr != ad.daddr || itf_num != ad.itf_comm || !tuh_interface_set(daddr, ad.itf_data, ad.data_alt, set_done, 0x101))
+    if (!ADAPTER_MODE || daddr != ad.daddr || itf_num != ad.itf_comm || !tuh_interface_set(daddr, ad.itf_data, ad.data_alt, set_done, 0x101))
         usbh_driver_set_config_complete(daddr, itf_num);
     return true;
 }
 
 bool usbwifi_xfer_cb(uint8_t daddr, uint8_t ep_addr, xfer_result_t result, uint32_t n)
 {
-    if (daddr != ad.daddr)
+    if (!ADAPTER_MODE || daddr != ad.daddr)
         return false;
     if (ep_addr == ad.ep_out)
     {
@@ -288,10 +439,12 @@ bool usbwifi_xfer_cb(uint8_t daddr, uint8_t ep_addr, xfer_result_t result, uint3
 
 void usbwifi_close(uint8_t daddr)
 {
-    if (daddr != ad.daddr)
+    if (!ADAPTER_MODE || daddr != ad.daddr) // (TinyUSB tells every driver of every device that goes)
         return;
     memset(&ad, 0, sizeof(ad));
     ready = in_ready = out_busy = false;
+    if (scan_on)
+        scan_on = false, SCAN_STATE(2);
     went = true; // (the poll ends what was open on it: not from inside the USB task)
     if (link_up)
         link_up = false, link_seen = true;
@@ -299,12 +452,12 @@ void usbwifi_close(uint8_t daddr)
 
 bool usbwifi_here(void)
 {
-    return ready;
+    return ADAPTER_MODE && ready;
 }
 
 const char *usbwifi_version(void)
 {
-    return ready ? info.version : "";
+    return ADAPTER_MODE && ready ? info.version : "";
 }
 
 /* tuh_task(), not from inside itself: one of its callbacks can print, and printing polls the network */
@@ -323,17 +476,14 @@ void USBTask(void)
 // a control transfer of the adapter's, waited for (the USB task runs meanwhile): the bytes moved, or -1
 static int control(uint8_t req, bool in, void *buf, uint16_t len, uint32_t ms)
 {
-    static volatile xfer_result_t result;
-    static volatile uint32_t got;
     if (!ready)
         return -1;
-    result = XFER_RESULT_INVALID;
+    ctl_result = XFER_RESULT_INVALID;
     tusb_control_request_t rq = {.bmRequestType = in ? 0xC0 : 0x40, .bRequest = req, .wValue = 0, .wIndex = 0,
                                  .wLength = len};
     tuh_xfer_t x = {.daddr = ad.daddr, .ep_addr = 0, .setup = &rq, .buffer = buf, .complete_cb = NULL,
-                    .user_data = (uintptr_t)&result};
-    (void)got;
-    if (!tuh_control_xfer(&x) || result != XFER_RESULT_SUCCESS)
+                    .user_data = (uintptr_t)&ctl_result};
+    if (!tuh_control_xfer(&x) || ctl_result != XFER_RESULT_SUCCESS)
         return -1;
     (void)ms;
     return (int)x.actual_len;
@@ -343,15 +493,6 @@ static int control(uint8_t req, bool in, void *buf, uint16_t len, uint32_t ms)
    Its status (the link and the signal) every second, and a scan's results every 150 ms while it runs, each as a
    control transfer that the poll starts and whose callback keeps the answer: never waited for, so never from inside
    the USB task. */
-static usbwifi_status_t status;
-static uint32_t status_ms, status_count; // (when the last was asked for; answers so far)
-static volatile bool status_busy, results_busy, results_new;
-static usbwifi_results_t results;
-static int (*scan_cb)(void *, const cyw43_ev_scan_result_t *);
-static void *scan_env;
-static bool scanning;
-static int scan_given;
-static uint32_t results_ms;
 
 static void got_status(tuh_xfer_t *x)
 {
@@ -369,8 +510,7 @@ static void got_results(tuh_xfer_t *x)
 
 static bool ask(uint8_t req, void *buf, uint16_t len, tuh_xfer_cb_t cb)
 {
-    static tusb_control_request_t rq[2]; // (one each for the status and the results: both may be under way)
-    tusb_control_request_t *r = &rq[req == USBWIFI_REQ_RESULTS];
+    tusb_control_request_t *r = &ask_rq[req == USBWIFI_REQ_RESULTS];
     *r = (tusb_control_request_t){.bmRequestType = 0xC0, .bRequest = req, .wValue = 0, .wIndex = 0, .wLength = len};
     tuh_xfer_t x = {.daddr = ad.daddr, .ep_addr = 0, .setup = r, .buffer = buf, .complete_cb = cb, .user_data = req};
     return tuh_control_xfer(&x);
@@ -386,7 +526,7 @@ static void background(void)
         status_ms = now;
         status_busy = ask(USBWIFI_REQ_STATUS, &status, sizeof(status), got_status);
     }
-    if (scanning && !results_busy && now - results_ms > 150000)
+    if (scan_on && !results_busy && now - results_ms > 150000)
     {
         results_ms = now;
         results_busy = ask(USBWIFI_REQ_RESULTS, &results, sizeof(results), got_results);
@@ -408,7 +548,7 @@ static void background(void)
                 scan_cb(scan_env, &e);
         }
         if (!results.scanning)
-            scanning = false;
+            scan_on = false, SCAN_STATE(2);
     }
 }
 
@@ -427,9 +567,20 @@ static bool uw_send(uint8_t type, uint8_t sock, const void *hdr, uint16_t hlen, 
 /* The adapter's frames (usbwifi_protocol.h): each taken only if its CRC is right and it is the next in its queue, so that a
    USB packet of an NTB lost or taken twice (an RP2350 host's DATA_SEQ) loses nothing: what was taken is acknowledged every
    millisecond (UW_ACK), and the rest asked for again as soon as one is wrong or missing. rx_epoch is the last UW_RESET's. */
-static uint32_t rx_expect, ack_sent, nak_at = 0xFFFFFFFF, nak_us;
-static uint8_t rx_epoch;
-static uint32_t frames_bad, frames_gap; // (CRC or length wrong; one or more missing)
+
+/* A message that the next poll can send as well (an ACK, a window update): sent only if the last one has gone, never
+   waited for. While the adapter does a TLS handshake's arithmetic it takes nothing from the USB, for up to a second or
+   more, and waiting for it here (uw_send) stopped the main loop for that long, the poll's ACKs being sent every
+   millisecond: a Bluetooth speaker's stream, fed from the main loop, lost 1.4 s at a time (18 December 2026, a Pico
+   Computer 3 without its radio chip, the radio app playing an HTTPS station through a USB dongle). */
+static bool uw_send_now(uint8_t type, uint8_t sock, const void *hdr, uint16_t hlen)
+{
+    if (out_busy)
+        USBTask();
+    if (out_busy)
+        return false;
+    return uw_send(type, sock, hdr, hlen, NULL, 0, NULL, 0);
+}
 
 static void uw_ack(bool again)
 {
@@ -437,7 +588,7 @@ static void uw_ack(bool again)
     memcpy(b, &rx_expect, 4);
     b[4] = again;
     b[5] = rx_epoch;
-    if (uw_send(UW_ACK, 0, b, 6, NULL, 0, NULL, 0))
+    if (uw_send_now(UW_ACK, 0, b, 6))
         ack_sent = rx_expect;
 }
 
@@ -488,16 +639,16 @@ void __wrap_cyw43_arch_poll(void);                        // (net/WiFi.c's: the 
 
 // the messages of the NTB that has come
 // one NTB, at b with len bytes from it in the buffer: its length, or 0 if it is not one
-static uint16_t take_one_ntb(const uint8_t *b, uint16_t in_len)
+static uint16_t take_one_ntb(const uint8_t *b, uint16_t blen)
 {
-    if ((uint32_t)(b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24) != NTH16_SIG || le16(b + 8) > in_len)
+    if ((uint32_t)(b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24) != NTH16_SIG || le16(b + 8) > blen)
     {
         errors++;
         uw_lost();
         return 0;
     }
     uint16_t ndp = le16(b + 10);
-    while (ndp >= 12 && ndp + 8u <= in_len)
+    while (ndp >= 12 && ndp + 8u <= blen)
     {
         const uint8_t *d = b + ndp;
         if ((uint32_t)(d[0] | d[1] << 8 | d[2] << 16 | (uint32_t)d[3] << 24) != NDP16_SIG)
@@ -507,12 +658,12 @@ static uint16_t take_one_ntb(const uint8_t *b, uint16_t in_len)
             return 0;
         }
         uint16_t dlen = le16(d + 4), next = le16(d + 6);
-        for (uint16_t i = 8; i + 4u <= dlen && ndp + i + 4u <= in_len; i += 4)
+        for (uint16_t i = 8; i + 4u <= dlen && ndp + i + 4u <= blen; i += 4)
         {
             uint16_t at = le16(d + i), n = le16(d + i + 2);
             if (at == 0 || n == 0)
                 break;
-            if (at + (uint32_t)n <= in_len && n > 14 && (b[at + 12] << 8 | b[at + 13]) == USBWIFI_ETHERTYPE)
+            if (at + (uint32_t)n <= blen && n > 14 && (b[at + 12] << 8 | b[at + 13]) == USBWIFI_ETHERTYPE)
                 uw_frame(b + at + 14, n - 14);
         }
         ndp = next;
@@ -569,8 +720,8 @@ static bool uw_send(uint8_t type, uint8_t sock, const void *hdr, uint16_t hlen, 
     memset(b + at + flen, 0, total - (at + flen));
     memcpy(b, "NCMH", 4);
     b[4] = 12;
-    b[6] = (uint8_t)seq;
-    b[7] = seq++ >> 8;
+    b[6] = (uint8_t)ntb_seq;
+    b[7] = ntb_seq++ >> 8;
     b[8] = (uint8_t)total;
     b[9] = total >> 8;
     b[10] = 12;
@@ -655,12 +806,6 @@ enum
     K_UDP,
     K_RAW
 };
-static struct
-{
-    uint8_t kind;
-    void *p;
-} socks[UW_SOCKS];
-static uint8_t next_sock = 1;
 
 static int sock_new(uint8_t kind, void *p)
 {
@@ -858,7 +1003,7 @@ static void recved_flush(uw_tcp_t *t)
     if (t->recved && t->sock)
     {
         uint8_t b[2] = {(uint8_t)t->recved, (uint8_t)(t->recved >> 8)};
-        if (uw_send(UW_TCP_RECVED, t->sock, b, 2, NULL, 0, NULL, 0))
+        if (uw_send_now(UW_TCP_RECVED, t->sock, b, 2)) // (else at the next poll)
             t->recved = 0;
     }
 }
@@ -970,8 +1115,6 @@ struct altcp_tls_config
     int8_t authmode;        // what mbedtls_ssl_conf_authmode set, or -1
     volatile int8_t answer; // the adapter's (UW_TLS_CA_RESULT): -1 not yet, 0 refused, 1 made
 };
-static struct altcp_tls_config *tls_cfgs[UW_TLS_CONFIGS];
-static int poll_depth; // (cyw43_arch_poll's: a wait for the adapter is not done from inside it)
 
 static bool tls_send_ca(struct altcp_tls_config *c, const u8_t *ca, size_t len)
 {
@@ -1005,8 +1148,8 @@ static void tls_resend(void)
 
 // net/WiFi.c: its shared configuration's certificates have gone with the adapter
 bool usbwifi_tls_config_lost(struct altcp_tls_config *conf)
-{
-    return conf != NULL && conf->lost;
+{ // (only the adapter's are this struct: the radio chip's are mbedTLS's)
+    return ADAPTER_MODE && conf != NULL && conf->lost;
 }
 
 void altcp_tls_free_config(struct altcp_tls_config *conf)
@@ -1236,13 +1379,6 @@ void raw_remove(struct raw_pcb *pcb)
 }
 
 /* ---- DNS: on the adapter ---- */
-static struct
-{
-    dns_found_callback found;
-    void *arg;
-    char name[64];
-} dns_wait[4];
-static ip_addr_t dns_server;
 
 err_t dns_gethostbyname(const char *hostname, ip_addr_t *addr, dns_found_callback found, void *callback_arg)
 {
@@ -1275,8 +1411,6 @@ void dns_setserver(u8_t numdns, const ip_addr_t *dnsserver)
 }
 
 /* ---- the interface: its addresses are the adapter's (DHCP there), and a fixed one is set there ---- */
-static uint8_t ip_cfg[16]; // the last given (all 0: DHCP), for an adapter that comes back
-static bool ip_cfg_given;
 static void ip_config(const ip4_addr_t *ip, const ip4_addr_t *mask, const ip4_addr_t *gw)
 {
     uint8_t b[16] = {0};
@@ -1311,6 +1445,7 @@ void dhcp_stop(struct netif *netif)
     (void)netif; // (the fixed address that follows, netif_set_addr, stops the adapter's DHCP)
 }
 
+#ifndef USBWIFI_DUAL // (the PC3 build has lwIP's own core, which the radio chip uses: its timers, lock and start are lwIP's)
 void dhcp_set_struct(struct netif *netif, struct dhcp *dhcp)
 {
     (void)netif, (void)dhcp;
@@ -1365,6 +1500,7 @@ void lwip_init(void)
     mem_init();
     memp_init();
 }
+#endif
 
 /* ---- a message from the adapter ---- */
 static void set_netif(const uint8_t *b) // up, ip, mask, gw, dns
@@ -1516,8 +1652,6 @@ static void uw_message(const uint8_t *m, uint16_t len)
 }
 
 /* ---- cyw43_arch, on the adapter ---- */
-static bool sta_on;
-
 static void sta_start(void)
 {
     struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
@@ -1542,10 +1676,6 @@ static void sta_start(void)
    back it is set up again as the last was: a UW_RESET with a new epoch, the host name, the kept sockets with their
    numbers, the network last joined (not one left with cyw43_wifi_leave), a static address once the link is up, and
    the TLS configurations without certificates (tls_resend; those with them are lost: WEB TLS CA again). */
-static uint32_t join_count;
-static usbwifi_join_t last_join; // the last network joined, for an adapter that comes back (it is in RAM only)
-static bool join_wanted;
-static bool ip_cfg_due; // a static address to give again once the link is up
 
 static void adapter_went(void)
 {
@@ -1607,7 +1737,6 @@ static void adapter_back(void)
 
 void cyw43_arch_poll(void)
 { // (net/WiFi.c's __wrap_cyw43_arch_poll comes first, by the linker's --wrap)
-    static uint32_t last_ms;
     poll_depth++;
     USBTask();
     if (in_ready)
@@ -1647,9 +1776,9 @@ void cyw43_arch_poll(void)
         set_netif(b);
     }
     uint32_t now = sys_now();
-    if (now != last_ms)
+    if (now != poll_last_ms)
     { // the sockets: data refused before, window updates, and the programs' poll callbacks
-        last_ms = now;
+        poll_last_ms = now;
         if (ready && rx_expect != ack_sent)
             uw_ack(false);
         for (int s = 1; s < UW_SOCKS; s++)
@@ -1682,18 +1811,19 @@ int cyw43_arch_init(void)
    wifi on boot, set a timer and try 5 seconds later. That way a board without the wifi connected will start up
    immediately"). USB devices come a second or two after the PicoMite has started, behind a hub, so at boot it is
    usually not ready yet: the boot then looks again 5 s later (UsbWifiLook, net/WiFi.c), which calls usbwifi_start. */
-static uint32_t country_code = CYW43_COUNTRY_WORLDWIDE;
 int cyw43_arch_init_with_country(uint32_t country)
 {
     country_code = country;
-    lwip_init();
+#ifndef USBWIFI_DUAL
+    lwip_init(); // (the PC3 build: usbwifi_take started it)
+#endif
     return usbwifi_start();
 }
 
 // the adapter, if it is ready, taken into use: every socket it may still have from before is closed
 int usbwifi_start(void)
 {
-    if (!ready)
+    if (!ADAPTER_MODE || !ready)
         return PICO_ERROR_NO_DATA;
     uw_restart(true); // (a new epoch: what the adapter sent before the reset is not taken)
     uw_send(UW_RESET, 0, &rx_epoch, 1, NULL, 0, NULL, 0);
@@ -1826,13 +1956,72 @@ int cyw43_wifi_scan(cyw43_t *self, cyw43_wifi_scan_options_t *opts, void *env,
     scan_env = env;
     scan_given = 0;
     results.count = 0;
-    scanning = true;
+    scan_on = true;
+    SCAN_STATE(1);
     results_ms = time_us_32();
     return 0;
 }
 
+#ifdef USBWIFI_DUAL
+// the radio chip's GPIOs (its LED, VBUS sense) are not the adapter's to give: none here
+void cyw43_arch_gpio_put(uint wl_gpio, bool value)
+{
+    (void)wl_gpio, (void)value;
+}
+
+bool cyw43_arch_gpio_get(uint wl_gpio)
+{
+    (void)wl_gpio;
+    return false;
+}
+
+/* The adapter taken as the WiFi on a board without the radio chip (PicoMite.c, at the start: the platform says which
+   board it is), or on a Pico Computer 3 whose chip did not answer. lwIP is started as the chip's start would have started it, with the async context the network code
+   locks (cyw43_arch_lwip_begin), and the adapter's state is laid over the start of lwIP's PBUF_POOL, whose entries under
+   it are first taken off the pool's free list, so that nothing is given them. From then on radioready is 2 and every
+   network call is the adapter's (net/uw_dispatch.c). Once, at the start. */
+_Static_assert(sizeof(uw_vars_t) + 8 <= PBUF_POOL_SIZE * (LWIP_MEM_ALIGN_SIZE(sizeof(struct pbuf)) +
+                                                          LWIP_MEM_ALIGN_SIZE(PBUF_POOL_BUFSIZE)),
+               "the USB Wi-Fi adapter's state does not fit in lwIP's PBUF_POOL");
+void usbwifi_take(uint32_t country)
+{
+    if (radioready)
+        return;
+    async_context_t *ctx = cyw43_arch_async_context();
+    if (!ctx)
+        cyw43_arch_set_async_context(ctx = cyw43_arch_init_default_async_context());
+    lwip_nosys_init(ctx); // (lwIP once: on a PC3 whose chip did not answer, the chip's start has begun it already)
+    const struct memp_desc *d = memp_pools[MEMP_PBUF_POOL];
+    const uint8_t *end = (const uint8_t *)UW + sizeof(uw_vars_t);
+    for (struct memp **pp = d->tab; *pp != NULL;) // (its free list: every entry that starts below the state's end goes)
+        if ((const uint8_t *)*pp < end)
+            *pp = (*pp)->next;
+        else
+            pp = &(*pp)->next;
+    uw_vars_clear();
+    country_code = country;
+    radioready = 2;
+}
+
+/* The adapter looked for again 5 s after the start (UsbWifiLook, net/WiFi.c), its time kept with its state: from the USB
+   task (input/USBBluetooth.c's USBTask, after tuh_task), as the poll and CheckAbort that HDMIUSBWIFI looks from run
+   from RAM and would have grown */
+void UsbWifiLook(void); // (net/WiFi.c)
+void usbwifi_service(void)
+{
+    if (ADAPTER_MODE && UW->look_at && time_us_64() >= UW->look_at)
+        UsbWifiLook(); // (which ends the look first)
+}
+
+void usbwifi_look_at(uint64_t at)
+{
+    if (ADAPTER_MODE)
+        UW->look_at = at;
+}
+#else
 bool cyw43_wifi_scan_active(cyw43_t *self)
 {
     (void)self;
-    return scanning && ready;
+    return scan_on && ready;
 }
+#endif

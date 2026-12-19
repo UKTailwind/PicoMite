@@ -104,6 +104,9 @@ extern "C"
       6.4 KB over 1808 KB. */
    /* +16 KB (2026-12-12, Peter: "Move both offsets"): the six NN MATH commands and the Xbox controller driver
       (input/USBXInput.c) went 604 bytes over 1824 KB. The system areas now end at 2852 KB. */
+   /* The USB Wi-Fi adapter, the WiFi of a Pico Computer 2 or an RP2350pc (net/USBWiFi.c, net/uw_dispatch.c, about
+      13 KB), fits here: the TLS change (a0e79be) gave back 18 KB, leaving 11.3 KB (2026-12-19). It had needed 1856 KB
+      (Peter: "you can increase the flash offset by 16k as needed"), which is no longer so. */
 #define FLASH_TARGET_OFFSET (1840 * 1024)
    /* 108 KB: the SRAM heap the review's budget gives with the full 153600-byte
       pool (4.2 KB of RAM margin left for the stack); the boot-time resize for
@@ -493,7 +496,21 @@ extern "C"
 #define MAX_CPU 472000
 #define MAXSUBFUN 512
 
-#if defined(PICOMITEWEBUSB)
+#if defined(PICOMITEWEBUSB) && defined(USBWIFI)
+   /* PicoMite USB RP2350 with the WiFi on a USB Wi-Fi adapter (18 December 2026, Peter: "I would like the wifi
+      functionality added to the PICOUSBRP2350 build. That will then cover users who want an LCD rather than hdmi"):
+      the build below (USBKEYBOARD) with WEBUSBRP2350's shape (PICOMITE and PICOMITEWEB, and the option struct's), the
+      network of net/USBWiFi.c and none of the CYW43's. It runs on a plain Pico 2, without PSRAM: its program, the Route
+      B flash stream and the PSRAM reserve are the PicoMite USB RP2350's. Its own MagicKey, as the options have the
+      network's now: they, and A:, start again on the first boot after the update, the flash offset having moved too. */
+#define MagicKey 0x6B1D2E94
+   /* +32 KB on the PicoMite USB RP2350's 1232: the network, 34 KB, from 1219.7 KB used to 1253.7 KB. -20 KB of heap on
+      its 356: its RAM (12.4 KB, net/USBWiFi.c's 7.3 of it) and the C heap's 8 KB more (0x2800, every WiFi build's, for
+      received data and the network's state), leaving 2.6 KB of RAM margin for the stack (3.0 KB before). */
+#define FLASH_TARGET_OFFSET (1264 * 1024)
+#define HEAP_MEMORY_SIZE (336 * 1024)
+#define MAX_PROG_SIZE (208 * 1024) // (see RB_STREAM_SLOTS)
+#elif defined(PICOMITEWEBUSB)
    /* WebMite USB RP2350 (7 December 2026, docs/Loader_More_Builds_Review.md): the PicoMite USB RP2350 with WebMite's
       WiFi, lwIP and TLS and the loadable programs, as the PC3 is with HDMI. Peter: the PC3's 256 KB program, and so
       its 2.5 MB PSRAM reserve and no Route B flash stream (below). MIN_CPU as the WebMite's. The flash offset and the
@@ -925,7 +942,7 @@ extern "C"
    and the stream.  2 MB everywhere; 2.5 MB on the PC3 (Peter, 2026-10-11),
    whose 256 KB program needs 384 KB + 8 x 256 KB = 2432 KB of it.  Used by
    PicoMite.c (PSRAMsize), FileIO.c (the assertions) and psram.c (the clear). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI))
 #define PSRAM_RESERVE (2560 * 1024)
 #else
 #define PSRAM_RESERVE (2 * 1024 * 1024)
@@ -961,7 +978,7 @@ extern "C"
 #define FNV_prime 16777619
 #define FNV_offset_basis 2166136261
 #define DISKCHECKRATE 500 // Check for SD card removal every 500ms
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(HEAPKB)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) || defined(HEAPKB)
    /* PC3: the program-text buffer (EDIT, LOAD, AUTOSAVE, LIBRARY LOAD and SAVE,
       the X/Y/ZMODEM program transfers) is 512 KB from PSRAM, room for a 256 KB
       program's source: GetTempMemory's SRAM search fails on it and falls
@@ -1143,7 +1160,7 @@ extern "C"
 /* The PC3 has PSRAM by definition, so it keeps no flash stream: the area is
    empty and the system flash ends at the program (a board whose PSRAM does
    not answer runs its programs as text - RBSlotSize() is 0). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) // (USBWIFI: PICOUSBRP2350's, which may have no PSRAM)
 #define RB_STREAM_FLASH_SLOTS 0
 #else
 #define RB_STREAM_FLASH_SLOTS RB_STREAM_SLOTS

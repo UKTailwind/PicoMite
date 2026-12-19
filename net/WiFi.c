@@ -103,7 +103,7 @@
        After WEB TLS CA loads a bundle, the config requires verification. */
     struct altcp_tls_config *picomite_tls_get_client_config(void)
     {
-#ifdef USBWIFI
+#ifdef USBWIFI_HOST
         {
             extern bool usbwifi_tls_config_lost(struct altcp_tls_config *conf);
             if (usbwifi_tls_config_lost(picomite_tls_client_config)) // (net/USBWiFi.c: its certificates were on the adapter)
@@ -268,19 +268,27 @@
         return -1;
     }
 
-#ifdef USBWIFI
+#ifdef USBWIFI_HOST
     /* The USB Wi-Fi adapter is not waited for at the start (net/USBWiFi.c, cyw43_arch_init_with_country), so that a
        board without one starts at once: if it was not ready then, it is looked for once more 5 s later, from the poll
        (ProcessWeb, and CheckAbort while that is waiting), and the network is started as the boot would have started it.
-       An adapter plugged in after that is used from the next start. */
+       An adapter plugged in after that is used from the next start. (The PC3 build keeps the time with the adapter's
+       state, over the radio chip's pool: no RAM of its own.) */
+#ifndef USBWIFI_DUAL
     volatile uint64_t UsbWifiLookAt;
+#endif
     void UsbWifiLook(void)
     {
-        UsbWifiLookAt = 0; // (once: not again from inside WebConnect's waits)
+        USBWIFI_LOOK_AT(0); // (once: not again from inside WebConnect's waits)
         if (usbwifi_start() == 0)
         {
             startupcomplete = 1;
             WebConnect();
+#if defined(PICOMITEWEBUSB)
+            extern void BootNTP(void);
+            if (WIFIconnected && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
+                BootNTP(); // (net/MMntp.c) no RTC configured: its clock by NTP, as WEBUSBRP2350's boot does
+#endif
         }
         else if (*Option.SSID)
             MMPrintString("WiFi adapter not found\r\n");
@@ -373,11 +381,19 @@
        ("Only one connection at a time is supported"). */
     volatile int WebInCallback = 0;
     extern void __real_cyw43_arch_poll(void);
+#ifdef USBWIFI_DUAL
+    extern void uw_cyw43_arch_poll(void); /* (net/USBWiFi.c: the USB Wi-Fi adapter's, radioready 2) */
+#endif
     void __wrap_cyw43_arch_poll(void) /* every poll (CMakeLists.txt: --wrap) */
     {
         int was = WebInCallback; /* a callback that waits (tcp_server_send_data) polls again */
         WebInCallback = 1;
-        __real_cyw43_arch_poll();
+#ifdef USBWIFI_DUAL
+        if (radioready == 2)
+            uw_cyw43_arch_poll();
+        else
+#endif
+            __real_cyw43_arch_poll();
         WebInCallback = was;
     }
     /* A packet handed to lwIP, the same: the driver passes on what comes while
@@ -398,8 +414,8 @@
         static uint64_t nexthousekeeping = 0;
         static int testcount = 0;
 #ifdef USBWIFI
-        if (UsbWifiLookAt && time_us_64() >= UsbWifiLookAt)
-            UsbWifiLook(); // (the adapter was not ready at the start)
+        if (USBWIFI_LOOK_DUE)
+            UsbWifiLook(); // (the adapter was not ready at the start; the PC3 build's: net/USBWiFi.c, usbwifi_service)
 #endif
         if (!startupcomplete || WebInCallback || !(WIFIconnected || WebScanActive))
             return;
@@ -486,7 +502,8 @@
         if (WebInCallback)
             return;
 #ifdef PICOMITEPC3
-        if (!radioready) /* the chip is up in every OPTION RADIO setting; the WiFi need not be */
+        if (!radioready) /* the chip is up in every OPTION RADIO setting; the WiFi need not be (2, the WiFi a USB
+                            adapter on a board without the chip: its LED calls do nothing, net/USBWiFi.c) */
             return;
 #else
         if (!startupcomplete)

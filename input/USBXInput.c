@@ -233,7 +233,7 @@ bool usbbt_set_config(uint8_t daddr, uint8_t itf_num);
 bool usbbt_xfer_cb(uint8_t daddr, uint8_t ep_addr, xfer_result_t result, uint32_t xferred_bytes);
 void usbbt_close(uint8_t daddr);
 #endif
-#ifdef USBWIFI // a USB Wi-Fi adapter: net/USBWiFi.c
+#ifdef USBWIFI_HOST // a USB Wi-Fi adapter: net/USBWiFi.c
 bool usbwifi_init(void);
 bool usbwifi_deinit(void);
 uint16_t usbwifi_open(uint8_t rhport, uint8_t daddr, const tusb_desc_interface_t *itf, uint16_t max_len);
@@ -259,7 +259,7 @@ static const usbh_class_driver_t app_drivers[] = {{
      .xfer_cb = usbbt_xfer_cb,
      .close = usbbt_close},
 #endif
-#ifdef USBWIFI
+#ifdef USBWIFI_HOST
     {.name = "USBWIFI",
      .init = usbwifi_init,
      .deinit = usbwifi_deinit,
