@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer 3 or PicoCalc can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -38,9 +38,20 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 
 ### Which Boards Run Them
 
-The programs run on the **PicoMitePC3** firmware, which is for the PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc, with their PSRAM. They also run on the **PicoMiteHDMIUSB** firmware on a board with PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN`, and on the **PicoMitePicoCalc** firmware, which has a chapter of its own (*The PicoCalc*): all of them but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra run there. curl and the internet radio also need Wi-Fi, so of these they run only on the PicoMitePC3 and PicoMitePicoCalc firmware, with `OPTION WIFI` set.
+The programs run on five builds of the firmware, each with PSRAM:
 
-The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, has loadable programs and Wi-Fi too. It is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro, CP/M, the TRS-80 or The Maximite Orchestra, which need MODE 3, 640 pixels across.
+<!-- widths: 27,34,39 -->
+| Firmware | Boards | What runs |
+|---|---|---|
+| PicoMitePC3 | The PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc | All of them. The Wi-Fi is the PicoComputer 3's module, or a USB Wi-Fi adapter on the PicoComputer 2 and the RP2350pc, which have no module |
+| PicoMiteHDMIUSB | A board with HDMI and PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN` | All but those that need Wi-Fi: curl, the internet radio, roms.bas and GIT |
+| PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them: it is the PicoMiteHDMIUSB with Wi-Fi, from the release after V8.00.00RC6 |
+| PicoMitePicoCalc | The PicoCalc | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra (see *The PicoCalc*) |
+| WebMiteRP2350USB | An RP2350B board with Wi-Fi and PSRAM, an LCD panel and a USB keyboard | As the PicoCalc, with a buffered panel (see below) |
+
+The programs that need Wi-Fi, curl, the internet radio, roms.bas and GIT, need `OPTION WIFI` set too. A USB Wi-Fi adapter is a Raspberry Pi Pico W or Pico 2 W running the adapter's firmware, which comes with the PicoMite's, plugged into the board's USB host port: the PicoMite User Manual's *The USB Wi-Fi Adapter* says how to make one. To a program it is the same as the module. curl and the internet radio have been run through one on a PicoComputer 2, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3. The PicoMiteHDMIUSBWEB finds a PicoComputer 2's PSRAM at its first start and enables it; on the original PicoComputer, which has none, it has Wi-Fi but cannot run the programs.
+
+The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro, CP/M, the TRS-80 or The Maximite Orchestra, which need MODE 3, 640 pixels across.
 
 The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless they say otherwise.
 
@@ -51,11 +62,11 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Heretic, Hexen | V8.00.00b1 or later, from the programs zip after V8.00.00b5 |
 | BBC Micro, ScummVM | V8.00.00b2 or later |
 | SQL | V8.00.00b3 or later |
-| curl | V8.00.00b5 or later, PicoMitePC3 or PicoMitePicoCalc |
+| curl | V8.00.00b5 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from the release after V8.00.00RC6 |
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
-| Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
-| The Maximite Orchestra | V8.00.00RC6 or later, PicoMitePC3 (PicoMiteHDMIUSB not tried) |
+| Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from the release after V8.00.00RC6 |
+| The Maximite Orchestra | V8.00.00RC6 or later, PicoMitePC3 (PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB not tried) |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
 | Dragon 32 and Dragon 64 | V8.00.00RC5 or later |
@@ -63,8 +74,9 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Acorn Electron | V8.00.00RC5 or later |
 | MSX | V8.00.00RC5 or later |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
-| GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB |
+| GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from the release after V8.00.00RC6 |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
+| All of them, on the PicoMiteHDMIUSBWEB | The release after V8.00.00RC6 |
 
 ### Installing the Programs
 
@@ -205,9 +217,9 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
-**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S. A program's sound does not go to a VS1053 or to a Bluetooth speaker.
+**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S, and on the PicoMitePC3, from the release after V8.00.00RC6, a Bluetooth speaker (`OPTION AUDIO BLUETOOTH`). A program's sound does not go to a VS1053. The PicoComputer 3's module shares one radio between the Wi-Fi and Bluetooth, so a program that plays from the internet, such as the internet radio, needs a USB Bluetooth dongle for the speaker (the PicoMite User Manual's *A USB Bluetooth Dongle*); the internet radio has been played that way on a PicoComputer 2.
 
-**The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
+**The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
 **Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
 
@@ -216,8 +228,8 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 <!-- widths: 38,62 -->
 | Message | What it means |
 |---|---|
-| Loadable programs need PSRAM, enabled with OPTION PSRAM PIN | A PicoMiteHDMIUSB without its PSRAM enabled. Enable it with `OPTION PSRAM PIN`. |
-| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB, PicoMitePicoCalc or WebMiteRP2350USB firmware. |
+| Loadable programs need PSRAM, enabled with OPTION PSRAM PIN | A PicoMiteHDMIUSB or PicoMiteHDMIUSBWEB without its PSRAM enabled. Enable it with `OPTION PSRAM PIN`. |
+| This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB firmware. |
 | Needs a newer firmware | The program needs a later version of the firmware than you have. Update it. |
 | Not a loadable program | The file is not a program, or is not the one you meant. |
 | Not a program this firmware can load | The file is a program, but not one built for this firmware. Use the copy from the PicoMite's programs zip. |
@@ -381,7 +393,7 @@ The A: drive is at `/`, the SD card at `/sd`, and a USB flash drive at `/usb` wh
 - SQLite, the database, and ulab, for arrays and fast numerical work.
 - The `machine` module for the I/O pins, by the PicoMite's GP numbers: `Pin`, `ADC`, `PWM`, `UART`, `I2C`, `SPI`, `RTC` and `WDT`.
 - `asyncio`.
-- With the Wi-Fi module and `OPTION WIFI`: sockets, `requests` (HTTPS too), MQTT, `ntptime` and `mip`.
+- With the Wi-Fi (the module or a USB Wi-Fi adapter) and `OPTION WIFI`: sockets, `requests` (HTTPS too), MQTT, `ntptime` and `mip`.
 
 ### The Display
 
@@ -638,7 +650,7 @@ DRIVE "B:" : CHDIR "/spectrum"
 RUN "spectrum.app"
 ```
 
-On the PicoComputer 3 and the PicoMiteHDMIUSB it needs `OPTION RESOLUTION 640x480`, as at 720x576 the SRAM heap is too small for it (see *What the Programs Use*). On the PicoCalc there is nothing to set.
+On the PicoComputer 3, the PicoMiteHDMIUSB and the PicoMiteHDMIUSBWEB it needs `OPTION RESOLUTION 640x480`, as at 720x576 the SRAM heap is too small for it (see *What the Programs Use*). On the PicoCalc there is nothing to set.
 
 It starts as a 48K Spectrum. The F1 menu chooses another machine, and it starts as that one from then on. The 48K and 128K have been tried here; the others in its menu are as pico-spec has them.
 
@@ -832,7 +844,7 @@ The Apple's speaker comes through `OPTION AUDIO`'s output, each click at the mom
 
 This is the Tandy Radio Shack TRS-80: the Model I, the Model III, the Model 4 and the Model 4P. It is sdltrs, Mark Grebe's and Jens Guenther's emulator, which grew from Tim Mann's xtrs. It has floppy and hard disks, cassettes, sound, the hi-res graphics boards, a joystick, a mouse and a serial port, and its own menu for all of them.
 
-It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB with its PSRAM. It shows the TRS-80 in MODE 3, where the Model 4's 80 columns and 24 lines fill the screen exactly; the 64 by 16 screen of the Models I and III is shown in the middle of it. It does not run on the PicoCalc or the WebMiteRP2350USB, whose panels are too small for it.
+It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB or PicoMiteHDMIUSBWEB with its PSRAM. It shows the TRS-80 in MODE 3, where the Model 4's 80 columns and 24 lines fill the screen exactly; the 64 by 16 screen of the Models I and III is shown in the middle of it. It does not run on the PicoCalc or the WebMiteRP2350USB, whose panels are too small for it.
 
 It runs at the TRS-80's own speed. On a PicoComputer 3 at 315 MHz it has 70% to 90% of its time to spare.
 
@@ -1145,7 +1157,7 @@ The emulator makes tapes, states and shots when it first writes to them. Make sn
 
 This is XRoar, Ciaran Anscomb's emulator of the Dragon 32 and Dragon 64, the Welsh home computers that Dragon Data made in 1982 and 1983. Each has a Motorola 6809 at 0.89 MHz, the 6847 video chip with its green text screen and its graphics up to 256 x 192, Microsoft's Extended BASIC and a cassette port. The Dragon 64 has 64 KB of memory, with a second BASIC that uses all of it, and a serial port. XRoar emulates them cycle by cycle, with the DragonDOS disk controller, tapes, disks and the Dragon's sound, and the program has a menu for its tapes, disks and settings.
 
-It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB with its PSRAM. It shows the Dragon's 256 x 192 screen in MODE 5, in the middle of a 320 x 240 picture with the Dragon's own border around it.
+It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB or PicoMiteHDMIUSBWEB with its PSRAM. It shows the Dragon's 256 x 192 screen in MODE 5, in the middle of a 320 x 240 picture with the Dragon's own border around it.
 
 XRoar follows every cycle of the Dragon's processor and every line of its video chip, which is more work than the other emulators here, so the CPU speed matters:
 
@@ -1855,7 +1867,7 @@ Copy the `cpm` folder to the root of the SD card, so that the program is `B:/cpm
 RUN "B:/cpm/cpm.app"
 ```
 
-On the PicoComputer 3 and the PicoMiteHDMIUSB it needs `OPTION RESOLUTION 640x480`, as at 720x576 the SRAM heap is too small for it (see *What the Programs Use*). It works in its own folder wherever it is started from. The screen clears and CP/M's prompt appears:
+On the PicoComputer 3, the PicoMiteHDMIUSB and the PicoMiteHDMIUSBWEB it needs `OPTION RESOLUTION 640x480`, as at 720x576 the SRAM heap is too small for it (see *What the Programs Use*). It works in its own folder wherever it is started from. The screen clears and CP/M's prompt appears:
 
 ```
 A0>
@@ -2048,7 +2060,7 @@ Saved games are kept in `/quest/saves`. You cannot save during a cutscene.
 
 curl fetches files and pages from the internet over HTTP and HTTPS, and sends forms and data to web servers. It is the same curl that is on almost every other computer, version 8.23.0, with the same options, so the examples you find on the web work here too.
 
-It runs on the PicoMitePC3 with firmware V8.00.00b5 or later, and on the PicoMitePicoCalc. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3), the module's Wi-Fi (a Pico 2 W or RM2 on the PicoComputer 3), and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. curl is a loadable program, and the PicoMitePC3 and PicoMitePicoCalc are the builds that have both loadable programs and Wi-Fi: on a build without Wi-Fi curl says so and stops.
+It runs on the builds that have both loadable programs and Wi-Fi: the PicoMitePC3 with firmware V8.00.00b5 or later, the PicoMitePicoCalc, the WebMiteRP2350USB and, from the release after V8.00.00RC6, the PicoMiteHDMIUSBWEB. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB), the Wi-Fi: the module's (a Pico 2 W or RM2 on the PicoComputer 3), or a USB Wi-Fi adapter's (on the PicoMiteHDMIUSBWEB, and on the PicoMitePC3 on a PicoComputer 2 or RP2350pc), and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. On a build without Wi-Fi curl says so and stops.
 
 ### Installing It
 
@@ -2196,7 +2208,7 @@ While it runs curl takes about 1.3MB of the PSRAM: the program itself (800KB) an
 
 radio.app plays internet radio stations and podcasts through the board's own sound. It finds stations in the radio-browser directory and podcasts in Apple's, keeps your favourites, and plays a podcast's episode while it downloads it to the card.
 
-It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3 and the WebMiteRP2350USB), the module's Wi-Fi with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF): it has been run there with a 320x240 ILI9341 panel, from a USB keyboard and from the panel's own touch.
+It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with firmware V8.00.00RC2 or later, and on the PicoMiteHDMIUSBWEB from the release after V8.00.00RC6. It needs the PSRAM enabled (OPTION PSRAM PIN on the PicoMitePC3, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB), the Wi-Fi (the module's, or a USB Wi-Fi adapter's) with OPTION WIFI set so that the PicoMite has joined your network, and OPTION AUDIO set to PWM, an SPI DAC or I2S, or on the PicoMitePC3, from the release after V8.00.00RC6, a Bluetooth speaker (see *Sound* in *What the Programs Use*). It has been run on a PicoComputer 2 with a Pico W as the Wi-Fi adapter, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3, there through a Bluetooth speaker on a USB Bluetooth dongle too. On a PicoCalc there is nothing to set. On the WebMiteRP2350USB its screen needs a buffered LCD panel at least 320 pixels wide (an OPTION LCDPANEL type whose name ends in BUFF): it has been run there with a 320x240 ILI9341 panel, from a USB keyboard and from the panel's own touch.
 
 With firmware newer than V8.00.00RC2 it can be worked from a touch screen, with no keyboard: see *With a Touch Screen* below.
 
@@ -2274,7 +2286,7 @@ The volume is remembered from one run to the next. It is 50 the first time.
 
 With firmware newer than V8.00.00RC2 the radio looks for a touch screen as it starts, and if it finds one it lays its screen out for a finger: the list's lines are taller (7 of them on 320x240, where a keyboard has 11), and two rows of buttons take the place of the two lines of keys. Everything can then be done by touch, and the keys still work as well. The touch screen can be:
 
-- a USB touch screen, on the PicoMitePC3 or the PicoMiteHDMIUSB. One plugged in after the radio has started is found too;
+- a USB touch screen, on the PicoMitePC3 or the PicoMiteHDMIUSBWEB. One plugged in after the radio has started is found too;
 - an LCD panel's own touch, on the WebMiteRP2350USB: set it up with `OPTION TOUCH` and calibrate it with `GUI CALIBRATE` first. If it is not calibrated the radio says *Touch not calibrated: Quit, then GUI CALIBRATE*.
 
 <!-- widths: 30,70 -->
@@ -2352,7 +2364,7 @@ The clock matters to *Going Back* too, when you give a time of day. So with firm
 | The same, on a PicoMitePC3 | Turn the radio chip's Bluetooth half off with `OPTION RADIO WEB` (it restarts the board). With it on, the Wi-Fi of the test board brought a small part of what it does with it off, and nothing for seconds at a time |
 | *Cannot play it: the server answered 403* (or 401, 404) | The station refuses, or has gone. Search for it again: the directory often has another address for it |
 | *The sound could not start* | There is not enough of the SRAM heap left for the sound. Start the radio from the command prompt, after NEW or CLEAR |
-| *No sound output for a program* | `OPTION AUDIO` is not set, or is a VS1053 or a Bluetooth speaker |
+| *No sound output for a program* | `OPTION AUDIO` is not set, or is a VS1053, or a Bluetooth speaker with firmware V8.00.00RC6 or earlier |
 | *Clock not set, so HTTPS will fail*, and --:-- for the time | The clock has never been set: a board with no real-time clock and `OPTION TIMEZONE OFF`. Give it a time zone, such as `OPTION TIMEZONE 0`, and restart it (see *Certificates and the Clock*) |
 | *The search failed: mbedTLS: The certificate validity starts in the future* | The same: the clock is wrong |
 | *The search failed: the server answered 502* (or 503) | The directory of stations is not answering. Try again in a minute: your favourites still play |
@@ -2724,7 +2736,7 @@ To run a network of your own with `nn.mod`, train it on a PC with Keras (TensorF
 
 GitHub (github.com) keeps programs safe on the internet, with every version that has been saved, and lets you work on them from a PC as well. MMBasic's GIT command keeps a folder of the SD card in step with a repository on GitHub: GIT CLONE copies one to the card, GIT PUSH sends your changes back as a new version, and GIT PULL brings in changes made elsewhere. GIT is part of MMBasic; the git folder holds the module it loads and the certificates it checks GitHub with. The User Manual's chapter GitHub has the commands in full, and the setting up step by step. GIT is the Colour Maximite 2's, and a folder works the same way on both.
 
-GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V8.00.00RC6, and needs the Wi-Fi (`OPTION WIFI`).
+GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V8.00.00RC6, and in the PicoMiteHDMIUSBWEB from the release after V8.00.00RC6, and needs the Wi-Fi (`OPTION WIFI`).
 
 ### Installing It
 

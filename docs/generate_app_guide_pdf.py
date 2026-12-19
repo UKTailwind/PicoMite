@@ -17,16 +17,17 @@ SRC = os.path.join(HERE, 'PicoMite_App_User_Guide.md')
 OUT = os.path.join(HERE, '..', 'PDF', 'PicoMite_App_User_Guide.pdf')
 
 NAME = 'PicoMite App User Guide'
-SUBTITLE = 'The programs that come with the PicoMitePC3, PicoMiteHDMIUSB and PicoMitePicoCalc firmware'
+SUBTITLE = ('The programs that come with the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and '
+            'WebMiteRP2350USB firmware')
 FIRMWARE = 'For firmware V8.00.00b5 and later'
-DATE = '18 December 2026'
+DATE = '19 December 2026'
 AUTHOR = 'Peter Mather'
 URL = 'https://github.com/UKTailwind/PicoMite'
 
 FRONT = [
     ('About This Guide',
-     'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB and '
-     'PicoMitePicoCalc firmware: '
+     'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB, '
+     'PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB firmware: '
      'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum, Commodore 64, Apple //e, TRS-80, Jupiter Ace, Dragon, MSX, Acorn Atom and Acorn Electron emulators, CP/M, '
      'ScummVM, curl, '
      'the internet radio, The Maximite Orchestra, '
