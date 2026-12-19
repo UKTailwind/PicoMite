@@ -758,6 +758,71 @@ static btstack_timer_source_t pair_kickoff_timer;
 /* Forward decl — bth_log is defined further down. */
 static void bth_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+/* Advertisers left alone for a while (19 December 2026). Any HID advertiser in range is connected to as a keyboard
+   (BTH_MATCH_HID_UUID), but some never become one: a Bluetooth speaker that advertises HID for its buttons (a "Wuzhi
+   Audio" on the bench) took each connection and dropped it at once (reason 0x3E), and was connected to again about
+   every 2 s for as long as it was there. A USB dongle's radio, kept that busy, missed another speaker in BLUETOOTH
+   SCAN and timed out paging it (0x04), on the PC2 and the PC3. An advertiser that is neither bonded nor advertising to
+   us directly, whose connection fails or ends before it is a keyboard, is now passed over for 15 s, twice as long
+   each time after that up to 10 minutes; it comes off the list once it becomes a keyboard. */
+#define BTH_SHUN_MAX 4
+#define BTH_SHUN_FIRST_MS 15000u
+#define BTH_SHUN_LONGEST_MS 600000u
+typedef struct
+{
+    bd_addr_t addr;
+    uint32_t until_ms;
+    uint32_t wait_ms; /* 0: the entry is free */
+} bth_shun_t;
+static bth_shun_t shunned[BTH_SHUN_MAX];
+
+static bth_shun_t *shun_find(const bd_addr_t addr)
+{
+    for (int i = 0; i < BTH_SHUN_MAX; i++)
+        if (shunned[i].wait_ms && memcmp(shunned[i].addr, addr, sizeof(bd_addr_t)) == 0)
+            return &shunned[i];
+    return NULL;
+}
+
+static bool shun_active(const bd_addr_t addr)
+{
+    bth_shun_t *s = shun_find(addr);
+    return s && (int32_t)(s->until_ms - btstack_run_loop_get_time_ms()) > 0;
+}
+
+static void shun_add(const bd_addr_t addr)
+{
+    uint32_t now = btstack_run_loop_get_time_ms();
+    bth_shun_t *s = shun_find(addr);
+    if (s)
+        s->wait_ms = s->wait_ms >= BTH_SHUN_LONGEST_MS / 2 ? BTH_SHUN_LONGEST_MS : s->wait_ms * 2;
+    else
+    {
+        s = &shunned[0]; /* a free entry, or else the one whose wait ends soonest */
+        for (int i = 0; i < BTH_SHUN_MAX; i++)
+        {
+            if (!shunned[i].wait_ms)
+            {
+                s = &shunned[i];
+                break;
+            }
+            if ((int32_t)(shunned[i].until_ms - s->until_ms) < 0)
+                s = &shunned[i];
+        }
+        memcpy(s->addr, addr, sizeof(bd_addr_t));
+        s->wait_ms = BTH_SHUN_FIRST_MS;
+    }
+    s->until_ms = now + s->wait_ms;
+    bth_log("%s left alone for %lu s", bd_addr_to_str(addr), (unsigned long)(s->wait_ms / 1000));
+}
+
+static void shun_clear(const bd_addr_t addr)
+{
+    bth_shun_t *s = shun_find(addr);
+    if (s)
+        s->wait_ms = 0;
+}
+
 static void pair_kickoff_timeout(btstack_timer_source_t *ts)
 {
     (void)ts;
@@ -947,9 +1012,24 @@ static bool bth_scan_log_once(const uint8_t *addr)
    during pairing so this catches them quickly. While a Bluetooth speaker
    is streaming the window repeats every 100 ms instead, leaving the radio
    free for the audio link 70% of the time. */
+static int scan_duty_now; /* the share the scan was last started with (set_scan_parameters) */
+static int scan_duty_wanted(void)
+{
+    return bt_audio_classic_busy() ? 2 : bt_audio_streaming() ? 1 : 0;
+}
+
 static void set_scan_parameters(void)
 {
-    gap_set_scan_parameters(1 /*active*/, bt_audio_streaming() ? 0x00A0 : 0x0030, 0x0030);
+    /* The scan's share of the radio (19 December 2026): 30 ms in every 30 (all of it) with nothing else to do; 30 in
+       100 while a speaker streams; 15 in 160 while BLUETOOTH SCAN's inquiry runs or a speaker is being connected.
+       At all of it, a USB dongle's inquiry missed a speaker in pairing mode in 2 scans of 7, and its pages timed
+       out: the scan still sees an advertiser that sends every second within a 10 s BLUETOOTH SCAN. duty_check
+       restarts the scan when the share it wants changes. */
+    scan_duty_now = scan_duty_wanted();
+    if (scan_duty_now == 2)
+        gap_set_scan_parameters(1 /*active*/, 0x0100, 0x0018);
+    else
+        gap_set_scan_parameters(1 /*active*/, scan_duty_now ? 0x00A0 : 0x0030, 0x0030);
 }
 
 static void start_scan(void)
@@ -976,6 +1056,16 @@ void bt_keyboard_scan_duty_changed(void)
     gap_stop_scan();
     set_scan_parameters();
     gap_start_scan();
+}
+
+/* Every 200 ms: the scan restarted with the share of the radio it should have now (set_scan_parameters) */
+static btstack_timer_source_t duty_timer;
+static void duty_check(btstack_timer_source_t *ts)
+{
+    if (scan_duty_wanted() != scan_duty_now)
+        bt_keyboard_scan_duty_changed();
+    btstack_run_loop_set_timer(ts, 200);
+    btstack_run_loop_add_timer(ts);
 }
 
 /* The lock keys' LEDs. A keyboard lights its LED for a moment and turns it
@@ -1734,6 +1824,7 @@ static void hids_client_handler(uint8_t packet_type,
 
         ble_led_pending = true;
         state = BTK_READY;
+        shun_clear(target_addr); /* a keyboard: not passed over again */
         break;
     }
     case GATTSERVICE_SUBEVENT_HID_REPORT:
@@ -1781,6 +1872,10 @@ static void packet_handler(uint8_t packet_type,
             gap_local_bd_addr(local);
             bth_log("HCI working, local addr %s", bd_addr_to_str(local));
             start_scan();
+            btstack_run_loop_remove_timer(&duty_timer);
+            btstack_run_loop_set_timer_handler(&duty_timer, duty_check);
+            btstack_run_loop_set_timer(&duty_timer, 200);
+            btstack_run_loop_add_timer(&duty_timer);
         }
         break;
 
@@ -1835,6 +1930,8 @@ static void packet_handler(uint8_t packet_type,
             break;
 
         bool mac_match = (memcmp(addr, target_addr, sizeof(bd_addr_t)) == 0);
+        if (!known && shun_active(addr))
+            break; /* connected to before and not a keyboard: not yet again */
 #ifdef BTH_MATCH_HID_UUID
         if (mac_match || has_hid || known)
 #else
@@ -1883,6 +1980,8 @@ static void packet_handler(uint8_t packet_type,
             if (status != 0)
             {
                 bth_log("LE connect failed status=0x%02x; rescanning", status);
+                if (!target_known)
+                    shun_add(target_addr);
                 start_scan();
                 break;
             }
@@ -1951,6 +2050,8 @@ static void packet_handler(uint8_t packet_type,
            "Disconnected" lines for failed pairings / dropped scans. */
         if (state == BTK_READY && !CurrentLinePtr)
             bt_notice("Bluetooth Keyboard Disconnected\r\n> ");
+        if (state != BTK_READY && !target_known)
+            shun_add(target_addr); /* it never became a keyboard */
         btstack_run_loop_remove_timer(&pair_kickoff_timer);
         if (bth_raw_listener_installed)
         {
