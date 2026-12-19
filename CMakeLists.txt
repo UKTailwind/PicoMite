@@ -1113,7 +1113,7 @@ if(IS_PC3)
 	        mbedtls_ssl_conf_authmode cyw43_arch_init cyw43_arch_init_with_country cyw43_arch_deinit
 	        cyw43_arch_enable_sta_mode cyw43_arch_disable_sta_mode cyw43_arch_wifi_connect_timeout_ms
 	        cyw43_arch_gpio_put cyw43_arch_gpio_get cyw43_wifi_pm cyw43_wifi_link_status cyw43_tcpip_link_status
-	        cyw43_wifi_leave cyw43_wifi_get_rssi cyw43_ioctl cyw43_wifi_scan)
+	        cyw43_wifi_leave cyw43_wifi_get_rssi cyw43_ioctl cyw43_wifi_scan cyw43_thread_enter cyw43_thread_exit)
 		target_link_options(PicoMite PRIVATE "LINKER:--wrap=${fn}")
 	endforeach()
 endif()

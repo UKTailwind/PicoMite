@@ -636,6 +636,27 @@ int __wrap_cyw43_arch_wifi_connect_timeout_ms(const char *ssid, const char *pw, 
     return __real_cyw43_arch_wifi_connect_timeout_ms(ssid, pw, auth, timeout);
 }
 
+/* cyw43_arch_lwip_begin and _end (pico/cyw43_arch.h, from net/MMTCPclient.c) take the chip's driver's lock, whose async
+   context only the chip's start sets (cyw43_driver_init): on the adapter nothing, as the adapter build's own
+   cyw43_arch_lwip_begin does (usbwifi/host/pico/cyw43_arch.h: poll mode, one core). Its null context was a hard fault at
+   the first data a WEB TCP CLIENT received on a Pico Computer 2 (the conformance suite's tftp and webclient modules,
+   19 December 2026). */
+void __real_cyw43_thread_enter(void);
+void __wrap_cyw43_thread_enter(void)
+{
+    if (WifiOnAdapter)
+        return;
+    __real_cyw43_thread_enter();
+}
+
+void __real_cyw43_thread_exit(void);
+void __wrap_cyw43_thread_exit(void)
+{
+    if (WifiOnAdapter)
+        return;
+    __real_cyw43_thread_exit();
+}
+
 void __real_cyw43_arch_gpio_put(uint wl_gpio, bool value);
 void uw_cyw43_arch_gpio_put(uint wl_gpio, bool value);
 void __wrap_cyw43_arch_gpio_put(uint wl_gpio, bool value)
