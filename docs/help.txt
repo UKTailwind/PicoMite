@@ -363,30 +363,30 @@ LONGSTRING LCASE           WEB TCP CLIENT WRITE
 LONGSTRING LEFT            WEB TCP INTERRUPT
 LONGSTRING LOAD            WEB TCP READ
 LONGSTRING MID             WEB TCP SEND
-LONGSTRING PRINT           WEB TLS
-LONGSTRING REPLACE         WEB TLS CA
-LONGSTRING RESIZE          WEB TLS NOVERIFY
-LONGSTRING RIGHT           WEB TRANSMIT CODE
-LONGSTRING SETBYTE         WEB TRANSMIT FILE
-LONGSTRING TRIM            WEB TRANSMIT PAGE
-LONGSTRING UCASE           WEB UDP INTERRUPT
-LOOP                       WEB UDP SEND
-MANDELBROT                 WHILE
-MANDELBROT CENTRE          WII
-MANDELBROT DRAW            WII CLASSIC
-MANDELBROT PAN             WII CLASSIC OPEN
-MANDELBROT RESET           WII NUNCHUCK
-MANDELBROT ZOOM            WII NUNCHUCK CLOSE
-MAP                        WII NUNCHUCK OPEN
-MAP GREYSCALE              WS2812
-MAP MAXIMITE               XMODEM
-MAP RESET                  XMODEM SEND
-MAP SET                    XOR
-MATH                       YMODEM
-MATH ADD                   YMODEM SEND
-MATH AES128                ZMODEM
-MATH CLAMP                 ZMODEM SEND
-MATH CONV2D
+LONGSTRING PRINT           WEB TFTP GET
+LONGSTRING REPLACE         WEB TLS
+LONGSTRING RESIZE          WEB TLS CA
+LONGSTRING RIGHT           WEB TLS NOVERIFY
+LONGSTRING SETBYTE         WEB TRANSMIT CODE
+LONGSTRING TRIM            WEB TRANSMIT FILE
+LONGSTRING UCASE           WEB TRANSMIT PAGE
+LOOP                       WEB UDP INTERRUPT
+MANDELBROT                 WEB UDP SEND
+MANDELBROT CENTRE          WHILE
+MANDELBROT DRAW            WII
+MANDELBROT PAN             WII CLASSIC
+MANDELBROT RESET           WII CLASSIC OPEN
+MANDELBROT ZOOM            WII NUNCHUCK
+MAP                        WII NUNCHUCK CLOSE
+MAP GREYSCALE              WII NUNCHUCK OPEN
+MAP MAXIMITE               WS2812
+MAP RESET                  XMODEM
+MAP SET                    XMODEM SEND
+MATH                       XOR
+MATH ADD                   YMODEM
+MATH AES128                YMODEM SEND
+MATH CLAMP                 ZMODEM
+MATH CONV2D                ZMODEM SEND
 
 ~FUNCTIONS
 MMBasic functions
@@ -16549,6 +16549,30 @@ TRANSMIT PAGE or WEB TRANSMIT FILE, WEB TCP SEND does not create any sort of
 header, nor does it close the TCP connection after transmission. It just sends
 exactly what is in the LONGSTRING data%() and it is up to the Basic programmer
 to close the connection when appropriate.
+
+~WEB TFTP GET
+WEB TFTP GET server$, remote$ [, local$] [, ASCII]
+WEB TFTP PUT server$, local$ [, remote$] [, ASCII]
+
+A TFTP client.  WEB TFTP GET fetches the file remote$ from the TFTP server
+server$, and WEB TFTP PUT sends the file local$ to it.  server$ is an IP
+address or a name, and the server is reached on port 69.
+If local$ (for GET) or remote$ (for PUT) is left out it is the last part of
+the other name, so WEB TFTP GET "192.168.1.20", "pics/cat.png" writes cat.png
+in the current directory.
+Transfers are binary.  With ASCII the server converts a text file's line ends:
+a file from a Linux server arrives with the CR LF of the PicoMite's own files,
+and goes back with LF.
+GET writes local$ with .part added to its name, and renames it local$ only
+when the whole file has arrived, so a transfer that fails or is stopped leaves
+an existing local$ as it was.
+The command waits until the transfer has finished, and then prints "TFTP get
+complete" (or "TFTP put complete") and the number of bytes, unless OPTION WEB
+MESSAGES is OFF.  A server that stops answering is given up after about 12
+seconds ("TFTP timeout"), a refusal stops with "TFTP server error:" and the
+server's own message, and Ctrl-C stops a transfer and tells the server.
+The WebMite's own TFTP server (OPTION TFTP) is not affected, and works at the
+same time.
 
 ~WEB TLS
 WEB TLS CA file$

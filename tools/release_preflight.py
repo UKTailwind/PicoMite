@@ -51,6 +51,8 @@ FIRMWARE_PATHS = [
     ":(glob)*.c", ":(glob)*.h", "core", "graphics", "input", "io", "misc",
     "net", "video", "bluetooth", "usb_host_files", "third_party_mod", "fonts",
     "cmake", "linker_overrides", "CMakeLists.txt", "buildpicomite.bat",
+    # (the USB Wi-Fi adapter's headers that the USBWIFI builds compile: ":(glob)*.h" is the top folder's only)
+    "usbwifi/host", "usbwifi/usbwifi_protocol.h",
 ]
 
 # What the mmb2csub distribution zip is built from.  Bas/ is deliberately
