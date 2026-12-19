@@ -1223,6 +1223,28 @@ void bt_audio_init(void)
  * BLUETOOTH command
  * ============================================================================
  */
+/* RUN and WEB SCAN stop the speaker's stream, as RUN stops every other sound (Peter, 19 December 2026, on the Colour
+   Maximite 2: "Run should stop the stream as it does every other ongoing activity", "The web scan should do the same as
+   run and stop any ongoing stream"): the suspend that the idle time makes, as BLUETOOTH TEST's stop has it, and waited
+   for (a second at most), as a PLAY straight after a suspend not yet done went unanswered there and the speaker was
+   connected again from the start. The next PLAY starts it again; with OPTION AUDIO BLUETOOTH 0 it starts again at once.
+   From do_run (core/Commands.c) and WEB SCAN (net/WiFi.c). The sound is stopped first, as PLAY STOP stops it
+   (CloseAudio): a sound still playing starts a suspended stream again at once (bta_service, SPK_OPEN), and a WEB SCAN
+   with a tone playing had the stream back during the scan, heard broken up (Peter, 19 December 2026, on the PC2). */
+void bt_audio_stream_stop(void)
+{
+    if (!bta_ready || spk_state != SPK_STREAMING)
+        return;
+    extern void CloseAudio(int all);
+    CloseAudio(1);
+    tone_target = 0;
+    bta_lock();
+    if (a2dp_source_pause_stream(a2dp_cid, local_seid) == ERROR_CODE_SUCCESS)
+        pause_requested = true;
+    bta_unlock();
+    bta_wait(cond_not_streaming, 1000);
+}
+
 static void bta_require_ready(void)
 {
     if (!bta_ready || hci_get_state() != HCI_STATE_WORKING)

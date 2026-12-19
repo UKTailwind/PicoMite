@@ -1940,6 +1940,12 @@ void MIPS16 do_run(unsigned char *cmdline, bool CMM2mode)
 {
 	extern void ResetPerfCounters(void);
 	ResetPerfCounters();
+#if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+	{ // a Bluetooth speaker's stream stopped, as the program's sounds are (bluetooth/BTAudio.c)
+		extern void bt_audio_stream_stop(void);
+		bt_audio_stream_stop();
+	}
+#endif
 #if defined(USBKEYBOARD) && defined(GUICONTROLS) && defined(PICOMITEVGA)
 	/* Erase the OSK and surrender the reserved strip up front. Calling
 	   this AFTER the conditional ClearScreen / library run below would let

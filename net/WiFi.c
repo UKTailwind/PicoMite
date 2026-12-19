@@ -427,8 +427,17 @@
             cyw43_arch_poll();
         }
         if (WebScanActive)
-            return; /* WEB SCAN: only the poll, so that nothing stops the scan with
-                       an error before it has put the radio back (see cmd_web) */
+        {
+            /* WEB SCAN: only the poll, so that nothing stops the scan with
+               an error before it has put the radio back (see cmd_web). The
+               next poll at the next millisecond: testcount was left at 0 here,
+               so the scan's wait loop polled on every one of its thousands of
+               calls a millisecond (the Colour Maximite 2's, 19 December 2026,
+               where a USB Wi-Fi adapter's acknowledgements crowded the USB that
+               a Bluetooth dongle shares). */
+            testcount = 1;
+            return;
+        }
         if (!LoaderActive)
             web_async_check_error(); /* (a loadable program has none of the connections it is about: it waits for the
                                         BASIC program that ran it) */
@@ -824,6 +833,13 @@ void cmd_web(void)
                    come out ahead of it. */
                 MMPrintString("\nPerforming wifi scan\r\n");
 #ifdef PICOMITEPC3
+                /* A Bluetooth speaker's stream stopped first, as RUN stops it
+                   (Peter, 19 December 2026: "The web scan should do the same as
+                   run and stop any ongoing stream"; bluetooth/BTAudio.c). */
+                {
+                        extern void bt_audio_stream_stop(void);
+                        bt_audio_stream_stop();
+                }
                 /* With Bluetooth on, the chip shares the radio between it and
                    WiFi (btc_mode 1), and the scan reported networks at rssi 0,
                    found fewer and read them weaker than with Bluetooth off.
@@ -842,8 +858,14 @@ void cmd_web(void)
                         sprintf(buff, "Failed to start scan: %d\r\n", err);
                         MMPrintString(buff);
                 }
-                Timer4 = 500;
-                while (Timer4)
+                /* Until the scan says it has finished (cyw43_wifi_scan_active),
+                   500 ms at least, as before, and 5 s at most (19 December 2026,
+                   the Colour Maximite 2's): through the USB Wi-Fi adapter the
+                   results are fetched while the scan sweeps the channels, which
+                   takes about a second, so a scan slowed at all (a Bluetooth
+                   speaker on a dongle beside it) listed nothing. */
+                Timer4 = 5000;
+                while (Timer4 && (Timer4 > 4500 || cyw43_wifi_scan_active(&cyw43_state)))
                         if (startupcomplete)
                                 { ProcessWeb(0); NetYield(); }
                 WebScanActive = 0;

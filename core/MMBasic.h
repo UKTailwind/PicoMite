@@ -896,8 +896,8 @@ int str_equal(const unsigned char *s1, const unsigned char *s2);
    adapter, on a Pico Computer 3 without its radio chip). It does nothing inside the network's callbacks (WebInCallback),
    and at most once a millisecond. */
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
-void bt_keyboard_poll(void);
-#define NETYIELD_BT() bt_keyboard_poll()
+void bt_netyield_poll(void);              // (bluetooth/BTKeyboard.c: bt_keyboard_poll, once a millisecond at most)
+#define NETYIELD_BT() bt_netyield_poll()
 #else
 #define NETYIELD_BT() do { } while (0)
 #endif
