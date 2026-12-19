@@ -10,6 +10,20 @@ radio. The Pico W runs `dongle/` (copy its .uf2 to it once). Three builds use it
 - PC3 (define USBWIFI_DUAL): the Pico Computer 3's firmware, which uses its own radio chip, and the adapter on a board
   without one (a Pico Computer 2, the RP2350pc) or a PC3 whose chip does not answer (In the PC3 firmware, below).
 
+## The release files
+
+usbwifi/release holds what is posted with each release of the firmware for the adapter and for a USB Bluetooth dongle
+(tools/release_preflight.py checks them; Peter, 19 December 2026: "add the adapter and Realtek files to the release
+assets"): the adapter's firmware, usbwifi_adapter_picow_v0.5.uf2 and usbwifi_adapter_pico2w_v0.5.uf2, with
+usbwifi_adapter_LICENCES.txt (the licences of the Pico SDK, TinyUSB, lwIP, Mbed TLS and the CYW43 driver, in full);
+Realtek's rtl8761bu_fw.bin and rtl8761bu_config.bin for a TP-Link UB500 or another RTL8761B dongle, unchanged from
+linux-firmware's rtl_bt, with LICENCE.rtlwifi-firmware.txt; and SHA256SUMS.txt. They are the Colour Maximite 2's
+8.00.00RC5 assets, byte for byte. To make the adapter's again after a change to dongle/ or usbwifi_protocol.h, build
+dongle/ with the Pico SDK for each board, name the .uf2 after main.c's VERSION, and write SHA256SUMS.txt again:
+
+    cmake -G Ninja -DPICO_BOARD=pico_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico_w
+    cmake -G Ninja -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico2_w
+
 ## Where the work is done
 
 Peter, 18 December 2026: "The issue is more about memory usage on the host, the more we can use [of] the rp2040 the

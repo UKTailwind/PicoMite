@@ -32,6 +32,7 @@ VARIANTS = [
     "PicoMiteRP2350VGA", "PicoMiteRP2350VGAUSB",
     "PicoMiteRP2350BT", "PicoMiteRP2350BTH",
     "PicoMiteHDMI", "PicoMiteHDMIUSB", "PicoMiteHDMIWEB", "PicoMiteHDMIBTH",
+    "PicoMiteHDMIUSBWEB",  # (HDMIUSBWIFI: the USB Wi-Fi adapter's, from the release after V8.00.00RC6)
     "PicoMitePC3", "PicoMitePicoCalc",
     "WebMiteRP2040", "WebMiteRP2350", "WebMiteRP2350USB",
 ]
@@ -250,6 +251,40 @@ else:
           n_in == n_zip,
           "zip has %d, PDF/ has %d" % (n_zip, n_in))
 
+# 8c. the USB Wi-Fi adapter's firmware and the USB Bluetooth dongle's files, from the release after V8.00.00RC6
+#     (Peter, 19 December 2026: "add the adapter and Realtek files to the release assets"). The User Manual and the
+#     App User Guide say they come with the firmware. They are kept in usbwifi/release, committed (.gitignore lets
+#     its .uf2 and .bin through): the adapter's firmware for a Pico W and a Pico 2 W, named with the version in
+#     usbwifi/dongle/main.c, the licences of what is built into it, Realtek's rtl8761bu_fw.bin and
+#     rtl8761bu_config.bin as linux-firmware's rtl_bt has them with their licence, and SHA256SUMS.txt. They are
+#     the Colour Maximite 2's assets too (its 8.00.00RC5's, byte for byte).
+import hashlib
+xdir = os.path.join(REPO, "usbwifi", "release")
+dm = re.search(r'#define\s+VERSION\s+"([0-9.]+)', open(os.path.join(REPO, "usbwifi", "dongle", "main.c"),
+               encoding="utf-8", errors="replace").read())
+av = dm.group(1) if dm else "?"
+ADAPTER = ["usbwifi_adapter_picow_v%s.uf2" % av, "usbwifi_adapter_pico2w_v%s.uf2" % av]
+EXTRAS = ADAPTER + ["usbwifi_adapter_LICENCES.txt", "rtl8761bu_fw.bin", "rtl8761bu_config.bin",
+                    "LICENCE.rtlwifi-firmware.txt"]
+xmissing = [f for f in EXTRAS if not os.path.exists(os.path.join(xdir, f))]
+check("the adapter's and the Bluetooth dongle's files present (usbwifi/release, adapter v%s)" % av,
+      not xmissing, "missing " + ", ".join(xmissing))
+sums = {}
+sp = os.path.join(xdir, "SHA256SUMS.txt")
+if os.path.exists(sp):
+    for line in open(sp, encoding="utf-8"):
+        if line.strip():
+            h, n = line.split(None, 1)
+            sums[n.strip().lstrip("*")] = h
+xbad = [f for f in EXTRAS if f not in xmissing and
+        sums.get(f) != hashlib.sha256(open(os.path.join(xdir, f), "rb").read()).hexdigest()]
+check("they match usbwifi/release/SHA256SUMS.txt", os.path.exists(sp) and not xbad,
+      "no SHA256SUMS.txt" if not os.path.exists(sp) else ", ".join(xbad))
+t_ad = commit_time(["usbwifi/dongle", "usbwifi/usbwifi_protocol.h"])
+t_au = min(commit_time(["usbwifi/release/" + f]) for f in ADAPTER)
+check("the adapter's firmware committed after its last source change",
+      t_au >= t_ad, "rebuild usbwifi/dongle with -DPICO_BOARD=pico_w and pico2_w (usbwifi/README.md)")
+
 # 9. the two HELP files, which are generated FROM the manual - so they go
 #    stale exactly when the docx changes, and nothing else notices.
 #
@@ -302,7 +337,8 @@ print()
 if fails:
     print("PRE-FLIGHT FAILED: " + ", ".join(fails))
     sys.exit(1)
-print("PRE-FLIGHT PASSED for V%s - %d assets ready" % (version, 2 * len(VARIANTS) + 6))
+print("PRE-FLIGHT PASSED for V%s - %d assets ready" % (version, 2 * len(VARIANTS) + 6 + len(EXTRAS)))
 print("  %d uf2 + %d bin + the manual PDF + %s" % (len(VARIANTS), len(VARIANTS), zipname))
 print("  + docs/help.txt, docs/helpmin.txt, docs/helptiny.txt")
 print("  + %s" % supname)
+print("  + usbwifi/release/: " + ", ".join(EXTRAS))

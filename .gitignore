@@ -16,6 +16,10 @@ CMakeCache.txt
 *.map
 # TILEMAP LOAD files under Bas/ are program data, not linker maps
 !Bas/**/*.map
+# The USB Wi-Fi adapter's firmware and the USB Bluetooth dongle's files: release assets kept in the repository
+# (tools/release_preflight.py; usbwifi/README.md says how the adapter's are made)
+!usbwifi/release/*.uf2
+!usbwifi/release/*.bin
 *.dis
 
 # ---- Python ----
