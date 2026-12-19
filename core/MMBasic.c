@@ -7324,9 +7324,9 @@ void MIPS16 error(char *msg, ...)
             if (fm_error_location_valid)
             {
                 if (fm_error_char > 0)
-                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error: %s (F2 line %d col %d)", MMErrMsg, fm_error_line, fm_error_char + 1);
+                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error: %s (F4 line %d col %d)", MMErrMsg, fm_error_line, fm_error_char + 1);
                 else
-                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error: %s (F2 line %d)", MMErrMsg, fm_error_line);
+                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error: %s (F4 line %d)", MMErrMsg, fm_error_line);
             }
             else
             {
@@ -7338,9 +7338,9 @@ void MIPS16 error(char *msg, ...)
             if (fm_error_location_valid)
             {
                 if (fm_error_char > 0)
-                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error (F2 line %d col %d)", fm_error_line, fm_error_char + 1);
+                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error (F4 line %d col %d)", fm_error_line, fm_error_char + 1);
                 else
-                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error (F2 line %d)", fm_error_line);
+                    snprintf(fm_relaunch_status, sizeof(fm_relaunch_status), "Error (F4 line %d)", fm_error_line);
             }
             else
             {
