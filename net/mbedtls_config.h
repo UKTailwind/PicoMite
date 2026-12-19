@@ -68,18 +68,21 @@ void FreeMemory(void *addr);
 extern long long picomite_mbedtls_time(long long *tp);
 
 #define MBEDTLS_CIPHER_MODE_CBC
-#define MBEDTLS_ECP_DP_SECP192R1_ENABLED
-#define MBEDTLS_ECP_DP_SECP224R1_ENABLED
+/* The handshake's arithmetic, faster (Peter, 19 December 2026: "Make the same change on that", after the Colour
+   Maximite 2's, where a TLS connection through its module went from 3.17 s to 0.46 s and a Bluetooth speaker's gap at
+   every HTTPS open from 3.3 s to 0.44 s). The NIST curves' own reduction (ECP_NIST_OPTIM) in place of the generic one,
+   and the bignum's multiply-accumulate in assembler (HAVE_ASM: Thumb-2 on the RP2350, Thumb on the RP2040), as the USB
+   Wi-Fi adapter's firmware has them (usbwifi/dongle/mbedtls_config.h). To pay for them in flash, only the curves that
+   TLS servers use: P-256 and P-384 (the certificates, and ECDHE), X25519 (ECDHE) and P-521 (now and then). The 192 and
+   224-bit curves, secp256k1 and the Brainpool curves are no longer built: a server that offered only one of them would
+   be refused. Every build that does its own TLS takes this file (all the WiFi builds but HDMIUSBWIFI, whose TLS is on
+   the adapter). */
 #define MBEDTLS_ECP_DP_SECP256R1_ENABLED
 #define MBEDTLS_ECP_DP_SECP384R1_ENABLED
 #define MBEDTLS_ECP_DP_SECP521R1_ENABLED
-#define MBEDTLS_ECP_DP_SECP192K1_ENABLED
-#define MBEDTLS_ECP_DP_SECP224K1_ENABLED
-#define MBEDTLS_ECP_DP_SECP256K1_ENABLED
-#define MBEDTLS_ECP_DP_BP256R1_ENABLED
-#define MBEDTLS_ECP_DP_BP384R1_ENABLED
-#define MBEDTLS_ECP_DP_BP512R1_ENABLED
 #define MBEDTLS_ECP_DP_CURVE25519_ENABLED
+#define MBEDTLS_ECP_NIST_OPTIM
+#define MBEDTLS_HAVE_ASM
 #define MBEDTLS_KEY_EXCHANGE_RSA_ENABLED
 #define MBEDTLS_PKCS1_V15
 /* RSA-PSS signatures. RSA_C + PKCS1_V15 only cover RSASSA-PKCS1-v1_5
