@@ -243,6 +243,19 @@ static bool cond_streaming(void) { return spk_state == SPK_STREAMING || spk_stat
 static bool cond_not_streaming(void) { return spk_state != SPK_STREAMING; }
 static bool cond_released(void) { return spk_state == SPK_NONE; }
 
+/* A connection to the speaker that failed once the link was up: the link is dropped (from bt_audio_service(), not from inside
+   btstack's report of it). btstack keeps it, and the speaker, which has refused it, answers nothing more on it: every later
+   try then timed out (0x69) and hid the reason. The Colour Maximite 2's (3e3068e, 17 December 2026), brought across on 19
+   December 2026: without it, a speaker that had forgotten this board's pairing was held on the refused link, so that the
+   board's BLUETOOTH SCAN no longer found it and another host could not pair with it (0x66) until the board was turned off. */
+static bd_addr_t failed_addr;
+static volatile bool drop_failed_link;
+static bool forgotten_told; /* the notice that the speaker has forgotten us, given once */
+static bool cond_failed_link_down(void)
+{
+    return !drop_failed_link && hci_connection_for_bd_addr_and_type(failed_addr, BD_ADDR_TYPE_ACL) == NULL;
+}
+
 /* Major device class Audio/Video (0x04): speakers, headphones, car kits. */
 static bool cod_is_audio(uint32_t cod)
 {
@@ -597,6 +610,13 @@ static void a2dp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *
             spk_last_status = status;
             a2dp_cid = 0;
             spk_state = SPK_NONE;
+            a2dp_subevent_signaling_connection_established_get_bd_addr(packet, failed_addr);
+            drop_failed_link = true;
+            if (status == L2CAP_CONNECTION_PIN_OR_LINK_KEY_MISSING && !spk_pairing_allowed && !forgotten_told && !CurrentLinePtr)
+            {
+                forgotten_told = true;
+                bt_notice("Bluetooth speaker has forgotten this pairing: use BLUETOOTH CONNECT\r\n> ");
+            }
             break;
         }
         a2dp_cid = a2dp_subevent_signaling_connection_established_get_a2dp_cid(packet);
@@ -669,6 +689,7 @@ static void a2dp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *
         media_mtu = (uint16_t)(a2dp_max_media_payload_size(a2dp_cid, local_seid) + BTA_RTP_HEADER_SIZE);
         spk_new_stream = true;
         spk_state = SPK_OPEN;
+        forgotten_told = false;
         remember_speaker(speaker_addr);
         if (!spk_pairing_allowed && !CurrentLinePtr && !spk_reopen_quiet)
             bt_notice("Bluetooth speaker connected\r\n> "); /* it reconnected by itself */
@@ -1013,6 +1034,15 @@ void bt_audio_service(void)
     static uint32_t last_us, last_active_ms, start_requested_ms;
     static uint32_t hold_until_ms, next_reopen_ms, reopen_backoff_ms;
     static bool start_requested, reopen_hold;
+    if (bta_ready && drop_failed_link)
+    {
+        bta_lock();
+        hci_connection_t *link = hci_connection_for_bd_addr_and_type(failed_addr, BD_ADDR_TYPE_ACL);
+        if (link && spk_state == SPK_NONE)
+            gap_disconnect(link->con_handle);
+        drop_failed_link = false;
+        bta_unlock();
+    }
     if (!bta_ready || !AUDIO_BLUETOOTH)
         return;
     uint32_t now_ms = to_ms_since_boot(get_absolute_time());
@@ -1494,6 +1524,7 @@ static void bta_connect(unsigned char *tp)
     if (answered && spk_state == SPK_NONE && spk_last_status == L2CAP_CONNECTION_PIN_OR_LINK_KEY_MISSING)
     { /* the speaker no longer has its half of the pairing (it was reset, or has paired with too many others since): it is
          being connected by name or address, so it is paired again */
+        bta_wait(cond_failed_link_down, 3000);
         bta_lock();
         gap_drop_link_key_for_bd_addr(addr);
         status = a2dp_source_establish_stream(addr, &a2dp_cid);
@@ -1630,6 +1661,20 @@ static void bta_forget(unsigned char *tp)
         one = true;
     }
     bta_require_ready();
+    /* The speaker's keys go only once nothing is connecting to it (19 December 2026). A FORGET made while the automatic
+       reconnect was paging it let that connection go on: it reached the speaker with no key left, the pairing it then
+       asked for was refused, and the speaker was handed an authentication failure (0x05) - the same as the stale-key
+       retries that left an SWL-BT locked up until it was turned off and on. So the retries are stopped, a connection
+       being made is let finish with the keys still there (a page takes 5.12 s at most), the one that comes of it is
+       ended below as a connected speaker is, and so is any other link to it (one the speaker started); then the keys
+       go. */
+    bool spk = !one || (have_remembered_speaker && memcmp(addr, remembered_speaker, sizeof(bd_addr_t)) == 0) ||
+               memcmp(addr, speaker_addr, sizeof(bd_addr_t)) == 0;
+    if (spk)
+    {
+        auto_reconnect = false;
+        bta_wait(cond_not_connecting, 8000);
+    }
     if ((spk_state == SPK_OPEN || spk_state == SPK_STREAMING || spk_state == SPK_LINKED) &&
         (!one || memcmp(addr, speaker_addr, sizeof(bd_addr_t)) == 0))
     {
@@ -1639,6 +1684,24 @@ static void bta_forget(unsigned char *tp)
         bta_unlock();
         bta_wait(cond_released, 5000);
         spk_quiet_release = false;
+    }
+    for (int i = 0; spk && i < 2; i++)
+    { /* any link to the speaker still up: the forgotten address, or else the remembered speaker's and the last one's */
+        const uint8_t *target = one ? addr : i == 0 ? remembered_speaker : speaker_addr;
+        if (!one && i == 0 && !have_remembered_speaker)
+            continue;
+        bta_lock();
+        hci_connection_t *link = hci_connection_for_bd_addr_and_type(target, BD_ADDR_TYPE_ACL);
+        if (link)
+        {
+            memcpy(failed_addr, target, sizeof(bd_addr_t));
+            gap_disconnect(link->con_handle);
+        }
+        bta_unlock();
+        if (link)
+            bta_wait(cond_failed_link_down, 3000);
+        if (one)
+            break;
     }
     bta_lock();
     bt_keyboard_forget(one ? addr : NULL);
