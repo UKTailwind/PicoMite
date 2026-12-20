@@ -3331,10 +3331,13 @@ static int fm_create_empty_file(int filesystem, const char *dir, const char *nam
         lfs_file_t file;
         int rc;
         memset(&file, 0, sizeof(file));
-        rc = lfs_file_open(&lfs, &file, path, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC);
+        rc = lfs_file_open(&lfs, &file, path, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_EXCL);
         if (rc < 0)
         {
-            snprintf(status, statuslen, "Create file failed (%d)", rc);
+            if (rc == LFS_ERR_EXIST)
+                snprintf(status, statuslen, "Already exists - use F4 to edit");
+            else
+                snprintf(status, statuslen, "Create file failed (%d)", rc);
             return 0;
         }
         lfs_file_close(&lfs, &file);
@@ -3357,7 +3360,7 @@ static int fm_create_empty_file(int filesystem, const char *dir, const char *nam
             return 0;
         }
 
-        fr = f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS);
+        fr = f_open(&f, path, FA_WRITE | FA_CREATE_NEW);
         if (fr == FR_OK)
             f_close(&f);
         OptionFileErrorAbort = oldabort;
@@ -3365,7 +3368,10 @@ static int fm_create_empty_file(int filesystem, const char *dir, const char *nam
 
         if (fr != FR_OK)
         {
-            snprintf(status, statuslen, "Create file failed (%d)", (int)fr);
+            if (fr == FR_EXIST)
+                snprintf(status, statuslen, "Already exists - use F4 to edit");
+            else
+                snprintf(status, statuslen, "Create file failed (%d)", (int)fr);
             return 0;
         }
         return 1;
@@ -3813,11 +3819,63 @@ static void fm_copy_progress(const char *item, int files, int dirs)
     routinechecks();
 }
 
+// Check each destination, including marked files and files inside a directory.
+// Only an explicit "not found" permits a copy without confirmation.
+static int fm_allow_copy(int fs, const char *path, char *status, int statuslen)
+{
+    int regular;
+    if (fs == 0)
+    {
+        struct lfs_info info;
+        int rc = lfs_stat(&lfs, path + 2, &info); // skip A:
+        if (rc == LFS_ERR_NOENT)
+            return 1;
+        regular = rc == 0 && info.type == LFS_TYPE_REG;
+    }
+    else
+    {
+        int oldfs = FatFSFileSystem;
+        int oldabort = OptionFileErrorAbort;
+        FILINFO info;
+        FatFSFileSystem = fs;
+        OptionFileErrorAbort = 0;
+        FRESULT fr = InitSDCard() ? f_stat(path, &info) : FR_NOT_READY;
+        OptionFileErrorAbort = oldabort;
+        FatFSFileSystem = oldfs;
+        if (fr == FR_NO_FILE)
+            return 1;
+        regular = fr == FR_OK && !(info.fattrib & AM_DIR);
+    }
+    if (!regular)
+    {
+        snprintf(status, statuslen, "Cannot overwrite %s", path);
+        return 0;
+    }
+
+    // Keep the filename and the confirmation keys visible on narrow screens.
+    int room = Option.Width - (int)strlen("Overwrite B:...? [Y/N]");
+    int len = strlen(path);
+    if (room > 0 && len > room + 5)
+        snprintf(status, statuslen, "Overwrite %c:...%s?", path[0], path + len - room);
+    else
+        snprintf(status, statuslen, "Overwrite %s?", path);
+    fm_flush_keyboard_buffer();
+    if (fm_confirm_action(status))
+        return 1;
+    snprintf(status, statuslen, "Copy cancelled");
+    return 0;
+}
+
 static int fm_copy_file_path(int srcfs, const char *srcfile, int dstfs, const char *dstfile, char *status, int statuslen, int *file_count, int *dir_count)
 {
     int oldabort = OptionFileErrorAbort;
     int olderrno = MMerrno;
 
+    if (!fm_allow_copy(dstfs, dstfile, status, statuslen))
+    {
+        MMerrno = olderrno;
+        return 0;
+    }
     OptionFileErrorAbort = 0;
     MMerrno = 0;
 
