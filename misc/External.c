@@ -2654,6 +2654,7 @@ void fun_pulsin(void)
     if (argc == 7)
         t2 = getint(argv[6], 5, 10000000);
     iret = -1; // in anticipation of a timeout
+    targ = T_INT; // (after the arguments, which may hold a function of another type: a timeout returns from below)
     writeusclock(0);
     if (polarity)
     {
@@ -2683,7 +2684,6 @@ void fun_pulsin(void)
     }
     t1 = readusclock();
     iret = t1;
-    targ = T_INT;
 }
 /****************************************************************************************************************************
 IR routines

@@ -7913,6 +7913,7 @@ void fun_inputstr(void)
     if (*argv[2] == '#')
         argv[2]++;
     fnbr = getinteger(argv[2]);
+    targ = T_STR; // (after the arguments: a function in them, LEN in INPUT$(2 - LEN(a$), #0), sets its own type)
     if (fnbr == 0)
     { // accessing the console
         for (i = 1; i <= nbr && kbhitConsole(); i++)
@@ -7924,7 +7925,6 @@ void fun_inputstr(void)
             StandardError(18);
         if (FileTable[fnbr].com == 0)
             StandardError(19);
-        targ = T_STR;
         if (FileTable[fnbr].com > MAXCOMPORTS)
         {
             /* Whatever is waiting in the file's read buffer is copied in one piece; FileGetChar is called only
