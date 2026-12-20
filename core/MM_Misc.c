@@ -803,6 +803,9 @@ void cmd_pause(void)
         while (time_us_64() < us + PauseStart)
         {
             CheckAbort();
+#if PICOCALC_POWER
+            PicoCalcService();
+#endif
             if (check_interrupt())
             {
 #ifdef USE_THREADS
@@ -3344,6 +3347,10 @@ void MIPS16 printoptions(void)
 #if PICOCALC
     if (strcmp((char *)Option.platform, "PicoCalc") == 0)
     {
+#if PICOCALC_POWER
+        if (Option.AutoSleep)
+            PO2Int("AUTOSLEEP", Option.AutoSleep);
+#endif
         if (Option.BACKLIGHT_KBD)
             PO2Int("BACKLIGHT KBD", Option.BACKLIGHT_KBD); // *EB*
         if (Option.BACKLIGHT_LCD)
@@ -5311,6 +5318,9 @@ static const struct optmap_s OptionMap[] = {
     OPT(SSID, OPT_STR),
     OPT(PASSWORD, OPT_STR),
     OPT(platform, OPT_STR),
+#if PICOCALC_POWER
+    OPT(AutoSleep, OPT_U16),
+#endif
     OPT(BACKLIGHT_KBD, OPT_U8),
     OPT(BACKLIGHT_LCD, OPT_U8),
     OPT(GPSBaud, OPT_U32),
@@ -6786,6 +6796,23 @@ void MIPS16 cmd_option(void)
         CurrentX = CurrentY = 0;
         return;
     }
+#if PICOCALC_POWER
+    tp = checkstring(cmdline, (unsigned char *)"AUTOSLEEP");
+    if (tp && Option.KeyboardConfig == CONFIG_PICOCALC)
+    {
+        unsigned char *off = checkstring(tp, (unsigned char *)"OFF");
+        if (off)
+            checkend(off);
+        int seconds = off ? 0 : getint(tp, 1, 65535);
+        if (Option.AutoSleep != seconds)
+        {
+            Option.AutoSleep = seconds;
+            SaveOptions();
+        }
+        PicoCalcActivity();
+        return;
+    }
+#endif
     tp = checkstring(cmdline, (unsigned char *)"HEARTBEAT");
     if (tp)
     {
@@ -8891,6 +8918,22 @@ void MIPS16 fun_info(void)
             targ = T_STR;                                                                  // *EB*
             return;
         }
+#if PICOCALC_POWER
+        else if ((tp = checkstring(ep, (unsigned char *)"WAKE")))
+        {
+            strcpy((char *)sret, PicoCalcLastWake);
+            CtoM(sret);
+            targ = T_STR;
+            return;
+        }
+        else if ((tp = checkstring(ep, (unsigned char *)"STANDBY")))
+        {
+            strcpy((char *)sret, PicoCalcLastStandby);
+            CtoM(sret);
+            targ = T_STR;
+            return;
+        }
+#endif
         else if ((tp = checkstring(ep, (unsigned char *)"CHARGING")))
         {
             iret = (read_battery() >> 15);
@@ -10314,6 +10357,18 @@ void MIPS16 cmd_cpu(void)
         uSec(10000);
         SoftReset(SOFT_RESET); // this will restart the processor ? only works when not in debug
     }
+#if PICOCALC_POWER
+    else if ((p = checkstring(cmdline, (unsigned char *)"STANDBY")))
+    {
+        checkend(p);
+        PicoCalcStandby();
+    }
+    else if ((p = checkstring(cmdline, (unsigned char *)"POWEROFF")))
+    {
+        checkend(p);
+        PicoCalcPowerOff();
+    }
+#endif
     else if ((p = checkstring(cmdline, (unsigned char *)"SLEEP")))
     {
         //        	int pullup=0;

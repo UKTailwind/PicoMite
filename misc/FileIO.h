@@ -398,6 +398,9 @@ extern "C"
                    stays 896 bytes. */
                 float mousespeed;
         unsigned char extensions[50]; // (55 before DST and ClockFlags)
+#elif PICOCALC_POWER
+                unsigned char extensions[56];
+                uint16_t AutoSleep; // seconds, 0 = off. Previously zeroed spare bytes.
 #else
         unsigned char extensions[58]; // 896 bytes == 7 XMODEM blocks (63 before DST and ClockFlags, 64 before SDIO, 65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif
@@ -479,6 +482,9 @@ extern "C"
         _Static_assert(sizeof(struct option_s) == 896, "struct option_s must stay 896 bytes");
 #else
 _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay 896 bytes plus bt_tlv");
+#endif
+#if PICOCALC_POWER
+        _Static_assert(offsetof(struct option_s, AutoSleep) == 878, "AutoSleep must precede DST");
 #endif
         _Static_assert(offsetof(struct option_s, LIBRARY_HASH) == 892, "LIBRARY_HASH must be the last 4 bytes of the 896");
         _Static_assert(offsetof(struct option_s, DST) == 880, "DST must stay at 880 (4-aligned), with ClockFlags after it");

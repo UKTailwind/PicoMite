@@ -1286,7 +1286,7 @@ static void fm_wait_for_escape(void)
     while (1)
     {
         routinechecks();
-        c = MMInkey();
+        c = PicoCalcUiInkey();
         if (c != -1)
             break;
     }
@@ -2500,7 +2500,7 @@ static void fm_show_help_screen(void)
     while (c == -1)
     {
         routinechecks();
-        c = MMInkey();
+        c = PicoCalcUiInkey();
     }
 }
 
@@ -2548,7 +2548,7 @@ static int fm_prompt_text(const char *label, const char *initial, char *out, int
         strncat(line, temp, sizeof(line) - strlen(line) - 1);
         fm_draw_field(0, Option.Height - 1, Option.Width, line, FM_ANSI_STATUS, YELLOW, BLACK);
         fm_prompt_cursor(strlen(line), 1);
-        c = MMgetchar();
+        c = PicoCalcUiGetchar();
         fm_prompt_cursor(strlen(line), 0);
         if (c == '\r' || c == '\n')
         {
@@ -2591,7 +2591,7 @@ static int fm_confirm_action(const char *prompt)
     while (1)
     {
         routinechecks();
-        c = MMInkey();
+        c = PicoCalcUiInkey();
         if (c == -1)
             continue;
         if (c >= 'a' && c <= 'z')
@@ -3658,7 +3658,7 @@ static int fm_prompt_filter(fm_panel_t *panel)
         snprintf(line, sizeof(line), "Filter %c: %s", fm_drive_letter(panel->filesystem), temp);
         fm_draw_field(0, Option.Height - 1, Option.Width, line, FM_ANSI_STATUS, YELLOW, BLACK);
         fm_prompt_cursor(strlen(line), 1);
-        c = MMgetchar();
+        c = PicoCalcUiGetchar();
         fm_prompt_cursor(strlen(line), 0);
         if (c == '\r' || c == '\n')
         {
@@ -4641,6 +4641,7 @@ static int fm_program_run_font = -1;
 #endif
 void cmd_fm(void)
 {
+    PicoCalcActivity();
     fm_panel_t panels[2];
     char status[STRINGSIZE * 2];
     char errmsg[STRINGSIZE];
@@ -5004,7 +5005,7 @@ fm_relaunch:
             }
             if (type_select_active)
                 ShowCursor(1); // the local display's cursor blinks from here, as MMgetchar's does
-            c = MMInkey();
+            c = PicoCalcUiInkey();
             if (KEY_IS_PRTSCR(c))
             { // Print Screen: the display saved (ScreenShot, FileIO.c), not a key
                 ScreenShot();
@@ -6664,6 +6665,7 @@ static void EdExport(unsigned char *from, unsigned char *to)
 
 void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdfile)
 {
+    PicoCalcActivity();
     edit_is_bas = (fname == NULL || fstrstr(fname, ".bas") != NULL);
     int c = -1, i;
     unsigned char buf[MAXCLIP + 2], clipboard[MAXCLIP + 2];
@@ -6854,7 +6856,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
             ShowCursor(true);
 #endif
 
-                c = MMInkey();
+                c = PicoCalcUiInkey();
             if (KEY_IS_PRTSCR(c))
             { // Print Screen: the display saved (ScreenShot, FileIO.c), not a key
                 ScreenShot();
@@ -7772,7 +7774,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                     editDisplayMsg((unsigned char *)" KEEP BLANK LINES? (Y/N) ");
                     while (1)
                     {
-                        int kc = MMgetchar();
+                        int kc = PicoCalcUiGetchar();
                         if (kc == 'y' || kc == 'Y' || kc == '\r' || kc == '\n')
                         {
                             keep_blanks = 1;
@@ -8017,7 +8019,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
         if (!((rightpushed == true && c == F4) || (middlepushed == true && c == F5) || (leftpushed == true && c == 9999)))
 #endif
 #endif
-            c = MMInkey();
+            c = PicoCalcUiInkey();
         if (KEY_IS_PRTSCR(c))
         { // Print Screen (ScreenShot, FileIO.c), not a key
             ScreenShot();
@@ -9435,7 +9437,7 @@ void GetInputString(unsigned char *prompt)
     int maxlen = STRINGSIZE - 1;
     while (1)
     { // get the input
-        unsigned char ch = MMgetchar();
+        unsigned char ch = PicoCalcUiGetchar();
         if (KEY_IS_PRTSCR(ch))
         { // Print Screen (ScreenShot, FileIO.c), not a key
             ScreenShot();

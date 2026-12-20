@@ -1223,6 +1223,8 @@ extern "C"
  * or "PicoCalc" outside this gate (the OPTION parser, OPTION LIST, the platform
  * listing) carries the same #if. */
 #define PICOCALC ((defined(PICOMITE) || defined(PICOMITEWEB)) && !defined(USBKEYBOARD) && !defined(PICOMITEMIN))
+/* Standby via the ClockworkPi southbridge. RP2040 SPI build only. */
+#define PICOCALC_POWER (PICOCALC_KEYDOWN && defined(PICOMITE) && !defined(rp2350))
 /* KEYDOWN() served from the PicoCalc's own keyboard: CheckPicoCalcKeyboard()
  * keeps a held-key table and drains several FIFO events per poll instead of
  * one. Confined to the four variants a PicoCalc is actually built as - PICO,

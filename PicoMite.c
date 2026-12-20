@@ -39,6 +39,13 @@ extern "C"
 #include "hardware/exception.h"
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#if PICOCALC_POWER
+#include "device/usbd.h"
+#include "hardware/dma.h"
+#include "hardware/i2c.h"
+#include "hardware/spi.h"
+#include "hardware/structs/scb.h"
+#endif
 #include "HDMI.h"
 #include "VGA.h"
 #include "WiFi.h"
@@ -770,6 +777,485 @@ uint8_t PSRAMpin;
         return 0;
     }
 
+#if PICOCALC_POWER
+    // Retain both cores, the interpreter stack and LCD RAM in standby.
+    // Controllers without a negotiated wake line still use the FIFO.
+    static volatile bool pcAsleep;
+    static uint64_t pcLastInput;
+    bool PicoCalcPowerPending;
+    static uint8_t pcLcd, pcKbd;
+    static bool pcRestore;
+
+    static bool pcReady(void)
+    {
+        return Option.KeyboardConfig == CONFIG_PICOCALC && Option.DISPLAY_TYPE == ST7365P &&
+               !SystemI2CBusHeld() && !mergerunning && !ScrewUpTimer && !irqs_off_pico;
+    }
+
+    // One register transaction, including the BIOS reply. The FIFO returns
+    // [state,key] instead of [register,value]. Never use the saved options as
+    // scratch space: the two brightnesses may have changed on the keyboard.
+    static int pcRegister(uint8_t reg, uint8_t val)
+    {
+        PicoCalcSTMTake(); // finish any in-flight keyboard read before changing registers
+        uint8_t tx[2] = {reg, val}, rx[2];
+        int n = (reg & 0x80) ? 2 : 1;
+        if (i2c_write_timeout_us(i2c1, 0x1f, tx, n, false, 10000) != n)
+            return -1;
+        sleep_ms(2);
+        if (i2c_read_timeout_us(i2c1, 0x1f, rx, 2, false, 10000) != 2)
+            return -1;
+        if (reg == 9)
+        {
+            if (rx[0] > 3 || (!rx[0] != !rx[1]))
+                return -1; // empty is [0,0], not a stale register or 0xffff
+            return (rx[1] << 8) | rx[0];
+        }
+        return rx[0] == (reg & 0x7f) ? rx[1] : -1;
+    }
+
+    // The keyboard may stay completely dark. Only the LCD needs a visible
+    // level when the user returns. Levels on this board are multiples of 16.
+    static uint8_t pcVisibleLcd(uint8_t level)
+    {
+        return level < 16 ? 16 : level & 0xf0;
+    }
+
+    static void pcRestoreLights(void)
+    {
+        int lcd = pcRegister(0x85, pcLcd);
+        int kbd = pcRegister(0x8a, pcKbd);
+        pcRestore = lcd != pcLcd || kbd != pcKbd;
+    }
+
+    static void pcStartupLights(void)
+    {
+        // The STM32 has its own reset state. Reapply both stored levels,
+        // including a zero keyboard on warm restarts. On failure the usual
+        // recovery path retries before syncing the registers to flash.
+        pcLcd = pcVisibleLcd(Option.BACKLIGHT_LCD);
+        pcKbd = Option.BACKLIGHT_KBD & 0xe0;
+        pcRestoreLights();
+    }
+
+    void PicoCalcActivity(void)
+    {
+        if (Option.AutoSleep)
+            pcLastInput = time_us_64();
+    }
+
+    // The STM32 responds to a read of 0x0f with [0x0f,0xd0] only when it
+    // supports this protocol. Do not write to an unknown controller.
+    enum { PC_WAKE_REG = 0x0f, PC_WAKE_WRITE = 0x8f, PC_WAKE_GP = 9, PC_WAKE_PIN = 12 };
+    enum { PC_CANCEL = 0x50, PC_PULL, PC_RELEASE, PC_ARM, PC_POLL };
+    enum { PC_READY = 0xd0, PC_TEST_LOW, PC_TEST_HIGH, PC_GPIO, PC_WAKE, PC_BUS };
+    const char *PicoCalcLastWake = "NONE";
+
+    // GPIO is shared with COM2. Neither change its function nor drive it.
+    // The two cores may have different interrupt enables for the same pin.
+    static bool pcWakePinFree(void)
+    {
+        const uint32_t mask = 15u << (4 * (PC_WAKE_GP % 8));
+        if (PinDef[PC_WAKE_PIN].GPno != PC_WAKE_GP || ExtCurrentConfig[PC_WAKE_PIN] != EXT_NOT_CONFIG ||
+            gpio_get_dir(PC_WAKE_GP) != GPIO_IN || irq_get_exclusive_handler(IO_IRQ_BANK0))
+            return false;
+        gpio_function_t f = gpio_get_function(PC_WAKE_GP);
+        if (f != GPIO_FUNC_NULL && f != GPIO_FUNC_SIO)
+            return false;
+        for (int i = 0; i < 3; ++i)
+            if (io_bank0_hw->irq_ctrl[i].inte[PC_WAKE_GP / 8] & mask)
+                return false;
+        return true;
+    }
+
+    static void __not_in_flash_func(pcWakeIrq)(void)
+    {
+        if (gpio_get_irq_event_mask(PC_WAKE_GP) & GPIO_IRQ_EDGE_RISE)
+        {
+            gpio_acknowledge_irq(PC_WAKE_GP, GPIO_IRQ_EDGE_RISE);
+            __sev(); // retained if the release races the WFE below
+        }
+    }
+
+    // RP2040 SLEEP, not DORMANT: the timer must still be able to rescue a
+    // broken GP9 connection. Never change the clocks used when awake.
+    const char *PicoCalcLastStandby = "NONE";
+    static volatile bool pcParkDisplay, pcDisplayParked;
+
+    static void pcReleaseDisplay(void)
+    {
+        pcParkDisplay = false;
+        __dmb();
+        __sev();
+    }
+
+    static bool pcParkDisplayCore(void)
+    {
+        if (Core1Busy || FlashHold || mergerunning || pcDisplayParked)
+            return false;
+        absolute_time_t limit = make_timeout_time_us(2000);
+        pcParkDisplay = true;
+        __dmb();
+        __sev();
+        while (!pcDisplayParked)
+        {
+            if (time_reached(limit))
+            {
+                pcReleaseDisplay();
+                return false;
+            }
+        }
+        __dmb();
+        return true;
+    }
+
+    // Only the idle PicoCalc profile can suspend the periodic BASIC tick.
+    // Leave active peripherals and the USB console on the ordinary WFE path.
+    static bool pcCanSleep(void)
+    {
+        extern volatile int oneshot_active;
+        if (timer.alarm_id <= 0 || !irq_is_enabled(hardware_alarm_get_irq_num(PICO_TIME_DEFAULT_ALARM_POOL_HARDWARE_ALARM_NUM)) ||
+            (watchdog_hw->ctrl & WATCHDOG_CTRL_ENABLE_BITS) || CurrentlyPlaying != P_NOTHING ||
+            PulseActive || oneshot_active || CFuncmSec || ADCopen || com1 || com2 ||
+            Option.SerialConsole || tud_connected() || spi_is_busy(spi0) || spi_is_busy(spi1) ||
+            ((i2c0_hw->status | i2c1_hw->status) & I2C_IC_STATUS_ACTIVITY_BITS))
+            return false;
+        for (uint ch = 0; ch < NUM_DMA_CHANNELS; ++ch)
+            if (dma_channel_is_busy(ch))
+                return false;
+        return true;
+    }
+
+    static int64_t pcRescue(alarm_id_t id, void *unused)
+    {
+        __sev();
+        return 0;
+    }
+
+    // A latched GP9 level and SEV from both handlers close the check/WFE race.
+    // Spurious events do not move the deadline or cause a keyboard read.
+    static bool pcWaitForRelease(void)
+    {
+        absolute_time_t deadline = make_timeout_time_ms(30000);
+        alarm_id_t rescue = 0;
+        uint32_t saved0 = 0, saved1 = 0, scr = 0;
+        if (pcCanSleep() && !gpio_get(PC_WAKE_GP) && pcParkDisplayCore())
+        {
+            // Reserve the one-shot before giving up the 1 ms alarm. A full
+            // pool or a late transfer leaves the repeating timer untouched.
+            if (pcCanSleep() && !gpio_get(PC_WAKE_GP))
+                rescue = add_alarm_at(deadline, pcRescue, NULL, false);
+            if (rescue > 0 && cancel_alarm(timer.alarm_id))
+            {
+                timer.alarm_id = 0;
+                saved0 = clocks_hw->sleep_en0;
+                saved1 = clocks_hw->sleep_en1;
+                scr = scb_hw->scr;
+                // Keep the wake path and timekeeping. Preserve PWM (including
+                // the idle audio bias), PIO and the USB device on hot plug.
+                clocks_hw->sleep_en0 = CLOCKS_SLEEP_EN0_CLK_SYS_IO_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PADS_BITS |
+                    CLOCKS_SLEEP_EN0_CLK_SYS_SIO_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PWM_BITS |
+                    CLOCKS_SLEEP_EN0_CLK_SYS_PIO0_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PIO1_BITS |
+                    CLOCKS_SLEEP_EN0_CLK_SYS_RTC_BITS | CLOCKS_SLEEP_EN0_CLK_RTC_RTC_BITS;
+                clocks_hw->sleep_en1 = CLOCKS_SLEEP_EN1_CLK_SYS_TIMER_BITS | CLOCKS_SLEEP_EN1_CLK_SYS_WATCHDOG_BITS |
+                    CLOCKS_SLEEP_EN1_CLK_SYS_USBCTRL_BITS | CLOCKS_SLEEP_EN1_CLK_USB_USBCTRL_BITS;
+                scb_hw->scr = scr | M0PLUS_SCR_SLEEPDEEP_BITS;
+                __dsb();
+            }
+            else
+            {
+                if (rescue > 0)
+                    cancel_alarm(rescue);
+                rescue = 0;
+                pcReleaseDisplay();
+            }
+        }
+        while (!gpio_get(PC_WAKE_GP) && !time_reached(deadline))
+        {
+            if (rescue > 0)
+                PicoCalcLastStandby = "SLEEP";
+            __wfe();
+        }
+        if (rescue > 0)
+        {
+            scb_hw->scr = scr;
+            clocks_hw->sleep_en0 = saved0;
+            clocks_hw->sleep_en1 = saved1;
+            __dsb();
+            cancel_alarm(rescue);
+            // Do not replay thousands of deferred callbacks on wake.
+            mSecTimer = time_us_64() / 1000;
+            bool resumed = add_repeating_timer_us(-1000, timer_callback, NULL, &timer);
+            pcReleaseDisplay();
+            if (!resumed)
+            {
+                // A concurrent allocation exhausted the pool. Return to the
+                // UI and let routinechecks retry its normal resynchronisation.
+                timer.alarm_id = 0;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static bool pcEndStandby(void)
+    {
+        for (int i = 0; i < 3; i++)
+            if (pcRegister(PC_WAKE_WRITE, PC_CANCEL) == PC_READY)
+                return true;
+        return false;
+    }
+
+    static bool pcSouthbridgeStandby(void)
+    {
+        bool pin = pcWakePinFree(), irq = false, bank = false;
+        uint32_t pad = 0;
+        int state = PC_READY;
+        if (pin)
+        {
+            pad = pads_bank0_hw->io[PC_WAKE_GP];
+            gpio_set_input_enabled(PC_WAKE_GP, true);
+            gpio_pull_up(PC_WAKE_GP);
+            busy_wait_us(50);
+            // Check high -> low -> high, then check low again after ARM.
+            // No WFE and no GP9 interrupt before the electrical test passes.
+            if (gpio_get(PC_WAKE_GP) &&
+                pcRegister(PC_WAKE_WRITE, PC_PULL) == PC_TEST_LOW && !gpio_get(PC_WAKE_GP) &&
+                pcRegister(PC_WAKE_WRITE, PC_RELEASE) == PC_TEST_HIGH && gpio_get(PC_WAKE_GP))
+            {
+                state = pcRegister(PC_WAKE_WRITE, PC_ARM);
+                if (state == PC_GPIO && !gpio_get(PC_WAKE_GP))
+                {
+                    bank = irq_is_enabled(IO_IRQ_BANK0);
+                    gpio_add_raw_irq_handler(PC_WAKE_GP, pcWakeIrq);
+                    gpio_set_irq_enabled(PC_WAKE_GP, GPIO_IRQ_EDGE_RISE, true);
+                    if (!bank) irq_set_enabled(IO_IRQ_BANK0, true);
+                    irq = true;
+                }
+                else if (state != PC_WAKE)
+                    state = pcRegister(PC_WAKE_REG, 0); // ARM may have succeeded despite a lost reply
+            }
+            else
+                state = pcEndStandby() ? PC_READY : -1;
+        }
+        if (state == PC_TEST_LOW || state == PC_TEST_HIGH)
+            state = pcEndStandby() ? PC_READY : -1;
+        // An occupied pin or failed probe can still use the LED and the
+        // dedicated power state. Do not poll the keyboard in this mode.
+        if (state == PC_READY || (state == PC_GPIO && !irq))
+            state = pcRegister(PC_WAKE_WRITE, PC_POLL);
+        bool recovered = false;
+        while (state == PC_GPIO || state == PC_BUS)
+        {
+            if (state == PC_GPIO)
+            {
+                if (!pcWaitForRelease())
+                    break; // still cancel the handshake and restore the display
+            }
+            else
+                sleep_ms(48);
+            int next = pcRegister(PC_WAKE_REG, 0);
+            for (int tries = 1; next < 0 && tries < 3; ++tries)
+            {
+                sleep_ms(10);
+                next = pcRegister(PC_WAKE_REG, 0);
+            }
+            if (state == PC_GPIO && next == PC_WAKE && !gpio_get(PC_WAKE_GP))
+                recovered = true; // status check rescued a stuck-low line
+            if (state == PC_GPIO && next == PC_GPIO && gpio_get(PC_WAKE_GP))
+            {
+                // Unexpected release, no matching PMU event. Switch to I2C.
+                next = pcRegister(PC_WAKE_WRITE, PC_POLL);
+                recovered = true;
+            }
+            state = next;
+        }
+        if (irq)
+        {
+            gpio_set_irq_enabled(PC_WAKE_GP, GPIO_IRQ_EDGE_RISE, false);
+            if (!bank) irq_set_enabled(IO_IRQ_BANK0, false);
+            gpio_remove_raw_irq_handler(PC_WAKE_GP, pcWakeIrq);
+        }
+        bool ack = pcEndStandby();
+        if (pin)
+            hw_write_masked(&pads_bank0_hw->io[PC_WAKE_GP], pad,
+                            PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
+        bool ok = state == PC_WAKE && ack;
+        PicoCalcLastWake = !ok ? "ERROR" : irq && !recovered ? "GP9" : "I2C";
+        return ok;
+    }
+
+    static bool pcStandby(void)
+    {
+        int failures = 0, polls = 0;
+        PicoCalcPowerPending = false;
+        if (!pcReady() || pcRestore)
+            return false;
+        int lcd = pcRegister(5, 0);
+        int kbd = pcRegister(10, 0);
+        if (lcd < 0 || kbd < 0)
+            return false;
+        pcLcd = lcd;
+        pcKbd = kbd;
+        PicoCalcLastStandby = "LIGHT";
+        pcAsleep = true;
+        if (ExtCurrentConfig[PinDef[HEARTBEATpin].pin] == EXT_HEARTBEAT)
+            gpio_put(PinDef[HEARTBEATpin].GPno, 0);
+
+        // Some controllers clamp zero to 16. DISPOFF preserves LCD RAM.
+        int dim = pcRegister(0x85, 0);
+        bool ok = (dim == 0 || dim == 16) && pcRegister(0x8a, 0) == 0;
+        if (ok)
+        {
+            spi_write_command(0x28);
+            if (pcRegister(PC_WAKE_REG, 0) == PC_READY)
+                ok = pcSouthbridgeStandby();
+            else
+            {
+                PicoCalcLastWake = "FIFO";
+                for (;;)
+                {
+                    sleep_ms(48); // SDK alarm wait, then a 2 ms register transaction
+                    int event = pcRegister(9, 0);
+                    if (event == 0x9101)
+                        break;
+                    // Alt shortcuts change PWM inside the STM32, even with no
+                    // key delivered to us. Check about once a second, writing
+                    // only on a change. Also detect a stuck all-zero bus.
+                    if (++polls == 20)
+                    {
+                        polls = 0;
+                        int l = pcRegister(5, 0), k = pcRegister(10, 0);
+                        if (l < 0 || k < 0 ||
+                            (l != dim && pcRegister(0x85, 0) != dim) ||
+                            (k && pcRegister(0x8a, 0) != 0))
+                        {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (event >= 0)
+                        failures = 0;
+                    else if (++failures == 16)
+                    {
+                        ok = false; // fail visible if the southbridge stops answering
+                        break;
+                    }
+                }
+            }
+            spi_write_command(0x29);
+            pcLcd = pcVisibleLcd(pcLcd);
+        }
+        // Even a short or missing reply can mean the write took effect.
+        for (int tries = 0; tries < 3; tries++)
+        {
+            pcRestoreLights();
+            if (!pcRestore)
+                break;
+            sleep_ms(20);
+        }
+        PicoCalcClearKeys();
+        pcAsleep = false;
+        __dmb();
+        __sev(); // release the display worker, including a racing WFE
+        PicoCalcActivity();
+        return ok && !pcRestore;
+    }
+
+    // Only the foreground may stop, after keyboard polling has returned.
+    void PicoCalcService(void)
+    {
+        if (PicoCalcPowerPending && pcReady())
+            pcStandby();
+    }
+
+    // Only explicit user-interface waits call this. BASIC's INPUT, PAUSE and
+    // INKEY$ retain their normal behaviour even when a program runs from FM.
+    int PicoCalcUiInkey(void)
+    {
+        int c = MMInkey();
+        if (Option.AutoSleep && Option.KeyboardConfig == CONFIG_PICOCALC)
+        {
+            uint64_t now = time_us_64();
+            if (c != -1)
+                pcLastInput = now;
+            else if (now - pcLastInput >= (uint64_t)Option.AutoSleep * 1000000)
+            {
+                // A poll may have requested a key but not yet read it.
+                // Keep this first keystroke if it arrives at the timeout.
+                if (pcReady())
+                {
+                    uint64_t previousInput = pcLastInput;
+                    PicoCalcSTMTake();
+                    if (pcLastInput != previousInput || PicoCalcPowerPending)
+                        return c;
+                }
+                pcLastInput = now; // throttle retries if the bus is unavailable
+                pcStandby();
+            }
+        }
+        return c;
+    }
+
+    int PicoCalcUiGetchar(void)
+    {
+        int c;
+        do
+        {
+            ShowCursor(1);
+            c = PicoCalcUiInkey();
+#ifdef USE_THREADS
+            if (c == -1 && ThreadCount)
+                ThreadPoll();
+#endif
+        } while (c == -1);
+        ShowCursor(0);
+        return c;
+    }
+
+    void PicoCalcStandby(void)
+    {
+        if (!pcStandby())
+            error("Standby unavailable");
+    }
+
+    void PicoCalcPowerOff(void)
+    {
+        if (!pcReady() || pcRestore)
+            error("Power off unavailable");
+        for (int i = 1; i <= MAXOPENFILES; ++i)
+            if (FileTable[i].com > MAXCOMPORTS)
+                error("Close files first");
+        // Capture a last Alt adjustment even if the periodic sync has
+        // not run yet. Finish the flash write before requesting power off.
+        int lcd = pcRegister(5, 0), kbd = pcRegister(10, 0);
+        if (lcd < 0 || kbd < 0)
+            error("Power off unavailable");
+        if (lcd != Option.BACKLIGHT_LCD || kbd != Option.BACKLIGHT_KBD)
+        {
+            Option.BACKLIGHT_LCD = lcd;
+            Option.BACKLIGHT_KBD = kbd;
+            SaveOptions();
+        }
+        // Send once. Stock 1.7 enforces at least six seconds even for
+        // shorter requests, so allow seven before reporting a timeout.
+        uint8_t tx[2] = {0x8e, 2};
+        MMPrintString("Powering off...\r\n");
+        if (i2c_write_timeout_us(i2c1, 0x1f, tx, 2, false, 10000) == 2)
+        {
+            pcAsleep = true; // do not let the BASIC watchdog reset into autorun
+            sleep_ms(7000);
+            pcAsleep = false;
+            __dmb();
+            __sev();
+        }
+        error("Power off not confirmed");
+    }
+#else
+#define pcAsleep false
+#define pcRestore false
+#endif
+
     // Wii controller state machine processing
     typedef enum
     {
@@ -1032,7 +1518,7 @@ uint8_t PSRAMpin;
         //        if ((++when & 0xF) && CurrentLinePtr)
         //            return;
         // === Timer synchronization ===
-        if (abs((time_us_64() - mSecTimer * 1000)) > 5000)
+        if (timer.alarm_id <= 0 || abs((time_us_64() - mSecTimer * 1000)) > 5000)
         {
             cancel_repeating_timer(&timer);
             add_repeating_timer_us(-1000, timer_callback, NULL, &timer);
@@ -1242,14 +1728,23 @@ uint8_t PSRAMpin;
             int next = PicoCalcKeyboardPoll(); // (io/I2C.c: it never waits; 0 when this pass is over)
             KeyCheck = next ? next : KEYCHECKTIME;
         } // *EB*
+#if PICOCALC_POWER
+        // Never save standby PWM values. Retry a failed restore on the
+        // normal backlight timer instead of hammering an unresponsive bus.
+        if (pcRestore && LcdBlCheck == 0 && pcReady())
+        {
+            pcRestoreLights();
+            LcdBlCheck = LCDBLCHECKTIME;
+        }
+#endif
         //@@ LCD backlight sync                                  // *EB*
-        if (Option.KeyboardConfig == CONFIG_PICOCALC && LcdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
+        if (!pcRestore && Option.KeyboardConfig == CONFIG_PICOCALC && LcdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
         {                                                                                       // *EB*
             CheckLcdBacklight();                                                                // *EB*
             LcdBlCheck = LCDBLCHECKTIME;                                                        // *EB*
         } // *EB*
         //@@ KBD backlight sync                                  // *EB*
-        if (Option.KeyboardConfig == CONFIG_PICOCALC && KbdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
+        if (!pcRestore && Option.KeyboardConfig == CONFIG_PICOCALC && KbdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
         {                                                                                       // *EB*
             CheckKbdBacklight();                                                                // *EB*
             KbdBlCheck = KBDBLCHECKTIME;                                                        // *EB*
@@ -1323,6 +1818,9 @@ uint8_t PSRAMpin;
         }
 #endif
         CheckAbort();
+#if PICOCALC_POWER
+        PicoCalcService();
+#endif
         if (ConsoleRxBufHead != ConsoleRxBufTail)
         { // if the queue has something in it
             c = ConsoleRxBuf[ConsoleRxBufTail];
@@ -1864,10 +2362,10 @@ int __not_in_flash_func(MMInkey)(void)
          * line of console input with an escape sequence. */
         MMPrintString((char *)inpbuf);
         CharIndex = strlen((const char *)inpbuf);
-
+        PicoCalcActivity();
         while (1)
         {
-            c = MMgetchar();
+            c = PicoCalcUiGetchar();
             if (KEY_IS_PRTSCR(c))
             { // Print Screen: the display saved (ScreenShot, FileIO.c), not a key
                 ScreenShot();
@@ -2589,7 +3087,7 @@ int __not_in_flash_func(MMInkey)(void)
         }
 
         // === Watchdog timer ===
-        if (WDTimer && --WDTimer == 0)
+        if (!pcAsleep && WDTimer && --WDTimer == 0)
         {
             SoftReset(WATCHDOG_TIMEOUT);
         }
@@ -2825,7 +3323,7 @@ int __not_in_flash_func(MMInkey)(void)
                is gated off for HDMIBTH), keep the IRQ-context toggle
                out entirely — the heartbeat is driven from main thread
                via cyw43_arch_gpio_put in routinechecks(). */
-            if (ExtCurrentConfig[PinDef[HEARTBEATpin].pin] == EXT_HEARTBEAT)
+            if (!pcAsleep && ExtCurrentConfig[PinDef[HEARTBEATpin].pin] == EXT_HEARTBEAT)
                 gpio_xor_mask64((uint64_t)1 << PinDef[HEARTBEATpin].GPno);
 #endif
 #if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
@@ -3243,6 +3741,23 @@ void __not_in_flash_func(UpdateCore)()
 {
     while (true)
     {
+#if PICOCALC_POWER
+        // Acknowledge only between commands, never inside a panel transfer.
+        if (pcParkDisplay)
+        {
+            uint32_t saved = scb_hw->scr;
+            scb_hw->scr = saved | M0PLUS_SCR_SLEEPDEEP_BITS;
+            __dsb();
+            pcDisplayParked = true;
+            __dmb();
+            __sev();
+            while (pcParkDisplay)
+                __wfe();
+            scb_hw->scr = saved;
+            __dmb();
+            pcDisplayParked = false;
+        }
+#endif
         /* Asleep until core 0 sends a command (a FIFO push ends a WFE, and one just before it is remembered) or an
            interrupt, instead of spinning: see HDMIWaitLine (graphics/HDMI.c, 12 December 2026). */
         if (!multicore_fifo_rvalid())
@@ -4586,12 +5101,19 @@ uint32_t testPSRAM(void)
         if (Option.BackLightLevel)
             setBacklight(Option.BackLightLevel, 0);
 #endif
-#if PICOCALC // *EB*
-        if (Option.BACKLIGHT_LCD)
-            set_lcd_backlight(Option.BACKLIGHT_LCD); // *EB*
-        if (Option.BACKLIGHT_KBD)
-            set_kbd_backlight(Option.BACKLIGHT_KBD); // *EB*
-#endif                                               // *EB*
+#if PICOCALC
+#if PICOCALC_POWER
+        if (Option.KeyboardConfig == CONFIG_PICOCALC && Option.DISPLAY_TYPE == ST7365P)
+            pcStartupLights();
+        else
+#endif
+        {
+            if (Option.BACKLIGHT_LCD)
+                set_lcd_backlight(Option.BACKLIGHT_LCD);
+            if (Option.BACKLIGHT_KBD)
+                set_kbd_backlight(Option.BACKLIGHT_KBD);
+        }
+#endif
         ErrorInPrompt = false;
         exception_set_exclusive_handler(HARDFAULT_EXCEPTION, sigbus);
         exception_set_exclusive_handler(SVCALL_EXCEPTION, sigbus);

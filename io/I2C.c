@@ -4203,12 +4203,33 @@ static void MIPS16 PicoCalcModEvent(int raw, int state)
 #define PC_MAX_EVENTS_PER_POLL 1 // unchanged: one event per poll, no tracking
 #endif
 
+static int pcCtrlHeld;
+#if PICOCALC_POWER
+void PicoCalcClearKeys(void)
+{
+  // A modifier released during standby never reaches the normal decoder.
+  pcCtrlHeld = 0;
+  memset(PCActiveRaw, 0, sizeof(PCActiveRaw));
+  memset(PS2KeyDown, 0, sizeof(PS2KeyDown));
+}
+#endif
+
 // Decode one FIFO word - state in the low byte, key code in the high byte.
 static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
 {
-  static int ctrlheld = 0;
   int state = buff & 0xff;
   int raw = buff >> 8;
+#if PICOCALC_POWER
+  PicoCalcActivity();
+  // BIOS 1.7 delivers a single press, without a corresponding release.
+  // Handle it before conversion: the console code 0x91 means F1.
+  if (raw == 0x91)
+  {
+    if (state == 1)
+      PicoCalcPowerPending = true;
+    return;
+  }
+#endif
 
   // Modifiers are consumed here and never delivered as characters.  Ctrl used
   // to be taken from its hold event alone, which left a ~322ms window after
@@ -4221,7 +4242,7 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
   case 0xa5: // Ctrl
   case 0xc1: // CapsLk - the BIOS applies caps to the character itself
     if (raw == 0xa5)
-      ctrlheld = (state != 3);
+      pcCtrlHeld = (state != 3);
 #if PICOCALC_KEYDOWN
     if (raw == 0xc1)
     {
@@ -4337,12 +4358,14 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
     case 0x0a:
       realc = ENTER;
       break;
+#if !PICOCALC_POWER
     // --- This will only work when using the custom BIOS at:
     //     https://github.com/shtirlic/picocalc_southbridge
     //     Official BIOS (currently 1.4) does not support this key.
     case 0x91:
       realc = 0x66;
       break; // USB_HID_KEYBOARD_KEYPAD_KEYBOARD_POWER
+#endif
     // --- Modifier keys (0xa2/0xa3 Shift, 0xa5 Ctrl, 0xc1 CapsLk) never get
     //     this far: they are consumed at the top of PicoCalcKeyEvent().
     default:
@@ -4354,11 +4377,11 @@ static void MIPS16 PicoCalcKeyEvent(uint16_t buff)
     /* F11 and F12, which the keyboard has not: Ctrl+Shift+F1 and F2, as Shift+F1 to F5 are F6 to F10 (Peter,
        3 December 2026; the NES emulator's menu is on F12). The BIOS sends Shift+F1 and F2 as F6 and F7 while Ctrl is
        held, measured on a PicoCalc. */
-    if (ctrlheld && (c == F6 || c == F7))
+    if (pcCtrlHeld && (c == F6 || c == F7))
       c = c == F6 ? F11 : F12;
-    if (c >= 'a' && c <= 'z' && ctrlheld)
+    if (c >= 'a' && c <= 'z' && pcCtrlHeld)
       c = c - 'a' + 1;
-    else if (c == '\\' && ctrlheld)
+    else if (c == '\\' && pcCtrlHeld)
       c = CTRLKEY('\\'); // Ctrl-\: Print Screen's other key, which every keyboard must be able to type
 #if PICOCALC_KEYDOWN
     PicoCalcKeyDownAdd(raw, c);   // idempotent - a repeat just refreshes the slot
@@ -4464,6 +4487,10 @@ int MIPS16 PicoCalcKeyboardPoll(void)
   else if ((buff = PicoCalcFifoTake()) > 0)
   {
     PicoCalcKeyEvent(buff);
+#if PICOCALC_POWER
+    if (PicoCalcPowerPending)
+      return 0;
+#endif
     if (++PCPollEvents < PC_MAX_EVENTS_PER_POLL && PicoCalcFifoAsk()) // (a chord's next event)
       return 2;
   }
@@ -4509,6 +4536,10 @@ void MIPS16 CheckPicoCalcKeyboard(int noerror, int read)
       break;
 
     PicoCalcKeyEvent(buff);
+#if PICOCALC_POWER
+    if (PicoCalcPowerPending)
+      break;
+#endif
   }
 #if PICOCALC_KEYDOWN
   PicoCalcKeyDownExpire();
