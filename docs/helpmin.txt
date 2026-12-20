@@ -2108,7 +2108,7 @@ Returns the exponential value of 'number', i.e. e^x where x is 'number'.
 FIELD$( string1, nbr, string2 [, string3] )
 
 Returns a particular field in a string with the fields separated by
-delimiters. Note that a space character cannot be used as a delimiter.
+delimiters. 'nbr' is the field to return (the first is nbr 1).
 
 ~FILES
 FILES [#nbr,] [fspec$] [,sort]

@@ -3415,20 +3415,25 @@ Returns the exponential value of 'number', i.e. e^x where x is 'number'.
 FIELD$( string1, nbr, string2 [, string3] )
 
 Returns a particular field in a string with the fields separated by
-delimiters. Note that a space character cannot be used as a delimiter.
+delimiters.
 'nbr' is the field to return (the first is nbr 1).  'string1' is the string to
 search and 'string2' is a string holding the delimiters (more than one can be
-used). The space character may not be used as a delimiter.
+used). Spaces at the start and end of a field are removed, and if 'nbr' is
+past the last field an empty string is returned.
+If a space is one of the delimiters, the fields are words: a run of spaces
+counts as one delimiter, spaces at the start or end of 'string1' are ignored,
+and spaces next to another delimiter are part of it. So FIELD$("MOVE   3  4",
+3, " ") is "4", and FIELD$("a, b c", 3, ", ") is "c".
 'string3' is optional and if specified will include characters that are used
 to quote text in 'string1' (ie, quoted text will not be searched for a
-delimiter).
+delimiter). The quote characters are part of the field returned.
 For example:
-S$ = "foo, boo, zoo, doo"
+s$ = "foo, boo, zoo, doo"
 r$ = FIELD$(s$, 2, ",")
 will result in r$ = "boo".  While:
 s$ = "foo, 'boo, zoo', doo"
 r$ = FIELD$(s$, 2, ",", "'")
-will result in r$ = "boo, zoo".
+will result in r$ = "'boo, zoo'".
 
 ~FILES
 FILES [#nbr,] [fspec$] [,sort]
