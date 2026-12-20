@@ -699,6 +699,31 @@ uint32_t FlashSizeDetect(void)
     return 16u << 20;
 }
 
+/* On RP2040 pelrun/uf2loader puts the exclusive XIP end address of the
+   application in the vector table, just after its magic (proginfo.h).
+   Respect it for A: and OPTION MODBUFF. MM.INFO(OPTION FLASH SIZE) still reports
+   the physical chip size, and a standalone UF2 keeps the whole chip. */
+uint32_t FlashStorageSize(void)
+{
+    uint32_t size = FlashSizeDetect();
+#if PICO_RP2040
+    const volatile uint32_t *info = (const volatile uint32_t *)(XIP_BASE + 0x110u);
+    if (size >= 2u * 1024 * 1024 && info[0] == 0xe98cc638u)
+    {
+        /* RP2040 v2.x links stage 3 four sectors below the 2 MB boundary.
+           Its end word is an address, not a byte count. If damaged, keep
+           the known v2.x limit rather than exposing the loader to littlefs. */
+        const uint32_t reserved = 4 * FLASH_SECTOR_SIZE;
+        const uint32_t first = 2u * 1024 * 1024 - reserved;
+        uint32_t limit = info[1] - XIP_BASE;
+        if (limit >= first && limit <= size - reserved && limit % FLASH_SECTOR_SIZE == 0)
+            return limit;
+        return first;
+    }
+#endif
+    return size;
+}
+
 /* Where the MOD buffer and the A: drive sit, as offsets into the flash, and
    their sizes, set once at boot by SetFlashMap().  On an RP2350 with 16 MB of
    flash the map is fixed and the same on every build: the firmware and its
@@ -8505,7 +8530,7 @@ void ResetOptions(bool startup)
         /* The default-builder (BuildDefaultOptions) drives ResetOptions purely to
            populate a scratch copy of the defaults in RAM; it must not touch the SPI
            flash (read its size or commit via SaveOptions) nor stall for 250 ms. */
-        Option.FlashSize = FlashSizeDetect();
+        Option.FlashSize = FlashStorageSize();
         SaveOptions();
         uSec(250000);
     }

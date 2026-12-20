@@ -4124,9 +4124,9 @@ uint32_t testPSRAM(void)
 #endif
         /* The flash's real size, and from it where the MOD buffer and the A:
            drive are (SetFlashMap), before anything uses either.  Measured on
-           every boot, so the map never rests on a size saved by older firmware. */
+           every boot and capped at the loader boundary if present. */
         {
-            uint32_t flashsize = FlashSizeDetect();
+            uint32_t flashsize = FlashStorageSize();
             if (Option.FlashSize != flashsize)
             {
                 Option.FlashSize = flashsize;
