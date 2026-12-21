@@ -814,8 +814,8 @@ the arguments yourself if you need MMBasic's error.
 | `ReadBuffer` | 0x6C | `void ReadBuffer(int x1,int y1,int x2,int y2,char *dst)` — read a pixel block out |
 | `ScrollLCD` | 0x80 | `void ScrollLCD(int lines, int blank)` |
 | `FontTable` | 0x44 | `const unsigned char *FontTable[]` — installed font data |
-| `HRes` | 0x4C | `unsigned int` — current horizontal resolution |
-| `VRes` | 0x50 | `unsigned int` — current vertical resolution |
+| `HRes` | 0x4C | `short` — current horizontal resolution |
+| `VRes` | 0x50 | `short` — current vertical resolution |
 
 ### Framebuffer (direct access)
 
