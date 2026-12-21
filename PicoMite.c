@@ -951,12 +951,18 @@ uint8_t PSRAMpin;
                 saved0 = clocks_hw->sleep_en0;
                 saved1 = clocks_hw->sleep_en1;
                 scr = scb_hw->scr;
-                // Keep the wake path and timekeeping. Preserve PWM (including
-                // the idle audio bias), PIO and the USB device on hot plug.
-                clocks_hw->sleep_en0 = CLOCKS_SLEEP_EN0_CLK_SYS_IO_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PADS_BITS |
-                    CLOCKS_SLEEP_EN0_CLK_SYS_SIO_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PWM_BITS |
-                    CLOCKS_SLEEP_EN0_CLK_SYS_PIO0_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PIO1_BITS |
-                    CLOCKS_SLEEP_EN0_CLK_SYS_RTC_BITS | CLOCKS_SLEEP_EN0_CLK_RTC_RTC_BITS;
+                // Gate only idle blocks. An enabled PWM slice may be driving
+                // the audio bias even when no BASIC sound is playing.
+                uint32_t keep = CLOCKS_SLEEP_EN0_CLK_SYS_IO_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_PADS_BITS |
+                    CLOCKS_SLEEP_EN0_CLK_SYS_SIO_BITS | CLOCKS_SLEEP_EN0_CLK_SYS_RTC_BITS |
+                    CLOCKS_SLEEP_EN0_CLK_RTC_RTC_BITS;
+                if (pwm_hw->en)
+                    keep |= CLOCKS_SLEEP_EN0_CLK_SYS_PWM_BITS;
+                if (pio0->ctrl & PIO_CTRL_SM_ENABLE_BITS)
+                    keep |= CLOCKS_SLEEP_EN0_CLK_SYS_PIO0_BITS;
+                if (pio1->ctrl & PIO_CTRL_SM_ENABLE_BITS)
+                    keep |= CLOCKS_SLEEP_EN0_CLK_SYS_PIO1_BITS;
+                clocks_hw->sleep_en0 = keep;
                 clocks_hw->sleep_en1 = CLOCKS_SLEEP_EN1_CLK_SYS_TIMER_BITS | CLOCKS_SLEEP_EN1_CLK_SYS_WATCHDOG_BITS |
                     CLOCKS_SLEEP_EN1_CLK_SYS_USBCTRL_BITS | CLOCKS_SLEEP_EN1_CLK_USB_USBCTRL_BITS;
                 scb_hw->scr = scr | M0PLUS_SCR_SLEEPDEEP_BITS;
@@ -1006,6 +1012,9 @@ uint8_t PSRAMpin;
         return false;
     }
 
+    // Allow for the 2 ms register turnaround in pcRegister().
+    enum { PC_POLL_MS = 200 };
+
     static bool pcSouthbridgeStandby(void)
     {
         bool pin = pcWakePinFree(), irq = false, bank = false;
@@ -1053,7 +1062,7 @@ uint8_t PSRAMpin;
                     break; // still cancel the handshake and restore the display
             }
             else
-                sleep_ms(48);
+                sleep_ms(PC_POLL_MS - 2);
             int next = pcRegister(PC_WAKE_REG, 0);
             for (int tries = 1; next < 0 && tries < 3; ++tries)
             {
@@ -1087,7 +1096,6 @@ uint8_t PSRAMpin;
 
     static bool pcStandby(void)
     {
-        int failures = 0, polls = 0;
         PicoCalcPowerPending = false;
         if (!pcReady() || pcRestore)
             return false;
@@ -1113,18 +1121,28 @@ uint8_t PSRAMpin;
             else
             {
                 PicoCalcLastWake = "FIFO";
+                int failures = 0;
+                uint64_t checked = time_us_64();
                 for (;;)
                 {
-                    sleep_ms(48); // SDK alarm wait, then a 2 ms register transaction
-                    int event = pcRegister(9, 0);
+                    // Retry a failed read at the old rate. Drain up to one
+                    // full FIFO so queued keys cannot delay ON/OFF by seconds.
+                    sleep_ms(failures ? 48 : PC_POLL_MS - 2);
+                    int event = 0;
+                    for (int i = 0; i < 31; ++i)
+                    {
+                        event = pcRegister(9, 0);
+                        if (event <= 0 || event == 0x9101)
+                            break;
+                    }
                     if (event == 0x9101)
                         break;
                     // Alt shortcuts change PWM inside the STM32, even with no
                     // key delivered to us. Check about once a second, writing
                     // only on a change. Also detect a stuck all-zero bus.
-                    if (++polls == 20)
+                    if (time_us_64() - checked >= 1000000)
                     {
-                        polls = 0;
+                        checked = time_us_64();
                         int l = pcRegister(5, 0), k = pcRegister(10, 0);
                         if (l < 0 || k < 0 ||
                             (l != dim && pcRegister(0x85, 0) != dim) ||
