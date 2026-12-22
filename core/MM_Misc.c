@@ -9585,6 +9585,16 @@ void MIPS16 fun_info(void)
     }
     else if ((tp = checkstring(ep, (unsigned char *)"OPTION")))
     {
+#if PICOCALC_POWER
+        unsigned char *end = checkstring(tp, (unsigned char *)"AUTOSLEEP");
+        if (end && Option.KeyboardConfig == CONFIG_PICOCALC)
+        {
+            checkend(end);
+            iret = Option.AutoSleep;
+            targ = T_INT;
+            return;
+        }
+#endif
         if (checkstring(tp, (unsigned char *)"TIMEZONE"))
         { // the option as it is typed: "1", "9.5", "1, EU" or "OFF"
             ZoneOptionText((char *)sret);
