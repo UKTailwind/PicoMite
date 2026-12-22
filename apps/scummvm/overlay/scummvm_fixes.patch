@@ -1,0 +1,374 @@
+Fixes of ScummVM's since frank-quest's engine was taken from it (November 2015), for the games of this program. make.py
+applies them to copies of frank-quest's files (out/patched). ScummVM's commits: b166746b9c, 9d10a998ae (a script started
+with 16 of its 25 local variables), c65d64100e, e6452538a3, 4d3f05ae79, 524ce37614, 1c629d4c0d (reads and writes outside
+arrays), 74ed6d94c8, a25b068b6a (which way an actor turns), 195238f8c5, ae8f6397eb, 743343be69, f8c9ae004a, 2e3ede7d58,
+f1a34c9020, 1fcad262a3, afea717c18 (Full Throttle). 054c970598 and 078bfa70cd, for it too, are in overlay's input.cpp.
+
+diff --git a/src/engines/scumm/actor.cpp b/src/engines/scumm/actor.cpp
+index f8cdb39..193fe8f 100644
+--- a/src/engines/scumm/actor.cpp
++++ b/src/engines/scumm/actor.cpp
+@@ -657,7 +657,7 @@ void Actor::startWalkAnim(int cmd, int angle) {
+ 	 * work as usual
+ 	 */
+ 	if (_walkScript) {
+-		int args[16];
++		int args[NUM_SCRIPT_LOCAL];
+ 		memset(args, 0, sizeof(args));
+ 		args[0] = _number;
+ 		args[1] = cmd;
+@@ -1131,7 +1131,7 @@ int Actor::remapDirection(int dir, bool is_walking) {
+ 	// actor is in the current room anyway.
+ 
+ 	if (!_ignoreBoxes || _vm->_game.id == GID_LOOM) {
+-		specdir = _vm->_extraBoxFlags[_walkbox];
++		specdir = (_walkbox < ARRAYSIZE(_vm->_extraBoxFlags)) ? _vm->_extraBoxFlags[_walkbox] : 0;
+ 		if (specdir) {
+ 			if (specdir & 0x8000) {
+ 				dir = specdir & 0x3FFF;
+@@ -1229,7 +1229,10 @@ int Actor::updateActorDirection(bool is_walking) {
+ 		shouldInterpolate = (dir & 1024) ? true : false;
+ 	dir &= 1023;
+ 
+-	if (shouldInterpolate) {
++	if (shouldInterpolate && _vm->_game.version <= 6) {
++		static const uint8 tbl[] = { 0, 2, 2, 3, 2, 1, 2, 3, 0, 1, 2, 1, 0, 1, 0, 3 };
++		dir = oldDirToNewDir(tbl[newDirToOldDir(dir) | (newDirToOldDir(_facing) << 2)]);
++	} else if (shouldInterpolate) {
+ 		int to = toSimpleDir(dirType, dir);
+ 		int num = dirType ? 8 : 4;
+ 
+@@ -2725,7 +2728,7 @@ void Actor::runActorTalkScript(int f) {
+ 
+ 	if (_talkScript) {
+ 		int script = _talkScript;
+-		int args[16];
++		int args[NUM_SCRIPT_LOCAL];
+ 		memset(args, 0, sizeof(args));
+ 		args[1] = f;
+ 		args[0] = _number;
+diff --git a/src/engines/scumm/insane/insane.cpp b/src/engines/scumm/insane/insane.cpp
+index b3e9a0e..da712b3 100644
+--- a/src/engines/scumm/insane/insane.cpp
++++ b/src/engines/scumm/insane/insane.cpp
+@@ -1356,9 +1356,13 @@ void Insane::smlayer_setActorFacing(int actornum, int actnum, int frame, int dir
+ 	}
+ }
+ 
++bool ScummEngine_v7::isInsaneActive() {
++	return _insane && _insane->isInsaneActive();
++}
++
+ const char *Insane::handleTrsTag(int32 trsId) {
+ 	debugC(DEBUG_INSANE, "Insane::handleTrsTag(%d)", trsId);
+-	return _player->getString(trsId);
++	return _player ? _player->getString(trsId) : 0;
+ }
+ 
+ bool Insane::smush_eitherNotStartNewFrame() {
+diff --git a/src/engines/scumm/insane/insane.h b/src/engines/scumm/insane/insane.h
+index 8c5862d..88115a1 100644
+--- a/src/engines/scumm/insane/insane.h
++++ b/src/engines/scumm/insane/insane.h
+@@ -65,6 +65,7 @@ class Insane {
+ 				  int16 par2, int16 par3, int16 par4);
+ 	void procSKIP(int32 subSize, Common::SeekableReadStream &b);
+ 	void escapeKeyHandler();
++	bool isInsaneActive() const { return _insaneIsRunning; }
+ 
+  private:
+ 
+diff --git a/src/engines/scumm/insane/insane_ben.cpp b/src/engines/scumm/insane/insane_ben.cpp
+index de90461..3c0fbdb 100644
+--- a/src/engines/scumm/insane/insane_ben.cpp
++++ b/src/engines/scumm/insane/insane_ben.cpp
+@@ -679,7 +679,7 @@ void Insane::actor02Reaction(int32 buttons) {
+ 					_actor[0].act[2].room = 0;
+ 					_actor[0].act[1].room = 0;
+ 					_actor[0].act[0].room = 0;
+-					smlayer_setActorLayer(0, 2, 25);
++					smlayer_setActorLayer(1, 2, 25);
+ 					smlayer_setActorCostume(1, 2, readArray(45));
+ 					smlayer_setActorFacing(1, 2, 6, 180);
+ 					smlayer_startSfx(101);
+@@ -988,7 +988,7 @@ void Insane::actor02Reaction(int32 buttons) {
+ 					smlayer_startSfx(80);
+ 				break;
+ 			default:
+-				if (!calcEnemyDamage(1, 0))
++				if (calcEnemyDamage(1, 0))
+ 					smlayer_startSfx(79);
+ 				break;
+ 			}
+@@ -1071,7 +1071,7 @@ void Insane::actor02Reaction(int32 buttons) {
+ 					}
+ 					break;
+ 				case INV_HAND:
+-					if (!calcEnemyDamage(1, 0))
++					if (calcEnemyDamage(1, 0))
+ 						smlayer_startSfx(70);
+ 					break;
+ 				default:
+@@ -1169,8 +1169,8 @@ void Insane::actor02Reaction(int32 buttons) {
+ 		_actor[0].kicking = false;
+ 
+ 		if (!smlayer_actorNeedRedraw(0, 2)) {
+-			switchBenWeapon();
+ 			_actor[0].act[2].state = 1;
++			switchBenWeapon();
+ 		}
+ 		_actor[0].act[2].tilt = calcTilt(_actor[0].tilt);
+ 		break;
+diff --git a/src/engines/scumm/insane/insane_enemy.cpp b/src/engines/scumm/insane/insane_enemy.cpp
+index 40dd453..a272214 100644
+--- a/src/engines/scumm/insane/insane_enemy.cpp
++++ b/src/engines/scumm/insane/insane_enemy.cpp
+@@ -632,40 +632,45 @@ int32 Insane::enemy3handler(int32 actor1, int32 actor2, int32 probability) {
+ 					if (!_enemyState[EN_VULTF1][4]) {
+ 						_enemyState[EN_VULTF1][4] = 1;
+ 						prepareScenePropScene(3, 0, 0);
++						_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 					}
+ 					break;
+ 				case 1:
+ 					if (!_enemyState[EN_VULTF1][1]) {
+ 						_enemyState[EN_VULTF1][1] = 1;
+ 						prepareScenePropScene(4, 0, 0);
++						_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 					}
+ 					break;
+ 				case 2:
+ 					if (!_enemyState[EN_VULTF1][2]) {
+ 						_enemyState[EN_VULTF1][2] = 1;
+ 						prepareScenePropScene(5, 0, 0);
++						_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 					}
+ 					break;
+ 				case 3:
+ 					if (!_enemyState[EN_VULTF1][3]) {
+ 						_enemyState[EN_VULTF1][3] = 1;
+ 						prepareScenePropScene(6, 0, 0);
++						_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 					}
+ 					break;
+ 				case 4:
+ 					if (!_enemyState[EN_VULTF1][4]) {
+ 						_enemyState[EN_VULTF1][4] = 1;
+ 						prepareScenePropScene(7, 0, 0);
++						_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 					}
+ 					break;
+ 				case 5:
+ 					if (!_enemyState[EN_VULTF1][5]) {
+ 						_enemyState[EN_VULTF1][5] = 1;
+ 						prepareScenePropScene(8, 0, 0);
++						_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 					}
+ 					break;
+ 				}
+-				_enHdlVar[EN_VULTF1][7] = _enHdlVar[EN_VULTF1][8];
+ 			}
+ 
+ 		}
+@@ -1171,7 +1176,7 @@ int32 Insane::enemy7handler(int32 actor1, int32 actor2, int32 probability) {
+ 		_enHdlVar[EN_CAVEFISH][1] = 0;
+ 	} else {
+ 		if (!_enHdlVar[EN_CAVEFISH][2]) {
+-			if (weaponMaxRange(actor2) + 30 >= dist) {
++			if (weaponMaxRange(actor2) - 30 >= dist) {
+ 				if (act2x < act1x)
+ 					_actor[actor1].cursorX = 101;
+ 				else
+@@ -1183,7 +1188,7 @@ int32 Insane::enemy7handler(int32 actor1, int32 actor2, int32 probability) {
+ 		}
+ 	}
+ 
+-	if (weaponMaxRange(actor1) <= dist) {
++	if (weaponMaxRange(actor1) < dist) {
+ 		if (act2x < act1x)
+ 			_actor[actor1].cursorX = -101;
+ 		else
+@@ -1289,11 +1294,14 @@ void Insane::ouchSoundEnemy() {
+ 			smlayer_startVoice(245);
+ 		}
+ 		break;
++	case EN_ROTT3:
++		smlayer_startVoice(230);
++		break;
+ 	case EN_VULTM2:
+ 		smlayer_startVoice(180);
+ 		break;
+ 	default:
+-		smlayer_startVoice(99);
++		smlayer_startSfx(99);
+ 		break;
+ 	}
+ }
+@@ -2533,6 +2541,7 @@ void Insane::actor12Reaction(int32 buttons) {
+ 		_actor[1].act[0].room = 0;
+ 		_actor[1].cursorX = 0;
+ 		_actor[1].act[2].state = 116;
++		smlayer_startVoice(232);
+ 		break;
+ 	case 116:
+ 		smlayer_setActorLayer(1, 2, 25);
+diff --git a/src/engines/scumm/insane/insane_scenes.cpp b/src/engines/scumm/insane/insane_scenes.cpp
+index 51b4bb3..de42d05 100644
+--- a/src/engines/scumm/insane/insane_scenes.cpp
++++ b/src/engines/scumm/insane/insane_scenes.cpp
+@@ -1062,7 +1062,7 @@ void Insane::postCase16(byte *renderBitmap, int32 codecparam, int32 setupsan12,
+ 	sprintf(buf, "^f01%04d", tmp);
+ 	smlayer_showStatusMsg(-1, renderBitmap, codecparam, 202, 168, 1, 2, 0, "%s", buf);
+ 
+-	sprintf(buf, "^f01%02o", curFrame & 0xff);
++	sprintf(buf, "^f01%02x", curFrame & 0xff);
+ 	smlayer_showStatusMsg(-1, renderBitmap, codecparam, 240, 168, 1, 2, 0, "%s", buf);
+ 	smlayer_showStatusMsg(-1, renderBitmap, codecparam, 170, 43, 1, 2, 0, "%s", buf);
+ 
+@@ -1274,8 +1274,6 @@ void Insane::postCase9(byte *renderBitmap, int32 codecparam, int32 setupsan12,
+ void Insane::postCase10(byte *renderBitmap, int32 codecparam, int32 setupsan12,
+ 						int32 setupsan13, int32 curFrame, int32 maxFrame) {
+ 	if (curFrame >= maxFrame && !_needSceneSwitch) {
+-		_actor[0].damage = 0;
+-
+ 		switch (_currSceneId) {
+ 		case 20:
+ 			writeArray(8, 1);
+diff --git a/src/engines/scumm/object.cpp b/src/engines/scumm/object.cpp
+index 1c33f62..0c77b19 100644
+--- a/src/engines/scumm/object.cpp
++++ b/src/engines/scumm/object.cpp
+@@ -605,7 +605,9 @@ void ScummEngine::drawObject(int obj, int arg) {
+ 	const int ypos = od.y_pos;
+ 
+ 	width = od.width / 8;
+-	height = od.height &= 0xFFFFFFF8;	// Mask out last 3 bits
++	if (_game.version < 7)
++		od.height &= 0xFFFFFFF8;	// Mask out last 3 bits (not in v7: Corley Motors' doors, ScummVM bug #13419)
++	height = od.height;
+ 
+ 	// Short circuit for objects which aren't visible at all.
+ 	if (width == 0 || xpos > _screenEndStrip || xpos + width < _screenStartStrip)
+diff --git a/src/engines/scumm/room.cpp b/src/engines/scumm/room.cpp
+index 4b59e22..74e291b 100644
+--- a/src/engines/scumm/room.cpp
++++ b/src/engines/scumm/room.cpp
+@@ -49,9 +49,8 @@ void ScummEngine::startScene(int room, Actor *a, int objectNr) {
+ 	fadeOut(_switchRoomEffect2);
+ 	_newEffect = _switchRoomEffect;
+ 
+-	ScriptSlot *ss = &vm.slot[_currentScript];
+-
+ 	if (_currentScript != 0xFF) {
++		ScriptSlot *ss = &vm.slot[_currentScript];
+ 		if (ss->where == WIO_ROOM || ss->where == WIO_FLOBJECT) {
+ 			if (ss->cutsceneOverride && _game.version >= 5)
+ 				error("Object %d stopped with active cutscene/override in exit", ss->number);
+diff --git a/src/engines/scumm/saveload.cpp b/src/engines/scumm/saveload.cpp
+index df4ba77..d82d955 100644
+--- a/src/engines/scumm/saveload.cpp
++++ b/src/engines/scumm/saveload.cpp
+@@ -133,6 +133,9 @@ bool ScummEngine::canSaveGameStateCurrently() {
+ 	// the main menu) via its scripts, thus we need to make an
+ 	// exception here. This the same forced overwriting of the
+ 	// script decisions as in ScummEngine::processKeyboard.
++	// Nor while a video plays: loading it would skip videos (ScummVM bug #12903).
++	if (_game.version >= 7 && ((ScummEngine_v7 *)this)->isSmushActive())
++		return false;
+ 	if (_game.id == GID_CMI)
+ 		return true;
+ 
+diff --git a/src/engines/scumm/script.cpp b/src/engines/scumm/script.cpp
+index c9b37d4..36a5fdb 100644
+--- a/src/engines/scumm/script.cpp
++++ b/src/engines/scumm/script.cpp
+@@ -651,7 +651,7 @@ void ScummEngine::writeVar(uint var, int value) {
+ 
+ 		_scummVars[var] = value;
+ 
+-		if ((_varwatch == (int)var) || (_varwatch == 0)) {
++		if ((_varwatch == (int)var || _varwatch == 0) && _currentScript < NUM_SCRIPT_SLOT) {
+ 			if (vm.slot[_currentScript].number < 100)
+ 				debug(1, "vars[%d] = %d (via script-%d)", var, value, vm.slot[_currentScript].number);
+ 			else
+diff --git a/src/engines/scumm/script_v5.cpp b/src/engines/scumm/script_v5.cpp
+index 856e971..878bd65 100644
+--- a/src/engines/scumm/script_v5.cpp
++++ b/src/engines/scumm/script_v5.cpp
+@@ -2206,7 +2206,8 @@ void ScummEngine_v5::o5_stringOps() {
+ 		ptr = getResourceAddress(rtString, a);
+ 		if (ptr == NULL)
+ 			error("String %d does not exist", a);
+-		ptr[b] = c;
++		if (b >= 0 && b < getResourceSize(rtString, a))
++			ptr[b] = c;
+ 		break;
+ 
+ 	case 4:											/* get string char */
+@@ -2216,7 +2217,8 @@ void ScummEngine_v5::o5_stringOps() {
+ 		ptr = getResourceAddress(rtString, a);
+ 		if (ptr == NULL)
+ 			error("String %d does not exist", a);
+-		setResult(ptr[b]);
++		// Fate of Atlantis's copy protection reads before the string's start (ScummVM bug #15884)
++		setResult((b >= 0 && b < getResourceSize(rtString, a)) ? ptr[b] : 0);
+ 		break;
+ 
+ 	case 5:											/* create empty string */
+diff --git a/src/engines/scumm/script_v6.cpp b/src/engines/scumm/script_v6.cpp
+index ca8151a..8c69ea8 100644
+--- a/src/engines/scumm/script_v6.cpp
++++ b/src/engines/scumm/script_v6.cpp
+@@ -1627,6 +1627,8 @@ void ScummEngine_v6::o6_roomOps() {
+ 		c = pop();
+ 		b = pop();
+ 		a = pop();
++		if (_game.id == GID_FT && _roomResource == 0)	// ScummVM bug #9871
++			break;
+ 		darkenPalette(a, a, a, b, c);
+ 		break;
+ 
+diff --git a/src/engines/scumm/scumm_v7.h b/src/engines/scumm/scumm_v7.h
+index b8830be..eed841d 100644
+--- a/src/engines/scumm/scumm_v7.h
++++ b/src/engines/scumm/scumm_v7.h
+@@ -95,6 +95,7 @@ public:
+ 	void clearSubtitleQueue();
+ 	virtual void CHARSET_1();
+ 	bool isSmushActive() { return _smushActive; }
++	bool isInsaneActive();
+ 
+ protected:
+ 	virtual int runDialog(Dialog &dialog);
+diff --git a/src/engines/scumm/string.cpp b/src/engines/scumm/string.cpp
+index 2dfadee..7e5778b 100644
+--- a/src/engines/scumm/string.cpp
++++ b/src/engines/scumm/string.cpp
+@@ -338,7 +338,8 @@ bool ScummEngine::handleNextCharsetCode(Actor *a, int *code) {
+ 			oldy = _charset->getFontHeight();
+ 			_charset->setCurID(*buffer++);
+ 			buffer += 2;
+-			memcpy(_charsetColorMap, _charsetData[_charset->getCurID()], 4);
++			if (_charset->getCurID() != -1)
++				memcpy(_charsetColorMap, _charsetData[_charset->getCurID()], 4);
+ 			_nextTop -= _charset->getFontHeight() - oldy;
+ 			break;
+ 		default:
+@@ -529,7 +530,7 @@ void ScummEngine::CHARSET_1() {
+ 	else
+ 		_charset->setCurID(_string[0].charset);
+ 
+-	if (_game.version >= 5)
++	if (_game.version >= 5 && _charset->getCurID() != -1)
+ 		memcpy(_charsetColorMap, _charsetData[_charset->getCurID()], 4);
+ 
+ #ifndef DISABLE_TOWNS_DUAL_LAYER_MODE
+@@ -904,7 +905,7 @@ void ScummEngine::drawString(int a, const byte *msg) {
+ 		}
+ 	}
+ 
+-	if (_game.version >= 5)
++	if (_game.version >= 5 && _charset->getCurID() != -1)
+ 		memcpy(_charsetColorMap, _charsetData[_charset->getCurID()], 4);
+ 
+ 	fontHeight = _charset->getFontHeight();

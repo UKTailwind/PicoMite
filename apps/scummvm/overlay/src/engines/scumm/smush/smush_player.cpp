@@ -659,7 +659,7 @@ void SmushPlayer::handleTextResource(uint32 subType, int32 subSize, Common::Seek
 }
 
 const char *SmushPlayer::getString(int id) {
-	return _strings->get(id);
+	return _strings ? _strings->get(id) : 0;
 }
 
 bool SmushPlayer::readString(const char *file) {
