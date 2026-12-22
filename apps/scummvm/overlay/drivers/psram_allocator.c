@@ -362,6 +362,26 @@ cabal_chunk_hdr_t *cabal_check_ptr(void *user, const char *ctx,
 #define MSPACE_LOCK()   cmm2_sound_lock()
 #define MSPACE_UNLOCK() cmm2_sound_unlock()
 
+/* PicoMite: 1 in an interrupt (the sound's mixing), where nothing may be discarded */
+static int in_interrupt(void) {
+    uint32_t ipsr;
+    __asm volatile ("mrs %0, ipsr" : "=r"(ipsr));
+    return (ipsr & 0x1ff) != 0;
+}
+
+/* PicoMite: discards one of the game's resources (engines/scumm/resource.cpp); 0: there are none to discard */
+extern int scumm_discard_one(void);
+
+/* PicoMite: whether there is a free block of this size */
+int psram_has_room(size_t size) {
+    if (!g_msp) return 1;
+    MSPACE_LOCK();
+    void *raw = mspace_malloc(g_msp, size);
+    if (raw) mspace_free(g_msp, raw);
+    MSPACE_UNLOCK();
+    return raw != NULL;
+}
+
 __attribute__((noinline))
 void *psram_malloc(size_t size) {
     if (!psram_ready || psram_sram_mode) {
@@ -370,9 +390,12 @@ void *psram_malloc(size_t size) {
     ensure_init();
     if (!g_msp) return NULL;
     size_t total = sizeof(cabal_chunk_hdr_t) + size + sizeof(uint32_t);
-    MSPACE_LOCK();
-    void *raw = mspace_malloc(g_msp, total);
-    MSPACE_UNLOCK();
+    void *raw;
+    do {
+        MSPACE_LOCK();
+        raw = mspace_malloc(g_msp, total);
+        MSPACE_UNLOCK();
+    } while (!raw && !in_interrupt() && scumm_discard_one());
     void *user = cabal_wrap_alloc(raw, size);
     alloc_log_push(1 /*alloc*/, user, size, __builtin_return_address(0));
     return user;
@@ -396,9 +419,12 @@ void *psram_realloc(void *ptr, size_t size) {
     if (!h) return NULL;  // cabal_check_ptr doesn't return on failure.
     alloc_log_push(3 /*realloc-free*/, ptr, h->user_size, caller);
     size_t total = sizeof(cabal_chunk_hdr_t) + size + sizeof(uint32_t);
-    MSPACE_LOCK();
-    void *raw = mspace_realloc(g_msp, h, total);
-    MSPACE_UNLOCK();
+    void *raw;
+    do {
+        MSPACE_LOCK();
+        raw = mspace_realloc(g_msp, h, total);
+        MSPACE_UNLOCK();
+    } while (!raw && !in_interrupt() && scumm_discard_one());
     void *user = cabal_wrap_alloc(raw, size);
     alloc_log_push(4 /*realloc-alloc*/, user, size, caller);
     return user;

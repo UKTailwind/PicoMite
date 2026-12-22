@@ -43,6 +43,11 @@
 // PicoMite: the allocator behind new (psram_allocator.c), and how big its heap is
 extern "C" void *psram_malloc(size_t size);
 extern "C" unsigned cmm2_heap_size(void);
+extern "C" int psram_has_room(size_t size);
+
+// what the main loop keeps free, in one piece, for what isn't a resource: a video's decoder is 271 KB, and there are the
+// sounds
+#define KEPT_FREE (384 * 1024)
 
 namespace Scumm {
 
@@ -783,7 +788,49 @@ byte *ScummEngine::getStringAddressVar(int i) {
 	return getStringAddress(_scummVars[i]);
 }
 
+static ResourceManager *s_res;                          // the running game's, for scumm_discard_one
+
+// PicoMite: psram_malloc (psram_allocator.c) had no room: one resource is discarded, and it tries again
+extern "C" int scumm_discard_one(void) {
+	return s_res && s_res->discardOne();
+}
+
+bool ResourceManager::discardOne() {
+	return discardOldest(2) || discardOldest(1);
+}
+
+bool ResourceManager::discardOldest(byte best_counter) {
+	ResType best_type = rtInvalid;
+	int best_res = 0;
+
+	for (ResType type = rtFirst; type <= rtLast; type = ResType(type + 1)) {
+		if (_types[type]._mode != kDynamicResTypeMode) {
+			// Resources of this type can be reloaded from the data files,
+			// so we can potentially unload them to free memory.
+			ResId idx = _types[type].size();
+			while (idx-- > 0) {
+				Resource &tmp = _types[type][idx];
+				byte counter = tmp.getResourceCounter();
+				if (!tmp.isLocked() && counter >= best_counter && tmp._address && !_vm->isResourceInUse(type, idx) && !tmp.isOffHeap()) {
+					best_counter = counter;
+					best_type = type;
+					best_res = idx;
+				}
+			}
+		}
+	}
+
+	if (best_type == rtInvalid)
+		return false;
+	nukeResource(best_type, best_res);
+	return true;
+}
+
 void ResourceManager::increaseExpireCounter() {
+	// PicoMite: called at the start of the main loop, where nothing holds a pointer to a resource, so this is the place
+	// to make room (22 December 2026). It was only made when a resource was loaded, whatever else had filled the memory
+	while (!psram_has_room(KEPT_FREE) && discardOne()) {}
+
 	++_expireCounter;
 	if (_expireCounter == 0) {	// overflow?
 		increaseResourceCounters();
@@ -837,16 +884,9 @@ byte *ResourceManager::createResource(ResType type, ResId idx, uint32 size) {
 
 	expireResources(size);
 
-	// PicoMite: without room for it, everything that can be loaded again is discarded and it is tried once more. (new
-	// prints "new(n) FAILED" and stops for good; what it is made of is the same, so delete[] frees this too)
+	// PicoMite: psram_malloc discards old resources until there is room (scumm_discard_one). (What new is made of is the
+	// same, so delete[] frees this too)
 	byte *ptr = (byte *)psram_malloc(size + SAFETY_AREA);
-	if (ptr == NULL) {
-		uint32 limit = _maxHeapThreshold;
-		_maxHeapThreshold = 0;
-		expireResources(size);
-		_maxHeapThreshold = limit;
-		ptr = (byte *)psram_malloc(size + SAFETY_AREA);
-	}
 	if (ptr == NULL) {
 		error("createResource(%s,%d): Out of memory while allocating %d", nameOfResType(type), idx, size);
 	}
@@ -891,6 +931,7 @@ ResourceManager::ResTypeData::~ResTypeData() {
 }
 
 ResourceManager::ResourceManager(ScummEngine *vm) : _vm(vm) {
+	s_res = this;
 	_allocatedSize = 0;
 	_maxHeapThreshold = 0;
 	_minHeapThreshold = 0;
@@ -898,6 +939,7 @@ ResourceManager::ResourceManager(ScummEngine *vm) : _vm(vm) {
 }
 
 ResourceManager::~ResourceManager() {
+	s_res = NULL;
 	freeResources();
 }
 
@@ -1062,9 +1104,6 @@ void ResourceManager::Resource::setOnHeap() {
 }
 
 void ResourceManager::expireResources(uint32 size) {
-	byte best_counter;
-	ResType best_type;
-	int best_res = 0;
 	uint32 oldAllocatedSize;
 
 	if (_expireCounter != 0xFF) {
@@ -1078,29 +1117,8 @@ void ResourceManager::expireResources(uint32 size) {
 	oldAllocatedSize = _allocatedSize;
 
 	do {
-		best_type = rtInvalid;
-		best_counter = 2;
-
-		for (ResType type = rtFirst; type <= rtLast; type = ResType(type + 1)) {
-			if (_types[type]._mode != kDynamicResTypeMode) {
-				// Resources of this type can be reloaded from the data files,
-				// so we can potentially unload them to free memory.
-				ResId idx = _types[type].size();
-				while (idx-- > 0) {
-					Resource &tmp = _types[type][idx];
-					byte counter = tmp.getResourceCounter();
-					if (!tmp.isLocked() && counter >= best_counter && tmp._address && !_vm->isResourceInUse(type, idx) && !tmp.isOffHeap()) {
-						best_counter = counter;
-						best_type = type;
-						best_res = idx;
-					}
-				}
-			}
-		}
-
-		if (!best_type)
+		if (!discardOldest(2))
 			break;
-		nukeResource(best_type, best_res);
 	} while (size + _allocatedSize > _minHeapThreshold);
 
 	increaseResourceCounters();

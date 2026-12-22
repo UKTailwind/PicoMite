@@ -9,8 +9,12 @@ What touches the RP2350 is replaced by a file of the same path in overlay/, as o
 PSRAM heap, on the loader's services. stub/ holds the few Pico SDK headers the engines include. Two more overlay files
 keep the speech off the SD card while the sound is made, as the sound stream's fill runs in an interrupt and may call no
 service: audio/decoders/voc.cpp reads each line of speech into memory before it plays, and frank_quest_fs.c refuses
-a read made in an interrupt. Three of engines/scumm are for Full Throttle, which wants more memory than there is: resource.cpp
-keeps its resources within the heap, and sound.cpp and imuse_digi/dimuse_sndmgr.cpp play its long tunes from the card.
+a read made in an interrupt. Those of engines/scumm are for Full Throttle, which wants more memory than there is: resource.cpp
+(and resource.h) keeps its resources within the heap, discards old ones to keep some of it free, and when malloc or new
+finds no room (psram_allocator.c); sound.cpp and imuse_digi/dimuse_sndmgr.cpp play its long tunes from the card;
+imuse_digi/dimuse.cpp limits how much of a tune is queued; and smush/smush_player.cpp plays the videos whose pictures aren't
+compressed (codec 20), which some copies of the game have, the motorcycle race's among them. An engine's error() and
+the memory running out are said on the screen before the program ends (frank_quest_new.cpp).
 
 The program is GPL-2.0-or-later, as ScummVM is: its source must go with any copy given out (frank-quest's, at that
 commit, and this directory).
@@ -83,7 +87,8 @@ def main():
         files.append(o if os.path.exists(o) else os.path.join(SRC, f))
     listfile = os.path.join(out, 'sources.txt')
     open(listfile, 'w').write('\n'.join(files) + '\n')
-    inc = [os.path.join(HERE, 'overlay', 'src'), os.path.join(HERE, 'overlay', 'drivers'), os.path.join(SRC, 'src'),
+    inc = [os.path.join(HERE, 'overlay', 'src'), os.path.join(HERE, 'overlay', 'drivers'),
+           os.path.join(HERE, 'overlay', 'src', 'engines'), os.path.join(SRC, 'src'),
            os.path.join(SRC, 'src', 'engines'), os.path.join(SRC, 'drivers'), os.path.join(HERE, 'stub')]
     cmd = [sys.executable, '-I', os.path.join(REPO, 'tools', 'sdk', 'build.py'), os.path.join(out, 'scummvm.app'),
            '--sources', listfile, '--api', '1', '--psram', '--stack', '0x10000']
