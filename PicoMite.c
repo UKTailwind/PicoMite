@@ -4013,24 +4013,6 @@ uint32_t testPSRAM(void)
             configure((unsigned char *)(rp2350a ? "PICO COMPUTER" : "HDMIUSBI2S"), true);
 #endif
     }
-#ifdef RES640_472
-    /* Peter, 5 December 2026: a Pico Computer 3 whose radio's clock is GP29 has its DVDD from a fixed
-       1.35 V regulator and won't run at 504 MHz, so OPTION RESOLUTION and RESOLUTION refused 640,504000 on it.
-       They refuse 640,472000, its replacement (14 December 2026), the same: a PC3 with its core at 1.3 V failed
-       at 468 MHz (configuration.h). The board is a Pico Computer 3 if the boot found the 32 kHz clock on GP27
-       (TestPicoComputer3, above, which saves the platform PICO COMPUTER 3; OPTION RESET PICO COMPUTER 3 saves
-       the same). */
-    int PC3Refuses472(void)
-    {
-        if (strcmp((char *)Option.platform, "PICO COMPUTER 3"))
-            return 0;
-#if CYW43_PIN_WL_DYNAMIC
-        return cyw43_gp[3] == 29; /* WL_CLK: OPTION CYW43 PINS's, else the board's own */
-#else
-        return PC3Version34 != 1; /* (no OPTION CYW43 PINS in this build) a 3.4's core is from a 1.6 V regulator */
-#endif
-    }
-#endif /* RES640_472 */
 #endif /* rp2350 */
     int MIPS16 main()
     {
@@ -4075,16 +4057,23 @@ uint32_t testPSRAM(void)
 #endif
         uint32_t excep = _excep_code;
 #ifdef rp2350
-        /* The RP2350's top speed was 504 MHz from 5 to 14 December 2026 and is 472 MHz since (Peter: 504 faulted).
-           Options saved above 472 MHz, by OPTION CPUSPEED or as 640x480 at 504 MHz (R640x480f472's enum value, 14,
-           was R640x480f504's), come back at 472 MHz instead of failing the check below, which resets every option.
-           Saved once the flash map is set, below. */
-        int cpu_speed_lowered = 0;
+        /* Every RP2350 build went up to 504 MHz from 5 to 14 December 2026. Options saved
+           above the build's limit (472 MHz, or 496 on the HDMI and VGA builds) come back at that limit instead of
+           failing the check below, which resets every option. On the HDMI and VGA builds 640x480 at 504 MHz had the enum value R640x480f472 has now
+           (14): it becomes R640x480f496. Saved once the flash map is set, below. */
+        int cpu_options_changed = 0;
         if (Option.Magic == MagicKey && Option.CPU_Speed > MAX_CPU && Option.CPU_Speed <= 504000)
         {
             Option.CPU_Speed = MAX_CPU;
-            cpu_speed_lowered = 1;
+            cpu_options_changed = 1;
         }
+#ifdef RES640_HIGH
+        if (Option.Magic == MagicKey && Option.Resolution == R640x480f472 && Option.CPU_Speed == Freq496P)
+        {
+            Option.Resolution = R640x480f496;
+            cpu_options_changed = 1;
+        }
+#endif
 #endif
         if (Option.Baudrate == 0 ||
             !(Option.Tab == 2 || Option.Tab == 3 || Option.Tab == 4 || Option.Tab == 8) ||
@@ -4135,8 +4124,8 @@ uint32_t testPSRAM(void)
             SetFlashMap();
         }
 #ifdef rp2350
-        if (cpu_speed_lowered)
-            SaveOptions(); // (above: a speed saved above 472 MHz, now 472)
+        if (cpu_options_changed)
+            SaveOptions(); // (above)
 #endif
 #ifndef HDMI
         if (Option.VGA_HSYNC == 0)
@@ -4165,8 +4154,8 @@ uint32_t testPSRAM(void)
     }
 #else
     if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480 || Option.Resolution == R720x576
-#ifdef RES640_472
-          || Option.Resolution == R640x480f472
+#ifdef RES640_HIGH
+          || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
 #endif
           ))
     {
@@ -4185,7 +4174,7 @@ uint32_t testPSRAM(void)
         {
 #ifdef PICOMITEVGA
             /* The display back to 640x480 at the default speed as a pair, as OPTION RESOLUTION 640 sets it: a
-               resolution keeps its own dividers (HSTX's, the VGA PIO's), so 640x480 at 472 or 378 MHz, or any
+               resolution keeps its own dividers (HSTX's, the VGA PIO's), so 640x480 at 504, 472 or 378 MHz, or any
                other resolution, left at the default speed gave no picture (Peter, 5 December 2026) */
 #ifdef HDMI
 #ifdef HDMICUTDOWN
@@ -4403,9 +4392,11 @@ uint32_t testPSRAM(void)
             QVGA_CLKDIV = 2;
         else if (Option.Resolution == R640x480f378)
             QVGA_CLKDIV = 3;
-#ifdef RES640_472 /* 472 MHz / 3 = 157.33 MHz, as 315 / 2 (VGA.c takes 640x480's 75 Hz timing off a multiple of 126 MHz) */
+#ifdef RES640_HIGH /* 472 MHz / 3 = 157.33 MHz, as 315 / 2 (VGA.c takes 640x480's 75 Hz timing off a multiple of 126 MHz) */
         else if (Option.Resolution == R640x480f472)
             QVGA_CLKDIV = 3;
+        else if (Option.Resolution == R640x480f496) /* 124 MHz: 59 Hz */
+            QVGA_CLKDIV = 4;
 #endif
         else
             QVGA_CLKDIV = 1;

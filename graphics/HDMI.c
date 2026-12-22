@@ -1967,6 +1967,7 @@
              640x480f378            -> clk_sys * 332/1000 (25.1 MHz pixel)
              640x480f472 and 720x576 -> clk_sys / 3 (472 / 3 = 157.33 MHz:
                                          31.47 MHz pixel, 315's 75 Hz timing)
+             640x480f496            -> clk_sys / 4 (124 MHz, 59 Hz)
              other FullColour and
              MediumRes (not 1024x600) -> clk_sys / 2
              1280x720 / 1024x768 /
@@ -1981,9 +1982,11 @@
         {
             uint32_t hstx_input = clock_get_hz(clk_sys);
             uint32_t hstx_target;
-#ifdef RES640_472 /* 472 MHz / 3 = 157.33 MHz, as 315 / 2: the 75 Hz timing, as at any speed not a multiple of 126 MHz */
+#ifdef RES640_HIGH /* 472 MHz / 3 = 157.33 MHz, as 315 / 2: the 75 Hz timing, as at any speed not a multiple of 126 MHz */
             if (Option.Resolution == R640x480f472)
                 hstx_target = hstx_input / 3;
+            else if (Option.Resolution == R640x480f496) /* 124 MHz, 59 Hz; the 2-bit INT field takes 4 as 0, its max + 1 */
+                hstx_target = hstx_input / 4;
             else
 #endif
             if (Option.Resolution == R640x480f378)
@@ -2212,8 +2215,8 @@
             HDMIloopX();
 #else
         if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R720x400 || Option.Resolution == R720x576
-#ifdef RES640_472
-            || Option.Resolution == R640x480f472
+#ifdef RES640_HIGH
+            || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
 #endif
         )
             HDMIloop0();

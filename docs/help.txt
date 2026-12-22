@@ -10796,11 +10796,13 @@ Where 'nn' is:
 On the PicoMiteHDMIWEB version 1280x720 and 1024x768 are not available and the
 abbreviated form 1024 selects 1024x600, so write the resolution out in full if
 a program has to run on more than one HDMI version.  For 640x480 the display
-frequency can be set to 60Hz (252MHz or 378MHz) or 75Hz (315MHz or, on the
-RP2350 except the PicoMiteHDMIWEB and PicoMiteHDMIBTH, 472MHz) by appending
-'cpuspeedinKHz' to the command (ie, 252000, 378000, 315000 or 472000).  472MHz
-needs a core supply of about 1.6V, and it is refused on a PicoComputer 3
-before version 3.4, whose core supply is a fixed 1.35V.
+frequency can be set to 60Hz (252MHz, 378MHz or, on the RP2350 except the
+PicoMiteHDMIWEB and PicoMiteHDMIBTH, 496MHz) or 75Hz (315MHz or, on the same
+versions as 496MHz, 472MHz) by appending 'cpuspeedinKHz' to the command (ie,
+252000, 315000, 378000, 472000 or 496000).  472MHz and 496MHz need a core
+supply of about 1.6V and not every board will run at them.  496MHz, whose
+picture is at 59Hz, is for monitors that do not accept 75Hz.  It leaves very
+little margin, so use 472MHz if the monitor accepts it.
 Each VGA and HDMI resolution can operate in a number of modes which are set
 using the MODE command.
 Note that the 800x600, 848x480 and 800x480 resolutions reduce both the maximum
@@ -13099,11 +13101,11 @@ firmware.  'nn' is one of the resolutions supported by OPTION RESOLUTION:
 1280x720 or 1280
 The CPU clock speed is automatically changed to that required by the new
 resolution and the display restarts in MODE 1 (use the MODE command to select
-another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz
-or 378MHz) or 75Hz (315MHz or, except on the PicoMiteHDMIWEB and
-PicoMiteHDMIBTH, 472MHz) by appending 'cpuspeedinKHz' to the command (ie,
-252000, 378000, 315000 or 472000) as per OPTION RESOLUTION (472MHz is refused
-on a PicoComputer 3 before version 3.4).
+another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz,
+378MHz or, except on the PicoMiteHDMIWEB and PicoMiteHDMIBTH, 496MHz) or 75Hz
+(315MHz or, on the same versions as 496MHz, 472MHz) by appending
+'cpuspeedinKHz' to the command (ie, 252000, 315000, 378000, 472000 or 496000)
+as per OPTION RESOLUTION, which has the limits of 472MHz and 496MHz.
 The change is not saved; on reset or power up the resolution will return to
 that set by OPTION RESOLUTION.
 The 800x600, 848x480, 800x480 and 720x576 resolutions need a larger

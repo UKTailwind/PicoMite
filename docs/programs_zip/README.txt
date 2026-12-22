@@ -426,10 +426,11 @@ an empty disk to copy: put it in a drive, and DSKINIT formats it.
 
 On a Pico Computer 3 it needs the CPU at 378 MHz or more to draw every frame:
 OPTION RESOLUTION 640,378000 (or 640,472000 from 8.00.00RC6, with 23% to
-spare). At 315 MHz it keeps the Dragon's speed but draws about two frames in
-three. On firmware 8.00.00RC5 do not use 640,504000: there it stopped with a
-fault. The PicoCalc draws every frame. Its chapter of
-PicoMite_App_User_Guide.pdf has the rest.
+spare, or 640,496000 after 8.00.00RC7, for monitors that do not accept 75 Hz).
+At 315 MHz it keeps the Dragon's speed but draws about two frames in three. On
+firmware 8.00.00RC5 do not use 640,504000: there it stopped with a fault. The
+PicoCalc draws every frame. Its chapter of PicoMite_App_User_Guide.pdf has the
+rest.
 
 
 MSX and MSX2 emulator

@@ -84,7 +84,7 @@ extern "C"
 
 #ifdef HDMI // RP2350 HDMI
 #define MAXMODES 5
-#define MAX_CPU 472000 // (see the PICOMITE block)
+#define MAX_CPU 496000 // 640x480 at 496 MHz (graphics/Screens.h)
 #define MIN_CPU FreqX
 #ifdef USBKEYBOARD
 #if defined(PICOMITEPC3)
@@ -283,7 +283,7 @@ extern "C"
 #endif
 #else // rp2350 VGA
 #define MAXMODES 3
-#define MAX_CPU 472000 // (see the PICOMITE block)
+#define MAX_CPU 496000 // 640x480 at 496 MHz (graphics/Screens.h)
 #define MIN_CPU 252000
 #ifdef USBKEYBOARD
    /* +32 KB (2026-09-29): Route B (P1-P5) went 19.5 KB over. */
@@ -499,7 +499,8 @@ extern "C"
       its own regulator runs 640x480 at 504 MHz. 472 MHz from 14 December 2026 (Peter): at 504 a PC3 v3.4 (its
       core from a 1.6 V regulator) faulted in a loadable program with its code in SRAM (the Dragon emulator), and
       ran it at 472 without a fault; 640x480 at 472 MHz takes 315 MHz's 75 Hz timing, with HSTX or the VGA PIO at
-      clk_sys / 3 (graphics/Screens.h). Options saved above 472 MHz come back at 472 (PicoMite.c's boot). A board
+      clk_sys / 3 (graphics/Screens.h). Options saved above a build's limit come back at it (PicoMite.c's boot).
+      The HDMI and VGA builds take 496 MHz since 22 December 2026, for a 60 Hz picture. A board
       on the RP2350's own regulator gets 1.60 V above 320 MHz (PicoMite.c); whether a chip runs at a given speed
       is for the user to find. */
 #define MAX_CPU 472000

@@ -3137,8 +3137,8 @@ void MIPS16 printoptions(void)
     if (Option.Resolution == R720x576)
         PO2StrInt("RESOLUTION", "720x576", Option.CPU_Speed);
     if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378
-#ifdef RES640_472
-        || Option.Resolution == R640x480f472
+#ifdef RES640_HIGH
+        || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
 #endif
     )
         PO2StrInt("RESOLUTION", "640x480", Option.CPU_Speed);
@@ -7307,16 +7307,14 @@ void MIPS16 cmd_option(void)
         {
             if (argc == 3)
             {
-#ifdef RES640_472 /* 472000 too */
-                int i = getint(argv[2], Freq252P, Freq472P);
-                if (!(i == Freq252P || i == Freq480P || i == Freq378P || i == Freq472P))
+#ifdef RES640_HIGH /* 472000 and 496000 too */
+                int i = getint(argv[2], Freq252P, Freq496P);
+                if (!(i == Freq252P || i == Freq480P || i == Freq378P || i == Freq472P || i == Freq496P))
                     error("Invalid speed");
                 if (i == Freq472P)
-                {
-                    if (PC3Refuses472())
-                        error("472 MHz is too fast for this Pico Computer 3 (1.35 V core)");
                     Option.Resolution = R640x480f472;
-                }
+                else if (i == Freq496P)
+                    Option.Resolution = R640x480f496;
                 else
 #else
                 int i = getint(argv[2], Freq252P, Freq378P);

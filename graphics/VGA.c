@@ -335,7 +335,7 @@
     void QVgaPioInit()
     {
         int i;
-        if ((Option.CPU_Speed % 126000) == 0)
+        if (TIMING_640_60HZ)
         {
             QVGA_TOTAL = 4000; // total clock ticks (= QVGA_HSYNC + QVGA_BP + WIDTH*QVGA_CPP[1600] + QVGA_FP)
             QVGA_HSYNC = 480;  // horizontal sync clock ticks

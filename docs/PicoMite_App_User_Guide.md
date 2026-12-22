@@ -1164,11 +1164,12 @@ XRoar follows every cycle of the Dragon's processor and every line of its video 
 <!-- widths: 40,60 -->
 | CPU speed | On a PicoComputer 3 |
 |---|---|
+| 496 MHz: `OPTION RESOLUTION 640,496000` | The Dragon's full speed, every frame drawn, with 29% to 31% of the time to spare. For monitors that do not accept 75 Hz; it leaves the board very little margin. Firmware later than V8.00.00RC7 |
 | 472 MHz: `OPTION RESOLUTION 640,472000` | The Dragon's full speed, every frame drawn, with 23% of the time to spare. Firmware V8.00.00RC6 or later |
 | 378 MHz: `OPTION RESOLUTION 640,378000` | The Dragon's full speed, every frame drawn, with 4% to 9% to spare |
 | 315 MHz, the usual 640x480 | The Dragon's full speed, but only about two frames in three are drawn, so movement is less smooth |
 
-When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place.
+When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place, and firmware later than V8.00.00RC7 has 496 MHz as well.
 
 ### What You Need
 

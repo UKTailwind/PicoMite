@@ -14,21 +14,32 @@
 
 #ifdef PICOMITEVGA
 #if defined(rp2350) && !defined(HDMICUTDOWN)
-/* 640x480 at 472 MHz (Peter, 14 December 2026; 504 MHz from 5 December until then, which faulted), on the RP2350
-   HDMI and VGA builds: OPTION RESOLUTION 640,472000, and on HDMI RESOLUTION 640,472000, is R640x480f472, with HSTX
-   (HDMI.c) or the VGA PIO (PicoMite.c) at clk_sys / 3, 157.33 MHz, and 315 MHz's 75 Hz timing (315 / 2 = 157.5 MHz):
-   the timings take 60 Hz only at a multiple of 126 MHz (MODE_*_S_* below, VGA.c's QVgaPioInit). Refused on a Pico
-   Computer 3 with a fixed 1.35 V core (PC3Refuses472). */
-#define RES640_472
+/* 640x480 at 472 and 496 MHz, on the RP2350 HDMI and VGA builds: OPTION RESOLUTION 640,472000 or 640,496000, and on
+   HDMI RESOLUTION with the same. The 60 Hz timing goes with the multiples of 126 MHz and 496 MHz (TIMING_640_60HZ
+   below: MODE_*_S_* and VGA.c's QVgaPioInit), so:
+     R640x480f472: HSTX (HDMI.c) or the VGA PIO (PicoMite.c) at clk_sys / 3, 157.33 MHz, and 315 MHz's 75 Hz timing
+     R640x480f496: at clk_sys / 4, 124 MHz, and the 60 Hz timing: 59 Hz
+   504 was there from 5 to 14 December 2026, when 472 replaced it (a PC3 faulted at 504: there its core now and then
+   gets the stack pointer wrong as a function returns, some 40 times in a million calls of one routine; at 500, 8 times
+   in 25 million; at 496, never in 10 million). 496 is beside 472 since 22 December 2026 (Peter: for monitors that
+   won't take 75 Hz). Neither is refused on any board: whether a chip and
+   its core supply run at that speed is for the user to find. */
+#define RES640_HIGH
 #endif
 /* CPU frequency definitions */
 #define Freq720P 372000
 #define Freq480P 315000
 #define Freq252P 252000
 #define Freq378P 378000
-#ifdef RES640_472
+#ifdef RES640_HIGH
 #define Freq472P 472000
-int PC3Refuses472(void); /* PicoMite.c: a Pico Computer 3 whose DVDD is a fixed 1.35 V regulator */
+#define Freq496P 496000
+#endif
+/* the 525-line, 60 Hz 640x480 timing: at the multiples of 126 MHz, and at 496 MHz (59 Hz) */
+#ifdef RES640_HIGH
+#define TIMING_640_60HZ (Option.CPU_Speed % 126000 == 0 || Option.CPU_Speed == Freq496P)
+#else
+#define TIMING_640_60HZ (Option.CPU_Speed % 126000 == 0)
 #endif
 #define Freq576 404000 // 576p: 12 MHz x 101 / 3; HSTX at clk_sys / 3, the pixel clock a fifth of that: 26.93 MHz, 0.25%
                        // under CEA-861's 27 MHz (405 MHz would need the PLL's VCO at 1620 MHz, above its 1600)
@@ -69,22 +80,23 @@ typedef enum
     /* 576p: 720x576 at 50 Hz (CEA-861's 864 x 625), the full HDMI builds: 404 MHz (Freq576) with HSTX at clk_sys / 3,
        and, as 800x600, a framebuffer pool of 360 x 288 x 2 taken from the heap at boot (OPTION RESOLUTION) */
     R720x576 = 13,
-#ifdef RES640_472
-    R640x480f472 = 14, /* 640x480 at 472 MHz (RES640_472, above); 504 MHz until 14 December 2026, so options saved
-                          then come back at 472 (PicoMite.c's boot) */
+#ifdef RES640_HIGH
+    R640x480f472 = 14, /* 640x480 at 472 MHz (RES640_HIGH, above). 14 was 504 MHz's until 14 December 2026: options
+                          saved then, 14 with 504000, become R640x480f496 at the boot (PicoMite.c) */
+    R640x480f496 = 15, /* 640x480 at 496 MHz */
 #endif
 } Resolution_TypeDef;
 static const int CPUFreqs[] = {FreqDefault, Freq720P, Freq480P, Freq252P, Freq378P, FreqXGA, FreqSVGA, Freq848, Freq400, FreqY, FreqX,
                                Freq480P /* (11, R640x480x8: its speed is its own) */, Freq400 /* (12, R720x400x8) */, Freq576
-#ifdef RES640_472
-                               , Freq472P /* (14, R640x480f472) */
+#ifdef RES640_HIGH
+                               , Freq472P /* (14, R640x480f472) */, Freq496P /* (15, R640x480f496) */
 #endif
 };
 /* Display capability macros */
-#ifdef RES640_472 /* R640x480f472 too */
+#ifdef RES640_HIGH /* R640x480f472 and f496 too */
 #define FullColour (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378 || \
                     Option.Resolution == R640x480f315 || Option.Resolution == R720x400 || Option.Resolution == R720x576 || \
-                    Option.Resolution == R640x480f472)
+                    Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496)
 #else
 #define FullColour (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378 || \
                     Option.Resolution == R640x480f315 || Option.Resolution == R720x400 || Option.Resolution == R720x576)
@@ -226,14 +238,14 @@ static const int CPUFreqs[] = {FreqDefault, Freq720P, Freq480P, Freq252P, Freq37
 #define SYNC_V1_H1 (TMDS_CTRL_11 | (TMDS_CTRL_00 << 10) | (TMDS_CTRL_00 << 20))
 
 #define MODE_H_S_SYNC_POLARITY 0
-#define MODE_H_S_FRONT_PORCH (Option.CPU_Speed % 126000 == 0 ? 16 : 16)
-#define MODE_H_S_SYNC_WIDTH (Option.CPU_Speed % 126000 == 0 ? 96 : 64)
-#define MODE_H_S_BACK_PORCH (Option.CPU_Speed % 126000 == 0 ? 48 : 120)
+#define MODE_H_S_FRONT_PORCH (TIMING_640_60HZ ? 16 : 16)
+#define MODE_H_S_SYNC_WIDTH (TIMING_640_60HZ ? 96 : 64)
+#define MODE_H_S_BACK_PORCH (TIMING_640_60HZ ? 48 : 120)
 
 #define MODE_V_S_SYNC_POLARITY 0
-#define MODE_V_S_FRONT_PORCH (Option.CPU_Speed % 126000 == 0 ? 10 : 1)
-#define MODE_V_S_SYNC_WIDTH (Option.CPU_Speed % 126000 == 0 ? 2 : 3)
-#define MODE_V_S_BACK_PORCH (Option.CPU_Speed % 126000 == 0 ? 33 : 16)
+#define MODE_V_S_FRONT_PORCH (TIMING_640_60HZ ? 10 : 1)
+#define MODE_V_S_SYNC_WIDTH (TIMING_640_60HZ ? 2 : 3)
+#define MODE_V_S_BACK_PORCH (TIMING_640_60HZ ? 33 : 16)
 
 #define MODE_H_F_SYNC_POLARITY 0
 #define MODE_H_F_ACTIVE_PIXELS 640
