@@ -6399,7 +6399,7 @@ void __not_in_flash_func(gpio_callback)(uint gpio, uint32_t events)
     if (MOUSE_CLOCK && gpio == PinDef[MOUSE_CLOCK].GPno)
         MNInterrupt(data);
 #endif
-    if (gpio == PinDef[IRpin].GPno)
+    if (IRpin != 99 && gpio == PinDef[IRpin].GPno) // (99: IR not open, and no entry of PinDef)
         IRHandler();
     if (gpio == PinDef[Option.INT1pin].GPno)
         TM_EXTI_Handler_1();

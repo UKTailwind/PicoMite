@@ -2659,7 +2659,7 @@ void ReadBLITBufferSSD1963(int x1, int y1, int x2, int y2, unsigned char *p)
         uSec(2);
         SetAreaSSD1963(x1, 0, x2, y2 - VRes);
         WriteComand(CMD_RD_MEMSTART);
-        gpio_set_dir_in_masked64(0xFFFF);
+        gpio_set_dir_in_masked64((uint64_t)0xFFFF << SSD1963data); // (was 0xFFFF: GP0-GP15, wherever the bus is)
         uSec(2);
         for (i = (x2 - x1 + 1) * (y2 - VRes + 1); i > 1; i--)
         { // NB loop counter terminates 1 pixel earlier
@@ -2673,7 +2673,7 @@ void ReadBLITBufferSSD1963(int x1, int y1, int x2, int y2, unsigned char *p)
             gpio_put(SSD1963_RD_GPPIN, 1);
             *pp++ = ((gpio_get_all64() & ((uint64_t)0xFFFF << SSD1963data)) >> SSD1963data);
         }
-        gpio_set_dir_out_masked64((uint64_t)0xFFFF < SSD1963data);
+        gpio_set_dir_out_masked64((uint64_t)0xFFFF << SSD1963data); // (was "<": no pin, the bus left as inputs)
         uSec(2);
     }
     else

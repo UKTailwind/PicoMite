@@ -3945,10 +3945,12 @@ void MIPS16 disable_audio(void)
     if (!IsInvalidPin(Option.audio_i2s_bclk))
         ExtCfg(Option.audio_i2s_bclk, EXT_NOT_CONFIG, 0);
 
-    if (!IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
+    /* LRCK, the pin after BCLK: only with I2S set, as an unset BCLK has no GP number to look up in PINMAP */
+    if (!IsInvalidPin(Option.audio_i2s_bclk) && !IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
+    {
         ExtCurrentConfig[PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]] = EXT_DIG_IN;
-    if (!IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
         ExtCfg(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1], EXT_NOT_CONFIG, 0);
+    }
 
     if (!IsInvalidPin(Option.audio_i2s_data))
         ExtCurrentConfig[Option.audio_i2s_data] = EXT_DIG_IN;

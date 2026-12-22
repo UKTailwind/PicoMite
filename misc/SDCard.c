@@ -3395,8 +3395,14 @@ void InitReservedIO(void)
 char *pinsearch(int pin)
 {
 	char *buff = GetTempStrMemory();
+	/* The pin's GP number (99 for none). A pin that is some count of GPs after an option's pin is found by comparing
+	   GP numbers: an option that is not set (PinDef[0], GP 99) then matches no pin. Looking that sum up in PINMAP
+	   read outside the table for an unset option, and named whichever pin the byte found there happened to be. */
+	int gp = (pin > 0 && pin <= NBRPINS) ? PinDef[pin].GPno : 99;
 #ifndef PICOMITEVGA
-	int ssd = PinDef[Option.SSD_DATA].GPno;
+	/* Which line of the SSD panel's data bus the pin is (D0 = 0), -1 with no panel. The panel is known by SSD_DATA,
+	   a pin number, not by SSD_DC, a GP number: that is 0 with DC on GP0, and the data pins then had no names. */
+	int ssdbit = Option.SSD_DATA ? gp - PinDef[Option.SSD_DATA].GPno : -1;
 	if (pin == Option.LCD_CD)
 		strcpy(buff, "LCD DC");
 	else if (pin == Option.LCD_CS)
@@ -3422,57 +3428,57 @@ char *pinsearch(int pin)
 	else if (pin == PINMAP[Option.SSD_RD] && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD RD");
 #endif
-	else if (pin == PINMAP[Option.SSD_RESET])
+	else if (Option.SSD_DATA && Option.SSD_RESET >= 0 && gp == Option.SSD_RESET)
 		strcpy(buff, "SSD RESET");
-	else if (pin == PINMAP[ssd] && Option.SSD_DC)
+	else if (ssdbit == 0)
 		strcpy(buff, "SSD D0");
-	else if (pin == PINMAP[ssd + 1] && Option.SSD_DC)
+	else if (ssdbit == 1)
 		strcpy(buff, "SSD D1");
-	else if (pin == PINMAP[ssd + 2] && Option.SSD_DC)
+	else if (ssdbit == 2)
 		strcpy(buff, "SSD D2");
-	else if (pin == PINMAP[ssd + 3] && Option.SSD_DC)
+	else if (ssdbit == 3)
 		strcpy(buff, "SSD D3");
-	else if (pin == PINMAP[ssd + 4] && Option.SSD_DC)
+	else if (ssdbit == 4)
 		strcpy(buff, "SSD D4");
-	else if (pin == PINMAP[ssd + 5] && Option.SSD_DC)
+	else if (ssdbit == 5)
 		strcpy(buff, "SSD D5");
-	else if (pin == PINMAP[ssd + 6] && Option.SSD_DC)
+	else if (ssdbit == 6)
 		strcpy(buff, "SSD D6");
-	else if (pin == PINMAP[ssd + 7] && Option.SSD_DC)
+	else if (ssdbit == 7)
 		strcpy(buff, "SSD D7");
 #if PICOMITERP2350
-	else if (pin == PINMAP[ssd + 8] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
+	else if (ssdbit == 8 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
 		strcpy(buff, "SSD D8");
-	else if (pin == PINMAP[ssd + 9] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
+	else if (ssdbit == 9 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
 		strcpy(buff, "SSD D9");
-	else if (pin == PINMAP[ssd + 10] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
+	else if (ssdbit == 10 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
 		strcpy(buff, "SSD D10");
-	else if (pin == PINMAP[ssd + 11] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
+	else if (ssdbit == 11 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF && Option.DISPLAY_TYPE < SSD1963_5_BUFF)))
 		strcpy(buff, "SSD D11");
-	else if (pin == PINMAP[ssd + 12] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
+	else if (ssdbit == 12 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
 		strcpy(buff, "SSD D12");
-	else if (pin == PINMAP[ssd + 13] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
+	else if (ssdbit == 13 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
 		strcpy(buff, "SSD D13");
-	else if (pin == PINMAP[ssd + 14] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
+	else if (ssdbit == 14 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
 		strcpy(buff, "SSD D14");
-	else if (pin == PINMAP[ssd + 15] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
+	else if (ssdbit == 15 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C) || ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)))
 		strcpy(buff, "SSD D15");
 #else
-	else if (pin == PINMAP[ssd + 8] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 8 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D8");
-	else if (pin == PINMAP[ssd + 9] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 9 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D9");
-	else if (pin == PINMAP[ssd + 10] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 10 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D10");
-	else if (pin == PINMAP[ssd + 11] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 11 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D11");
-	else if (pin == PINMAP[ssd + 12] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 12 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D12");
-	else if (pin == PINMAP[ssd + 13] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 13 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D13");
-	else if (pin == PINMAP[ssd + 14] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 14 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D14");
-	else if (pin == PINMAP[ssd + 15] && Option.SSD_DC && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
+	else if (ssdbit == 15 && ((Option.DISPLAY_TYPE > SSD_PANEL_8 && Option.DISPLAY_TYPE < VIRTUAL_C)))
 		strcpy(buff, "SSD D15");
 #endif
 	else
@@ -3559,7 +3565,7 @@ char *pinsearch(int pin)
 		strcpy(buff, "I2S DATA");
 	else if (pin == Option.audio_i2s_bclk)
 		strcpy(buff, "I2S BCLK");
-	else if (pin == PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1])
+	else if (gp == PinDef[Option.audio_i2s_bclk].GPno + 1)
 		strcpy(buff, "I2S LRCK");
 #ifdef PICOMITEVGA
 #ifndef HDMI
@@ -3567,13 +3573,13 @@ char *pinsearch(int pin)
 		strcpy(buff, "VGA BLUE");
 	else if (pin == Option.VGA_HSYNC)
 		strcpy(buff, "VGA HSYNC");
-	else if (pin == PINMAP[PinDef[Option.VGA_HSYNC].GPno + 1])
+	else if (gp == PinDef[Option.VGA_HSYNC].GPno + 1)
 		strcpy(buff, "VGA VSYNC");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 1])
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 1)
 		strcpy(buff, "VGA GREEN L");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 2])
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 2)
 		strcpy(buff, "VGA GREEN H");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 3])
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 3)
 		strcpy(buff, "VGA RED");
 #endif
 #endif
@@ -3608,17 +3614,17 @@ char *pinsearch(int pin)
 		strcpy(buff, "VGA BLUE L");
 	else if (pin == Option.VGA_HSYNC && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA HSYNC");
-	else if (pin == PINMAP[PinDef[Option.VGA_HSYNC].GPno + 1] && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+	else if (gp == PinDef[Option.VGA_HSYNC].GPno + 1 && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA VSYNC");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 1] && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 1 && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA BLUE H");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 2] && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 2 && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA GREEN L");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 3] && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 3 && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA GREEN H");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 4] && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 4 && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA RED L");
-	else if (pin == PINMAP[PinDef[Option.VGA_BLUE].GPno + 5] && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+	else if (gp == PinDef[Option.VGA_BLUE].GPno + 5 && Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
 		strcpy(buff, "VGA RED H");
 	else if (pin == PINMAP[26] && Option.LOCAL_KEYBOARD)
 		strcpy(buff, "KEYBOARD R1");
