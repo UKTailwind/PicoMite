@@ -148,13 +148,15 @@ OPTION AUTORUN 1
 CPU RESTART
 ```
 
-The board restarts and starts the program. If `OPTION WIFI` is set it joins your network first, which takes a few seconds, or up to half a minute if the network cannot be found. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
+The board restarts and starts the program. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
+
+**With Wi-Fi.** If `OPTION WIFI` is set, the board joins your network as it starts. With firmware newer than V8.00.00RC7 it does not wait for that: the program starts at once, and the board goes on trying to join in the background for as long as it takes. A program that needs the network waits for it where it first asks, for up to half a minute from the start, so the programs in this guide need nothing added. With V8.00.00RC7 and older the board joins first, which takes a few seconds, or up to half a minute if the network cannot be found, and then starts the program.
 
 - **To turn it off**, type `OPTION AUTORUN OFF`.
 - **To start a different program**, do the same again with `FLASH OVERWRITE 1` in place of `FLASH SAVE 1`.
 - **If slot 1 is already in use**, use slot 2 instead, in both commands. `FLASH LIST` shows what is in each slot.
 - **If the program crashes**, the board restarts and turns autorun off, so that you are back at the command prompt. `OPTION AUTORUN 1` turns it on again.
-- **If the program hangs** and you cannot leave it, restart the board and press Ctrl-C on the serial console while it says that it is connecting to Wi-Fi. The program is then not started.
+- **If the program hangs** and you cannot leave it, restart the board and press Ctrl-C on the serial console several times as it starts, from its first line on. The program is then not started. There are about two seconds to do it in; with V8.00.00RC7 and older, and Wi-Fi, there is also the time that it says it is connecting to Wi-Fi.
 - **After a firmware update**, you may need to set it up again, as an update can erase the flash slots.
 
 ### Leaving a Program
@@ -2231,6 +2233,14 @@ A station's address in a string after a comma plays that station at once, withou
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 ```
 
+From the release after V8.00.00RC7, `-play` and a station's name opens the screen with that station playing:
+
+```
+RUN "B:/radio/radio.app", "-play BBC Radio 4"
+```
+
+A favourite of that name is taken first. Capitals do not matter, nor does anything in brackets after the favourite's name, so "BBC Radio 3" plays a favourite called BBC Radio 3 (128k), and "BBC Radio 4" never plays BBC Radio 4 Extra. If none of your favourites fits, the directory is searched, and the station of that name is played, or else the first one it gives, the most listened to. An address can be given in place of a name. If the Wi-Fi has not joined your network yet, the radio waits for it and then plays, so this is the way to have a station playing at switch-on (see *Starting a Program at Switch-On* in the Introduction). A favourite is the surer choice there, as it does not need the directory to answer.
+
 ### The Screen
 
 The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB with a 320x240 panel it is the same picture as on a PicoComputer 3, at the panel's own size. It is worked from the keyboard, from a terminal on the serial console, or by touching it.
@@ -2380,7 +2390,8 @@ After the address, or in place of it, the string can have:
 <!-- widths: 25,75 -->
 | Option | What it does |
 |---|---|
-| -vol n | The volume, 0 to 100, for this run |
+| -play name | The screen, with the station of that name playing (see *Starting It*). The name is every word up to the next option |
+| -vol n | The volume, 0 to 100 |
 | -bw n | The highest bit rate, in bits a second, taken from an HLS station that offers several. It is 400000 unless you give it |
 | -back n | Starts a station n minutes behind its live broadcast, if it keeps that much (see *Going Back*) |
 | -text | Questions and answers at the console in place of the screen |
@@ -2388,7 +2399,7 @@ After the address, or in place of it, the string can have:
 | -k | HTTPS stations are not checked against cacert.pem |
 
 ```
-RUN "B:/radio/radio.app", "-vol 30"
+RUN "B:/radio/radio.app", "-play BBC Radio 4 -vol 30"
 ```
 
 ### Speed
