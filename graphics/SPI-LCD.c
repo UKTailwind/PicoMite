@@ -2102,14 +2102,39 @@ void ReadBufferSPISCR(int x1, int y1, int x2, int y2, unsigned char *p)
 	}
 }
 
+// Sends count pixels (in the .BMP file's order) to the window that is open, a block at a time through LCDBuffer, as the
+// rectangles are sent. Returns the pixel after the last one sent, for a write that goes on in a second window.
+static unsigned char *SendPixelsSPI(unsigned char *p, int count)
+{
+	int three = (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS);
+	int most = sizeof(LCDBuffer) / (three ? 3 : 2);
+	unsigned char flip = (Option.DISPLAY_TYPE == GC9A01 ? 0xFF : 0);
+	while (count > 0)
+	{
+		int n = (count < most ? count : most);
+		unsigned char *q = LCDBuffer;
+		count -= n;
+		for (; n > 0; n--, p += 3)
+		{
+			if (three)
+			{
+				*q++ = p[2];
+				*q++ = p[1];
+				*q++ = p[0];
+			}
+			else
+			{ // convert the colours to 565 format
+				*q++ = ((p[2] & 0xF8) | (p[1] >> 5)) ^ flip;
+				*q++ = (((p[1] & 0x1C) << 3) | (p[0] >> 3)) ^ flip;
+			}
+		}
+		spisendfast(LCDBuffer, q - LCDBuffer);
+	}
+	return p;
+}
+
 void DrawBufferSPI(int x1, int y1, int x2, int y2, unsigned char *p)
 {
-	union colourmap
-	{
-		char rgbbytes[4];
-		unsigned int rgb;
-	} c;
-	unsigned char q[3];
 	int i, t;
 	if (x2 <= x1)
 	{
@@ -2141,41 +2166,11 @@ void DrawBufferSPI(int x1, int y1, int x2, int y2, unsigned char *p)
 		y2 = VRes - 1;
 	i = (x2 - x1 + 1) * (y2 - y1 + 1);
 	DefineRegionSPI(x1, y1, x2, y2, 1);
-	while (i--)
-	{
-		c.rgbbytes[0] = *p++; // this order swaps the bytes to match the .BMP file
-		c.rgbbytes[1] = *p++;
-		c.rgbbytes[2] = *p++;
-		// convert the colours to 565 format
-		// convert the colours to 565 format
-		if (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS)
-		{
-			q[0] = c.rgbbytes[2];
-			q[1] = c.rgbbytes[1];
-			q[2] = c.rgbbytes[0];
-		}
-		else
-		{
-			q[0] = ((c.rgb >> 16) & 0b11111000) | ((c.rgb >> 13) & 0b00000111);
-			q[1] = ((c.rgb >> 5) & 0b11100000) | ((c.rgb >> 3) & 0b00011111);
-		}
-		if (Option.DISPLAY_TYPE == GC9A01)
-		{
-			q[0] = ~q[0];
-			q[1] = ~q[1];
-		}
-		SPIqueue(q);
-	}
+	SendPixelsSPI(p, i);
 	ClearCS(Option.LCD_CS); // set CS high
 }
 void DrawBufferSPISCR(int x1, int y1, int x2, int y2, unsigned char *p)
 {
-	union colourmap
-	{
-		char rgbbytes[4];
-		unsigned int rgb;
-	} c;
-	unsigned char q[3];
 	int i, t;
 	if (x2 <= x1)
 	{
@@ -2212,86 +2207,15 @@ void DrawBufferSPISCR(int x1, int y1, int x2, int y2, unsigned char *p)
 	if (y2 >= VRes)
 	{
 		DefineRegionSPI(x1, y1, x2, VRes - 1, 1);
-		for (i = (x2 - x1 + 1) * ((VRes - 1) - y1 + 1); i > 0; i--)
-		{
-			c.rgbbytes[0] = *p++; // this order swaps the bytes to match the .BMP file
-			c.rgbbytes[1] = *p++;
-			c.rgbbytes[2] = *p++;
-			// convert the colours to 565 format
-			// convert the colours to 565 format
-			if (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS)
-			{
-				q[0] = c.rgbbytes[2];
-				q[1] = c.rgbbytes[1];
-				q[2] = c.rgbbytes[0];
-			}
-			else
-			{
-				q[0] = ((c.rgb >> 16) & 0b11111000) | ((c.rgb >> 13) & 0b00000111);
-				q[1] = ((c.rgb >> 5) & 0b11100000) | ((c.rgb >> 3) & 0b00011111);
-			}
-			if (Option.DISPLAY_TYPE == GC9A01)
-			{
-				q[0] = ~q[0];
-				q[1] = ~q[1];
-			}
-			SPIqueue(q);
-		}
+		int first = (x2 - x1 + 1) * (VRes - y1);
+		p = SendPixelsSPI(p, first);
 		DefineRegionSPI(x1, 0, x2, y2 - VRes, 1);
-		for (i = (x2 - x1 + 1) * (y2 - VRes + 1); i > 0; i--)
-		{
-			c.rgbbytes[0] = *p++; // this order swaps the bytes to match the .BMP file
-			c.rgbbytes[1] = *p++;
-			c.rgbbytes[2] = *p++;
-			// convert the colours to 565 format
-			// convert the colours to 565 format
-			if (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS)
-			{
-				q[0] = c.rgbbytes[2];
-				q[1] = c.rgbbytes[1];
-				q[2] = c.rgbbytes[0];
-			}
-			else
-			{
-				q[0] = ((c.rgb >> 16) & 0b11111000) | ((c.rgb >> 13) & 0b00000111);
-				q[1] = ((c.rgb >> 5) & 0b11100000) | ((c.rgb >> 3) & 0b00011111);
-			}
-			if (Option.DISPLAY_TYPE == GC9A01)
-			{
-				q[0] = ~q[0];
-				q[1] = ~q[1];
-			}
-			SPIqueue(q);
-		}
+		SendPixelsSPI(p, i - first);
 	}
 	else
 	{
 		DefineRegionSPI(x1, y1, x2, y2, 1);
-		while (i--)
-		{
-			c.rgbbytes[0] = *p++; // this order swaps the bytes to match the .BMP file
-			c.rgbbytes[1] = *p++;
-			c.rgbbytes[2] = *p++;
-			// convert the colours to 565 format
-			// convert the colours to 565 format
-			if (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS)
-			{
-				q[0] = c.rgbbytes[2];
-				q[1] = c.rgbbytes[1];
-				q[2] = c.rgbbytes[0];
-			}
-			else
-			{
-				q[0] = ((c.rgb >> 16) & 0b11111000) | ((c.rgb >> 13) & 0b00000111);
-				q[1] = ((c.rgb >> 5) & 0b11100000) | ((c.rgb >> 3) & 0b00011111);
-			}
-			if (Option.DISPLAY_TYPE == GC9A01)
-			{
-				q[0] = ~q[0];
-				q[1] = ~q[1];
-			}
-			SPIqueue(q);
-		}
+		SendPixelsSPI(p, i);
 	}
 	ClearCS(Option.LCD_CS); // set CS high
 }
