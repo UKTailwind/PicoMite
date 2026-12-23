@@ -181,7 +181,7 @@ Filters affect the file list only; directory entries are always shown.
 
 Copies the selected item (or all marked items) from the active panel to the other panel's current directory.
 
-- FM asks before replacing each existing file, including those in a marked selection or a subdirectory. Press `Y` to replace that file. Press `N` or `Esc` to stop the copy. Files already copied stay in the destination.
+- FM asks before overwriting each file. Press `N` or `Esc` to stop the entire copy. Files already copied stay in the destination.
 - Directory copy is recursive and works across drives.
 
 ### Delete — `DEL`
@@ -213,7 +213,7 @@ Prompts for a directory name and creates it in the active panel's current path.
 
 ### New File — `N`
 
-Enter an unused name to create an empty file in the active folder and open it in the editor. If the file already exists, FM leaves it unchanged. Select it and press `F4` to edit it.
+Prompts for an unused filename, creates an empty file in the active panel's current path, and immediately opens it in the built-in editor.
 
 ### Go To Path — `G`
 
