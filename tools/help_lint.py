@@ -1,8 +1,7 @@
 """Check a help.txt against what cmd_help() will actually do with it.
 
 The reader here is a transcription of cmd_help() in core/Commands.c and
-pattern_matching() in third_party_mod/ff.c. The checks also cover the
-reference file format used by earlier firmware.
+pattern_matching() in third_party_mod/ff.c.
 
     python tools/help_lint.py docs/help.txt
     python tools/help_lint.py docs/help.txt --lookup "MATH*"
@@ -115,8 +114,7 @@ def lint(path):
     lf = raw.count(b"\n")
     if crlf != lf:
         problems.append(
-            "%d of %d line endings are bare LF - use CRLF for compatibility "
-            "with older readers" % (lf - crlf, lf))
+            "%d of %d line endings are bare LF - use CRLF" % (lf - crlf, lf))
 
     # One character per byte, so that offsets and lengths stay byte counts.
     text = raw.decode("latin-1")
