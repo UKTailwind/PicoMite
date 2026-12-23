@@ -1069,17 +1069,15 @@ PICOCALC ONLY
 Shuts down the RP2040 PicoMite and discards unsaved work. Save your work
 and close all files before using this command.
 
-If a file is open, MMBasic reports "Close files first". Shutdown can take
-several seconds. To resume the same session later, use CPU STANDBY."""),
+Shutdown can take several seconds. To resume the same session later,
+use CPU STANDBY."""),
     "CPU STANDBY": ("COMMAND", ["CPU STANDBY"], """\
 PICOCALC ONLY
 Pauses the session on the RP2040 PicoMite. Tap ON/OFF to resume with
 unsaved edits intact.
 
 You can also tap ON/OFF to enter standby. A program resumes at the next
-statement. For example, this prints 42 when you wake the PicoCalc.
-
-    CPU STANDBY : PRINT 42
+statement.
 
 Standby still uses battery power. Save your work before a long break.
 Use OPTION AUTOSLEEP for automatic standby."""),
@@ -1091,17 +1089,12 @@ seconds). The default is OFF.
 The timer runs at the prompt, in EDIT and in FM. It does not interrupt
 a running program, even while INPUT waits for a reply. Tap ON/OFF to wake.
 
-    OPTION AUTOSLEEP 300
-
-This sets a five-minute delay. The setting survives a restart. Read it
-with PRINT MM.INFO(OPTION AUTOSLEEP)."""),
+For a five-minute delay, use OPTION AUTOSLEEP 300. The setting survives
+a restart. Read it with PRINT MM.INFO(OPTION AUTOSLEEP)."""),
     "MM.INFO(OPTION AUTOSLEEP)": ("FUNCTION", ["MM.INFO(OPTION AUTOSLEEP)"], """\
 PICOCALC ONLY
 Returns the automatic standby delay on the RP2040 PicoMite in seconds,
-or 0 if disabled.
-
-After OPTION AUTOSLEEP 300, PRINT MM.INFO(OPTION AUTOSLEEP) returns 300
-throughout the countdown."""),
+or 0 if disabled."""),
     "MM.INFO(STANDBY)": ("FUNCTION", ["MM.INFO(STANDBY)"], """\
 PICOCALC ONLY
 Returns the last standby mode on the RP2040 PicoMite as a string.
