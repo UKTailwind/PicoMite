@@ -1,4 +1,4 @@
-"""Generate the reference A:/help.txt for MMBasic's HELP command.
+"""Generate the reference help.txt for MMBasic's HELP command.
 
 The topic corpus is harvested from the detailed-listing tables of
 docs/PicoMite_User_Manual.docx (read only - the manual is never modified),
@@ -11,7 +11,7 @@ format contract.
     python tools/gen_help.py --json out.json # the harvested corpus
 
 Format rules enforced here (all of them are things cmd_help() requires):
-  * CRLF line endings              - the seek-back in cmd_help() assumes them
+  * CRLF line endings              - cmd_help() assumed them up to V8.00.00RC7
   * every line < 200 characters    - the reader has a 256-byte buffer, unchecked
   * ASCII, and in body lines also the box-drawing characters of code page
     437 (0xB3-0xDA), which MMBasic's fonts draw; cmd_help() prints body

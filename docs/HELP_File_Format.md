@@ -1,7 +1,7 @@
 # The MMBasic `help.txt` file format
 
 MMBasic's `HELP` command reads its text from a plain file called `help.txt` on
-the A: drive. A reference file is supplied with the firmware, but you can edit
+the A: drive or, if A: has none, on the SD card. A reference file is supplied with the firmware, but you can edit
 it or write your own — for a library you maintain, for your own notes, or in
 another language.
 
@@ -11,8 +11,18 @@ topic simply never appears.
 
 ## Installing the file
 
-The file must be at `A:/help.txt` — the internal flash drive, lower case.
-LittleFS is case sensitive, so `HELP.TXT` will not be found.
+`HELP` looks in two places, in this order:
+
+1. `A:/help.txt` — the internal flash drive, lower case. LittleFS is case
+   sensitive, so `HELP.TXT` will not be found.
+2. `B:/PicoMite/help.txt` — the SD card, in a directory called `PicoMite`. This is
+   only looked at when A: has no `help.txt`, and only on a board with an SD card
+   set up. It saves the room on A:.
+
+It reads the first one it finds. If there is neither, or no card, the error is
+`A:/help.txt not found`.
+
+To put it on A::
 
 ```basic
 ' from an SD card
@@ -90,9 +100,9 @@ normal and the reference file accepts it.
 
 ### Rules
 
-1. **CRLF line endings.** The reader steps backwards over a line by its length
-   plus two, so a file saved with bare LF endings will not be read correctly.
-   Save as "Windows (CRLF)" in your editor.
+1. **CRLF line endings.** Save as "Windows (CRLF)" in your editor. Firmware up to
+   V8.00.00RC7 stepped backwards over a line by its length plus two, so it does not
+   read a file with bare LF endings correctly; later firmware reads either.
 2. **Keep lines under 250 characters.** The reader has a fixed 256-byte line
    buffer. Long paragraphs are fine — just break them across lines and let the
    firmware re-wrap them.

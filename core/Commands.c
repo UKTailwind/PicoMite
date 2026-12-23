@@ -2703,84 +2703,84 @@ int printWrappedText(const char *text, int screenWidth, int listcnt, int all)
 	return listcnt;
 }
 
+/* HELP's file: A:/help.txt or, only when A: has none, /PicoMite/help.txt on the SD card. NULL when neither is there.
+   Many boards have no SD card, so nothing about it is an error here: it is not asked for unless one is set up (InitSDCard
+   stops with an error otherwise), and with OptionFileErrorAbort off a missing card, directory or file is only a "no".
+   MM.ERRNO is put back, for the error that HELP then gives to be the one it gives on a board without a card. */
+static char *HelpFileName(void)
+{
+	char *name = "A:/help.txt";
+	if (ExistsFile(name) == 1)
+		return name;
+	if (!SDCardConfigured())
+		return NULL;
+	int oldfs = FatFSFileSystem, oldabort = OptionFileErrorAbort, olderrno = MMerrno;
+	OptionFileErrorAbort = 0;
+	name = "B:/PicoMite/help.txt";
+	if (ExistsFile(name) != 1)
+		name = NULL;
+	OptionFileErrorAbort = oldabort;
+	FatFSFileSystem = oldfs;
+	MMerrno = olderrno;
+	return name;
+}
+
+// a line of help.txt in buff without its line end, and without what does not fit; 0 at the end of the file
+static int HelpLine(int fnbr, char *buff)
+{
+	char *in = buff;
+	if (FileEOF(fnbr))
+		return 0;
+	memset(buff, 0, STRINGSIZE);
+	while (!FileEOF(fnbr))
+	{
+		char c = FileGetChar(fnbr);
+		if (c == '\n')
+			break;
+		if (c == '\r')
+			continue;
+		if (in < buff + STRINGSIZE - 1)
+			*in++ = c;
+	}
+	return 1;
+}
+
 void cmd_help(void)
 {
 	getcsargs(&cmdline, 1);
-	if (!ExistsFile("A:/help.txt"))
+	char *name = HelpFileName();
+	if (name == NULL)
 		error("A:/help.txt not found");
 	if (!argc)
 	{
 		MMPrintString("Enter help and the name of the command or function\r\nUse * for multicharacter wildcard or ? for single character wildcard\r\n");
+		return;
 	}
-	else
+	int fnbr = FindFreeFileNbr();
+	char *buff = GetTempStrMemory();
+	char *p = (char *)getCstring(argv[0]);
+	skipspace(p);
+	if (!BasicFileOpen(name, fnbr, FA_READ))
+		return;
+	int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
+	bool have = false; // buff has a topic's line, read as the end of the text before it
+	while (have || HelpLine(fnbr, buff))
 	{
-		int fnbr = FindFreeFileNbr();
-		char *buff = GetTempStrMemory();
-		BasicFileOpen("A:/help.txt", fnbr, FA_READ);
-		int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
-		char *p = (char *)getCstring(argv[0]);
-		bool end = false;
-		while (!FileEOF(fnbr))
-		{ // while waiting for the end of file
-			memset(buff, 0, STRINGSIZE);
-			char *in = buff;
-			while (1)
-			{
-				if (FileEOF(fnbr))
-				{
-					end = true;
-					break;
-				}
-				char c = FileGetChar(fnbr);
-				if (c == '\n')
-					break;
-				if (c == '\r')
-					continue;
-				*in++ = c;
-			}
-			if (end)
-				break;
-			skipspace(p);
+		have = false;
+		if (buff[0] != '~' || !pattern_matching(p, &buff[1], 0, 0))
+			continue;
+		while (HelpLine(fnbr, buff)) // the topic's text, up to the next topic's line
+		{
 			if (buff[0] == '~')
 			{
-				if (pattern_matching(p, &buff[1], 0, 0))
-				{
-					while (1)
-					{ // loop through all lines for the command
-						memset(buff, 0, STRINGSIZE);
-						char *in = buff;
-						while (1)
-						{ // get this line
-							if (FileEOF(fnbr))
-							{
-								end = true;
-								break;
-							}
-							char c = FileGetChar(fnbr);
-							if (c == '\n')
-								break;
-							if (c == '\r')
-								continue;
-							*in++ = c;
-						}
-						if (end)
-							break;
-						if (buff[0] == '~')
-						{ // now we need to rewind the file to check this line
-							ListNewLine(&ListCnt, false);
-							lfs_file_seek(&lfs, FileTable[fnbr].lfsptr, -(strlen(buff) + 2), LFS_SEEK_CUR);
-							break;
-						}
-						else
-						{
-							ListCnt = printWrappedText(buff, Option.Width - 1, ListCnt, false);
-						}
-					}
-				}
+				have = true;
+				ListNewLine(&ListCnt, false);
+				break;
 			}
+			ListCnt = printWrappedText(buff, Option.Width - 1, ListCnt, false);
 		}
-		FileClose(fnbr);
 	}
+	FileClose(fnbr);
 }
 void MIPS16 cmd_run(void)
 {

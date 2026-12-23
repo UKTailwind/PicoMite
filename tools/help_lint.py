@@ -9,7 +9,7 @@ firmware would trip over it too.
 
 Checks:
   * every topic header is reachable by typing its own name at HELP
-  * CRLF endings (the seek-back in cmd_help() assumes them)
+  * CRLF endings (cmd_help() assumed them up to V8.00.00RC7)
   * no line >= 256 bytes (the reader's buffer, which it does not bound-check)
   * ASCII; in body lines also code page 437's box drawing (0xB3-0xDA), which
     cmd_help() prints as it is and MMBasic's fonts draw; header lines 7-bit
@@ -115,8 +115,8 @@ def lint(path):
     lf = raw.count(b"\n")
     if crlf != lf:
         problems.append(
-            "%d of %d line endings are bare LF - cmd_help()'s seek-back "
-            "assumes CRLF" % (lf - crlf, lf))
+            "%d of %d line endings are bare LF - cmd_help() up to "
+            "V8.00.00RC7 needs CRLF" % (lf - crlf, lf))
 
     # One character per byte, so that offsets and lengths stay byte counts.
     text = raw.decode("latin-1")
