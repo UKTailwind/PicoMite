@@ -199,7 +199,11 @@ struct cmm2_services {
     int      (*keys_held)(int keys[7]);        /* KEYDOWN's: [0]-[5] the keys held (MMBasic's codes), [6] the modifier
                                                   bits; how many keys are held */
     int      (*keys_raw)(uint8_t report[8]);   /* the USB (or Bluetooth) keyboard's last report: [0] its modifier bits,
-                                                  [2]-[7] the HID usage codes of the keys held; how many are held */
+                                                  [2]-[7] the HID usage codes of the keys held; how many are held. Its
+                                                  keys are keys_held's in reverse order: [2 + i] is keys_held's
+                                                  [n - 1 - i]. With no USB keyboard (the PicoCalc's) it is made from
+                                                  keys_held, each key as the usage of the key that types it on a US
+                                                  keyboard, and keys_held lists those with none (its Alt) last */
     int      (*gamepad)(int n, int *lx, int *ly);   /* the pad in USB channel n (1-4): DEVICE(GAMEPAD n, B)'s bitmap, and
                                                   its left stick (LX and LY) in lx and ly if they are not NULL, 128 on a
                                                   generic pad, which has none; -1 if no pad is there */
@@ -302,6 +306,33 @@ struct cmm2_services {
     int      (*sock_state)(int h);             /* bits: 1 connected, 2 data (or, listening, a connection) waiting, 4
                                                   room to send, 8 the peer closed; or its error */
     int      (*sock_close)(int h);
+    /* the clock by NTP (after 8.00.00RC2: check size first) */
+    int      (*clock_ntp)(int timeout_ms);     /* the clock set by NTP from pool.ntp.org in OPTION TIMEZONE's hours
+                                                  from UTC, as the PicoMitePicoCalc and the WebMiteRP2350USB set it
+                                                  when their Wi-Fi joins at power-up; the status lines not printed;
+                                                  timeout_ms 0 is 5000: 0; 1 left as it is (OPTION TIMEZONE OFF, or an
+                                                  RTC configured, which set it at power-up); -4 not set, io_error()
+                                                  saying why (no network joined, no answer...); -19 no Wi-Fi here */
+    /* a touch screen (after 8.00.00RC2: check size first) */
+    int      (*touch)(int t[3]);               /* 1 if there is a touch screen, with t: x and y, in the pixels of the
+                                                  mode the screen is in, and 1 while it is touched (x and y are -1
+                                                  when it is not); 0 if there is none (t -1, -1, 0); -3 if the only
+                                                  one is an LCD panel's that is set up (OPTION TOUCH) and has not
+                                                  been calibrated (GUI CALIBRATE at the prompt). A USB touch
+                                                  screen on the builds with USB (its first contact, as TOUCH(X) and
+                                                  TOUCH(Y) give it), or an LCD panel's own, set up and calibrated
+                                                  with OPTION TOUCH and GUI CALIBRATE. Read it a few tens of times
+                                                  a second: an LCD panel's is a transfer on its bus */
+    /* TLS on a TCP handle (after 8.00.00RC5: check size first; the Colour Maximite 2's version 27, for the GIT command's
+       module), by the firmware's own mbedTLS, as WEB's HTTPS: the certificate always checked, against a bundle the
+       program gives, its dates against the clock, and the handshake done before sock_state reports the connection (a
+       refused certificate is an error there instead). The bundle and the handles go when the program ends, or when a
+       module goes (RUN, NEW). -19 in a build without Wi-Fi */
+    int      (*tls_ca)(const char *pem, int len);   /* len bytes of PEM certificates, the roots every TLS handle's
+                                                  server is checked against from now on (NULL: none); -22 if none of
+                                                  it is a certificate, -114 while a TLS handle is open */
+    int      (*sock_tls)(int h, const char *host);   /* TCP handle h, before sock_connect, made TLS to host: its name,
+                                                  for SNI and for the certificate's check. -22 with no bundle */
 };
 
 #define CMM2_PIN_OFF     0                     /* pin_setup's modes */

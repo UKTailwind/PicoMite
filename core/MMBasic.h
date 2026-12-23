@@ -932,6 +932,17 @@ int str_equal(const unsigned char *s1, const unsigned char *s2);
 
 /* Threads (core/Thread.c, docs/Threads_PicoMite_Review.md): what the rest of the firmware calls, each nothing at all
    without USE_THREADS (CMakeLists.txt, THREADS_VARIANTS). */
+/* A WEB or BLUETOOTH command's wait feeds Bluetooth as well, on the builds with a Bluetooth host: its SBC encoder and a
+   USB dongle are served only by bt_keyboard_poll (ProcessBT), which the network's waits did not call, so a speaker's
+   stream stopped for as long as one waited (18 December 2026: 1.4 s while a TLS connection opened through the USB Wi-Fi
+   adapter, on a Pico Computer 3 without its radio chip). It does nothing inside the network's callbacks (WebInCallback),
+   and at most once a millisecond. */
+#if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+void bt_netyield_poll(void);              // (bluetooth/BTKeyboard.c: bt_keyboard_poll, once a millisecond at most)
+#define NETYIELD_BT() bt_netyield_poll()
+#else
+#define NETYIELD_BT() do { } while (0)
+#endif
 #ifdef USE_THREADS
 #include "Thread.h"
 #define THREAD_MAIN_ONLY() ThreadMainOnly() // a command only the main program may run: RUN, CHAIN, NEW and the rest
@@ -939,7 +950,7 @@ int str_equal(const unsigned char *s1, const unsigned char *s2);
 #define THREADS_STOP() ThreadsStop()       // the program is ending: no other thread runs from here on
 #define THREADS_END() ThreadsEnd()         // the program is being replaced: its threads end with it
 #define INTMAY(r) IntMay((char *)(r))      // an interrupt source's routine: may its thread take it now (Thread.c)
-#define NetYield() do { if (ThreadCount) ThreadPoll(); } while (0) // a WEB or BLUETOOTH command's wait: the others run
+#define NetYield() do { if (ThreadCount) ThreadPoll(); NETYIELD_BT(); } while (0) // a WEB or BLUETOOTH command's wait: the others run
     char *IntScan(void);                   // the routine of a source that is due, without running it (MM_Misc.c)
 #else
 #define THREAD_MAIN_ONLY() do { } while (0)
@@ -947,7 +958,7 @@ int str_equal(const unsigned char *s1, const unsigned char *s2);
 #define THREADS_STOP() do { } while (0)
 #define THREADS_END() do { } while (0)
 #define INTMAY(r) 1
-#define NetYield() do { } while (0)
+#define NetYield() do { NETYIELD_BT(); } while (0)
 #define THREAD_HOLD_BEGIN() do { } while (0)
 #define THREAD_HOLD_END() do { } while (0)
 #endif

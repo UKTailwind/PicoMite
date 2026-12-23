@@ -221,6 +221,8 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMitePC3 MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #elif defined(PICOMITEHDMIBTH)
 #define MES_SIGNON "\rPicoMiteHDMIBTH MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#elif defined(USBWIFI) /* (the A or B below goes 6 characters further on than "PicoMiteHDMI"'s) */
+#define MES_SIGNON "\rPicoMiteHDMIUSBWEB MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #elif defined(PICOMITEHDMIWEB)
 #define MES_SIGNON "\rPicoMiteHDMIWEB MMBasic USB " CHIP " Edition V" VERSION "\r\n"
 #else
@@ -245,7 +247,7 @@ uint8_t PSRAMpin;
 
 #endif
 #ifdef PICOMITEWEB
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
 /* HDMIWEB also defines PICOMITEWEB but is an HDMI build — its MES_SIGNON
    was already set in the HDMI block above ("PicoMiteHDMIWEB"). Only the
    WiFi globals below are shared; don't redefine the WebMite banner. */
@@ -265,7 +267,11 @@ uint8_t PSRAMpin;
 #ifdef USBKEYBOARD
 #include "tusb.h"
 #include "host/hcd.h"
+#if defined(PICOMITEWEBUSB) && !defined(USBWIFI) // (USBWIFI: the PicoMite USB RP2350, its WiFi on a USB adapter)
+#define MES_SIGNON "\rWebMite MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#else
 #define MES_SIGNON "\rPicoMite MMBasic USB " CHIP " Edition V" VERSION "\r\n"
+#endif
     extern void hid_app_task(void);
     /* keytimer now lives in KeyboardMap.c (shared with the BLE-HID-host
        build) -- previously defined here too. */
@@ -289,7 +295,7 @@ uint8_t PSRAMpin;
 #include "pico/multicore.h"
     mutex_t frameBufferMutex; // mutex to lock frame buffer
 #endif
-#ifndef PICOMITEPICOCALC // (the PicoMitePicoCalc has it from the PICOMITEWEB block above)
+#if !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) // (they have it from the PICOMITEWEB block above)
     char LCDAttrib = 0;
 #endif
 #endif
@@ -377,6 +383,11 @@ uint8_t PSRAMpin;
        (ReloadOptionsKeepLive in FileIO.c) re-asserts it into
        Option.CPU_Speed after the flash byte-copy reverts it. */
     volatile uint32_t LiveCPUSpeed = 0;
+#if PICOMITERP2350
+    /* The display type MODE 800 has put in force (SSD1963.c, cmd_mode), 0 = none: re-asserted by
+       ReloadOptionsKeepLive like LiveCPUSpeed. */
+    volatile int LiveDisplayType = 0;
+#endif
     uint32_t __uninitialized_ram(_excep_code);
     uint64_t __uninitialized_ram(_persistent);
     extern uint32_t *g_vgalinemap;
@@ -717,7 +728,7 @@ uint8_t PSRAMpin;
     {43, 25, "GP25", DIGITAL_IN | DIGITAL_OUT | UART1RX | I2C0SCL | PWM4B, 99, 132},            // pseudo pin 43
     {44, 29, "GP29", DIGITAL_IN | DIGITAL_OUT | ANALOG_IN | UART0RX | I2C0SCL | PWM6B, 3, 134}, // pseudo pin 44
 #else
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: no radio on the board, so the four are a Pico Computer's)
     {41, 23, "GP23", DIGITAL_IN | DIGITAL_OUT | SPI0TX | I2C1SCL | PWM3B, 99, 131},             // pseudo pin 41
     {42, 24, "GP24", DIGITAL_IN | DIGITAL_OUT | SPI1RX | UART1TX | I2C0SDA | PWM4A, 99, 4},     // pseudo pin 42
     {43, 25, "GP25", DIGITAL_IN | DIGITAL_OUT | UART1RX | I2C0SCL | PWM4B, 99, 132},            // pseudo pin 43
@@ -976,7 +987,7 @@ uint8_t PSRAMpin;
             CursorRefresh();
         }
 #endif
-#ifdef PICOMITEWEB
+#if defined(PICOMITEWEB) && !defined(USBWIFI)
         WebHeartbeat(timenow); // the LED is on the WiFi chip; blinks connected or not
 #endif
 #if defined(TOUCH_GESTURES) && !defined(PICOMITEVGA)
@@ -1048,7 +1059,12 @@ uint8_t PSRAMpin;
 #ifdef USBKEYBOARD
         if (USBenabled && mSecTimer > 2000)
         {
+#if defined(USBBLUETOOTH) || defined(USBWIFI)
+            extern void USBTask(void); // (input/USBBluetooth.c, net/USBWiFi.c: tuh_task(), but not from inside itself)
+            USBTask();
+#else
             tuh_task();
+#endif
             hid_app_task();
             /* Play any pending USB connect/disconnect chime here, AFTER
                tuh_task() has returned - never from inside a mount callback,
@@ -1060,6 +1076,12 @@ uint8_t PSRAMpin;
                (these used to be a silent, fatal panic - see tinyusb-patches/). */
             extern void USB_fault_service(void);
             USB_fault_service();
+        }
+#endif
+#ifdef USBBLUETOOTH
+        {
+            extern void btc_service(void); // bluetooth/BTController.c: Bluetooth started, on a USB dongle or the CYW43
+            btc_service();
         }
 #endif
         /* The Bluetooth-host builds (BTH/HDMIBTH) are not polled here: like
@@ -2812,7 +2834,7 @@ int __not_in_flash_func(MMInkey)(void)
             // keep an occasional eye on heap usage so that we can check for the stack hitting the heap
             // used by TestStackOverflow()
 
-#if !defined(PICOMITEWEB) && !defined(PICOMITEHDMIBTH) && !defined(PM_PIO_HDMI_Z0P1)
+#if (!defined(PICOMITEWEB) || defined(USBWIFI)) && !defined(PICOMITEHDMIBTH) && !defined(PM_PIO_HDMI_Z0P1)
             /* HDMIBTH: default Option.heartbeatpin=43 (GP25) is the
                CYW43 chip select line. Even though ExtCurrentConfig[43]
                should stay EXT_NOT_CONFIG (the gpio_init in External.c
@@ -2833,7 +2855,7 @@ int __not_in_flash_func(MMInkey)(void)
     }
     void __not_in_flash_func(uSec)(int us)
     {
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
         if (us < 500)
         {
             busy_wait_us(us);
@@ -2863,7 +2885,11 @@ int __not_in_flash_func(MMInkey)(void)
     void __not_in_flash_func(CheckAbort)(void)
     {
 #ifdef PICOMITEWEB
+#ifdef USBWIFI
+        if (WIFIconnected || WebScanActive || USBWIFI_LOOKING) // (the USB Wi-Fi adapter is to be looked for again)
+#else
         if (WIFIconnected || WebScanActive) // no network work without a connection
+#endif
             ProcessWeb(1);
 #endif
         ProcessBT();
@@ -3123,7 +3149,10 @@ int __not_in_flash_func(MMInkey)(void)
 #endif
             MMPrintString("\r\n");
         }
-        uSec(250000);
+        /* busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network (and SaveOptions below
+           waited the same way), so a fault raised in lwIP (its assert's panic, issue #170) went back into lwIP from
+           here, faulted again inside this handler and locked the core up instead of restarting. */
+        busy_wait_us(250000);
         disable_interrupts_pico();
         LoadOptions();
         if (Option.NoReset == 0)
@@ -3153,29 +3182,110 @@ int __not_in_flash_func(MMInkey)(void)
 #else
 #ifdef PICOMITE
 #include "pico/multicore.h"
+/* Core 1 and the flash. While core 0 erases or programs the flash (or reads the BOOTSEL button, which takes its chip
+   select) the flash and the PSRAM serve no memory-mapped access: code run from them then, or data read from them, is a
+   bus fault on core 1 unless the XIP cache happens to hold the line, and the board hangs (a PicoCalc printing a line
+   and then writing to A:, 10 December 2026). Core 1's loop below and what it calls directly are in the SRAM, but what
+   draws is not: the panel's routines, the merges, the tables they read, a frame buffer in the PSRAM. So:
+   - core 1 does that only between PanelBegin and PanelEnd, with Core1Busy set, and PanelBegin (Core1Enter) does not
+     return while the flash is being written;
+   - core 0 puts each write between Core1Hold and Core1Release (FileIO.c, safe_flash_range_erase and the others, so
+     that it is every write: the A: drive, the options, a program, the library, variables). Core1Hold does not return
+     while Core1Busy is set.
+   Core1Enter sets Core1Busy and then looks at FlashHold, and Core1Hold sets FlashHold and then looks at Core1Busy, so
+   one of them always sees the other; it is core 1 that gives way, so a merge that runs all the time (MERGE ,R) cannot
+   keep core 0 out. The merges also let a write in between two batches of lines (FrameBuffer.c), so core 0 waits for
+   one batch, or for one copy of the screen.
+   Core 1 takes frameBufferMutex before Core1Enter, never after it: core 0 may hold the mutex when it writes the flash.
+   The wait has a limit, for a core 1 that has stopped: the write is then made as it was before there was a wait. A
+   fault on core 1 saves the options from there (sigbus), and waits for nothing. */
+volatile uint32_t Core1Busy = 0, FlashHold = 0;
+void __no_inline_not_in_flash_func(Core1Enter)(void)
+{
+    while (1)
+    {
+        Core1Busy = 1;
+        __dmb();
+        if (!FlashHold)
+            return;
+        Core1Busy = 0;
+        while (FlashHold)
+            __wfe(); // (Core1Release ends it with an SEV; one sent just before the WFE is remembered)
+    }
+}
+void Core1Hold(void) // (nests: fs_flash_prog's, and safe_flash_range_program's inside it)
+{
+    if (get_core_num() != 0)
+        return;
+    FlashHold++;
+    __dmb();
+    uint64_t limit = time_us_64() + 1000000;
+    while (Core1Busy && time_us_64() < limit)
+        tight_loop_contents();
+}
+void Core1Release(void)
+{
+    if (get_core_num() != 0)
+        return;
+    __dmb();
+    FlashHold--;
+    __sev(); // core 1 may be asleep in Core1Enter
+}
+static void __no_inline_not_in_flash_func(PanelBegin)(void)
+{
+    mutex_enter_blocking(&frameBufferMutex); // (in the SRAM)
+    Core1Enter();
+}
+static void __no_inline_not_in_flash_func(PanelEnd)(void)
+{
+    __dmb();
+    Core1Busy = 0;
+    mutex_exit(&frameBufferMutex);
+}
+// the SDK's multicore_fifo_pop_blocking and time_us_64 are in the flash
+static uint32_t __no_inline_not_in_flash_func(Core1Pop)(void)
+{
+    return multicore_fifo_pop_blocking_inline();
+}
+static uint64_t __no_inline_not_in_flash_func(Core1Time)(void)
+{
+    uint32_t hi = timer_hw->timerawh, lo, h;
+    while (1)
+    {
+        lo = timer_hw->timerawl;
+        h = timer_hw->timerawh;
+        if (h == hi)
+            return ((uint64_t)hi << 32) | lo;
+        hi = h;
+    }
+}
 void __not_in_flash_func(UpdateCore)()
 {
     while (true)
     {
+        /* Asleep until core 0 sends a command (a FIFO push ends a WFE, and one just before it is remembered) or an
+           interrupt, instead of spinning: see HDMIWaitLine (graphics/HDMI.c, 12 December 2026). */
+        if (!multicore_fifo_rvalid())
+            __wfe();
         // data memory barrier
         __dmb();
         if (multicore_fifo_rvalid())
         {
-            int command = multicore_fifo_pop_blocking();
+            int command = Core1Pop();
             if (command == 3)
             {
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
-                uint32_t timer = (uint32_t)multicore_fifo_pop_blocking();
+                uint8_t colour = (uint8_t)Core1Pop();
+                uint32_t timer = (uint32_t)Core1Pop();
                 uint64_t delaytime = 0;
                 if (timer)
-                    delaytime = time_us_64() + timer;
+                    delaytime = Core1Time() + timer;
                 mergerunning = true;
                 while (1)
                 {
                     if (multicore_fifo_rvalid())
                     {
                         int a;
-                        if (((a = multicore_fifo_pop_blocking()) == 0xff))
+                        if (((a = Core1Pop()) == 0xff))
                         {
                             mergerunning = false;
                             break;
@@ -3183,44 +3293,51 @@ void __not_in_flash_func(UpdateCore)()
                     }
                     if (timer)
                     {
-                        busy_wait_until(delaytime);
-                        delaytime = time_us_64() + timer;
+                        while (Core1Time() < delaytime)
+                            tight_loop_contents();
+                        delaytime = Core1Time() + timer;
                     }
+                    PanelBegin();
                     merge(colour);
+                    PanelEnd();
                 }
             }
             else if (command == 2)
             {
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
+                uint8_t colour = (uint8_t)Core1Pop();
+                PanelBegin();
                 merge(colour);
+                PanelEnd();
             }
             else if (command == 4)
             {
-                int x1 = multicore_fifo_pop_blocking();
-                int y1 = multicore_fifo_pop_blocking();
-                int w = multicore_fifo_pop_blocking();
-                int h = multicore_fifo_pop_blocking();
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
+                int x1 = Core1Pop();
+                int y1 = Core1Pop();
+                int w = Core1Pop();
+                int h = Core1Pop();
+                uint8_t colour = (uint8_t)Core1Pop();
+                PanelBegin();
                 blitmerge(x1, y1, w, h, colour);
+                PanelEnd();
             }
             else if (command == 5)
             {
-                int x1 = multicore_fifo_pop_blocking();
-                int y1 = multicore_fifo_pop_blocking();
-                int w = multicore_fifo_pop_blocking();
-                int h = multicore_fifo_pop_blocking();
-                uint8_t colour = (uint8_t)multicore_fifo_pop_blocking();
-                uint32_t timer = (uint32_t)multicore_fifo_pop_blocking();
+                int x1 = Core1Pop();
+                int y1 = Core1Pop();
+                int w = Core1Pop();
+                int h = Core1Pop();
+                uint8_t colour = (uint8_t)Core1Pop();
+                uint32_t timer = (uint32_t)Core1Pop();
                 uint64_t delaytime = 0;
                 if (timer)
-                    delaytime = time_us_64() + timer;
+                    delaytime = Core1Time() + timer;
                 mergerunning = true;
                 while (1)
                 {
                     if (multicore_fifo_rvalid())
                     {
                         int a;
-                        if (((a = multicore_fifo_pop_blocking()) == 0xff))
+                        if (((a = Core1Pop()) == 0xff))
                         {
                             mergerunning = false;
                             break;
@@ -3228,38 +3345,44 @@ void __not_in_flash_func(UpdateCore)()
                     }
                     if (timer)
                     {
-                        busy_wait_until(delaytime);
-                        delaytime = time_us_64() + timer;
+                        while (Core1Time() < delaytime)
+                            tight_loop_contents();
+                        delaytime = Core1Time() + timer;
                     }
+                    PanelBegin();
                     blitmerge(x1, y1, w, h, colour);
+                    PanelEnd();
                 }
 #if PICOMITERP2350
             }
             else if (command == 6)
             {
-                int x_low = (int)multicore_fifo_pop_blocking();
-                int y_low = (int)multicore_fifo_pop_blocking();
-                int scrollStart = (int)multicore_fifo_pop_blocking();
+                int x_low = (int)Core1Pop();
+                int y_low = (int)Core1Pop();
+                int scrollStart = (int)Core1Pop();
                 int x_high = x_low >> 16;
                 x_low &= 0xFFFF;
                 int y_high = y_low >> 16;
                 y_low &= 0xFFFF;
-                mutex_enter_blocking(&frameBufferMutex); // lock the frame buffer
+                PanelBegin();
                 copybuffertoscreen(x_low, y_low, x_high, y_high, scrollStart);
-                mutex_exit(&frameBufferMutex);
+                PanelEnd();
             }
             else if (command == 9)
             { // display on: a buffered panel's first picture is sent (BufferedPanelShow)
+                PanelBegin();
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                     WriteComand(0x29);
                 else
                     spi_write_command(0x29);
+                PanelEnd();
             }
             else if (command == 8)
-                BufferCopyMark = multicore_fifo_pop_blocking(); // (Draw.h: the copies pushed before it are done)
+                BufferCopyMark = Core1Pop(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
             {
-                int t = (int)multicore_fifo_pop_blocking();
+                int t = (int)Core1Pop();
+                PanelBegin();
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                 {
                     // SSD1963 buffered displays use 2x upscaling:
@@ -3274,15 +3397,16 @@ void __not_in_flash_func(UpdateCore)()
                     spi_write_data(t >> 8);
                     spi_write_data(t);
                 }
+                PanelEnd();
 #endif
             }
             else if (command == 1)
             {
-                uint8_t *s = (uint8_t *)multicore_fifo_pop_blocking();
-                mutex_enter_blocking(&frameBufferMutex); // lock the frame buffer
+                uint8_t *s = (uint8_t *)Core1Pop();
+                PanelBegin();
                 copyframetoscreen(s, 0, HRes - 1, 0, VRes - 1, 0);
                 mergedone = true;
-                mutex_exit(&frameBufferMutex);
+                PanelEnd();
             }
         }
     }
@@ -3519,8 +3643,21 @@ uint32_t testPSRAM(void)
        core1 then tears down its own DMA/HSTX and rebuilds for the new
        resolution. Call from core0; the caller does the subsequent
        setmode()/redraw. */
+    /* The handler's own rebuilds (graphics/HDMI.c, hdmi_resync) held off for a switch: none starts from now on,
+       and one already under way is waited for, so that core1 is not at HSTX while clk_sys moves. Called before
+       clk_sys is touched (CPUSpeedRuntime) and again here; restartHDMI lets go at its end. */
+    extern volatile bool hdmi_resync, hdmi_resync_hold, hdmi_rebuilding;
+    void HDMIHoldResync(void)
+    {
+        hdmi_resync_hold = true;
+        __dmb();
+        uint64_t deadline = time_us_64() + HDMI_BLANK_US + 300000;
+        while ((hdmi_resync || hdmi_rebuilding) && time_us_64() < deadline)
+            tight_loop_contents();
+    }
     void restartHDMI(int newres)
     {
+        HDMIHoldResync();
         HDMIres = newres;           // canonical live value, survives LoadOptions
         Option.Resolution = newres; // read by HDMICore once it re-enters setup
         __dmb();
@@ -3532,6 +3669,7 @@ uint32_t testPSRAM(void)
         uint64_t deadline = time_us_64() + HDMI_BLANK_US + 300000;
         while (hdmi_switch_pending && time_us_64() < deadline)
             tight_loop_contents();
+        hdmi_resync_hold = false;
         uSec(3000); // small settle before setmode() repaints
     }
 #endif
@@ -3647,7 +3785,7 @@ uint32_t testPSRAM(void)
         }
     }
 
-#if defined(PICOMITEBT) || defined(PICOMITEWEB) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
     extern PIO pioi2s;    // I2S audio's PIO and SM (Custom.c start_i2s), which
     extern uint8_t i2ssm; // share the cyw43 PIO - see the retune below
 #endif
@@ -3660,6 +3798,12 @@ uint32_t testPSRAM(void)
         if (speed == old)
             return 0;
         int raising = (speed > old);
+#ifdef HDMI
+        {
+            extern void HDMIHoldResync(void);
+            HDMIHoldResync(); /* (clk_sys is about to move: restartHDMI, which must follow, lets go) */
+        }
+#endif
 
         /* Target core voltage for the new speed (same thresholds as boot). */
         enum vreg_voltage v;
@@ -3736,7 +3880,7 @@ uint32_t testPSRAM(void)
            mid-flight). I2S audio shares that PIO on its own SM with its own
            divider (ResetAudioRate() re-derives it below), so only the radio's
            SM is retuned: the one the SDK claimed that isn't the I2S one. */
-#if defined(PICOMITEBT) || defined(PICOMITEWEB) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
         uint32_t cyw43_div = (speed + 79999) / 80000; // gSPI at most 40 MHz on every build, as at boot
         if (cyw43_div < 2)
             cyw43_div = 2;
@@ -3819,9 +3963,42 @@ uint32_t testPSRAM(void)
     }
 #endif /* !PICOMITEVGA || full-HDMI */
 #ifdef rp2350
+    /* A Pico Computer 3 from version 3.4 on (Peter, 12 December 2026): its SD card is wired for the card's 4-bit mode
+       (CLK GP28, CMD GP29, D0 to D3 GP30 to GP33), with 10k pull-ups on CMD and the four data lines, and its radio's
+       clock is GP26, where it was GP29. On an earlier board the card is in SPI mode on GP28 (MISO), GP30 (CLK), GP31
+       (MOSI) and GP33 (CS), and nothing pulls GP30 or GP31 up. 1 for a 3.4, 0 for an earlier board, -1 not known: set
+       at boot by TestPicoComputer3 on a board with the Pico Computer 3's 32 kHz clock on GP27. */
+    int PC3Version34 = -1;
+    /* GPgp has a pull-up on the board: it is driven low, then let go with the pad's pull-down on and its input
+       turned off, and read as soon as the input is turned on again. A 10k pull-up has taken it high by then; the
+       pull-down holds a pin with nothing on it low. (With its input on, RP2350-E9 can hold such a pin high against the
+       pull-down.) Left with the pull-down, as after a reset. */
+    static bool PC3PulledUp(uint gp)
+    {
+        gpio_init(gp);
+        gpio_set_pulls(gp, false, true);
+        gpio_set_input_enabled(gp, false);
+        gpio_set_dir(gp, GPIO_OUT);
+        busy_wait_us(10);
+        gpio_set_dir(gp, GPIO_IN);
+        busy_wait_us(50);
+        gpio_set_input_enabled(gp, true);
+        busy_wait_at_least_cycles(16);
+        bool up = gpio_get(gp);
+        gpio_set_function(gp, GPIO_FUNC_NULL);
+        return up;
+    }
+    /* 1 if this Pico Computer 3 is version 3.4 or later: GP30 and GP31 (the card's D0 and D1) are pulled up. Only on a
+       Pico Computer 3: on another board something else may be on those pins. */
+    int PC3Is34(void)
+    {
+        return PC3PulledUp(30) && PC3PulledUp(31);
+    }
     void TestPicoComputer3(void)
     {
-        if (*Option.platform)
+        /* A board set up as a Pico Computer 3 is looked at again at each boot, for its version only (PC3Version34) */
+        bool pc3 = strcmp((char *)Option.platform, "PICO COMPUTER 3") == 0;
+        if (*Option.platform && !pc3)
             return;
         gpio_init(27);
         gpio_set_input_enabled(27, TRUE);
@@ -3842,7 +4019,9 @@ uint32_t testPSRAM(void)
         }
         if (time_us_64() < timeout)
         {
-            configure((unsigned char *)"PICO COMPUTER 3", true);
+            PC3Version34 = PC3Is34(); /* (before anything else has its pins) */
+            if (!pc3)
+                configure((unsigned char *)"PICO COMPUTER 3", true);
         }
 #ifdef PICOMITEPC3
         /* No 32 kHz clock on GP27, so not a Pico Computer 3.  This firmware also runs the
@@ -3850,13 +4029,20 @@ uint32_t testPSRAM(void)
            the PSRAM's chip select says which: GP47 on the Pico Computer 2, GP8 on the
            RP2350pc.  Before anything else touches those pins: on the RP2350pc the default
            console UART on GP8 would select the PSRAM under the flash's reads. */
-        else if (psram_probe(47))
+        else if (!pc3 && psram_probe(47))
             configure((unsigned char *)"HDMIUSBI2S", true);
-        else if (psram_probe(8))
+        else if (!pc3 && psram_probe(8))
             configure((unsigned char *)"RP2350PC", true);
 #endif
-    }
+#ifdef PICOMITEUSBWIFI
+        /* This firmware is for the Pico Computers. One that has not been set up (a fresh flash: no platform) is a Pico
+           Computer 2 if it is an RP2350B, its own console on GP8/GP9 and its PSRAM on GP47 if it has one; with a Pico 2
+           (RP2350A) it is the original Pico Computer. Either restarts once, set up. */
+        else if (!pc3 && !*Option.platform)
+            configure((unsigned char *)(rp2350a ? "PICO COMPUTER" : "HDMIUSBI2S"), true);
 #endif
+    }
+#endif /* rp2350 */
 #ifdef MMBASIC_FM
     /* Called only after an FM-launched program has finished.  Keep the output
      * visible until the user acknowledges it, then permit the FM redraw. */
@@ -3927,6 +4113,25 @@ uint32_t testPSRAM(void)
         restart_reason = 0xFFFFFFFC;
 #endif
         uint32_t excep = _excep_code;
+#ifdef rp2350
+        /* Every RP2350 build went up to 504 MHz from 5 to 14 December 2026. Options saved
+           above the build's limit (472 MHz, or 496 on the HDMI and VGA builds) come back at that limit instead of
+           failing the check below, which resets every option. On the HDMI and VGA builds 640x480 at 504 MHz had the enum value R640x480f472 has now
+           (14): it becomes R640x480f496. Saved once the flash map is set, below. */
+        int cpu_options_changed = 0;
+        if (Option.Magic == MagicKey && Option.CPU_Speed > MAX_CPU && Option.CPU_Speed <= 504000)
+        {
+            Option.CPU_Speed = MAX_CPU;
+            cpu_options_changed = 1;
+        }
+#ifdef RES640_HIGH
+        if (Option.Magic == MagicKey && Option.Resolution == R640x480f472 && Option.CPU_Speed == Freq496P)
+        {
+            Option.Resolution = R640x480f496;
+            cpu_options_changed = 1;
+        }
+#endif
+#endif
         if (Option.Baudrate == 0 ||
             !(Option.Tab == 2 || Option.Tab == 3 || Option.Tab == 4 || Option.Tab == 8) ||
             !(Option.Autorun >= 0 && Option.Autorun <= MAXFLASHSLOTS + 1) ||
@@ -3939,7 +4144,7 @@ uint32_t testPSRAM(void)
                else is corruption, and it decides whether the image below is
                walked at all */
             !(Option.LIBRARY_FLASH_SIZE == 0 || Option.LIBRARY_FLASH_SIZE == MAX_PROG_SIZE) ||
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
             /* CYW43 builds legitimately run with heartbeatpin==0 and
                NoHeartbeat==0 (LED on the wireless chip), so this pair
                can't be used as a corruption check there. */
@@ -3978,6 +4183,10 @@ uint32_t testPSRAM(void)
             }
             SetFlashMap();
         }
+#ifdef rp2350
+        if (cpu_options_changed)
+            SaveOptions(); // (above)
+#endif
 #ifdef PM_PIO_HDMI_Z0P1
         /* A restored options file must not enable Pico power/LED GPIOs
            on the PiZero's TMDS pins. Do this before peripheral setup. */
@@ -4036,8 +4245,15 @@ uint32_t testPSRAM(void)
         SaveOptions();
     }
 #else
-    if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480 || Option.Resolution == R720x576))
+    if (!(Option.Resolution == R1280x720 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R848x480 || Option.Resolution == R720x400 || Option.Resolution == R800x600 || Option.Resolution == R640x480f315 || Option.Resolution == R1024x768 || Option.Resolution == R1024x600 || Option.Resolution == R800x480 || Option.Resolution == R720x576
+#ifdef RES640_HIGH
+          || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
+#endif
+          ))
     {
+        /* The resolution too, not only its speed (18 December 2026: a PicoMiteHDMIUSBWEB that had run as a cut-down build
+           kept that build's R640x480x8, 11, which this one has no scan-out for, and resynced thousands of times) */
+        Option.Resolution = R640x480f315;
         Option.CPU_Speed = Freq480P;
         SaveOptions();
     }
@@ -4049,15 +4265,25 @@ uint32_t testPSRAM(void)
         if (_excep_code == RESET_CLOCKSPEED)
         {
 #ifdef PICOMITEVGA
+            /* The display back to 640x480 at the default speed as a pair, as OPTION RESOLUTION 640 sets it: a
+               resolution keeps its own dividers (HSTX's, the VGA PIO's), so 640x480 at 504, 472 or 378 MHz, or any
+               other resolution, left at the default speed gave no picture (Peter, 5 December 2026) */
 #ifdef HDMI
 #ifdef HDMICUTDOWN
             Option.Resolution = R640x480x8; // recover to the factory display defaults as a pair —
                                             // Freq480P alone is not valid for R1024x600
+#else
+            Option.Resolution = R640x480f315;
 #endif
             Option.CPU_Speed = Freq480P; // init the options if this is the very first startup
 #else
+            Option.Resolution = R640x480f252;
             Option.CPU_Speed = Freq252P; // init the options if this is the very first startup
+            Option.X_TILE = 80;
+            Option.Y_TILE = 40;
 #endif
+            Option.DefaultFont = 1;
+            Option.DISPLAY_TYPE = SCREENMODE1;
 #else
         Option.CPU_Speed = 200000; // init the options if this is the very first startup
 #endif
@@ -4266,6 +4492,12 @@ uint32_t testPSRAM(void)
             QVGA_CLKDIV = 2;
         else if (Option.Resolution == R640x480f378)
             QVGA_CLKDIV = 3;
+#ifdef RES640_HIGH /* 472 MHz / 3 = 157.33 MHz, as 315 / 2 (VGA.c takes 640x480's 75 Hz timing off a multiple of 126 MHz) */
+        else if (Option.Resolution == R640x480f472)
+            QVGA_CLKDIV = 3;
+        else if (Option.Resolution == R640x480f496) /* 124 MHz: 59 Hz */
+            QVGA_CLKDIV = 4;
+#endif
         else
             QVGA_CLKDIV = 1;
 #ifdef rp2350
@@ -4421,7 +4653,11 @@ uint32_t testPSRAM(void)
         if (cyw43_arch_init() == 0)
         {
             if (CYW43Responds()) // else reported after the banner
+#ifdef USBBLUETOOTH
+                btc_chip_ready(); // (started by btc_service, unless there is a USB dongle)
+#else
                 bt_keyboard_init();
+#endif
         }
         else
             CYW43Failed(); // reported after the banner
@@ -4453,14 +4689,26 @@ uint32_t testPSRAM(void)
         exception_set_exclusive_handler(PENDSV_EXCEPTION, sigbus);
         exception_set_exclusive_handler(NMI_EXCEPTION, sigbus);
         exception_set_exclusive_handler(SYSTICK_EXCEPTION, sigbus);
-        while ((i = getConsole()) != -1)
+        /* Throw away what came in during the boot, with the break key off. A Ctrl-C typed or sent then (a terminal on
+           connect, a test runner after CPU RESTART) set MMAbort, and getConsole's CheckAbort would jump to mark, which
+           setjmp sets only further down: the board locked up before core 1 started (no picture, the console dead;
+           PicoMiteVGA, 12 December 2026). Nothing else before the setjmp looks at MMAbort. */
         {
+            unsigned char bk = BreakKey;
+            BreakKey = 0;
+            MMAbort = false;
+            while ((i = getConsole()) != -1)
+            {
+            }
+            MMAbort = false;
+            BreakKey = bk;
         }
 
 #ifdef PICOMITEVGA
         //        bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS;
 #ifdef HDMI
         //    bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS | BUSCTRL_BUS_PRIORITY_PROC1_BITS;
+        Core1Busy = 1; // (it runs from the flash until its first scan-out loop starts: graphics/HDMI.c)
         multicore_launch_core1_with_stack(HDMICore, core1stack, 512);
         core1stack[0] = 0x12345678;
         uSec(1000);
@@ -4526,6 +4774,7 @@ uint32_t testPSRAM(void)
 #ifdef rp2350
     else
     {
+        Core1Busy = 1; // (it runs from the flash until it has set the display up: VGA222.c)
         multicore_launch_core1_with_stack(init_vga222, core1stack, 2048);
         core1stack[0] = 0x12345678;
     }
@@ -4540,6 +4789,10 @@ uint32_t testPSRAM(void)
 #if defined(PICOMITEPC3)
         /* "PicoMitePC3" is one char shorter than "PicoMiteHDMI" */
         banner[31] = (rp2350a ? 'A' : 'B');
+#elif defined(USBWIFI)
+        /* "PicoMiteHDMIUSBWEB" is 6 chars longer than "PicoMiteHDMI": banner[38] is the trailing space inside the CHIP
+           macro "RP2350 ". (It has the full HDMI, not HDMICUTDOWN.) */
+        banner[38] = (rp2350a ? 'A' : 'B');
 #elif defined(HDMICUTDOWN)
         /* "PicoMiteHDMIBTH" / "PicoMiteHDMIWEB" are both 3 chars longer
            than "PicoMiteHDMI", so the A/B insertion point shifts by 3:
@@ -4560,7 +4813,10 @@ uint32_t testPSRAM(void)
 #endif
 #endif
 #else
-#ifdef USBKEYBOARD
+#if defined(PICOMITEWEBUSB) && !defined(USBWIFI)
+        /* "WebMite" is a char shorter than "PicoMite": banner[27] is the space after "RP2350". */
+        banner[27] = (rp2350a ? 'A' : 'B');
+#elif defined(USBKEYBOARD)
         banner[28] = (rp2350a ? 'A' : 'B');
 #else
 #if defined(PICOMITEPICOCALC)
@@ -4811,6 +5067,17 @@ uint32_t testPSRAM(void)
                     gpio_set_dir(PC3_HEARTBEAT_GP, GPIO_OUT);
                     ExtCurrentConfig[PINMAP[PC3_HEARTBEAT_GP]] = EXT_HEARTBEAT;
                 }
+#ifdef USBWIFI_DUAL
+                /* A board without the radio chip (a Pico Computer 2, the RP2350pc: PC3_HAS_CHIP) with the WiFi half of
+                   OPTION RADIO on: its WiFi is a USB Wi-Fi adapter (Peter, 18 December 2026: the PC2 and the Olimex
+                   "effectively become a real PC3"). Taken now, in the RAM the chip's would have had, and not waited
+                   for: looked for again 5 s from now (net/WiFi.c, UsbWifiLook), as HDMIUSBWIFI's is. */
+                if (!PC3_HAS_CHIP && PC3_WIFI_ON)
+                {
+                    usbwifi_take(wifi_country_to_cyw43(Option.wifi_country_code));
+                    USBWIFI_LOOK_AT(time_us_64() + 5000000);
+                }
+#endif
             }
             else
 #endif
@@ -4845,20 +5112,34 @@ uint32_t testPSRAM(void)
                         WebConnect();
                     }
                     if (PC3_BT_ON)
-                        bt_keyboard_init(); /* the Bluetooth host on the same radio */
+                        btc_chip_ready(); /* the Bluetooth host on the same radio, unless there is a USB dongle (btc_service) */
 #else
                     startupcomplete = 1;
                     WebConnect();
-#ifdef PICOMITEPICOCALC
-                    if (WIFIconnected && !Option.RTC && Option.TimeZone != TIMEZONE_OFF)
-                        BootNTP(Option.TimeZone); // (net/MMntp.c) it has no RTC: its clock by NTP
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+                    if (WIFIconnected && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
+                        BootNTP(); // (net/MMntp.c) no RTC configured: its clock by NTP
 #endif
 #if defined(PICOMITEHDMIBTH)
                     bt_keyboard_init(); /* (PC3: the Bluetooth host on the same radio) */
 #endif
 #endif
                 }
+#ifdef USBWIFI_DUAL
+                else if (PC3_WIFI_ON)
+                { /* A Pico Computer 3 whose chip did not answer (none fitted): its WiFi is a USB Wi-Fi adapter, as on a
+                     board that has no chip (above), looked for 5 s from now */
+                    usbwifi_take(wifi_country_to_cyw43(Option.wifi_country_code));
+                    USBWIFI_LOOK_AT(time_us_64() + 5000000);
+                }
+#endif
             }
+#ifdef USBWIFI
+            else
+                USBWIFI_LOOK_AT(time_us_64() + 5000000); /* the adapter was not ready (USB devices come a second or two
+                                                           after the start): not waited for, but looked for again 5 s
+                                                           from now (net/WiFi.c, UsbWifiLook) */
+#endif
 #if CYW43_PIN_WL_DYNAMIC
             else
                 CYW43Failed();

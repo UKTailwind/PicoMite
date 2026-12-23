@@ -1,0 +1,4 @@
+esp32electron/
+esp32emu/
+out/
+__pycache__/

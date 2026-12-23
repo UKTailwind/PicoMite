@@ -20,8 +20,10 @@ the bottom two rows.*
 
 ## What you need
 
-- A PicoMite running **MODE 2** — 320 × 240, 16 colours — on an RP2350. The
-  brick field is a `TILEMAP`, which is RP2350 only.
+- An **HDMI** build of the firmware: PicoMiteHDMI, HDMIUSB, HDMIBTH,
+  HDMIWEB or the PicoComputer 3. The game sets its own 75 Hz display with
+  `RESOLUTION`, which only the HDMI builds have, and on any other build it
+  says so and stops. It runs in **MODE 2**, 320 × 240 in 16 colours.
 - Firmware **V6.03.02b11 or later** — the release that brought the RAM
   image slots. The game checks on startup and refuses to run on anything
   older rather than failing later and obscurely.

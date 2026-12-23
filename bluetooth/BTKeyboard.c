@@ -2242,6 +2242,10 @@ void bt_keyboard_poll(void)
     static int testcount;
     if (!bt_startup_complete)
         return;
+#ifdef PICOMITEWEB
+    if (WebInCallback) /* from a callback of the poll that prints: see ProcessWeb (net/WiFi.c) */
+        return;
+#endif
 
     uint64_t timenow = time_us_64();
     if (testcount != 0 && timenow <= lastusec)
@@ -2252,7 +2256,13 @@ void bt_keyboard_poll(void)
     }
     lastusec = timenow + 1000;
     testcount = 1;
+#ifdef USBBLUETOOTH
+    if (btc_radio_up()) /* (BTstack is on a USB dongle, and OPTION RADIO NONE) */
+        cyw43_arch_poll();
+    btc_poll();
+#else
     cyw43_arch_poll();
+#endif
     if (bt_notice_buf[0])
     {
         char msg[sizeof(bt_notice_buf)];
@@ -2315,6 +2325,21 @@ void bt_keyboard_poll(void)
         }
     }
 #endif
+}
+
+/* NetYield's (core/MMBasic.h, NETYIELD_BT): bt_keyboard_poll once a millisecond at most. A WEB or BLUETOOTH command's
+   wait loop calls NetYield over and over, WEB SCAN's thousands of times a millisecond, and bt_keyboard_poll's throttle
+   above lets one call in a hundred through whatever the time, so the radio, or a USB dongle, was polled far more often
+   than the main loop polls it. On the Colour Maximite 2, with this code and a dongle beside the USB Wi-Fi adapter, WEB
+   SCAN found nothing, the dongle dropped off the USB, and once the board lost its network (19 December 2026). */
+void bt_netyield_poll(void)
+{
+    static uint32_t last_ms;
+    uint32_t now = time_us_32() / 1000;
+    if (now == last_ms)
+        return;
+    last_ms = now;
+    bt_keyboard_poll();
 }
 
 

@@ -816,7 +816,7 @@ For rows that each scroll at their own speed (parallax bands, a rippling reflect
 
 ## Approach 2: Tile Map Games
 
-The TILEMAP engine (RP2350 only) is designed for **2D scrolling worlds** — platformers, top-down adventure games, puzzle games, and anything with a tile-based world. It provides hardware-accelerated rendering of large maps with sub-tile smooth scrolling.
+The TILEMAP engine (every build, the RP2040 ones included; the WebMite builds have the `TILEMAP` command but not the `TILEMAP()` function, so they cannot read tiles or test collisions) is designed for **2D scrolling worlds** — platformers, top-down adventure games, puzzle games, and anything with a tile-based world. It provides hardware-accelerated rendering of large maps with sub-tile smooth scrolling.
 
 ### Why Use TILEMAP?
 

@@ -2981,7 +2981,6 @@ void DrawBitmapMEM332(int x1, int y1, int width, int height, int scale, int fc, 
 					int bit_position = 7 - (bit_index & 7);
 
 					unsigned char pixel_on = (bitmap[byte_index] >> bit_position) & 1;
-					unsigned char color = pixel_on ? f : (draw_background ? b : 0xFF);
 
 					// Draw scale pixels horizontally
 					int x_start = x1 + k * scale;
@@ -2993,19 +2992,12 @@ void DrawBitmapMEM332(int x1, int y1, int width, int height, int scale, int fc, 
 					if (x_end > HRes)
 						x_end = HRes;
 
-					if (x_start < x_end)
-					{
-						if (color != 0xFF)
-						{
-							// Use memset for horizontal runs (much faster)
-							memset(line_ptr + x_start, color, x_end - x_start);
-						}
-						else if (!draw_background)
-						{
-							// Skip transparent pixels
-							continue;
-						}
-					}
+					// A pixel that is off is skipped when there is no background. This was decided from the colour,
+					// with 0xFF for "skip": but 0xFF is white in RGB332, so white text, or any colour that becomes it
+					// (red and green from 224, blue from 192), was not drawn at a scale of 2 or more, nor was a white
+					// background (a user's report, 10 December 2026).
+					if (x_start < x_end && (pixel_on || draw_background))
+						memset(line_ptr + x_start, pixel_on ? f : b, x_end - x_start); // (a run at a time: much faster)
 				}
 			}
 		}
@@ -3291,15 +3283,33 @@ void fun_map(void)
 	targ = T_INT;
 	iret = ((cl & 0b11100000) << 16) | ((cl & 0b00011100) << 11) | ((cl & 0b11) << 6);
 }
+/* A colour (&HRRGGBB) as an entry of a buffered panel's RGB332 table, in the form its copy (copybuffertoscreen)
+   sends: the ILI9488s' BGR888, the SSD1963s' RGB888 (8 and 12-bit bus) or plain RGB565 (16-bit bus), and the SPI
+   panels' RGB565 with its bytes swapped. MAP and the loader's palette (RGB332SetColour) gave the SSD1963s the
+   ILI9488s' form or the SPI panels', so their colours came out with red and blue, or the two bytes, swapped
+   (Peter, 9 December 2026). */
+static uint32_t RGB332Entry(uint32_t rgb)
+{
+	uint32_t r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+	if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
+		return (b << 16) | (g << 8) | r;
+	if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+		return (r << 16) | (g << 8) | b;
+	if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)
+		return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+	return RGB565(rgb);
+}
 void cmd_map(void)
 {
 	unsigned char *p;
 	if (!(DISPLAY_TYPE >= NEXTGEN))
 		error("Invalid for this display");
 	if ((p = checkstring(cmdline, (unsigned char *)"RESET")))
-	{
-		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+	{ // the table as copybuffertoscreen makes it
+		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
 			init_RGB332_to_RGB888_LUT();
+		else if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+			init_RGB332_to_RGB888_LUT_SSD();
 		else
 			init_RGB332_to_RGB565_LUT();
 	}
@@ -3314,22 +3324,9 @@ void cmd_map(void)
 	}
 	else
 	{
-		union colourmap
-		{
-			char rgbbytes[4];
-			unsigned int rgb;
-		} c;
 		int cl = getint(cmdline, 0, 255);	 // remap_LUT[] has 256 entries
 		cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
-		c.rgb = getColour((char *)cmdline, 0);
-		if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
-		{
-			remap_LUT[cl] = (c.rgbbytes[0] << 16) | (c.rgbbytes[1] << 8) | c.rgbbytes[2];
-		}
-		else
-		{
-			remap_LUT[cl] = RGB565(c.rgb);
-		}
+		remap_LUT[cl] = RGB332Entry((uint32_t)getColour((char *)cmdline, 0));
 	}
 }
 /* The loader's palette (misc/Loader.c): colour i of the buffered panels' table as rgb (&HRRGGBB), in the panel's own
@@ -3354,16 +3351,7 @@ void BufferedPanelShow(void)
 }
 void RGB332SetColour(int i, uint32_t rgb)
 {
-	union
-	{
-		char rgbbytes[4];
-		unsigned int rgb;
-	} c;
-	c.rgb = rgb;
-	if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
-		RGB332_LUT[i] = (c.rgbbytes[0] << 16) | (c.rgbbytes[1] << 8) | c.rgbbytes[2];
-	else
-		RGB332_LUT[i] = RGB565(c.rgb);
+	RGB332_LUT[i] = RGB332Entry(rgb);
 }
 uint32_t *RGB332Table(void)
 {

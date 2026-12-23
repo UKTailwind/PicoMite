@@ -1,0 +1,321 @@
+diff --git a/src/cart.h b/src/cart.h
+--- a/src/cart.h
++++ b/src/cart.h
+@@ -72,6 +72,14 @@
+ 
+ 	// Cartridge asserts this to inhibit usual address decode by host.
+ 	bool EXTMEM;
++
++#ifdef PICOMITE_FAST_CYCLE
++	// (the PicoMite's: set by a cartridge whose read() and write() return D
++	// and leave EXTMEM clear when neither P2 nor R2 is asserted, as on every
++	// cycle dragon.c's fast path takes: those calls are then left out.
++	// DragonDOS)
++	bool pm_quiet;
++#endif
+ 
+ 	// Ways for the cartridge to signal interrupt events to the host.
+ 	DELEGATE_T1(void, bool) signal_firq;
+diff --git a/src/dragondos.c b/src/dragondos.c
+--- a/src/dragondos.c
++++ b/src/dragondos.c
+@@ -120,6 +120,9 @@
+ 	c->reset = dragondos_reset;
+ 	c->has_interface = dragondos_has_interface;
+ 	c->attach_interface = dragondos_attach_interface;
++#ifdef PICOMITE_FAST_CYCLE
++	c->pm_quiet = 1;  // (dragondos_read() and _write() return D with neither P2 nor R2, and never set EXTMEM)
++#endif
+ 
+ 	return p;
+ }
+diff --git a/src/mc6883.h b/src/mc6883.h
+--- a/src/mc6883.h
++++ b/src/mc6883.h
+@@ -46,6 +46,16 @@
+ 	void (*vdg_hsync)(struct MC6883 *, bool level);
+ 	int (*vdg_bytes)(struct MC6883 *, int nbytes);
+ 
++#ifdef PICOMITE_FAST_CYCLE
++	// (the PicoMite's: set when the next cycle below $8000, or a read below
++	// $C000, may take dragon.c's fast path: the '783 at its slow rate, map
++	// type 0, last cycle slow.  With the RAM address translation it needs.
++	// Kept by update_from_register(), reset and mem_cycle(); a replacement
++	// SAM leaves it 0)
++	bool fast_ok;
++	unsigned fast_row_mask, fast_ras1_bit, fast_ras1, fast_col_shift, fast_col_mask, fast_page_bit;
++#endif
++
+ 	// Not used by real MC6883, may be required by some replacements:
+ 	uint8_t *CPUD;    // provided by per-machine code
+ 	struct ram *RAM;  // provided by SAMx8
+diff --git a/src/mc6883.c b/src/mc6883.c
+--- a/src/mc6883.c
++++ b/src/mc6883.c
+@@ -254,6 +254,21 @@
+ static void update_vcounter_inputs(struct MC6883_private *sam);
+ static void update_from_register(struct MC6883_private *);
+ 
++#ifdef PICOMITE_FAST_CYCLE
++// (the PicoMite's: what dragon.c's fast path needs, after any change to the
++// registers or the rate state)
++static void fast_refresh(struct MC6883_private *sam) {
++	struct MC6883 *samp = &sam->public;
++	samp->fast_ok = !sam->want_785 && sam->R == 0 && !sam->TY && !sam->running_fast;
++	samp->fast_row_mask = sam->ram_row_mask;
++	samp->fast_ras1_bit = sam->ram_ras1_bit;
++	samp->fast_ras1 = sam->ram_ras1;
++	samp->fast_col_shift = sam->ram_col_shift;
++	samp->fast_col_mask = sam->ram_col_mask;
++	samp->fast_page_bit = sam->ram_page_bit;
++}
++#endif
++
+ // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ 
+ // SAM part creation
+@@ -405,6 +420,9 @@
+ 	mc6883_vdg_fsync(samp, 1);
+ 	sam->running_fast = 0;
+ 	sam->extend_slow_cycle = 0;
++#ifdef PICOMITE_FAST_CYCLE
++	fast_refresh(sam);
++#endif
+ }
+ 
+ #define VRAM_TRANSLATE_ROW(a) \
+@@ -549,6 +567,11 @@
+ 	if (want_register_update) {
+ 		update_from_register(sam);
+ 	}
++#ifdef PICOMITE_FAST_CYCLE
++	else {
++		fast_refresh(sam);
++	}
++#endif
+ 
+ 	return ncycles;
+ }
+@@ -724,7 +747,16 @@
+ 	}
+ }
+ 
++#ifdef PICOMITE_FAST_CYCLE
++static void update_from_register_(struct MC6883_private *sam);
+ static void update_from_register(struct MC6883_private *sam) {
++	update_from_register_(sam);
++	fast_refresh(sam);
++}
++static void update_from_register_(struct MC6883_private *sam) {
++#else
++static void update_from_register(struct MC6883_private *sam) {
++#endif
+ 	int old_ydiv = vdg_ydivs[sam->Vprev];
+ 	int old_xdiv = vdg_xdivs[sam->Vprev];
+ 
+diff --git a/src/dragon/dragon.h b/src/dragon/dragon.h
+--- a/src/dragon/dragon.h
++++ b/src/dragon/dragon.h
+@@ -78,6 +78,16 @@
+ 	// Clock inhibit - for when "speed up" code wants to access memory
+ 	// without advancing the clock.
+ 	bool clock_inhibit;
++#ifdef PICOMITE_FAST_CYCLE
++	// (the PicoMite's: a machine whose read_byte and write_byte do nothing
++	// for a RAM cycle (S 0 or 7), so that cpu_cycle()'s fast path may be
++	// taken: the Dragon 32 and 64)
++	bool pm_fast_machine;
++	// (the ROM bank a read with S 1 or 2 takes, as this machine's
++	// read_byte or read_byte() below would: the Dragon 32's ROM0, the Dragon
++	// 64's 32K or 64K BASIC as its PIA has chosen; NULL: not fast)
++	struct rombank *pm_rom;
++#endif
+ 
+ 	// RAM read buffer.  Driven to data bus only when SAM S == 0.
+ 	uint8_t Dread;
+diff --git a/src/dragon/dragon.c b/src/dragon/dragon.c
+--- a/src/dragon/dragon.c
++++ b/src/dragon/dragon.c
+@@ -1041,8 +1041,127 @@
+ // See dragon/dragon.h for information on what CPU->cpu_cycle() is expected to
+ // do.
+ 
++#ifdef PICOMITE_FAST_CYCLE
++int pm_fast_check;  // (dragon_pico.c's -check: each fast decode against mc6883_mem_cycle()'s)
++unsigned long pm_fast_cycles, pm_fast_mismatches;
++// (with -check: the fast path's cycles as RAM and ROM, and the others by why
++// or where: SAM state, machine/clock/watchpoints, $FFFF, $FFE0-$FFFE,
++// PIA0, PIA1, $FF4x, SAM registers, other $FFxx, $C000-$FEFF, ROM writes)
++unsigned long pm_fast_class[2], pm_slow_class[11];
++#endif
++
+ static void cpu_cycle(void *sptr, bool RnW, uint16_t A) {
+ 	struct dragon *md = sptr;
++
++#ifdef PICOMITE_FAST_CYCLE
++	// (the PicoMite's fast path: a RAM cycle below $8000, or a ROM read from
++	// $8000-$BFFF, with the '783 at its slow rate in map type 0 and its last
++	// cycle slow, no watchpoints and the clock running.  The SAM's decode is
++	// then mc6883_mem_cycle()'s for that case, done here: S 0 (RAM read), 7
++	// (RAM write), 1 or 2 (ROM); RAM rows and columns as its
++	// RAM_TRANSLATE_ROW/COL; 16 ticks, the rate state unchanged.  The rest of
++	// the cycle is as below)
++	struct MC6883 *samp = md->SAM;
++	if (samp->fast_ok && md->pm_fast_machine && !md->clock_inhibit &&
++	    (A < 0x8000 || (RnW && (A < 0xc000 || A >= 0xffe0))) && !md->watchpoint_set.list[RnW]) {
++		if (A < 0x8000) {
++			bool hi = (A & samp->fast_ras1_bit) != 0;
++			unsigned ras1 = hi ? 0 : samp->fast_ras1;
++			samp->S = RnW ? 0 : 7;
++			samp->nWE = RnW;
++			samp->RAS1 = samp->fast_ras1 && hi;
++			samp->RAS0 = !hi;
++			samp->Zrow = (A & samp->fast_row_mask) | ras1;
++			samp->Zcol = (((A >> samp->fast_col_shift) & samp->fast_col_mask) | ras1) | samp->fast_page_bit;
++		} else {
++			// $8000-$9FFF: 1; $A000-$BFFF and the vectors, $FFE0-$FFFF
++			// (the 6809's dummy cycles read $FFFF): 2
++			samp->S = (A & 0x2000) ? 2 : 1;
++			samp->nWE = 1;
++			samp->RAS0 = samp->RAS1 = 0;
++		}
++		if (pm_fast_check) {
++			struct MC6883 f = *samp;
++			int n = samp->mem_cycle(samp, RnW, A);
++			pm_fast_cycles++;
++			if (n != EVENT_TICKS_14M31818(16) || f.S != samp->S || f.nWE != samp->nWE || f.RAS0 != samp->RAS0 ||
++			    f.RAS1 != samp->RAS1 || (A < 0x8000 && (f.Zrow != samp->Zrow || f.Zcol != samp->Zcol))) {
++				if (pm_fast_mismatches++ < 8)
++					LOG_PRINT("fast cycle %c %04x: S %u/%u nWE %d/%d RAS %d%d/%d%d Z %x,%x/%x,%x n %d/16\n", RnW ? 'R' : 'W', A,
++					          f.S, samp->S, f.nWE, samp->nWE, f.RAS0, f.RAS1, samp->RAS0, samp->RAS1, f.Zrow, f.Zcol,
++					          samp->Zrow, samp->Zcol, n);
++			}
++		}
++		if (pm_fast_check)
++			pm_fast_class[A >= 0x8000]++;
++		dragon_advance_clock(md, EVENT_TICKS_14M31818(16));
++		MC6809_IRQ_SET(md->CPU, md->PIA0->a.irq || md->PIA0->b.irq);
++		MC6809_FIRQ_SET(md->CPU, md->PIA1->a.irq || md->PIA1->b.irq);
++		if (A >= 0x8000) {
++			// A ROM read: dragon_cpu_cycle() as it is for S 1 or 2, where
++			// no RAM is read and this machine's read_byte or read_byte()
++			// below reads md->pm_rom.  A quiet cartridge's call is left out
++			if (!md->pm_rom) {
++				dragon_cpu_cycle(md, RnW, A, samp->Zrow, samp->Zcol);
++				return;
++			}
++			md->Dread = 0xff;
++			bool EXTMEM = 0;
++			if (md->cart && !md->cart->pm_quiet) {
++				md->CPU->D = md->cart->read(md->cart, A, 0, 0, md->CPU->D);
++				EXTMEM = md->cart->EXTMEM;
++			}
++			if (!EXTMEM)
++				rombank_d8(md->pm_rom, A, &md->CPU->D);
++			return;
++		}
++		// A RAM cycle: dragon_cpu_cycle() as it is for S 0 (read) and 7
++		// (write), where this machine's read_byte and write_byte, and
++		// read_byte() and write_byte() below, do nothing but read_byte()'s
++		// D = Dread
++		md->Dread = 0xff;
++		if (RnW) {
++			if (samp->RAS0)
++				ram_d8(md->RAM, 1, 0, samp->Zrow, samp->Zcol, &md->Dread);
++			if (samp->RAS1)
++				ram_d8(md->RAM, 1, 1, samp->Zrow, samp->Zcol, &md->Dread);
++		}
++		bool EXTMEM = 0;
++		if (md->cart && !md->cart->pm_quiet) {
++			if (RnW) {
++				md->CPU->D = md->cart->read(md->cart, A, 0, 0, md->CPU->D);
++			} else {
++				md->CPU->D = md->cart->write(md->cart, A, 0, 0, md->CPU->D);
++			}
++			EXTMEM = md->cart->EXTMEM;
++		}
++		if (RnW) {
++			if (!EXTMEM)
++				md->CPU->D = md->Dread;
++		} else {
++			if (samp->RAS0)
++				ram_d8(md->RAM, 0, 0, samp->Zrow, samp->Zcol, &md->CPU->D);
++			if (samp->RAS1)
++				ram_d8(md->RAM, 0, 1, samp->Zrow, samp->Zcol, &md->CPU->D);
++		}
++		return;
++	}
++	if (pm_fast_check) {
++		unsigned c;
++		if (!samp->fast_ok) c = 0;
++		else if (!md->pm_fast_machine || md->clock_inhibit || md->watchpoint_set.list[RnW]) c = 1;
++		else if (A == 0xffff) c = 2;
++		else if (A >= 0xffe0) c = 3;
++		else if (A >= 0xff00 && A < 0xff20) c = 4;
++		else if (A >= 0xff20 && A < 0xff40) c = 5;
++		else if (A >= 0xff40 && A < 0xff60) c = 6;
++		else if (A >= 0xffc0 && A < 0xffe0) c = 7;
++		else if (A >= 0xff00) c = 8;
++		else if (A >= 0xc000) c = 9;
++		else c = 10;
++		pm_slow_class[c]++;
++	}
++#endif
+ 
+ 	// Check watchpoints
+ 	bp_check_watchpoints(&md->watchpoint_set, RnW, A);
+diff --git a/src/dragon/dragon32.c b/src/dragon/dragon32.c
+--- a/src/dragon/dragon32.c
++++ b/src/dragon/dragon32.c
+@@ -70,6 +70,9 @@
+ 
+ 	*md = (struct dragon){0};
+ 	dragon_allocate_common(md);
++#ifdef PICOMITE_FAST_CYCLE
++	md->pm_fast_machine = 1;  // (no read_byte or write_byte of its own)
++#endif
+ 
+ 	return p;
+ }
+@@ -101,6 +104,9 @@
+ 
+ 	// ROM
+ 	md->ROM0 = rombank_new(8, 16384, 1);
++#ifdef PICOMITE_FAST_CYCLE
++	md->pm_rom = md->ROM0;
++#endif
+ 
+ 	// Extended Colour BASIC
+ 	if (md->ROM0 && mc->extbas_rom) {
+diff --git a/src/dragon/dragon64.c b/src/dragon/dragon64.c
+--- a/src/dragon/dragon64.c
++++ b/src/dragon/dragon64.c
+@@ -99,6 +99,9 @@
+ 	m->reset = dragon64_reset;
+ 
+ 	md->read_byte = dragon64_read_byte;
++#ifdef PICOMITE_FAST_CYCLE
++	md->pm_fast_machine = 1;  // (its read_byte and write_byte do nothing for S 0 or 7)
++#endif
+ 	md->write_byte = dragon64_write_byte;
+ 
+ 	return p;
+@@ -174,6 +177,9 @@
+ 
+ 	// ROM selection from PIA
+ 	mdp->rom = (PIA_VALUE_B(md->PIA1) & 0x04) ? mdp->dragon.ROM0 : mdp->ROM1;
++#ifdef PICOMITE_FAST_CYCLE
++	md->pm_rom = mdp->rom;
++#endif
+ 
+ 	// PAL overrides
+ 	if (mc->tv_standard == TV_PAL) {
+@@ -280,5 +286,8 @@
+ 		mdp->rom = mdp->ROM1;
+ 		keyboard_set_chord_mode(md->keyboard.interface, keyboard_chord_mode_dragon_64k_basic);
+ 	}
++#ifdef PICOMITE_FAST_CYCLE
++	md->pm_rom = mdp->rom;
++#endif
+ 	dragon_pia1b_data_postwrite(sptr);
+ }

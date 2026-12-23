@@ -25,10 +25,10 @@ if(NOT OBJCOPY)
     message(FATAL_ERROR "relocate_gpio_irq_to_ram: OBJCOPY not provided")
 endif()
 
-file(GLOB_RECURSE _all "${OBJ_ROOT}/*.obj")
+file(GLOB_RECURSE _all "${OBJ_ROOT}/*.obj" "${OBJ_ROOT}/*.o") # .obj on Windows, .o on Linux and macOS
 set(_objs "")
 foreach(_o IN LISTS _all)
-    if(_o MATCHES "hardware_gpio/gpio\\.c\\.obj$")
+    if(_o MATCHES "hardware_gpio/gpio\\.c\\.(obj|o)$")
         list(APPEND _objs "${_o}")
     endif()
 endforeach()

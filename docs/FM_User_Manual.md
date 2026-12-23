@@ -91,7 +91,7 @@ Each command has a single mnemonic letter and a function key. Cursor movement an
 | Delete selected / marked item(s) | — | — | `DEL` |
 | Recursive delete selected / marked item(s) | `X` | — | — |
 | Duplicate selected item | `D` | — | — |
-| Move selected item to other panel | `M` | — | — |
+| Move selected / marked item(s) to other panel | `M` | — | — |
 | New file (create and edit) | `N` | — | — |
 | Make / change drive | `A`, `B`, `C` | — | — |
 | Go to path | `G` | — | — |
@@ -166,7 +166,7 @@ Marks allow a batch operation to apply to several items at once.
 
 A `*` character in the leading column of a list row indicates the item is marked. The status line shows the current mark count after each mark change.
 
-When one or more items are marked, copy, delete, and recursive-delete operations apply to the **marked set** instead of the single selected item.
+When one or more items are marked, copy, move, delete, and recursive-delete operations apply to the **marked set** instead of the single selected item.
 
 ## Filters
 
@@ -207,7 +207,7 @@ Creates a copy of the selected item in the same panel directory. FM prompts for 
 
 ### Move — `M`
 
-Moves the selected item to the other panel's current directory. Same-drive moves are performed as a rename. Cross-drive moves are not supported directly; use copy (`F5`) then delete (`DEL`).
+Moves the selected item (or all marked items) to the other panel's current directory. Same-drive moves are performed as a rename. A file moved to another drive is copied there and then deleted here. A directory cannot be moved to another drive, and if one is marked nothing is moved; use copy (`F5`) then recursive delete (`X`).
 
 ### Make Directory — `F11` / `K`
 

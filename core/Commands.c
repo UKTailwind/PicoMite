@@ -48,7 +48,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #ifdef PICOMITE
 #include "pico/multicore.h"
 #endif
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "Turtle.h"
 #endif
 #ifdef rp2350
@@ -230,386 +230,6 @@ struct sa_data datastore[MAXRESTORE];
 #endif
 int restorepointer = 0;
 uint64_t g_flag = 0;
-const uint8_t i2clist[] = {
-	// this is a Basic program to print out the I2C devices connected to the SYSTEM I2C pins
-	// Each line is preceded by T_NEWLINE (1) followed by the line skip
-	// byte (offset from this T_NEWLINE to the next T_NEWLINE / EOP).
-	1,
-	19,
-	39,
-	35,
-	66,
-	58,
-	47,
-	108,
-	105,
-	115,
-	116,
-	105,
-	50,
-	99,
-	46,
-	98,
-	97,
-	115,
-	0,
-	1,
-	16,
-	132,
-	128,
-	105,
-	110,
-	116,
-	101,
-	103,
-	101,
-	114,
-	32,
-	95,
-	97,
-	100,
-	0,
-	1,
-	18,
-	132,
-	128,
-	105,
-	110,
-	116,
-	101,
-	103,
-	101,
-	114,
-	32,
-	120,
-	95,
-	44,
-	121,
-	95,
-	0,
-	1,
-	59,
-	168,
-	128,
-	34,
-	32,
-	72,
-	69,
-	88,
-	32,
-	32,
-	48,
-	32,
-	32,
-	49,
-	32,
-	32,
-	50,
-	32,
-	32,
-	51,
-	32,
-	32,
-	52,
-	32,
-	32,
-	53,
-	32,
-	32,
-	54,
-	32,
-	32,
-	55,
-	32,
-	32,
-	56,
-	32,
-	32,
-	57,
-	32,
-	32,
-	65,
-	32,
-	32,
-	66,
-	32,
-	32,
-	67,
-	32,
-	32,
-	68,
-	32,
-	32,
-	69,
-	32,
-	32,
-	70,
-	34,
-	0,
-	1,
-	15,
-	153,
-	128,
-	121,
-	95,
-	32,
-	144,
-	32,
-	48,
-	32,
-	205,
-	32,
-	55,
-	0,
-	1,
-	28,
-	168,
-	128,
-	34,
-	32,
-	34,
-	59,
-	32,
-	175,
-	49,
-	54,
-	44,
-	121,
-	95,
-	44,
-	32,
-	49,
-	41,
-	59,
-	32,
-	34,
-	48,
-	58,
-	32,
-	34,
-	59,
-	0,
-	1,
-	16,
-	153,
-	128,
-	120,
-	95,
-	32,
-	144,
-	32,
-	48,
-	32,
-	205,
-	32,
-	49,
-	53,
-	0,
-	1,
-	23,
-	161,
-	128,
-	95,
-	97,
-	100,
-	32,
-	144,
-	32,
-	121,
-	95,
-	32,
-	133,
-	32,
-	49,
-	54,
-	32,
-	130,
-	32,
-	120,
-	95,
-	0,
-	1,
-	52,
-	158,
-	128,
-	240,
-	83,
-	89,
-	83,
-	84,
-	69,
-	77,
-	32,
-	73,
-	50,
-	67,
-	41,
-	144,
-	34,
-	73,
-	50,
-	67,
-	34,
-	32,
-	204,
-	32,
-	228,
-	128,
-	99,
-	104,
-	101,
-	99,
-	107,
-	32,
-	95,
-	97,
-	100,
-	32,
-	200,
-	32,
-	229,
-	128,
-	32,
-	99,
-	104,
-	101,
-	99,
-	107,
-	32,
-	95,
-	97,
-	100,
-	0,
-	1,
-	14,
-	158,
-	128,
-	241,
-	68,
-	41,
-	32,
-	144,
-	32,
-	48,
-	32,
-	204,
-	0,
-	1,
-	23,
-	158,
-	128,
-	95,
-	97,
-	100,
-	32,
-	144,
-	32,
-	48,
-	32,
-	204,
-	32,
-	168,
-	128,
-	34,
-	45,
-	45,
-	32,
-	34,
-	59,
-	0,
-	1,
-	33,
-	158,
-	128,
-	95,
-	97,
-	100,
-	32,
-	143,
-	32,
-	48,
-	32,
-	204,
-	32,
-	168,
-	128,
-	175,
-	49,
-	54,
-	44,
-	95,
-	97,
-	100,
-	44,
-	32,
-	50,
-	41,
-	59,
-	34,
-	32,
-	34,
-	59,
-	0,
-	1,
-	5,
-	139,
-	128,
-	0,
-	1,
-	11,
-	168,
-	128,
-	34,
-	45,
-	45,
-	32,
-	34,
-	59,
-	0,
-	1,
-	5,
-	143,
-	128,
-	0,
-	1,
-	7,
-	166,
-	128,
-	120,
-	95,
-	0,
-	1,
-	5,
-	168,
-	128,
-	0,
-	1,
-	7,
-	166,
-	128,
-	121,
-	95,
-	0,
-	1,
-	10,
-	147,
-	128,
-	120,
-	95,
-	44,
-	121,
-	95,
-	0,
-	1,
-	8,
-	147,
-	128,
-	95,
-	97,
-	100,
-	0,
-	0,
-};
 /* USE_THREADS: these stacks are the running thread's own, and the names point at its arrays (Commands.h).  The main
    program's are the *_main arrays below, of the sizes they always were. */
 #ifdef USE_THREADS
@@ -2325,6 +1945,12 @@ void MIPS16 do_run(unsigned char *cmdline, bool CMM2mode)
 {
 	extern void ResetPerfCounters(void);
 	ResetPerfCounters();
+#if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+	{ // a Bluetooth speaker's stream stopped, as the program's sounds are (bluetooth/BTAudio.c)
+		extern void bt_audio_stream_stop(void);
+		bt_audio_stream_stop();
+	}
+#endif
 #if defined(USBKEYBOARD) && defined(GUICONTROLS) && defined(PICOMITEVGA)
 	/* Erase the OSK and surrender the reserved strip up front. Calling
 	   this AFTER the conditional ClearScreen / library run below would let
@@ -2500,7 +2126,7 @@ unsigned char *OutputRedirect(unsigned char *p)
 /* MM.INFO(PINNO "GPn") for LIST PINS: the physical pin of GPn, the radio's and HDMI's reserved ones included */
 static int ListPinNo(int gp)
 {
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
 	if (gp == 23)
 		return 41;
 	if (gp == 24)
@@ -2925,10 +2551,8 @@ void MIPS16 cmd_list(void)
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"SYSTEM I2C")))
 	{
-		if (I2C0locked || I2C1locked)
-			CallExecuteProgram((char *)i2clist);
-		else
-			error("System I2c not defined");
+		checkend(p);
+		ListSystemI2C(); // io/I2C.c
 		return;
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"COMMANDS")))
@@ -3045,7 +2669,7 @@ void MIPS16 cmd_list(void)
 				MMPrintString("\r\n");
 		}
 		MMPrintString("Total of ");
-		PInt(m - 1);
+		PInt(m - 2); // (the names listed: not the table's empty last entry, sorted first, nor the hidden ~(, sorted last)
 		MMPrintString(" functions and operators\r\n");
 	}
 	else
@@ -4204,6 +3828,7 @@ void do_end(bool ecmd)
 	SSPrintString("\033[97;40m");
 #ifdef PICOMITEWEB
 	close_tcpclient();
+	tftp_client_stop(); // a WEB TFTP transfer that an error or Ctrl-C ended: its socket and file
 #endif
 #ifndef USBKEYBOARD
 	if (mouse0 == false && Option.MOUSE_CLOCK)
@@ -11348,6 +10973,27 @@ void execute_one_command(unsigned char *p)
 	ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
 }
 
+#ifdef LOADER
+/* EXECUTE "RUN ...": the text after RUN if it names a loadable program, else NULL. Such a program comes back, so EXECUTE
+   runs it as RUN itself does and the BASIC program goes on; its jump to the prompt's level is for a BASIC program, which
+   replaces this one, and after it the statements that follow were never reached. The text is in a buffer of its own, as
+   at the prompt those statements are in tknbuf, and a string left open at its end is closed, as EXECUTE does below. RUN
+   alone, or with only arguments, has no name. (A function of its own for its stack: an EXECUTE can be inside another) */
+static __attribute__((noinline)) unsigned char *ExecuteRunApp(unsigned char *p)
+{
+	unsigned char *text = GetTempStrMemory(), *copy = GetTempStrMemory();
+	int open = 0;
+	strcpy((char *)text, (char *)p);
+	for (unsigned char *q = text; *q; q++)
+		open ^= (*q == '"');
+	if (open)
+		strcat((char *)text, "\"");
+	strcpy((char *)copy, (char *)text);
+	getcsargs(&copy, 3);
+	return (argc & 1) && *argv[0] && LoaderIsApp((char *)getCstring(argv[0])) ? text : NULL;
+}
+#endif
+
 void execute(char *mycmd)
 {
 	//    char *temp_tknbuf;
@@ -11430,6 +11076,15 @@ void execute(char *mycmd)
 	}
 	else
 	{
+#ifdef LOADER
+		unsigned char *run = ExecuteRunApp(rp);
+		if (run)
+		{
+			THREAD_MAIN_ONLY(); // (RUN's: cmd_run)
+			do_run(run, false);
+			return;
+		}
+#endif
 		// the RUN token, then the text after the word (fixed offsets assumed "RUN" and one space:
 		// a bare RUN had strlen - 4 = (size_t)-1 bytes moved)
 		unsigned short tkn = GetCommandValue((unsigned char *)"RUN");

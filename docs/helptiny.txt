@@ -32,210 +32,212 @@ A:                         MATH INTERPOLATE
 ADC                        MATH PID INIT
 ADC CLOSE                  MATH PID START
 ADC FREQUENCY              MATH PID STOP
-ADC OPEN                   MATH POWER
-ADC RUN                    MATH RANDOMIZE
-ADC START                  MATH SCALE
-AND                        MATH SENSORFUSION
-ARC                        MATH SET
-ARRAY                      MATH SHIFT
-ARRAY ADD                  MATH SINC
-ARRAY INSERT               MATH SLICE
-ARRAY SET                  MATH WINDOW
-ARRAY SLICE                MEMORY
-AS                         MEMORY COPY
-ASTRO                      MEMORY COPY FLOAT
-AUTOSAVE                   MEMORY COPY INTEGER
-BACKLIGHT                  MEMORY INPUT
-BEZIER                     MEMORY PACK
-BIT                        MEMORY PRINT
-BITBANG                    MEMORY SET
-BITSTREAM                  MEMORY SET BYTE
-BLIT                       MEMORY SET FLOAT
-BLIT CLOSE                 MEMORY SET INTEGER
-BLIT COMPRESSED            MEMORY SET SHORT
-BLIT FLASH                 MEMORY SET WORD
-BLIT FRAMEBUFFER           MEMORY SHARE CLIENT
-BLIT LOAD                  MEMORY SHARE HOST
-BLIT MEMORY                MEMORY SHARE STOP
-BLIT MEMORY332             MEMORY SHARE STOP CLIENT
-BLIT MERGE                 MEMORY SHARE STOP HOST
-BLIT READ                  MEMORY UNPACK
-BLIT RESIZE                MID$
-BLIT WRITE                 MIN
-BLUETOOTH                  MKDIR
-BLUETOOTH CONNECT          MOD
-BLUETOOTH DISCONNECT       MODE
-BLUETOOTH FORGET           MOUSE
-BLUETOOTH SCAN             MOUSE CLOSE
-BLUETOOTH STATUS           MOUSE INTERRUPT DISABLE
-BOX                        MOUSE INTERRUPT ENABLE
-BYTE                       MOUSE OPEN
-CALL                       MOUSE SET
-CAMERA                     MSGBOX
-CAMERA CAPTURE             NEW
-CAMERA CAPTURE JPEG        NEXT
-CAMERA CHANGE              NOT
-CAMERA CLOSE               ON ERROR ABORT
-CAMERA OPEN                ON KEY
-CAMERA REGISTER            ON PS2
-CAMERA TEST                ONESHOT
-CAMERA(OV2640)             ONESHOT DISABLE
-CAMERA(OV5640)             ONESHOT R
-CASE                       ONEWIRE
-CASE ELSE                  ONEWIRE RESET
-CAT                        OPEN
-CHAIN                      OPERATORS
-CHDIR                      OPTION PROFILING
-CIRCLE                     OR
-CLEAR                      PAUSE
-CLICK                      PEEK
-CLOSE                      PIN
-CLS                        PIO
-CMM2 LOAD                  PIO CLEAR
-CMM2 RUN                   PIO CONFIGURE
-COLOR                      PIO DMA RX
-COLOR AS INTEGER           PIO DMA RX OFF
-COLOUR                     PIO EXECUTE
-COLOUR MAP                 PIO INIT MACHINE
-CONFIGURE                  PIO INTERRUPT
-CONFIGURE LIST             PIO PROGRAM
-CONST                      PIO PROGRAM LINE
-CONST SOLID                PIO READ
-CONTINUE                   PIO SET BASE
-CONTINUE DO                PIO START
-COPY                       PIO STOP
-COPY A2A                   PIO SYNC
-CPU                        PIO WRITE
-CPU RESTART                PIO WRITEFIFO
-CPU SLEEP                  PIXEL
-CPU SPEED                  PLAY
-CSUB                       PLAY ARRAY
-CTRLVAL                    PLAY BBC ENVELOPE
-DATA                       PLAY BBC SOUND
-DATA COLLECT               PLAY CONTINUE
-DATA DAMAGE                PLAY FLAC
-DATA LADDER                PLAY HALT
-DATA SOLID                 PLAY LOAD SOUND
-DATE$                      PLAY MIDI
-DEFINEFONT                 PLAY MIDI CMD
-DEVICE                     PLAY MIDI TEST
-DEVICE BITSTREAM           PLAY MIDIFILE
-DEVICE CAMERA              PLAY MODFILE
-DEVICE GAMEPAD             PLAY MODSAMPLE
-DEVICE HUMID               PLAY MODSAMPLE CHANGE
-DEVICE KEYPAD              PLAY MODSAMPLE STOP
-DEVICE LCD                 PLAY MP3
-DEVICE MOUSE               PLAY NEXT
-DEVICE SERIALRX            PLAY NOTE OFF
-DEVICE SERIALTX            PLAY NOTE ON
-DEVICE WII                 PLAY PAUSE
-DEVICE WS2812              PLAY PREVIOUS
-DIM                        PLAY RELEASE
-DO                         PLAY SAMPLE
-DO UNTIL                   PLAY SOUND
-DO WHILE                   PLAY STOP
-DRAW3D                     PLAY STREAM
-DRAW3D CAMERA              PLAY TONE
-DRAW3D CLOSE               PLAY VOLUME
-DRAW3D CLOSE ALL           PLAY WAV
-DRAW3D CREATE              POKE
-DRAW3D DIAGNOSE            POKE BYTE
-DRAW3D HIDE                POKE DISPLAY
-DRAW3D HIDE ALL            POKE DISPLAY HRES
-DRAW3D LIGHT               POKE FLOAT
-DRAW3D RESET               POKE INTEGER
-DRAW3D RESTORE             POKE SHORT
-DRAW3D ROTATE              POKE VAR
-DRAW3D SET FLAGS           POKE WORD
-DRAW3D SHOW                POLYGON
-DRAW3D WRITE               PORT
-DRIVE                      PRINT
-EDIT                       PULSE
-EDIT FILE                  PWM
-ELSE                       PWM SYNC
-ELSE IF                    RAM
-ELSEIF                     RAM CHAIN
-END                        RAM ERASE
-END CSUB                   RAM ERASE ALL
-END DEFINEFONT             RAM FILE LOAD
-END FUNCTION               RAM LIST
-END IF                     RAM LOAD
-END SELECT                 RAM OVERWRITE
-END SUB                    RAM RUN
-END TYPE                   RAM SAVE
-ENDIF                      RANDOMIZE
-EPOCH                      RAY
-ERASE                      RAY CAMERA
-ERROR                      RAY CAST
-ESCAPE CODES               RAY CELL
-EXECUTE                    RAY CLOSE
-EXIT                       RAY COLOUR
-EXIT DO                    RAY DEFINE
-EXIT FOR                   RAY DOOR
-EXIT FUNCTION              RAY DOOR CLEAR
-EXIT SUB                   RAY DOOR CLOSE
-FILES                      RAY MAP
-FILL                       RAY MINIMAP
-FLAG                       RAY MOVE
-FLAGS                      RAY RENDER
-FLASH                      RAY SPRITE
-FLASH CHAIN                RAY SPRITE CLEAR
-FLASH DISK LOAD            RAY SPRITE REMOVE
-FLASH ERASE                RAY TURN
-FLASH ERASE ALL            RBOX
-FLASH LIST                 READ
-FLASH LOAD                 READ SAVE
-FLASH LOAD IMAGE           REDIM
-FLASH MODBUFF LOAD         REFRESH
-FLASH OVERWRITE            REM
-FLASH RUN                  RENAME
-FLASH SAVE                 RESOLUTION
-FLASH UF2                  RESTORE
-FLUSH                      RETURN
-FM                         RMDIR
-FONT                       RTC
-FOR                        RTC GETTIME
-FRAME                      RTC SETREG
-FRAME BOX                  RTC SETTIME
-FRAME CLEAR                RTC SETTIME MID$
-FRAME CLOSE                RUN
-FRAME CLS                  SAVE
-FRAME COLOUR               SAVE CONTEXT
-FRAME CREATE               SAVE DATA
-FRAME CURSOR               SAVE IMAGE
-FRAME DESTROY              SAVE PERSISTENT
-FRAME HIDE                 SAVE PNG
-FRAME HLINE                SEEK
-FRAME INPUT                SELECT
-FRAME OVERLAY              SELECT CASE
-FRAME PANEL                SERVO
-FRAME SCROLL               SETPIN
-FRAME SHOW                 SETTICK
-FRAME TITLE                SETTICK PAUSE
-FRAME VBUF                 SETTICK RESUME
-FRAME WRITE                SLEW
-FRAMEBUFFER                SORT
-FRAMEBUFFER AFFINE         SPI OPEN
-FRAMEBUFFER CLOSE          SPI2
-FRAMEBUFFER COPY           SPRITE
-FRAMEBUFFER CREATE         SPRITE CLOSE
-FRAMEBUFFER LAYER          SPRITE CLOSE ALL
-FRAMEBUFFER LAYER TOP      SPRITE COPY
-FRAMEBUFFER MERGE          SPRITE HIDE
-FRAMEBUFFER SPAN           SPRITE HIDE ALL
-FRAMEBUFFER SYNC           SPRITE HIDE SAFE
-FRAMEBUFFER WAIT           SPRITE INTERRUPT
-FRAMEBUFFER WARPH          SPRITE LOAD
-FRAMEBUFFER WARPV          SPRITE LOADARRAY
-FRAMEBUFFER WRITE          SPRITE LOADBMP
-FUNCTION                   SPRITE LOADPNG
-GAMEPAD                    SPRITE MOVE
-GAMEPAD COLOUR             SPRITE NEXT
-GAMEPAD CONFIGURE          SPRITE NOINTERRUPT
-GAMEPAD HAPTIC             SPRITE NOSTINTERRUPT
-GAMEPAD INTERRUPT DISABLE  SPRITE READ
-GAMEPAD INTERRUPT ENABLE   SPRITE RESTORE
-GAMEPAD MONITOR            SPRITE SCROLL
+ADC OPEN                   MATH POOL
+ADC RUN                    MATH POWER
+ADC START                  MATH RANDOMIZE
+AND                        MATH SCALE
+ARC                        MATH SENSORFUSION
+ARRAY                      MATH SET
+ARRAY ADD                  MATH SHIFT
+ARRAY INSERT               MATH SIGMOID
+ARRAY SET                  MATH SINC
+ARRAY SLICE                MATH SLICE
+AS                         MATH WINDOW
+ASTRO                      MEMORY
+AUTOSAVE                   MEMORY COPY
+BACKLIGHT                  MEMORY COPY FLOAT
+BEZIER                     MEMORY COPY INTEGER
+BIT                        MEMORY INPUT
+BITBANG                    MEMORY PACK
+BITSTREAM                  MEMORY PRINT
+BLIT                       MEMORY SET
+BLIT CLOSE                 MEMORY SET BYTE
+BLIT COMPRESSED            MEMORY SET FLOAT
+BLIT FLASH                 MEMORY SET INTEGER
+BLIT FRAMEBUFFER           MEMORY SET SHORT
+BLIT LOAD                  MEMORY SET WORD
+BLIT MEMORY                MEMORY SHARE CLIENT
+BLIT MEMORY332             MEMORY SHARE HOST
+BLIT MERGE                 MEMORY SHARE STOP
+BLIT READ                  MEMORY SHARE STOP CLIENT
+BLIT RESIZE                MEMORY SHARE STOP HOST
+BLIT WRITE                 MEMORY UNPACK
+BLUETOOTH                  MID$
+BLUETOOTH CONNECT          MIN
+BLUETOOTH DISCONNECT       MKDIR
+BLUETOOTH FORGET           MOD
+BLUETOOTH SCAN             MODE
+BLUETOOTH STATUS           MOUSE
+BOX                        MOUSE CLOSE
+BYTE                       MOUSE INTERRUPT DISABLE
+CALL                       MOUSE INTERRUPT ENABLE
+CAMERA                     MOUSE OPEN
+CAMERA CAPTURE             MOUSE SET
+CAMERA CAPTURE JPEG        MSGBOX
+CAMERA CHANGE              NEW
+CAMERA CLOSE               NEXT
+CAMERA OPEN                NOT
+CAMERA REGISTER            ON ERROR ABORT
+CAMERA TEST                ON KEY
+CAMERA(OV2640)             ON PS2
+CAMERA(OV5640)             ONESHOT
+CASE                       ONESHOT DISABLE
+CASE ELSE                  ONESHOT R
+CAT                        ONEWIRE
+CHAIN                      ONEWIRE RESET
+CHDIR                      OPEN
+CIRCLE                     OPERATORS
+CLEAR                      OPTION PROFILING
+CLICK                      OR
+CLOSE                      PAUSE
+CLS                        PEEK
+CMM2 LOAD                  PIN
+CMM2 RUN                   PIO
+COLOR                      PIO CLEAR
+COLOR AS INTEGER           PIO CONFIGURE
+COLOUR                     PIO DMA RX
+COLOUR MAP                 PIO DMA RX OFF
+CONFIGURE                  PIO EXECUTE
+CONFIGURE LIST             PIO INIT MACHINE
+CONST                      PIO INTERRUPT
+CONST SOLID                PIO PROGRAM
+CONTINUE                   PIO PROGRAM LINE
+CONTINUE DO                PIO READ
+COPY                       PIO SET BASE
+COPY A2A                   PIO START
+CPU                        PIO STOP
+CPU RESTART                PIO SYNC
+CPU SLEEP                  PIO WRITE
+CPU SPEED                  PIO WRITEFIFO
+CSUB                       PIXEL
+CTRLVAL                    PLAY
+DATA                       PLAY ARRAY
+DATA COLLECT               PLAY BBC ENVELOPE
+DATA DAMAGE                PLAY BBC SOUND
+DATA LADDER                PLAY CONTINUE
+DATA SOLID                 PLAY FLAC
+DATE$                      PLAY HALT
+DEFINEFONT                 PLAY LOAD SOUND
+DEVICE                     PLAY MIDI
+DEVICE BITSTREAM           PLAY MIDI CMD
+DEVICE CAMERA              PLAY MIDI TEST
+DEVICE GAMEPAD             PLAY MIDIFILE
+DEVICE HUMID               PLAY MODFILE
+DEVICE KEYPAD              PLAY MODSAMPLE
+DEVICE LCD                 PLAY MODSAMPLE CHANGE
+DEVICE MOUSE               PLAY MODSAMPLE STOP
+DEVICE SERIALRX            PLAY MP3
+DEVICE SERIALTX            PLAY NEXT
+DEVICE WII                 PLAY NOTE OFF
+DEVICE WS2812              PLAY NOTE ON
+DIM                        PLAY PAUSE
+DO                         PLAY PREVIOUS
+DO UNTIL                   PLAY RELEASE
+DO WHILE                   PLAY SAMPLE
+DRAW3D                     PLAY SOUND
+DRAW3D CAMERA              PLAY STOP
+DRAW3D CLOSE               PLAY STREAM
+DRAW3D CLOSE ALL           PLAY TONE
+DRAW3D CREATE              PLAY VOLUME
+DRAW3D DIAGNOSE            PLAY WAV
+DRAW3D HIDE                POKE
+DRAW3D HIDE ALL            POKE BYTE
+DRAW3D LIGHT               POKE DISPLAY
+DRAW3D RESET               POKE DISPLAY HRES
+DRAW3D RESTORE             POKE FLOAT
+DRAW3D ROTATE              POKE INTEGER
+DRAW3D SET FLAGS           POKE SHORT
+DRAW3D SHOW                POKE VAR
+DRAW3D WRITE               POKE WORD
+DRIVE                      POLYGON
+EDIT                       PORT
+EDIT FILE                  PRINT
+ELSE                       PULSE
+ELSE IF                    PWM
+ELSEIF                     PWM SYNC
+END                        RAM
+END CSUB                   RAM CHAIN
+END DEFINEFONT             RAM ERASE
+END FUNCTION               RAM ERASE ALL
+END IF                     RAM FILE LOAD
+END SELECT                 RAM LIST
+END SUB                    RAM LOAD
+END TYPE                   RAM OVERWRITE
+ENDIF                      RAM RUN
+EPOCH                      RAM SAVE
+ERASE                      RANDOMIZE
+ERROR                      RAY
+ESCAPE CODES               RAY CAMERA
+EXECUTE                    RAY CAST
+EXIT                       RAY CELL
+EXIT DO                    RAY CLOSE
+EXIT FOR                   RAY COLOUR
+EXIT FUNCTION              RAY DEFINE
+EXIT SUB                   RAY DOOR
+FILES                      RAY DOOR CLEAR
+FILL                       RAY DOOR CLOSE
+FLAG                       RAY MAP
+FLAGS                      RAY MINIMAP
+FLASH                      RAY MOVE
+FLASH CHAIN                RAY RENDER
+FLASH DISK LOAD            RAY SPRITE
+FLASH ERASE                RAY SPRITE CLEAR
+FLASH ERASE ALL            RAY SPRITE REMOVE
+FLASH LIST                 RAY TURN
+FLASH LOAD                 RBOX
+FLASH LOAD IMAGE           READ
+FLASH MODBUFF LOAD         READ SAVE
+FLASH OVERWRITE            REDIM
+FLASH RUN                  REFRESH
+FLASH SAVE                 REM
+FLASH UF2                  RENAME
+FLUSH                      RESOLUTION
+FM                         RESTORE
+FONT                       RETURN
+FOR                        RMDIR
+FRAME                      RTC
+FRAME BOX                  RTC GETTIME
+FRAME CLEAR                RTC SETREG
+FRAME CLOSE                RTC SETTIME
+FRAME CLS                  RTC SETTIME MID$
+FRAME COLOUR               RUN
+FRAME CREATE               SAVE
+FRAME CURSOR               SAVE CONTEXT
+FRAME DESTROY              SAVE DATA
+FRAME HIDE                 SAVE IMAGE
+FRAME HLINE                SAVE PERSISTENT
+FRAME INPUT                SAVE PNG
+FRAME OVERLAY              SEEK
+FRAME PANEL                SELECT
+FRAME SCROLL               SELECT CASE
+FRAME SHOW                 SERVO
+FRAME TITLE                SETPIN
+FRAME VBUF                 SETTICK
+FRAME WRITE                SETTICK PAUSE
+FRAMEBUFFER                SETTICK RESUME
+FRAMEBUFFER AFFINE         SLEW
+FRAMEBUFFER CLOSE          SORT
+FRAMEBUFFER COPY           SPI OPEN
+FRAMEBUFFER CREATE         SPI2
+FRAMEBUFFER LAYER          SPRITE
+FRAMEBUFFER LAYER TOP      SPRITE CLOSE
+FRAMEBUFFER MERGE          SPRITE CLOSE ALL
+FRAMEBUFFER SPAN           SPRITE COPY
+FRAMEBUFFER SYNC           SPRITE HIDE
+FRAMEBUFFER WAIT           SPRITE HIDE ALL
+FRAMEBUFFER WARPH          SPRITE HIDE SAFE
+FRAMEBUFFER WARPV          SPRITE INTERRUPT
+FRAMEBUFFER WRITE          SPRITE LOAD
+FUNCTION                   SPRITE LOADARRAY
+GAMEPAD                    SPRITE LOADBMP
+GAMEPAD COLOUR             SPRITE LOADPNG
+GAMEPAD CONFIGURE          SPRITE MOVE
+GAMEPAD HAPTIC             SPRITE NEXT
+GAMEPAD INTERRUPT DISABLE  SPRITE NOINTERRUPT
+GAMEPAD INTERRUPT ENABLE   SPRITE NOSTINTERRUPT
+GAMEPAD MONITOR            SPRITE READ
+GIT                        SPRITE RESTORE
+GIT CLONE                  SPRITE SCROLL
 GOSUB                      SPRITE SET TRANSPARENT
 GOTO                       SPRITE SHOW
 GUI                        SPRITE SHOW SAFE
@@ -359,181 +361,182 @@ LONGSTRING LCASE           WEB TCP CLIENT WRITE
 LONGSTRING LEFT            WEB TCP INTERRUPT
 LONGSTRING LOAD            WEB TCP READ
 LONGSTRING MID             WEB TCP SEND
-LONGSTRING PRINT           WEB TLS
-LONGSTRING REPLACE         WEB TLS CA
-LONGSTRING RESIZE          WEB TLS NOVERIFY
-LONGSTRING RIGHT           WEB TRANSMIT CODE
-LONGSTRING SETBYTE         WEB TRANSMIT FILE
-LONGSTRING TRIM            WEB TRANSMIT PAGE
-LONGSTRING UCASE           WEB UDP INTERRUPT
-LOOP                       WEB UDP SEND
-MANDELBROT                 WHILE
-MANDELBROT CENTRE          WII
-MANDELBROT DRAW            WII CLASSIC
-MANDELBROT PAN             WII CLASSIC OPEN
-MANDELBROT RESET           WII NUNCHUCK
-MANDELBROT ZOOM            WII NUNCHUCK CLOSE
-MAP                        WII NUNCHUCK OPEN
-MAP GREYSCALE              WS2812
-MAP MAXIMITE               XMODEM
-MAP RESET                  XMODEM SEND
-MAP SET                    XOR
-MATH                       YMODEM
-MATH ADD                   YMODEM SEND
-MATH AES128                ZMODEM
-MATH CLAMP                 ZMODEM SEND
+LONGSTRING PRINT           WEB TFTP GET
+LONGSTRING REPLACE         WEB TLS
+LONGSTRING RESIZE          WEB TLS CA
+LONGSTRING RIGHT           WEB TLS NOVERIFY
+LONGSTRING SETBYTE         WEB TRANSMIT CODE
+LONGSTRING TRIM            WEB TRANSMIT FILE
+LONGSTRING UCASE           WEB TRANSMIT PAGE
+LOOP                       WEB UDP INTERRUPT
+MANDELBROT                 WEB UDP SEND
+MANDELBROT CENTRE          WHILE
+MANDELBROT DRAW            WII
+MANDELBROT PAN             WII CLASSIC
+MANDELBROT RESET           WII CLASSIC OPEN
+MANDELBROT ZOOM            WII NUNCHUCK
+MAP                        WII NUNCHUCK CLOSE
+MAP GREYSCALE              WII NUNCHUCK OPEN
+MAP MAXIMITE               WS2812
+MAP RESET                  XMODEM
+MAP SET                    XMODEM SEND
+MATH                       XOR
+MATH ADD                   YMODEM
+MATH AES128                YMODEM SEND
+MATH CLAMP                 ZMODEM
+MATH CONV2D                ZMODEM SEND
 MATH FFT
 
 ~FUNCTIONS
 MMBasic functions
 
-ABS                        PEEK(CFUNADDR)
-ACOS                       PEEK(FLOAT)
-ASC                        PEEK(INTEGER)
-ASIN                       PEEK(PROGMEM)
-ATAN2                      PEEK(SHORT)
-ATN                        PEEK(SP)
-BASE$                      PEEK(STEPPER A)
-BIN$                       PEEK(STEPPER ACTIVE)
-BIN2STR$                   PEEK(STEPPER BUFFER)
-BOUND                      PEEK(STEPPER STATUS)
-CHOICE                     PEEK(STEPPER X)
-CHR$                       PEEK(STEPPER Y)
-CINT                       PEEK(STEPPER Z)
-CLICK(DOWN)                PEEK(VAR)
-CLICK(LASTREF)             PEEK(VARADDR)
-CLICK(LASTX)               PEEK(VARHEADER)
-CLICK(LASTY)               PEEK(VARTBL)
-CLICK(REF)                 PEEK(WORD)
-CLICK(UP)                  PEEK(WP)
-COS                        PI
-CWD$                       PIN(BOOTSEL)
-DATETIME$                  PIN(TEMP)
-DAY$                       PIO(.WRAP)
-DEG                        PIO(DMA RX POINTER)
-DEVICE(GAMEPAD)            PIO(EXECCTRL)
-DEVICE(MOUSE)              PIO(FDEBUG)
-DEVICE(NUNCHUCK)           PIO(FLEVEL)
-DEVICE(WII)                PIO(FSTAT)
-DIR$                       PIO(IDLE)
-DISTANCE                   PIO(NEXT LINE)
-DO WHILE SQL(FETCH)        PIO(PINCTRL)
-DRAW3D(DISTANCE)           PIO(READFIFO)
-DRAW3D(X)                  PIO(SHIFTCTRL)
-DRAW3D(XMAX)               PRINT TOUCH(X)
-DRAW3D(XMIN)               PULSIN
-DRAW3D(Y)                  RAD
-DRAW3D(YMAX)               RAY(CAMA)
-DRAW3D(YMIN)               RAY(CAMX)
-DRAW3D(Z)                  RAY(CAMY)
-EOF                        RAY(CASTDIST)
-EPOCH(DATETIME$)           RAY(CASTSIDE)
-EVAL                       RAY(CASTWALL)
-EXP                        RAY(CASTX)
-FIELD$                     RAY(CASTY)
-FIX                        RAY(CELL)
-FORMAT$                    RAY(DEFINE)
-FRAME(ACTIVE)              RAY(DIST)
-FRAME(BC)                  RAY(DOOR)
-FRAME(CELL)                RAY(MAPH)
-FRAME(FC)                  RAY(MAPW)
-FRAME(HEIGHT)              RAY(SPRITES)
-FRAME(INKEY)               RAY(SPRITEX)
-FRAME(OVERLAYS)            RAY(SPRITEY)
-FRAME(PANELS)              RAY(WALL)
-FRAME(PCELL)               RGB
-FRAME(PH)                  RIGHT$
-FRAME(PW)                  RND
-FRAME(PX)                  SELECT CASE TOUCH(LASTREF)
-FRAME(PY)                  SELECT CASE TOUCH(REF)
-FRAME(SX)                  SGN
-FRAME(SY)                  SIN
-FRAME(VH)                  SPACE$
-FRAME(VISIBLE)             SPI
-FRAME(VW)                  SPRITE(A)
-FRAME(WIDTH)               SPRITE(B)
-GETSCANLINE                SPRITE(C)
-GPS                        SPRITE(D)
-GUI FCOLOUR RGB(RED)       SPRITE(E)
-GUI FCOLOUR RGB(WHITE)     SPRITE(H)
-HEX$                       SPRITE(L)
-IF PIN(GP2)                SPRITE(N)
-INKEY$                     SPRITE(S)
-INPUT$                     SPRITE(ST COLLISION)
-INSTR                      SPRITE(ST OBJECT)
-INT                        SPRITE(ST)
-JSON$                      SPRITE(T)
-KEYBOARD(INKEY$)           SPRITE(V)
-KEYBOARD(KEYDOWN)          SPRITE(W)
-KEYDOWN                    SPRITE(X)
-LCASE$                     SPRITE(Y)
-LCOMPARE                   SQR
-LEFT$                      STR$
-LEN                        STR2BIN
-LGETBYTE                   STRING$
-LGETSTR$                   STRUCT(FIND)
-LINPUT                     STRUCT(OFFSET)
-LINSTR                     STRUCT(SIZEOF)
-LLEN                       STRUCT(TYPE)
-LOC                        TAB
-LOF                        TAN
-LOG                        TEMPR
-MATH(ATAN3)                TILEMAP(ATTR)
-MATH(BASE64)               TILEMAP(COLLISION)
-MATH(CHI)                  TILEMAP(COLS)
-MATH(CORREL)               TILEMAP(SPRITE HIT)
-MATH(COSH)                 TILEMAP(SPRITE TILE)
-MATH(CROSSING)             TILEMAP(SPRITE W)
-MATH(DOTPRODUCT)           TILEMAP(SPRITE X)
-MATH(LOG10)                TILEMAP(TILE)
-MATH(MAGNITUDE)            TILEMAP(VIEWX)
-MATH(MAX)                  TOUCH(CW)
-MATH(MEAN)                 TOUCH(DTAP)
-MATH(MEDIAN)               TOUCH(EXPAND)
-MATH(MIN)                  TOUCH(HOLD)
-MATH(PID)                  TOUCH(PINCH)
-MATH(RAND)                 TOUCH(ROTATE)
-MATH(SD)                   TOUCH(SWIPE)
-MATH(SINH)                 TOUCH(SWL)
-MATH(SUM)                  TOUCH(TAP)
-MATH(TANH)                 TOUCH(TTAP)
-MAX                        TOUCH(X)
-MM.INFO(KEYBOARD)          TRIM$
-OCT$                       UCASE$
-PEEK(BP)                   VAL
+ABS                         PEEK(CFUNADDR)
+ACOS                        PEEK(FLOAT)
+ASC                         PEEK(INTEGER)
+ASIN                        PEEK(PROGMEM)
+ATAN2                       PEEK(SHORT)
+ATN                         PEEK(SP)
+BASE$                       PEEK(STEPPER A)
+BIN$                        PEEK(STEPPER ACTIVE)
+BIN2STR$                    PEEK(STEPPER BUFFER)
+BOUND                       PEEK(STEPPER STATUS)
+CHOICE                      PEEK(STEPPER X)
+CHR$                        PEEK(STEPPER Y)
+CINT                        PEEK(STEPPER Z)
+CLICK(DOWN)                 PEEK(VAR)
+CLICK(LASTREF)              PEEK(VARADDR)
+CLICK(LASTX)                PEEK(VARHEADER)
+CLICK(LASTY)                PEEK(VARTBL)
+CLICK(REF)                  PEEK(WORD)
+CLICK(UP)                   PEEK(WP)
+COS                         PI
+CWD$                        PIN(BOOTSEL)
+DATETIME$                   PIN(TEMP)
+DAY$                        PIO(.WRAP)
+DEG                         PIO(DMA RX POINTER)
+DEVICE(GAMEPAD)             PIO(EXECCTRL)
+DEVICE(MOUSE)               PIO(FDEBUG)
+DEVICE(NUNCHUCK)            PIO(FLEVEL)
+DEVICE(WII)                 PIO(FSTAT)
+DIR$                        PIO(IDLE)
+DISTANCE                    PIO(NEXT LINE)
+DO WHILE SQL(FETCH)         PIO(PINCTRL)
+DRAW3D(DISTANCE)            PIO(READFIFO)
+DRAW3D(X)                   PIO(SHIFTCTRL)
+DRAW3D(XMAX)                PRINT TOUCH(X)
+DRAW3D(XMIN)                PULSIN
+DRAW3D(Y)                   RAD
+DRAW3D(YMAX)                RAY(CAMA)
+DRAW3D(YMIN)                RAY(CAMX)
+DRAW3D(Z)                   RAY(CAMY)
+EOF                         RAY(CASTDIST)
+EPOCH(DATETIME$)            RAY(CASTSIDE)
+EVAL                        RAY(CASTWALL)
+EXP                         RAY(CASTX)
+FIELD$                      RAY(CASTY)
+FIX                         RAY(CELL)
+FORMAT$                     RAY(DEFINE)
+FRAME(ACTIVE)               RAY(DIST)
+FRAME(BC)                   RAY(DOOR)
+FRAME(CELL)                 RAY(MAPH)
+FRAME(FC)                   RAY(MAPW)
+FRAME(HEIGHT)               RAY(SPRITES)
+FRAME(INKEY)                RAY(SPRITEX)
+FRAME(OVERLAYS)             RAY(SPRITEY)
+FRAME(PANELS)               RAY(WALL)
+FRAME(PCELL)                RGB
+FRAME(PH)                   RIGHT$
+FRAME(PW)                   RND
+FRAME(PX)                   SELECT CASE TOUCH(LASTREF)
+FRAME(PY)                   SELECT CASE TOUCH(REF)
+FRAME(SX)                   SGN
+FRAME(SY)                   SIN
+FRAME(VH)                   SPACE$
+FRAME(VISIBLE)              SPI
+FRAME(VW)                   SPRITE(A)
+FRAME(WIDTH)                SPRITE(B)
+GETSCANLINE                 SPRITE(C)
+GPS                         SPRITE(D)
+GUI FCOLOUR RGB(RED)        SPRITE(E)
+GUI FCOLOUR RGB(WHITE)      SPRITE(H)
+HEX$                        SPRITE(L)
+IF PIN(GP2)                 SPRITE(N)
+INKEY$                      SPRITE(S)
+INPUT$                      SPRITE(ST COLLISION)
+INSTR                       SPRITE(ST OBJECT)
+INT                         SPRITE(ST)
+JSON$                       SPRITE(T)
+KEYBOARD(INKEY$)            SPRITE(V)
+KEYBOARD(KEYDOWN)           SPRITE(W)
+KEYDOWN                     SPRITE(X)
+LCASE$                      SPRITE(Y)
+LCOMPARE                    SQR
+LEFT$                       STR$
+LEN                         STR2BIN
+LGETBYTE                    STRING$
+LGETSTR$                    STRUCT(FIND)
+LINPUT                      STRUCT(OFFSET)
+LINSTR                      STRUCT(SIZEOF)
+LLEN                        STRUCT(TYPE)
+LOC                         TAB
+LOF                         TAN
+LOG                         TEMPR
+MATH(ATAN3)                 TILEMAP(ATTR)
+MATH(BASE64)                TILEMAP(COLLISION)
+MATH(CHI)                   TILEMAP(COLS)
+MATH(CORREL)                TILEMAP(SPRITE HIT)
+MATH(COSH)                  TILEMAP(SPRITE TILE)
+MATH(CROSSING)              TILEMAP(SPRITE W)
+MATH(DOTPRODUCT)            TILEMAP(SPRITE X)
+MATH(LOG10)                 TILEMAP(TILE)
+MATH(MAGNITUDE)             TILEMAP(VIEWX)
+MATH(MAX)                   TOUCH(CW)
+MATH(MEAN)                  TOUCH(DTAP)
+MATH(MEDIAN)                TOUCH(EXPAND)
+MATH(MIN)                   TOUCH(HOLD)
+MATH(PID)                   TOUCH(PINCH)
+MATH(RAND)                  TOUCH(ROTATE)
+MATH(SD)                    TOUCH(SWIPE)
+MATH(SINH)                  TOUCH(SWL)
+MATH(SUM)                   TOUCH(TAP)
+MATH(TANH)                  TOUCH(TTAP)
+MAX                         TOUCH(X)
+MM.INFO(KEYBOARD)           TRIM$
+OCT$                        UCASE$
+PEEK(BP)                    VAL
 PEEK(BYTE)
 
 ~OPTIONS
 OPTION settings
 
-OPTION                         OPTION LIST
-OPTION ANGLE                   OPTION LOCAL KEYBOARD ON
-OPTION AUDIO                   OPTION LOCAL VARIABLES
-OPTION AUDIO BLUETOOTH         OPTION LOGGING ON
-OPTION AUDIO I2S               OPTION MILLISECONDS
-OPTION AUDIO SPI               OPTION MODBUFF
-OPTION AUDIO VS1053            OPTION MOUSE
-OPTION AUTOREFRESH             OPTION MOUSE DISABLE
-OPTION AUTORUN ON              OPTION MOUSE SENSITIVITY
-OPTION BACKLIGHT KBD           OPTION NOCHECK
-OPTION BASE                    OPTION PICO
-OPTION BAUDRATE                OPTION PICO PLUS
-OPTION BREAK                   OPTION PICOMITE
-OPTION CASE                    OPTION PIN
-OPTION CDC POLL RATE           OPTION PLATFORM
-OPTION COLOURCODE ON           OPTION POWER
-OPTION COMPILE ON              OPTION PRINTSCREEN
-OPTION CONSOLE                 OPTION PRINTSCREEN FORMAT
-OPTION CONTINUATION LINES      OPTION PROFILING ON
-OPTION COUNT                   OPTION PS2 PINS
-OPTION CPUSPEED                OPTION PSRAM PIN
-OPTION CYW43 PINS              OPTION RADIO
-OPTION DEFAULT                 OPTION RESET
-OPTION DEFAULT COLOURS         OPTION RESOLUTION
-OPTION DEFAULT MODE            OPTION RTC AUTO
-OPTION DISK SAVE               OPTION SCREEN KEYBOARD
-OPTION DISPLAY                 OPTION SDCARD
-OPTION ESCAPE                  OPTION SDCARD COMBINED CS
+OPTION                         OPTION LOCAL KEYBOARD ON
+OPTION ANGLE                   OPTION LOCAL VARIABLES
+OPTION AUDIO                   OPTION LOGGING ON
+OPTION AUDIO BLUETOOTH         OPTION MILLISECONDS
+OPTION AUDIO I2S               OPTION MODBUFF
+OPTION AUDIO SPI               OPTION MOUSE
+OPTION AUDIO VS1053            OPTION MOUSE DISABLE
+OPTION AUTOREFRESH             OPTION MOUSE SENSITIVITY
+OPTION AUTORUN ON              OPTION NOCHECK
+OPTION BACKLIGHT KBD           OPTION PICO
+OPTION BASE                    OPTION PICO PLUS
+OPTION BAUDRATE                OPTION PICOMITE
+OPTION BREAK                   OPTION PIN
+OPTION CASE                    OPTION PLATFORM
+OPTION CDC POLL RATE           OPTION POWER
+OPTION COLOURCODE ON           OPTION PRINTSCREEN
+OPTION COMPILE ON              OPTION PRINTSCREEN FORMAT
+OPTION CONSOLE                 OPTION PROFILING ON
+OPTION CONTINUATION LINES      OPTION PS2 PINS
+OPTION COUNT                   OPTION PSRAM PIN
+OPTION CPUSPEED                OPTION RADIO
+OPTION CYW43 PINS              OPTION RESET
+OPTION DEFAULT                 OPTION RESOLUTION
+OPTION DEFAULT COLOURS         OPTION RTC AUTO
+OPTION DEFAULT MODE            OPTION SCREEN KEYBOARD
+OPTION DISK SAVE               OPTION SDCARD
+OPTION DISPLAY                 OPTION SDCARD COMBINED CS
+OPTION ESCAPE                  OPTION SDCARD SDIO
 OPTION EXPLICIT                OPTION SERIAL CONSOLE
 OPTION FAST AUDIO              OPTION SERIAL CONSOLE DISABLE
 OPTION GPS                     OPTION SYMBOLS OFF
@@ -543,14 +546,15 @@ OPTION HEARTBEAT               OPTION TAB
 OPTION KEYBOARD                OPTION TCP SERVER PORT
 OPTION KEYBOARD I2C            OPTION TELNET CONSOLE
 OPTION KEYBOARD PINS           OPTION TFTP
-OPTION KEYBOARD REPEAT         OPTION TOUCH
-OPTION LCD SPI                 OPTION TOUCH FT6336
-OPTION LCD320                  OPTION UDP SERVER PORT
-OPTION LCDPANEL                OPTION VCC
-OPTION LCDPANEL CONSOLE        OPTION VGA PINS
-OPTION LCDPANEL NOCONSOLE      OPTION WEB MESSAGES
-OPTION LCDPANEL USER           OPTION WIFI
-OPTION LEGACY ON
+OPTION KEYBOARD REPEAT         OPTION TIMEZONE
+OPTION LCD SPI                 OPTION TOUCH
+OPTION LCD320                  OPTION TOUCH FT6336
+OPTION LCDPANEL                OPTION UDP SERVER PORT
+OPTION LCDPANEL CONSOLE        OPTION VCC
+OPTION LCDPANEL NOCONSOLE      OPTION VGA PINS
+OPTION LCDPANEL USER           OPTION WEB MESSAGES
+OPTION LEGACY ON               OPTION WIFI
+OPTION LIST
 
 ~VARIABLES
 Predefined read-only variables
@@ -586,31 +590,33 @@ MM.INFO$(CURRENT)          MM.INFO(FONT POINTER)
 MM.INFO$(DISK SIZE)        MM.INFO(FONT)
 MM.INFO$(DRIVE)            MM.INFO(FONTHEIGHT)
 MM.INFO$(EXISTS DIR)       MM.INFO(FREE SPACE)
-MM.INFO$(EXISTS FILE)      MM.INFO(HEAP)
-MM.INFO$(FCOLOUR)          MM.INFO(HEAPEND)
-MM.INFO$(FILESIZE)         MM.INFO(HPOS)
-MM.INFO$(FLASH ADDRESS)    MM.INFO(ID)
-MM.INFO$(FLASH)            MM.INFO(IP ADDRESS)
-MM.INFO$(FLASHTOP)         MM.INFO(LCD320)
-MM.INFO$(FONT ADDRESS)     MM.INFO(LCDPANEL)
-MM.INFO$(FONT POINTER)     MM.INFO(LINE)
-MM.INFO$(FONT)             MM.INFO(MAX CONNECTIONS)
-MM.INFO$(FONTHEIGHT)       MM.INFO(MAX GP)
-MM.INFO$(FREE SPACE)       MM.INFO(MAX VARS)
+MM.INFO$(EXISTS FILE)      MM.INFO(GIT STATUS)
+MM.INFO$(FCOLOUR)          MM.INFO(HEAP)
+MM.INFO$(FILESIZE)         MM.INFO(HEAPEND)
+MM.INFO$(FLASH ADDRESS)    MM.INFO(HPOS)
+MM.INFO$(FLASH)            MM.INFO(ID)
+MM.INFO$(FLASHTOP)         MM.INFO(IP ADDRESS)
+MM.INFO$(FONT ADDRESS)     MM.INFO(LCD320)
+MM.INFO$(FONT POINTER)     MM.INFO(LCDPANEL)
+MM.INFO$(FONT)             MM.INFO(LINE)
+MM.INFO$(FONTHEIGHT)       MM.INFO(MAX CONNECTIONS)
+MM.INFO$(FREE SPACE)       MM.INFO(MAX GP)
+MM.INFO$(GIT STATUS)       MM.INFO(MAX VARS)
 MM.INFO$(HEAP)             MM.INFO(MODBUFF ADDRESS)
 MM.INFO$(HEAPEND)          MM.INFO(MODIFIED)
-MM.INFO$(HPOS)             MM.INFO(OPTION)
-MM.INFO$(ID)               MM.INFO(PATH)
-MM.INFO$(IP ADDRESS)       MM.INFO(PIN)
-MM.INFO$(KEYBOARD)         MM.INFO(PINNO)
-MM.INFO$(LCD320)           MM.INFO(PIO RX DMA)
-MM.INFO$(LCDPANEL)         MM.INFO(PIO TX DMA)
-MM.INFO$(LINE)             MM.INFO(PLATFORM)
-MM.INFO$(MAX CONNECTIONS)  MM.INFO(PROGRAM)
-MM.INFO$(MAX GP)           MM.INFO(PS2)
-MM.INFO$(MAX VARS)         MM.INFO(PSRAM SIZE)
-MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PWM COUNT)
-MM.INFO$(MODIFIED)         MM.INFO(PWM DUTY)
+MM.INFO$(HPOS)             MM.INFO(OPTION TIMEZONE)
+MM.INFO$(ID)               MM.INFO(OPTION)
+MM.INFO$(IP ADDRESS)       MM.INFO(PATH)
+MM.INFO$(KEYBOARD)         MM.INFO(PIN)
+MM.INFO$(LCD320)           MM.INFO(PINNO)
+MM.INFO$(LCDPANEL)         MM.INFO(PIO RX DMA)
+MM.INFO$(LINE)             MM.INFO(PIO TX DMA)
+MM.INFO$(MAX CONNECTIONS)  MM.INFO(PLATFORM)
+MM.INFO$(MAX GP)           MM.INFO(PROGRAM)
+MM.INFO$(MAX VARS)         MM.INFO(PS2)
+MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PSRAM SIZE)
+MM.INFO$(MODIFIED)         MM.INFO(PWM COUNT)
+MM.INFO$(OPTION TIMEZONE)  MM.INFO(PWM DUTY)
 MM.INFO$(OPTION)           MM.INFO(PWM SLICE)
 MM.INFO$(PATH)             MM.INFO(SCREENBUFF)
 MM.INFO$(PIN)              MM.INFO(SCROLL)
@@ -630,18 +636,19 @@ MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
 MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
 MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
 MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
-MM.INFO$(STACK)            MM.INFO(TOUCH)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
-MM.INFO$(SYSTEM I2C)       MM.INFO(UPTIME)
-MM.INFO$(SYSTICK)          MM.INFO(USB PID)
-MM.INFO$(TCP PORT)         MM.INFO(USB VID)
-MM.INFO$(TCP REQUEST)      MM.INFO(USB)
-MM.INFO$(TCPIP STATUS)     MM.INFO(USBDRIVE)
-MM.INFO$(TELNET)           MM.INFO(VALID CPUSPEED)
-MM.INFO$(THREAD FREE)      MM.INFO(VARCNT)
-MM.INFO$(THREAD LOCK)      MM.INFO(VERSION)
-MM.INFO$(THREAD)           MM.INFO(WRITEBUFF)
-MM.INFO$(TILE HEIGHT)      MM.MESSAGE$
+MM.INFO$(STACK)            MM.INFO(TIMEZONE)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TOUCH)
+MM.INFO$(SYSTEM I2C)       MM.INFO(TRACK)
+MM.INFO$(SYSTICK)          MM.INFO(UPTIME)
+MM.INFO$(TCP PORT)         MM.INFO(USB PID)
+MM.INFO$(TCP REQUEST)      MM.INFO(USB VID)
+MM.INFO$(TCPIP STATUS)     MM.INFO(USB)
+MM.INFO$(TELNET)           MM.INFO(USBDRIVE)
+MM.INFO$(THREAD FREE)      MM.INFO(VALID CPUSPEED)
+MM.INFO$(THREAD LOCK)      MM.INFO(VARCNT)
+MM.INFO$(THREAD)           MM.INFO(VERSION)
+MM.INFO$(TILE HEIGHT)      MM.INFO(WRITEBUFF)
+MM.INFO$(TIMEZONE)         MM.MESSAGE$
 MM.INFO$(TOUCH)            MM.ONEWIRE
 MM.INFO$(TRACK)            MM.PERSISTENT
 MM.INFO$(UPTIME)           MM.PS2
@@ -1692,6 +1699,21 @@ GAMEPAD MONITOR or GAMEPAD MONITOR SILENT or GAMEPAD MONITOR OFF
 ~GETSCANLINE
 GETSCANLINE
 
+~GIT
+GIT is the first word of several entries:
+
+GIT CLONE
+
+List them all with:  HELP GIT*
+
+~GIT CLONE
+GIT CLONE "owner/repo" [, branch$] [, folder$]
+GIT STATUS
+GIT PULL
+GIT PUSH message$
+GIT LOG [n]
+GIT CLOSE
+
 ~GOSUB
 GOSUB target
 GOSUB target
@@ -2337,6 +2359,7 @@ MATH C_DIV array1(), array2(), array3()
 MATH C_AND array1(), array2(), array3()
 MATH C_OR array1(), array2(), array3()
 MATH C_XOR array1(), array2(), array3()
+MATH V_OUTER a(), b(), out()
 MATH
 MATH(CRCn data [,length]
 [,polynome] [,startmask]
@@ -2376,6 +2399,9 @@ MATH AES128 ENCRYPT/DECRYPT CBC/ECB/CTR key$/key(), in$/in(), out$/out()
 ~MATH CLAMP
 MATH CLAMP in(), lo, hi, out()
 
+~MATH CONV2D
+MATH CONV2D in(), kernel(), out() [, stride]
+
 ~MATH FFT
 MATH FFT signalarray!(), FFTarray!()
 
@@ -2403,6 +2429,9 @@ MATH PID START channel
 ~MATH PID STOP
 MATH PID STOP channel
 
+~MATH POOL
+MATH POOL in(), size, out() [, AVERAGE | MAX]
+
 ~MATH POWER
 MATH POWER inarray(), power, outarray()
 
@@ -2421,6 +2450,11 @@ MATH SET nbr, array()
 
 ~MATH SHIFT
 MATH SHIFT inarray%(), nbr, outarray%() [,U]
+
+~MATH SIGMOID
+MATH SIGMOID in(), out()
+MATH TANH in(), out()
+MATH SOFTMAX in(), out()
 
 ~MATH SINC
 MATH SINC x_in(), y_in(), n , m, window, freq, x_out(), y_out()
@@ -2781,6 +2815,11 @@ MM.INFO$(FREE SPACE)
 
 Described with the rest of its family:  HELP MM.INFO(FREE SPACE)
 
+~MM.INFO$(GIT STATUS)
+MM.INFO$(GIT STATUS)
+
+Described with the rest of its family:  HELP MM.INFO(GIT STATUS)
+
 ~MM.INFO$(HEAP)
 MM.INFO$(HEAP)
 
@@ -2838,6 +2877,9 @@ MM.INFO$(MODBUFF ADDRESS)
 
 ~MM.INFO$(MODIFIED)
 MM.INFO$(MODIFIED file$)
+
+~MM.INFO$(OPTION TIMEZONE)
+MM.INFO$(OPTION TIMEZONE)
 
 ~MM.INFO$(OPTION)
 MM.INFO$(OPTION option)
@@ -2981,6 +3023,11 @@ Described with the rest of its family:  HELP MM.INFO(THREAD)
 MM.INFO$(TILE HEIGHT)
 
 Described with the rest of its family:  HELP MM.INFO(TILE HEIGHT)
+
+~MM.INFO$(TIMEZONE)
+MM.INFO$(TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO(TIMEZONE)
 
 ~MM.INFO$(TOUCH)
 MM.INFO$(TOUCH)
@@ -3139,6 +3186,12 @@ MM.INFO(FONTWIDTH)
 ~MM.INFO(FREE SPACE)
 MM.INFO(FREE SPACE)
 
+~MM.INFO(GIT STATUS)
+MM.INFO(GIT STATUS)
+MM.INFO$(GIT BRANCH)
+MM.INFO$(GIT REPO)
+MM.INFO$(GIT COMMIT)
+
 ~MM.INFO(HEAP)
 MM.INFO(HEAP)
 
@@ -3192,6 +3245,11 @@ Described with the rest of its family:  HELP MM.INFO$(MODBUFF ADDRESS)
 MM.INFO(MODIFIED)
 
 Described with the rest of its family:  HELP MM.INFO$(MODIFIED)
+
+~MM.INFO(OPTION TIMEZONE)
+MM.INFO(OPTION TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO$(OPTION TIMEZONE)
 
 ~MM.INFO(OPTION)
 MM.INFO(OPTION)
@@ -3303,6 +3361,9 @@ MM.INFO(THREAD n)
 ~MM.INFO(TILE HEIGHT)
 MM.INFO(TILE HEIGHT)
 
+~MM.INFO(TIMEZONE)
+MM.INFO(TIMEZONE)
+
 ~MM.INFO(TOUCH)
 MM.INFO(TOUCH)
 
@@ -3379,6 +3440,8 @@ MODE 2
 Or
 MODE 3 (RP2350 only)
 MODE n
+MODE 320
+or
 MODE 400
 or
 MODE 800
@@ -3467,7 +3530,7 @@ ONEWIRE READ pin, flag, length, data [, data...]
 OPEN fname$ FOR mode AS [#]fnbr
 OPEN comspec$ AS [#]fnbr
 OPEN comspec$ AS GPS
-[,timezone_offset]  [,monitor]
+[, , monitor]
 
 ~OPERATORS
 MMBasic operators, highest precedence first
@@ -3792,6 +3855,9 @@ OPTION SDCARD DISABLE
 ~OPTION SDCARD COMBINED CS
 OPTION SDCARD COMBINED CS
 
+~OPTION SDCARD SDIO
+OPTION SDCARD SDIO CLKpin, CMDpin, D0pin
+
 ~OPTION SERIAL CONSOLE
 OPTION SERIAL CONSOLE uartapin, uartbpin [,B]
 OPTION SERIAL CONSOLE DISABLE
@@ -3823,6 +3889,9 @@ OPTION TELNET CONSOLE OFF|ONLY|ON
 
 ~OPTION TFTP
 OPTION TFTP OFF|ON
+
+~OPTION TIMEZONE
+OPTION TIMEZONE hours [, rule] | OFF
 
 ~OPTION TOUCH
 OPTION TOUCH T_CS pin, T_IRQ pin [, Beep]
@@ -5227,7 +5296,7 @@ WEB MQTT SUBSCRIBE topic$ [,qos]
 WEB MQTT UNSUBSCRIBE topic$
 
 ~WEB NTP
-WEB NTP [timeoffset [, NTPserver$]] [,timeout]]]
+WEB NTP [, NTPserver$ [, timeout]]
 
 ~WEB OPEN TCP CLIENT
 WEB OPEN TCP CLIENT address$, port [,timeout]
@@ -5268,6 +5337,10 @@ WEB TCP READ cb%, buff%()
 ~WEB TCP SEND
 WEB TCP SEND cb%, data%()
 WEB TCP CLOSE cb%
+
+~WEB TFTP GET
+WEB TFTP GET server$, remote$ [, local$] [, ASCII]
+WEB TFTP PUT server$, local$ [, remote$] [, ASCII]
 
 ~WEB TLS
 WEB TLS CA file$

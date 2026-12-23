@@ -61,7 +61,7 @@ static int framebuffer_copy_letter(unsigned char *p)
     SyntaxError();
     return 0;
 }
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -548,7 +548,7 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
 {
     if (!framebuffer_display()) // (before any pin is touched: see framebuffer_display. Core 1's merges never get here
         StandardError(1);       // with another display: MERGE and COPY's B refuse them first)
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #if PICOMITERP2350
     if (Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
     {
@@ -557,10 +557,6 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
     }
 #endif
 #endif
-    low_x = xstart;
-    low_y = ystart;
-    high_x = xend;
-    high_y = yend;
     unsigned char col[3] = {0};
     uint64_t c;
     if (Option.DISPLAY_TYPE > I2C_PANEL && Option.DISPLAY_TYPE < BufferedPanel)
@@ -618,8 +614,17 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
     {
         cnt = 3;
     }
+    /* map[] is in the format of the display type it was made for: MODE 400/800 (SSD1963.c) changes the type, so a
+       cache made in one mode gave the other mode's copies the wrong colours (RGB332 sent as RGB565: shades of blue) */
+#if PICOMITERP2350
+    static int mapType = -1;
+    if (map[15] == 0 || mapType != Option.DISPLAY_TYPE)
+    {
+        mapType = Option.DISPLAY_TYPE;
+#else
     if (map[15] == 0)
     {
+#endif
         for (i = 0; i < 16; i++)
         {
             if (Option.DISPLAY_TYPE == ILI9488 || Option.DISPLAY_TYPE == ILI9488P || Option.DISPLAY_TYPE == ILI9481IPS)
@@ -737,7 +742,12 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
         unsigned char *screen = (unsigned char *)(ScreenBuffer);
         for (int y = ystart; y <= yend; y++)
         {
-            unsigned char *p = screen + (y + ScrollStart < VRes ? y + ScrollStart : y + ScrollStart - VRes) * HRes;
+            // the row as the panel's drawing (mem332_scroll_y) and its copy to the glass (copybuffertoscreen) place it:
+            // in RLANDSCAPE the scroll counts the other way, and this took y + ScrollStart (Peter, 9 December 2026)
+            int row = (Option.DISPLAY_ORIENTATION == RLANDSCAPE) ? y + (VRes - ScrollStart) : y + ScrollStart;
+            if (row >= VRes)
+                row -= VRes;
+            unsigned char *p = screen + row * HRes;
             for (int x = xstart; x <= xend; x++)
             {
                 if (odd)
@@ -990,6 +1000,18 @@ void copyframetoscreen(uint8_t *s, int xstart, int xend, int ystart, int yend, i
             }
         }
     }
+    /* What is written is added to what waits to be sent to a buffered panel (the 1 ms tick's, or REFRESH's), and
+       only once it is in the buffer. This set the rectangle to its own, before writing: so a merge's batches left
+       only the last one to be sent, a CLS just before was lost, and a tick in the middle of a copy sent it half
+       written and forgot the rest (Peter, 9 December 2026). */
+    if (xstart < low_x)
+        low_x = xstart;
+    if (ystart < low_y)
+        low_y = ystart;
+    if (xend > high_x)
+        high_x = xend;
+    if (yend > high_y)
+        high_y = yend;
 }
 /* Scanline accumulation buffer for merge()/blitmerge(), sized in BYTES rather
    than in lines.  Both run on core 1 when the merge is done in the background
@@ -1019,7 +1041,9 @@ void merge(uint8_t colour)
         batch_lines = 1;
 
 #if defined(PICOMITE) || defined(PICOMITEMIN)
-    mutex_enter_blocking(&frameBufferMutex);
+    bool core0 = get_core_num() == 0; // (core 1's UpdateCore has the mutex already: PicoMite.c)
+    if (core0)
+        mutex_enter_blocking(&frameBufferMutex);
 #endif
 
     if (Option.DISPLAY_TYPE == ILI9341 || Option.DISPLAY_TYPE == ST7796SP ||
@@ -1052,10 +1076,15 @@ void merge(uint8_t colour)
         int y_start = y;
         int y_end = y + batch_size - 1;
         copyframetoscreen(BatchBuf, 0, HRes - 1, y_start, y_end, 0);
+#ifdef PICOMITE
+        if (FlashHold) // (only core 1 sees it set: core 0 is writing the flash, or waiting to)
+            Core1Enter();
+#endif
     }
 
 #if defined(PICOMITE) || defined(PICOMITEMIN)
-    mutex_exit(&frameBufferMutex);
+    if (core0)
+        mutex_exit(&frameBufferMutex);
     mergedone = true;
     __dmb();
     low_x = 0;
@@ -1074,7 +1103,7 @@ void blitmerge(int x0, int y0, int w, int h, uint8_t colour)
     uint8_t *d = FrameBuf;
     int bytes_per_line = HRes / 2;
     int x0_bytes = x0 / 2;
-    int w_bytes = w / 2;
+    int w_bytes = (x0 + w - 1) / 2 - x0_bytes + 1; // every byte the region touches (an odd x or width: half a byte)
 
     // Batch buffer for multiple scanlines - as many as the fixed budget holds
     uint8_t BatchBuf[MERGE_BATCH_BYTES];
@@ -1083,7 +1112,9 @@ void blitmerge(int x0, int y0, int w, int h, uint8_t colour)
         batch_lines = 1;
 
 #ifdef PICOMITE
-    mutex_enter_blocking(&frameBufferMutex);
+    bool core0 = get_core_num() == 0; // (as in merge)
+    if (core0)
+        mutex_enter_blocking(&frameBufferMutex);
 #endif
 
     if (Option.DISPLAY_TYPE == ILI9341 || Option.DISPLAY_TYPE == ST7796SP ||
@@ -1117,14 +1148,21 @@ void blitmerge(int x0, int y0, int w, int h, uint8_t colour)
             merge_scanline(dst_line + x0_bytes, dst_line + x0_bytes, src_line + x0_bytes, w_bytes, colour);
         }
 
-        // Send entire batch to screen in one call
-        int y_start = y;
-        int y_batch_end = y + batch_size - 1;
-        copyframetoscreen(&BatchBuf[x0_bytes], x0, x0 + w - 1, y_start, y_batch_end, 0);
+        // Send the batch a line at a time: copyframetoscreen takes its pixels as one run, and a region narrower than
+        // the screen is not one run in the batch, whose lines are whole; an odd x starts on a byte's high nibble.
+        // (The batch's lines sent as one region gave every line after the first from the wrong place: Peter,
+        // 9 December 2026.)
+        for (int i = 0; i < batch_size; i++)
+            copyframetoscreen(&BatchBuf[i * bytes_per_line + x0_bytes], x0, x0 + w - 1, y + i, y + i, x0 & 1);
+#ifdef PICOMITE
+        if (FlashHold) // (as in merge)
+            Core1Enter();
+#endif
     }
 
 #ifdef PICOMITE
-    mutex_exit(&frameBufferMutex);
+    if (core0)
+        mutex_exit(&frameBufferMutex);
     mergedone = true;
     __dmb();
 #endif

@@ -345,6 +345,17 @@ void ScummEngine::processInput() {
 		} else if (_game.version >= 7) {
 			VAR(VAR_LEFTBTN_DOWN) = (_leftBtnPressed & msClicked) != 0;
 			VAR(VAR_RIGHTBTN_DOWN) = (_rightBtnPressed & msClicked) != 0;
+
+			// Full Throttle's fights and rides could lose a button's release, and it stayed pressed (ScummVM's 078bfa70cd).
+			if (_game.id == GID_FT && ((ScummEngine_v7 *)this)->isInsaneActive()) {
+				const int buttons = _system->getEventManager()->getButtonState();
+				VAR(VAR_LEFTBTN_HOLD) = (buttons & 1) != 0;
+				VAR(VAR_RIGHTBTN_HOLD) = (buttons & 2) != 0;
+				if (buttons & 1)
+					_leftBtnPressed &= ~msDown;
+				if (buttons & 2)
+					_rightBtnPressed &= ~msDown;
+			}
 		}
 	}
 
@@ -409,7 +420,10 @@ void ScummEngine_v7::processKeyboard(Common::KeyState lastKeyHit) {
 				_insane->escapeKeyHandler();
 			else
 				_smushVideoShouldFinish = true;
-			_skipVideo = true;
+			// ScummVM bug #12022: skipping the video in which Ben starts his bike skipped the first bike fight
+			// too, and the wind was heard for the rest of the game.
+			_skipVideo = !(_game.id == GID_FT && _currentRoom == 6 && _currentScript < NUM_SCRIPT_SLOT &&
+			               vm.slot[_currentScript].number == 65);
 		} else {
 			abortCutscene();
 		}

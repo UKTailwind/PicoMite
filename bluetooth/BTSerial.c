@@ -175,12 +175,20 @@ static void sp_reconnect_after(uint32_t first_ms);
 
 static inline void sp_lock(void)
 {
+#ifdef USBBLUETOOTH
+    btc_lock();
+#else
     async_context_acquire_lock_blocking(cyw43_arch_async_context());
+#endif
 }
 
 static inline void sp_unlock(void)
 {
+#ifdef USBBLUETOOTH
+    btc_unlock();
+#else
     async_context_release_lock(cyw43_arch_async_context());
+#endif
 }
 
 bool bt_serial_is_remembered(const uint8_t *addr)
@@ -535,7 +543,8 @@ static void sp_reconnect_timeout(btstack_timer_source_t *ts)
 {
     if (!sp_auto)
         return;
-    if (sp_have_remembered && !sp_remembered.le && sp_state == SP_NONE && !bt_audio_inquiry_busy())
+    if (sp_have_remembered && !sp_remembered.le && sp_state == SP_NONE && !bt_audio_inquiry_busy() &&
+        hci_get_state() == HCI_STATE_WORKING)
     {
         uint16_t cid;
         memcpy(sp_addr, sp_remembered.addr, sizeof(bd_addr_t));

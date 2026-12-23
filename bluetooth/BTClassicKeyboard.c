@@ -119,12 +119,20 @@ static btstack_packet_callback_registration_t ck_hci_registration;
 
 static inline void ck_lock(void)
 {
+#ifdef USBBLUETOOTH
+    btc_lock();
+#else
     async_context_acquire_lock_blocking(cyw43_arch_async_context());
+#endif
 }
 
 static inline void ck_unlock(void)
 {
+#ifdef USBBLUETOOTH
+    btc_unlock();
+#else
     async_context_release_lock(cyw43_arch_async_context());
+#endif
 }
 
 bool bt_ckbd_cod_is_keyboard(uint32_t cod)

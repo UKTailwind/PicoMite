@@ -1,0 +1,84 @@
+diff --git a/components/electron/elk.c b/components/electron/elk.c
+index 2c0816b..1eb4b26 100644
+--- a/components/electron/elk.c
++++ b/components/electron/elk.c
+@@ -17,6 +17,13 @@ elk_t elk;
+ static uint8_t s_ff_page[256];          /* nothing there: $FF */
+ static uint8_t *s_dfs_ram;
+ 
++/* The Plus 1's joysticks (the PicoMite's: electron_pico.c): its four analogue
++ * channels, 1 and 2 the first stick's X and Y, and its two fire buttons
++ */
++uint8_t elk_adc[4] = { 128, 128, 128, 128 };
++uint8_t elk_fire;
++static uint8_t s_adc_channel;
++
+ static bool has_fdc(void)
+ {
+     return elk.adfs || elk.cfg.dfs;
+@@ -154,7 +161,10 @@ static uint8_t bus_read(void *ctx, uint16_t a)
+     if (a >= 0xFC00 && a < 0xFE00) {
+         wait_io(c);
+         if (elk.cfg.plus1 && a == 0xFC72) {
+-            return 0x3F;               /* ADC ready, fire buttons released, printer idle */
++            return 0x0F | (~elk_fire & 3) << 4;     /* ADC ready, the fire buttons (0: pressed), printer idle */
++        }
++        if (elk.cfg.plus1 && a == 0xFC70) {
++            return elk_adc[s_adc_channel];
+         }
+         return has_fdc() && (a & 0xFFF0) == 0xFCC0 ? elk_plus3_read(a) : 0xFF;
+     }
+@@ -186,6 +196,9 @@ static void bus_write(void *ctx, uint16_t a, uint8_t v)
+     }
+     if (a >= 0xFC00 && a < 0xFE00) {
+         wait_io(c);
++        if (elk.cfg.plus1 && a == 0xFC70) {
++            s_adc_channel = v & 3;      /* (the ADC0844's channels 1-4, single ended: 4-7) */
++        }
+         if (has_fdc() && (a & 0xFFF0) == 0xFCC0) {
+             elk_plus3_write(a, v);
+         }
+diff --git a/components/electron/elk_internal.h b/components/electron/elk_internal.h
+index cb2f659..b6107af 100644
+--- a/components/electron/elk_internal.h
++++ b/components/electron/elk_internal.h
+@@ -89,6 +89,8 @@ typedef struct {
+ 
+ const uint8_t *elk_cart_bank(unsigned page);
+ 
++extern uint8_t elk_adc[4], elk_fire;    /* the Plus 1's joysticks (elk.c) */
++
+ extern elk_t elk;
+ 
+ static inline uint64_t elk_line_start(void)
+diff --git a/components/electron/uef.c b/components/electron/uef.c
+index 0ed9e81..04c87be 100644
+--- a/components/electron/uef.c
++++ b/components/electron/uef.c
+@@ -2,7 +2,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
+-#ifdef ESP_PLATFORM
++#if defined(ESP_PLATFORM) || defined(PICOMITE)
+ #include "miniz.h"
+ #else
+ #include <zlib.h>
+@@ -13,7 +13,7 @@
+ 
+ static bool inflate_raw(const uint8_t *in, size_t size, uint8_t *out, size_t length)
+ {
+-#ifdef ESP_PLATFORM
++#if defined(ESP_PLATFORM) || defined(PICOMITE)
+     tinfl_decompressor *decoder = ELK_SLOW_ALLOC(sizeof(*decoder));
+     if (!decoder) {
+         return false;
+@@ -39,7 +39,7 @@ static bool inflate_raw(const uint8_t *in, size_t size, uint8_t *out, size_t len
+ 
+ static uint32_t image_crc(const uint8_t *bytes, size_t size)
+ {
+-#ifdef ESP_PLATFORM
++#if defined(ESP_PLATFORM) || defined(PICOMITE)
+     return mz_crc32(0, bytes, size);
+ #else
+     return crc32(0, bytes, size);

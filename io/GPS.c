@@ -50,6 +50,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include <math.h>
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "hardware/sync.h" // (save_and_disable_interrupts: processgps takes a line and its time together)
 #include "hardware/uart.h"
 
 /* ************************************************************************** */
@@ -112,7 +113,8 @@ int GPSsatellites = 0;
 MMFLOAT GPSaltitude = 0;
 MMFLOAT GPSgeoid = 0;
 int GPSfix = 0;
-int GPSadjust = 0;
+volatile uint32_t GPSlineUs = 0;   // time_us_32() when the line in gpsready was finished (Serial.c, GPSrxByte)
+static uint32_t GPSage = 0;        // how long ago the line being parsed began to arrive, in microseconds (processgps)
 /* the UT date and time of the last dated RMC sentence (day, month, year, hour, minute, second), before the
    time offset of OPEN ... AS GPS: STAR's sidereal time needs UT (issue 42) */
 static int GPSut[6];
@@ -566,8 +568,21 @@ void processgps(void)
     return;
   if (gpsready != NULL)
   {
+    // the line and the time it was finished are set together by an interrupt (a UART's), so are taken together
+    uint32_t irq = save_and_disable_interrupts();
     char *line = (char *)gpsready;
+    uint32_t came = GPSlineUs;
     gpsready = NULL;
+    restore_interrupts(irq);
+    /* How long ago the line began to arrive, for the clock (ClockGPS): since it was finished and, on a UART, the
+       time its characters took, 10 bits each. (A USB or Bluetooth receiver's line comes all at once.) */
+    GPSage = time_us_32() - came;
+    {
+      extern int com1_baud, com2_baud;
+      int baud = GPSchannel == 1 ? com1_baud : GPSchannel == 2 ? com2_baud : GPSchannel == 0 ? Option.GPSBaud : 0;
+      if (baud >= 1200)
+        GPSage += (uint32_t)(strlen(line) * 10000000u / (unsigned)baud);
+    }
     busy = true;
     GPS_parse(line);
     GPSTimer = 0;
@@ -850,7 +865,13 @@ void GPS_parse(char *nmea)
       tm->tm_min = minute;
       tm->tm_sec = seconds;
       time_t timestamp = timegm(tm); /* See README.md if your system lacks timegm(). */
-      timestamp += GPSadjust;
+#ifdef CLOCK_GPS_SET
+      if (localGPSvalid)
+        ClockGPS((long long)timestamp, milliseconds, GPSage); // the clock from it, in UTC, once a zone is given (Clock.c)
+#endif
+      /* GPS(TIME) and GPS(DATE) are local time by OPTION TIMEZONE, as TIME$ and DATE$ are (Peter, 10 December 2026:
+         "GPS(date) and GPS(time) return local time using option timezone"). OPEN ... AS GPS had its own offset. */
+      timestamp += ZoneOffset((long long)timestamp);
       tm = gmtime(&timestamp);
       i = tm->tm_hour;
       GPStime[1] = (i / 10) + 48;

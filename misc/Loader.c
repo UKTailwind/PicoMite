@@ -18,9 +18,10 @@ stack. LoaderCall switches to it and calls the entry with the start block; the p
 from any depth through leave(), which goes to LoaderReturn: that puts back the main stack and the registers
 LoaderCall saved. Each service that is not a pure function runs on the main stack, through ld_veneer: a flash write
 (A:, the options) turns off the whole XIP window, the PSRAM's included, and the firmware's code expects its own stack.
-The services never raise an MMBasic error (its longjmp would land with the program's stack still selected): each runs
-under ld_try and returns a status. What a program leaves open is closed and freed when it ends. A fault in it restarts
-the board, as any fault does.
+The services raise no MMBasic error: each that could runs under ld_try and returns a status. One that gets out all the
+same ends the program as leave() does (LoaderRun): its longjmp goes on to the prompt, or to ON ERROR SKIP's statement,
+once what the program left has been given back. What a program leaves open is closed and freed when it ends. A fault in
+it restarts the board, as any fault does.
 ***********************************************************************************************************************/
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
@@ -99,6 +100,7 @@ typedef struct {
     char errmsg[MAXERRMSG];                                         // io_error()'s
     int screen;                                                     // the console's output drawn on the screen too
     int vmode, palette;                                             // it set a mode; it changed MAP's colours
+    int needpanel;                                                  // video_mode refused it: no buffered panel
     int oldmode, oldfont, oldfc, oldbc;                             // the screen as BASIC had it
 #ifdef HDMI
     uint16_t oldmap[256];
@@ -204,8 +206,37 @@ static __attribute__((used, noinline)) int ld_settime(const int t[6])
         return -3;
     if (ld_cmd(cmd_rtc, NULL, "SETTIME %d,%d,%d,%d,%d,%d", y, mo, d, t[3], t[4], t[5]) == 0)
         return 0;
-    set_time_epoch(get_epoch(y, mo, d, t[3], t[4], t[5]), true);
+    ClockSetLocal(get_epoch(y, mo, d, t[3], t[4], t[5]), true); // (local time in: core/Zone.c)
     return 1;
+}
+// the clock by NTP, in OPTION TIMEZONE's offset, as the PicoMitePicoCalc and the WebMiteRP2350USB set it at power-up
+// (Peter, 8 December 2026: the radio's times were wrong on a WebMiteRP2350USB whose clock had not been set). Left alone
+// with OPTION TIMEZONE OFF, or with an RTC configured (which set it at power-up). WEB NTP's status lines are not
+// printed; its error is io_error()'s
+#ifdef PICOMITEWEB
+static void ld_ntpbody(void *a) { NtpSetClock(*(int *)a); }
+#endif
+static __attribute__((used, noinline)) int ld_clockntp(int timeout_ms)
+{
+#ifdef PICOMITEWEB
+    if (OptionTimeZone() == TIMEZONE_OFF || Option.RTC)
+        return 1;
+    if (LoaderNetPoll() != 2)
+    {
+        snprintf(ld->errmsg, sizeof(ld->errmsg), "No network joined");
+        return -4;
+    }
+    if (timeout_ms <= 0 || timeout_ms > 100000)                     // (WEB NTP's limit; 0: its default)
+        timeout_ms = 5000;
+    bool quiet = optionsuppressstatus;
+    optionsuppressstatus = 1;
+    int r = ld_try(ld_ntpbody, &timeout_ms);
+    optionsuppressstatus = quiet;
+    return r;
+#else
+    (void)timeout_ms;
+    return -19;                                                     // (-E_NODEV: no Wi-Fi, as the net_ services)
+#endif
 }
 static void ld_watchdog(int ms) { WDTimer = ms > 0 ? ms : 0; }
 
@@ -869,7 +900,13 @@ static void ld_vmodebody(void *a)
 static __attribute__((used, noinline)) int ld_vmode(int mode, int depth, cmm2_video *v)
 {
     ldvid_t o = {mode, depth, v};
-    if (mode != 5 || depth != 8 || v == NULL || Option.DISPLAY_TYPE < NEXTGEN)
+    if (Option.DISPLAY_TYPE < NEXTGEN)
+    { // no buffered panel: the loader says so when the program ends, if it never had the screen (its own message
+      // may be another machine's advice, as "OPTION RESOLUTION 640x480")
+        ld->needpanel = 1;
+        return -1;
+    }
+    if (mode != 5 || depth != 8 || v == NULL)
         return -1;
     return ld_try(ld_vmodebody, &o) < 0 ? -4 : 0;
 }
@@ -925,6 +962,9 @@ static void ld_screenbody(void *a)
 #endif
 
 // the keyboard and the gamepads
+#ifndef USBKEYBOARD
+static uint8_t ld_usage(int c, int mods);
+#endif
 static int ld_keysheld(int keys[7])
 {
     int n = 0;
@@ -941,13 +981,30 @@ static int ld_keysheld(int keys[7])
     if (Option.KeyboardConfig == CONFIG_PICOCALC && (keys[6] & 0x88))
         for (int i = 0; i < 6; i++)
             keys[i] = keys[i] == PUP ? UP : keys[i] == PDOWN ? DOWN : keys[i];
+    /* The keys that have a USB usage first, in KEYDOWN's order, then those that have none (the PicoCalc's Alt, which
+       it lists as a key as well as a modifier, and its Break): keys_raw lists the first in reverse, as a USB keyboard's
+       report is to KEYDOWN, so that its key [2 + i] is keys[total - 1 - i] for either keyboard. The Colour Maximite 2's
+       programs pair them so (the C64's keys_by_character): in KEYDOWN's order, with two keys held each was given the
+       other's character, and with Alt held a letter was given Alt's (6 December 2026) */
+    {
+        int t[6], j = 0;
+        for (int i = 0; i < 6; i++)
+            if (keys[i] && ld_usage(keys[i], keys[6]))
+                t[j++] = keys[i];
+        for (int i = 0; i < 6; i++)
+            if (keys[i] && !ld_usage(keys[i], keys[6]))
+                t[j++] = keys[i];
+        for (int i = 0; i < 6; i++)
+            keys[i] = i < j ? t[i] : 0;
+    }
 #endif
     return n;
 }
 #ifndef USBKEYBOARD
 /* No USB keyboard (the PicoCalc's, or a PS/2 one): the report is made from KEYDOWN's table, each MMBasic code as the
    USB usage of the key that types it on a US keyboard (a shifted symbol as its key: '!' is 1's) and KEYDOWN(7)'s
-   modifier bits (1 Alt, 2 Ctrl, 4 GUI, 8 Shift; 16-128 the right hand's) in the USB order. */
+   modifier bits (1 Alt, 2 Ctrl, 4 GUI, 8 Shift; 16-128 the right hand's) in the USB order; the keys in the reverse of
+   keys_held's order, as a USB keyboard's are (ld_keysheld). */
 static uint8_t ld_usage(int c, int mods)
 {
     static const char sym[] = "-_=+[{]}\\|;:'\"`~,<.>/?";            // two a key: 0x2D-0x31, then 0x33-0x38
@@ -1004,12 +1061,12 @@ static uint8_t ld_usage(int c, int mods)
 static int ld_keysraw(uint8_t report[8])
 {
     int k[7], m, n = 0;
-    ld_keysheld(k);                                                  // (the PicoCalc's Shift+arrows)
+    ld_keysheld(k);                                                  // (the PicoCalc's Shift+arrows; the keys with a usage first)
     m = k[6];
     memset(report, 0, 8);
     report[0] = (m & 2 ? 1 : 0) | (m & 8 ? 2 : 0) | (m & 1 ? 4 : 0) | (m & 4 ? 8 : 0) |
                 (m & 32 ? 16 : 0) | (m & 128 ? 32 : 0) | (m & 16 ? 64 : 0) | (m & 64 ? 128 : 0);
-    for (int i = 0; i < 6; i++)
+    for (int i = 5; i >= 0; i--)                                     // (in reverse: a slot with no usage is written over)
         if (k[i] && (report[2 + n] = ld_usage(k[i], m)) != 0)
             n++;
     return n;
@@ -1077,6 +1134,48 @@ static void ld_mouseset(int x, int y)
 {
     nunstruct[2].ax = x < 0 ? 0 : x >= HRes ? HRes - 1 : x;
     nunstruct[2].ay = y < 0 ? 0 : y >= VRes ? VRes - 1 : y;
+}
+
+// a touch screen (Peter, 8 December 2026: the internet radio worked without a keyboard): a USB one's first contact,
+// which USBKeyboard.c has scaled to the mode the screen is in, or the LCD panel's own, as TOUCH(X), TOUCH(Y) and
+// TOUCH(DOWN) read it (OPTION TOUCH, calibrated). 1 with t (x, y, touched), 0 if there is no touch screen
+static __attribute__((used, noinline)) int ld_touch(int t[3])
+{
+    int have = 0;
+    t[0] = t[1] = -1;
+    t[2] = 0;
+#ifdef USBKEYBOARD
+    if (usb_touch_present)
+    {
+        have = 1;
+        if (usb_touch_active)
+        {
+            t[0] = usb_touch_x;
+            t[1] = usb_touch_y;
+            t[2] = 1;
+            return 1;
+        }
+    }
+#endif
+#ifndef PICOMITEVGA
+    if (!have && TouchNotCalibrated())
+        return -3;                                                  // (set up, not calibrated: the program says so)
+    if ((Option.TOUCH_CS || Option.TOUCH_IRQ) && (Option.TOUCH_XZERO || Option.TOUCH_YZERO))
+    {
+        have = 1;
+        if (TOUCH_DOWN)
+        {
+            int x = GetTouch(GET_X_AXIS), y = GetTouch(GET_Y_AXIS);
+            if (x != TOUCH_ERROR && y != TOUCH_ERROR)
+            {
+                t[0] = x;
+                t[1] = y;
+                t[2] = 1;
+            }
+        }
+    }
+#endif
+    return have;
 }
 
 // sound: Audio.c's AppSound, the stream that the program's fill makes (audio_start and audio_stop on the main stack,
@@ -1574,6 +1673,8 @@ LD_VENEER(v_putc, ld_putc)
 LD_VENEER(v_puts, ld_puts)
 LD_VENEER(v_datetime, ld_datetime)
 LD_VENEER(v_settime, ld_settime)
+LD_VENEER(v_clockntp, ld_clockntp)
+LD_VENEER(v_touch, ld_touch)
 LD_VENEER(v_netpoll, LoaderNetPoll)
 LD_VENEER(v_netjoin, LoaderNetJoin)
 LD_VENEER(v_netleave, LoaderNetLeave)
@@ -1588,6 +1689,8 @@ LD_VENEER(v_socksend, LoaderSockSend)
 LD_VENEER(v_sockrecv, LoaderSockRecv)
 LD_VENEER(v_sockstate, LoaderSockState)
 LD_VENEER(v_sockclose, LoaderSockClose)
+LD_VENEER(v_tlsca, LoaderTlsCa)
+LD_VENEER(v_socktls, LoaderSockTls)
 LD_VENEER(v_poll, ld_poll)
 LD_VENEER(v_alloc, ld_alloc)
 LD_VENEER(v_release, ld_release)
@@ -1719,6 +1822,10 @@ static const struct cmm2_services ldsvc = {
     .sock_recv = (int (*)(int, uint8_t *, int, uint8_t *, int *))v_sockrecv,
     .sock_state = (int (*)(int))v_sockstate,
     .sock_close = (int (*)(int))v_sockclose,
+    .clock_ntp = (int (*)(int))v_clockntp,
+    .touch = (int (*)(int *))v_touch,
+    .tls_ca = (int (*)(const char *, int))v_tlsca,
+    .sock_tls = (int (*)(int, const char *))v_socktls,
 };
 
 /*******************************************************************************************
@@ -1840,12 +1947,16 @@ static bool ld_load(void *a)
         h->kind != (L->module ? PMIMG_KIND_MODULE : PMIMG_KIND_APP) || h->target != PMIMG_TARGET ||
         h->image_size == 0 || !(h->entry & 1) || h->entry >= h->image_size || h->align_log2 > 16 ||
         h->reloc_count > 0x1000000 ||
-        fsize != sizeof(*h) + (h->hdr_version == PMIMG_HDR_SRAM ? sizeof(L->s) : 0) + h->image_size + h->reloc_count * 4 ||
         (h->hdr_version == PMIMG_HDR_SRAM &&
          (L->module || (h->flags & PMIMG_FLAG_MOVT) || L->s.align_log2 > 12 || (L->s.offset & 7) ||
           L->s.offset > h->image_size || L->s.size > h->image_size - L->s.offset || L->s.bss > 0x80000 ||
           (L->s.link & ((1u << L->s.align_log2) - 1)))))
         return ld_refuse(L, "Not a program this firmware can load");
+    /* The file's length is not what its header says: a copy that lost or gained bytes (XMODEM pads a file to a whole
+       block). It was among the tests above, so it said "Not a program this firmware can load", and the App User
+       Guide's remedy for a bad copy is under "The program file is damaged" (the conformance tests, 10 December 2026) */
+    if (fsize != sizeof(*h) + (h->hdr_version == PMIMG_HDR_SRAM ? sizeof(L->s) : 0) + h->image_size + h->reloc_count * 4)
+        return ld_refuse(L, "The program file is damaged");
     if (h->api_version > PMIMG_API_VERSION)
         return ld_refuse(L, "Needs a newer firmware");
 
@@ -1994,13 +2105,17 @@ void LoaderRun(char *fname, char *args)
     ldstate_t *was = ld;                                            // a USER module's, kept while the program runs
     char *p, *s, name[STRINGSIZE];
     unsigned char *area, *stack, *sram;
-    int argc, len, code;
-    unsigned int wd;
+    int argc, len, needpanel;
+    volatile int code = 0, out = 0;
+    unsigned int wd, screwup;
+    jmp_buf savemark, savenext;
     if (LoaderActive)
         error("A loadable program is running");
     if (!PSRAMsize)
         error("Loadable programs need PSRAM, enabled with OPTION PSRAM PIN");
     CloseAudio(1);                                                  // (its refills would stop while the program runs)
+    screwup = ScrewUpTimer;                                         // EXECUTE's second, which restarts the board when it
+    ScrewUpTimer = 0;                                               // is up, held: RUN in a SUB that an EXECUTE called
     strncpy(name, fname, sizeof(name) - 1);
     name[sizeof(name) - 1] = 0;
 
@@ -2050,6 +2165,7 @@ void LoaderRun(char *fname, char *args)
         FreeMemory(L->sram);
         FreeMemory(ld);
         ld = was;
+        ScrewUpTimer = screwup;
         if (MMAbort)
             return;
         error("$", msg);
@@ -2070,11 +2186,27 @@ void LoaderRun(char *fname, char *args)
     wd = WDTimer;                                                   // the software watchdog held while it runs
     WDTimer = 0;
     LoaderActive = 1;
-    code = LoaderCall(L->base + L->h.entry, &ld->start, L->psp, L->psplim);
-    LoaderActive = 0;
+
+    // An MMBasic error that gets out of a service (the network's, raised in net_poll's ProcessWeb) comes back here, not
+    // straight to where it was going (the prompt, or ErrNext): it left LoaderActive set, which stops Ctrl-C and the next
+    // RUN of a program, and the PSRAM claimed, until a restart. A service runs on the main stack, so the jump lands on it.
+    memcpy(savemark, mark, sizeof(jmp_buf));
+    memcpy(savenext, ErrNext, sizeof(jmp_buf));
+    if (setjmp(mark))
+        out = 1;
+    else if (setjmp(ErrNext))
+        out = 2;
+    else
+        code = LoaderCall(L->base + L->h.entry, &ld->start, L->psp, L->psplim);
+    memcpy(mark, savemark, sizeof(jmp_buf));
+    memcpy(ErrNext, savenext, sizeof(jmp_buf));
+    if (out)
+        __asm volatile("msr psplim, %0" ::"r"(0));                  // (as LoaderReturn)
+    needpanel = ld->needpanel && !ld->vmode;                        // (it asked for the screen and never had it)
 
     // what it left: its sound, I/O, files and blocks, the memory it borrowed, the keys it had (not typed into BASIC).
-    // A Ctrl-C stays: the BASIC program that ran it stops next.
+    // A Ctrl-C stays: the BASIC program that ran it stops next. LoaderActive is cleared last, so that neither that nor
+    // an error of the network's held back for it (ProcessWeb) can leave this part done.
     ld_tidy();
     ld_try(ld_screenbody, NULL);                                    // (BASIC's screen, if the program changed it)
     FreeMemory(area);
@@ -2084,71 +2216,108 @@ void LoaderRun(char *fname, char *args)
     ld = was;
     ConsoleRxBufTail = ConsoleRxBufHead;
     WDTimer = wd;
+    ScrewUpTimer = screwup;
+    LoaderActive = 0;
+    if (out)
+        longjmp(out == 1 ? mark : ErrNext, 1);
     if (code)
     {
         char b[STRINGSIZE + 40];
         snprintf(b, sizeof(b), "%s ended with code %d\r\n", name, code);
         MMPrintString(b);
     }
+#if !defined(HDMI) && PICOMITERP2350
+    if (needpanel)
+        MMPrintString("Its screen needs a buffered LCD panel (OPTION LCDPANEL ...BUFF)\r\n");
+#else
+    (void)needpanel;
+#endif
 }
 
 /*******************************************************************************************
- a USER module (misc/User.c): loaded into the heap beside the BASIC program, and kept until USER CLOSE, another USER
- LOAD, or the heap's wipe (InitHeap: RUN, NEW, LOAD, CHAIN...). Its code and .bss are one block of the heap, its C
- library's heap another; it has no stack of its own, as its functions (and its start) run on MMBasic's, inside a
- statement. Its services' state is ldmod, which is ld whenever no program is running.
+ the USER-style modules (misc/User.c): each loaded into the heap beside the BASIC program, in a slot of its own
+ (Loader.h's LOADER_MOD_*: USER's, and the GIT command's, A:/git/git.mod, as the Colour Maximite 2 has them), and kept
+ until its CLOSE, another load into its slot, or the heap's wipe (InitHeap: RUN, NEW, LOAD, CHAIN...). Its code and
+ .bss are one block of the heap, its C library's heap another; it has no stack of its own, as its functions (and its
+ start) run on MMBasic's, inside a statement. Each has its services' state (its files, folders and blocks), made ld
+ while it runs (LoaderModuleEnter and Leave, round each call); between statements ld is the USER module's, or none.
 *******************************************************************************************/
-static ldstate_t *ldmod;
-static const cmm2mod_head *ldmodhead;
-static void *ldmodarea, *ldmodheap;
-
-const void *LoaderModuleTable(void) { return ldmodhead; }
-
-// the module gone: its forget() called (an error in it ignored), what it left given back, its memory freed
-void LoaderModuleDrop(void)
+static struct
 {
-    const cmm2mod_head *t = ldmodhead;
-    if (!ldmod)
+    ldstate_t *st;
+    const cmm2mod_head *head;
+    void *area, *heap;
+} ldm[LOADER_MODS];
+
+static void ld_idle(void) { ld = ldm[LOADER_MOD_USER].st; }
+
+const void *LoaderModuleTable(int slot) { return ldm[slot].head; }
+
+// a call into slot's module about to be made: ld its state, the one before given back for LoaderModuleLeave
+void *LoaderModuleEnter(int slot)
+{
+    void *was = ld;
+    if (ldm[slot].st)
+        ld = ldm[slot].st;
+    return was;
+}
+
+void LoaderModuleLeave(void *was) { ld = was; }
+
+// slot's module gone: its forget() called (an error in it ignored), what it left given back, its memory freed
+void LoaderModuleDrop(int slot)
+{
+    const cmm2mod_head *t = ldm[slot].head;
+    if (!ldm[slot].st)
         return;
-    ldmodhead = NULL;
-    ld = ldmod;
+    ldm[slot].head = NULL;
+    ld = ldm[slot].st;
     if (t && t->forget)
         ld_try((void (*)(void *))t->forget, NULL);
     ld_tidy();
-    FreeMemory(ldmodarea);
-    FreeMemory(ldmodheap);
-    FreeMemory(ldmod);
-    ldmod = NULL;
-    ldmodarea = ldmodheap = NULL;
-    ld = NULL;
+    FreeMemory(ldm[slot].area);
+    FreeMemory(ldm[slot].heap);
+    FreeMemory(ldm[slot].st);
+    ldm[slot].st = NULL;
+    ldm[slot].area = ldm[slot].heap = NULL;
+    ld_idle();
 }
 
-// the module in fname loaded (the one loaded before dropped first), basic its start block's: its table, or an
-// MMBasic error
-const void *LoaderModuleLoad(char *fname, const void *basic)
+// the heap's wipe (InitHeap): every module gone, and the sockets and TLS a module had, whose state is in this heap
+// (mbedTLS's: CallocMemory)
+void LoaderModuleForget(void)
+{
+    for (int s = LOADER_MODS - 1; s >= 0; s--)
+        LoaderModuleDrop(s);
+    LoaderNetClose();
+}
+
+// the module in fname loaded into slot (the one loaded there before dropped first), basic its start block's: its table,
+// or an MMBasic error
+const void *LoaderModuleLoad(int slot, char *fname, const void *basic)
 {
     ldload_t *L;
     const cmm2mod_head *t;
-    LoaderModuleDrop();
+    LoaderModuleDrop(slot);
     if (LoaderActive)
         error("A loadable program is running");
     L = GetTempMemory(sizeof(ldload_t));
     L->fname = fname;
     L->module = 1;
-    ldmod = GetMemory(sizeof(ldstate_t));
+    ldm[slot].st = GetMemory(sizeof(ldstate_t));
     if (!FileTry(ld_load, L))
     {
         char msg[MAXERRMSG];
         strcpy(msg, *L->msg ? L->msg : *MMErrMsg ? MMErrMsg : "Cannot read the module");
         FreeMemory(L->area);
         FreeMemory(L->heap);
-        FreeMemory(ldmod);
-        ldmod = NULL;
+        FreeMemory(ldm[slot].st);
+        ldm[slot].st = NULL;
         error("$", msg);
     }
-    ldmodarea = L->area;
-    ldmodheap = L->heap;
-    ld = ldmod;
+    ldm[slot].area = L->area;
+    ldm[slot].heap = L->heap;
+    ld = ldm[slot].st;
     ld->screen = 1;
     ld->start.svc = &ldsvc;
     ld->start.heap = L->heap;
@@ -2158,10 +2327,11 @@ const void *LoaderModuleLoad(char *fname, const void *basic)
     t = ((const cmm2mod_head *(*)(cmm2img_start *))(L->base + L->h.entry))(&ld->start);
     if (t == NULL || t->magic != CMM2MOD_MAGIC)
     {
-        LoaderModuleDrop();
+        LoaderModuleDrop(slot);
         error("$ is not a module", fname);
     }
-    ldmodhead = t;
+    ldm[slot].head = t;
+    ld_idle();
     return t;
 }
 

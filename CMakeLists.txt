@@ -17,7 +17,7 @@ cmake_minimum_required(VERSION 3.13)
 # Valid builds are PICO, PICOUSB, PICOMIN, VGA, M2P1VGA, M1P1VGA, M1P1HDMI, Z0P1HDMI, VGAUSB, WEB,
 # PICORP2350, PICOUSBRP2350, VGARP2350, VGAUSBRP2350, WEBRP2350, PICOCALC, HDMI, M2P2HDMI,
 # M2P2VGA, M1P2VGA, HDMIUSB, M2P2HDMIUSB,
-# PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB.
+# PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB, PC3, WEBUSBRP2350, HDMIUSBWIFI.
 set(VALID_COMPILE_VARIANTS
 	PICO
 	PICOUSB
@@ -48,6 +48,8 @@ set(VALID_COMPILE_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 # VS Code uses this default when COMPILE is not supplied explicitly.
@@ -106,6 +108,7 @@ set(COMMON_SOURCES
 	third_party_mod/ffsystem.c
 	third_party_mod/ffunicode.c
 	misc/SDCard.c
+	misc/SDIO.c
 	graphics/Draw.c
 	graphics/Draw3D.c
 	graphics/DrawFill.c
@@ -119,6 +122,8 @@ set(COMMON_SOURCES
 	misc/XModem.c
 	misc/ZModem.c
 	core/MM_Misc.c
+	core/Zone.c
+	core/Clock.c
 	misc/External.c
 	core/MATHS.c
 	io/Onewire.c
@@ -160,6 +165,7 @@ set(WEB_SOURCES
 	net/MMtcpserver.c
 	third_party_mod/tftp.c
 	net/MMtftp.c
+	net/MMtftpclient.c
 	net/MMudp.c
 )
 
@@ -201,6 +207,7 @@ set(OPTIMIZED_SOURCES
 	net/MMping.c
 	net/MMudp.c
 	net/MMtftp.c
+	net/MMtftpclient.c
 )
 # net/MMntp.c, MMping.c, MMudp.c and MMtftp.c (2026-11-24) make room on WebMiteRP2350 for FORMAT$'s exact conversion
 # (MM_Misc.c format_digits): none is speed-critical, and none reads a char array as words (ntp_stamps is decoded byte
@@ -246,6 +253,8 @@ set(RP2350_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(BT_VARIANTS
@@ -273,6 +282,9 @@ set(WEB_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
+	PICOUSBRP2350 # (Peter, 18 December 2026: the WiFi on a USB adapter, "for users who want an LCD rather than hdmi")
 )
 
 set(GUI_VARIANTS
@@ -284,6 +296,7 @@ set(GUI_VARIANTS
 	PICOBTRP2350
 	PICOBTHRP2350
 	PICOCALC
+	WEBUSBRP2350
 )
 
 set(USB_HOST_VARIANTS
@@ -298,6 +311,8 @@ set(USB_HOST_VARIANTS
 	HDMIWEB
 	M2P2HDMIUSB
 	PC3
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(UPNG_VARIANTS
@@ -318,6 +333,8 @@ set(UPNG_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(RAYCASTER_VARIANTS
@@ -337,6 +354,8 @@ set(RAYCASTER_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 # Loadable programs, RUN "name.app" (docs/Loader_Plan.md): the PC3 first, the
@@ -347,6 +366,8 @@ set(LOADER_VARIANTS
 	M2P2HDMIUSB
 	M2P2HDMI
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI # (Peter, 18 December 2026: "The build should support loadable programs when run on a machine with psram")
 )
 
 # BASIC threads, THREAD START and the rest (docs/Threads_PicoMite_Review.md): every
@@ -374,6 +395,8 @@ set(THREADS_VARIANTS
 	HDMIBTH
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 set(VGA_PIO_VARIANTS
@@ -402,6 +425,7 @@ set(HDMI_VARIANTS
 	HDMIBTH
 	HDMIWEB
 	PC3
+	HDMIUSBWIFI
 )
 
 set(PICOMITE_VARIANTS
@@ -412,6 +436,7 @@ set(PICOMITE_VARIANTS
 	PICOBTRP2350
 	PICOBTHRP2350
 	PICOCALC
+	WEBUSBRP2350
 )
 
 set(PICO_MULTICORE_VARIANTS
@@ -430,6 +455,7 @@ set(PICO_MULTICORE_VARIANTS
 	PICOBTRP2350
 	PICOBTHRP2350
 	PICOCALC
+	WEBUSBRP2350
 )
 
 set(PICO_RAND_VARIANTS
@@ -450,6 +476,8 @@ set(PICO_RAND_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 set(USES_SUBPROFILE_VARIANTS
 	M2P2HDMIUSB
@@ -469,6 +497,8 @@ set(USES_SUBPROFILE_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	WEBUSBRP2350
+	HDMIUSBWIFI
 )
 
 # Both M2 boards use the PicoMiteVGA framebuffer and MODE pipeline.
@@ -501,7 +531,23 @@ compile_is_in(IS_WEBRP2350 WEBRP2350)
 # Waveshare RP2350B-Plus-W). It is in every list WEBRP2350 is in, and PICOMITE_VARIANTS and the others the
 # PicoMite RP2350 is in for the display; its own block below gives PICOMITE and PICOMITEPICOCALC.
 compile_is_in(IS_PICOCALC PICOCALC)
-compile_is_in(IS_HDMIWEB HDMIWEB)
+# WEBUSBRP2350 = the WebMite USB RP2350 (7 December 2026, docs/Loader_More_Builds_Review.md): the PC3's WiFi, lwIP,
+# TLS, USB host and loadable programs with the PicoMite RP2350's display stack (the SPI and parallel panels, the
+# buffered ones and core 1's UpdateCore) in place of HDMI: PICOUSBRP2350 with WiFi, as the PicoCalc build is the
+# PicoMite RP2350 with WiFi. On an RP2350B board with a CYW43 (and PSRAM, for loadable programs), such as the
+# Waveshare RP2350B-Plus-W (OPTION CYW43 PINS GP36, GP37, GP38, GP39). Its own block below gives PICOMITE and
+# PICOMITEWEBUSB; the IS_WEB block gives PICOMITEWEB, and the USB host list USBKEYBOARD.
+# PICOUSBRP2350 has the WiFi too, on a USB Wi-Fi adapter (Peter, 18 December 2026: "I would like the wifi functionality
+# added to the PICOUSBRP2350 build. That will then cover users who want an LCD rather than hdmi"): WEBUSBRP2350's shape
+# (PICOMITE, PICOMITEWEB and USBKEYBOARD together, PICOMITEWEBUSB where they meet) with USBWIFI's network and none of
+# the CYW43's, and its own name, budget and options (configuration.h). Not its loadable programs (LOADER_VARIANTS), and
+# nothing that needs PSRAM: it runs on a plain Pico 2.
+compile_is_in(IS_WEBUSB WEBUSBRP2350 PICOUSBRP2350)
+# HDMIUSBWIFI = HDMIWEB with no radio on the board: the network on a USB Wi-Fi adapter (usbwifi/: a Pico W as a USB
+# network card) instead of a CYW43, for the Pico Computers, with a Pico 2 (RP2350A) or an RP2350B, with or without PSRAM.
+# It is HDMIWEB everywhere but the board (pga2350's, as HDMIUSB: no CYW43), the CYW43's code and its pins (USBWIFI).
+compile_is_in(IS_USBWIFI HDMIUSBWIFI PICOUSBRP2350)
+compile_is_in(IS_HDMIWEB HDMIWEB HDMIUSBWIFI)
 compile_is_in(IS_PC3 PC3)
 compile_is_in(HAS_GUI ${GUI_VARIANTS})
 compile_is_in(IS_PICOMIN PICOMIN)
@@ -558,7 +604,7 @@ endif()
 # PICOMITEMIN, but HDMIWEB is an HDMI graphics build (like HDMIBTH) and its
 # Raycaster needs Turtle's fill_patterns[], so keep it on for HDMIWEB.
 set(USES_TURTLE TRUE)
-if((IS_WEB OR IS_PICOMIN) AND NOT (IS_HDMIWEB OR IS_PC3 OR IS_PICOCALC))
+if((IS_WEB OR IS_PICOMIN) AND NOT (IS_HDMIWEB OR IS_PC3 OR IS_PICOCALC OR IS_WEBUSB))
 	set(USES_TURTLE FALSE)
 endif()
 
@@ -582,7 +628,7 @@ endif()
 # RP2350B + CYW43 board.
 if(IS_RP2350)
 	set(PICO_PLATFORM rp2350)
-	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC)
+	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC OR IS_WEBUSB) AND NOT IS_USBWIFI)
 		set(_PM_BOARD pimoroni_pico_plus2_w_rp2350)
 	else()
 		set(_PM_BOARD pimoroni_pga2350)
@@ -620,7 +666,11 @@ message(STATUS "PicoMite: COMPILE=${COMPILE} -> PICO_PLATFORM=${PICO_PLATFORM} P
 # CACHE FORCE for the same reason as PICO_BOARD above: the build dir is
 # reused across variants. Rollback = ../tinyusb-0.21 (TinyUSB 0.21.0 with all
 # the workarounds).
-set(PICO_TINYUSB_PATH ${CMAKE_CURRENT_LIST_DIR}/../tinyusb-master CACHE PATH "TinyUSB master efab607b8 (PicoMite-patched)" FORCE)
+# PICOMITE_TINYUSB_DIR: another copy, for trying a change to it without touching the shared one (-D on the cmake line)
+if(NOT PICOMITE_TINYUSB_DIR)
+	set(PICOMITE_TINYUSB_DIR ${CMAKE_CURRENT_LIST_DIR}/../tinyusb-master)
+endif()
+set(PICO_TINYUSB_PATH ${PICOMITE_TINYUSB_DIR} CACHE PATH "TinyUSB master efab607b8 (PicoMite-patched)" FORCE)
 
 include(pico_sdk_import.cmake)
 project(PicoMite C CXX ASM)
@@ -799,7 +849,7 @@ if(HAS_GUI OR IS_HDMI OR (IS_VGA AND IS_RP2350))
 	target_sources(PicoMite PRIVATE graphics/GUI.c)
 endif()
 
-if(COMPILE STREQUAL "PICOUSBRP2350" OR COMPILE STREQUAL "PICORP2350" OR COMPILE STREQUAL "PICOBTRP2350" OR COMPILE STREQUAL "PICOBTHRP2350" OR IS_PICOCALC)
+if(COMPILE STREQUAL "PICOUSBRP2350" OR COMPILE STREQUAL "PICORP2350" OR COMPILE STREQUAL "PICOBTRP2350" OR COMPILE STREQUAL "PICOBTHRP2350" OR IS_PICOCALC OR IS_WEBUSB)
 	target_sources(PicoMite PRIVATE graphics/VGA222.c)
 endif()
 
@@ -859,6 +909,18 @@ endif()
 
 if(USES_USB_HOST)
 	target_sources(PicoMite PRIVATE input/USBKeyboard.c)
+	target_sources(PicoMite PRIVATE input/USBXInput.c) # Xbox controllers: a TinyUSB class driver, not HID
+	if(IS_BTH)
+		# USBBLUETOOTH: the Bluetooth host on a USB dongle if there is one, else on the CYW43 (bluetooth/BTController.c,
+		# which sets BTstack up for either in the SDK's btstack_cyw43_init()'s place)
+		target_sources(PicoMite PRIVATE input/USBBluetooth.c bluetooth/BTController.c)
+		target_compile_definitions(PicoMite PRIVATE USBBLUETOOTH)
+		target_link_options(PicoMite PRIVATE
+			"LINKER:--wrap=btstack_cyw43_init"
+			"LINKER:--wrap=btstack_cyw43_deinit"
+			"LINKER:--wrap=cyw43_bluetooth_hci_process"
+		)
+	endif()
 else()
 	target_sources(PicoMite PRIVATE
 		input/Keyboard.c
@@ -917,6 +979,13 @@ endforeach()
 # faster. MATH(C_DIV) divides in double, as __divsc3 did, so finite results are
 # bit for bit as before. Set after the loop above, whose -Os it must keep.
 set_source_files_properties(core/MATHS.c PROPERTIES COMPILE_FLAGS "-Os -fcx-fortran-rules")
+# The SD-mode card driver (OPTION SDCARD SDIO) for size: its time goes in the PIO, the DMA and the CRC, and the CRC
+# routine sets its own optimisation level.
+set_source_files_properties(misc/SDIO.c PROPERTIES COMPILE_FLAGS -Os)
+# The clock in UTC (OPTION TIMEZONE, its daylight saving rule, a GPS setting the clock) for size (Peter, 10 December
+# 2026): date arithmetic and an option's parser, none of it in a loop that matters. Neither file reads a char array
+# as words (see the note on -Os and alignment above): Option.DST is taken a byte at a time.
+set_source_files_properties(core/Zone.c core/Clock.c PROPERTIES COMPILE_FLAGS -Os)
 
 if(NOT USES_USB_HOST)
 	# The USB console's TinyUSB files at -Os, on every build whose console is
@@ -1084,7 +1153,7 @@ if(IS_RP2350)
 	)
 endif()
 
-if(IS_PICOMITE AND NOT IS_BT AND NOT IS_BTH AND NOT IS_PICOCALC)
+if(IS_PICOMITE AND NOT IS_BT AND NOT IS_BTH AND NOT IS_PICOCALC AND NOT IS_WEBUSB)
 	target_compile_definitions(PicoMite PRIVATE
 		PICOMITE
 		PICO_HEAP_SIZE=0x800
@@ -1177,7 +1246,7 @@ if(IS_HDMI)
 		HDMI
 		GUICONTROLS
 	)
-	if(NOT COMPILE STREQUAL "HDMIBTH" AND NOT COMPILE STREQUAL "HDMIWEB" AND NOT IS_PC3)
+	if(NOT COMPILE STREQUAL "HDMIBTH" AND NOT IS_HDMIWEB AND NOT IS_PC3)
 		target_compile_definitions(PicoMite PRIVATE
 			PICO_HEAP_SIZE=0x800
 			PICO_CORE0_STACK_SIZE=0x2000
@@ -1192,7 +1261,9 @@ if(IS_HDMI)
 	# (combined with a runtime clk_sys change between the per-resolution CPU
 	# speeds). This is purely the display concern; the BLE-HID-host concern
 	# stays gated on PICOMITEHDMIBTH so HDMIWEB does not pull in btstack.
-	if(COMPILE STREQUAL "HDMIBTH" OR COMPILE STREQUAL "HDMIWEB")
+	# HDMIUSBWIFI has the full one, as HDMIUSB: its TCP/IP and TLS are on the USB Wi-Fi adapter, and the RAM they took
+	# here is the framebuffer's (Peter, 18 December 2026: "use the freed ram to revert to the full hdmi buffer").
+	if(COMPILE STREQUAL "HDMIBTH" OR (IS_HDMIWEB AND NOT IS_USBWIFI))
 		target_compile_definitions(PicoMite PRIVATE HDMICUTDOWN)
 	endif()
 endif()
@@ -1258,6 +1329,28 @@ if(IS_PC3)
 		PICOMITEPC3
 		CYW43_HOST_NAME="PicoMitePC3"
 	)
+	# The USB Wi-Fi adapter (usbwifi/: a Pico W or Pico 2 W running usbwifi/dongle) as the WiFi of a board without the
+	# radio chip: a Pico Computer 2 or the Olimex RP2350pc, which the platform names (PC3_HAS_CHIP), so that each is
+	# "effectively a real PC3" (Peter, 18 December 2026). The adapter's driver (net/USBWiFi.c, USBWIFI_DUAL) is beside
+	# lwIP, mbedTLS and the chip's driver: its stand-ins are named uw_... (net/usbwifi_names.h), and each call reaches
+	# them or the real one by the linker's --wrap (net/uw_dispatch.c) as radioready says (2: the adapter). Its state is
+	# laid over lwIP's PBUF_POOL, the chip's, which nothing else uses on those boards: no RAM of its own (and the look
+	# 5 s after the start is made from the USB task, not from the poll in RAM). FLASH_TARGET_OFFSET went up 16 KB for it
+	# (configuration.h). Bluetooth on those boards is a USB dongle's (input/USBBluetooth.c), as it already was.
+	target_compile_definitions(PicoMite PRIVATE USBWIFI_DUAL USBWIFI_HOST)
+	target_sources(PicoMite PRIVATE net/USBWiFi.c net/uw_dispatch.c)
+	foreach(fn IN ITEMS tcp_new_ip_type tcp_new tcp_arg tcp_recv tcp_sent tcp_err tcp_poll tcp_accept tcp_setprio
+	        tcp_bind tcp_listen_with_backlog_and_err tcp_listen_with_backlog tcp_connect tcp_write tcp_output tcp_recved
+	        tcp_close tcp_shutdown tcp_abort tcp_tcp_get_tcp_addrinfo udp_new_ip_type udp_new udp_bind udp_connect
+	        udp_disconnect udp_recv udp_sendto udp_send udp_remove raw_new raw_bind raw_recv raw_sendto raw_remove
+	        dns_gethostbyname dns_getserver dns_setserver netif_set_addr dhcp_start dhcp_stop altcp_tls_free_config
+	        altcp_tls_create_config_client altcp_tls_wrap altcp_tls_context mbedtls_ssl_set_hostname
+	        mbedtls_ssl_conf_authmode cyw43_arch_init cyw43_arch_init_with_country cyw43_arch_deinit
+	        cyw43_arch_enable_sta_mode cyw43_arch_disable_sta_mode cyw43_arch_wifi_connect_timeout_ms
+	        cyw43_arch_gpio_put cyw43_arch_gpio_get cyw43_wifi_pm cyw43_wifi_link_status cyw43_tcpip_link_status
+	        cyw43_wifi_leave cyw43_wifi_get_rssi cyw43_ioctl cyw43_wifi_scan cyw43_thread_enter cyw43_thread_exit)
+		target_link_options(PicoMite PRIVATE "LINKER:--wrap=${fn}")
+	endforeach()
 endif()
 
 if(IS_WEB)
@@ -1277,7 +1370,7 @@ if(IS_WEB)
 			PICO_CORE0_STACK_SIZE=0x2000
 		)
 	endif()
-	if(IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC)
+	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC OR IS_WEBUSB) AND NOT IS_USBWIFI)
 		# OPTION CYW43 PINS: the radio's pins are set at run time
 		# (cyw43_set_pins_wl, InitCYW43PIO). The RP2040 WebMite keeps them fixed.
 		target_compile_definitions(PicoMite PRIVATE CYW43_PIN_WL_DYNAMIC=1)
@@ -1296,15 +1389,29 @@ if(IS_WEB)
 		# configuration.h) preserves that gap so a deep mbedtls TLS handshake
 		# stack does not collide with the C heap. A trial at 0x2C00/0x3400 +
 		# 144 KB MMBasic heap shrank the gap by 8 KB and hung mid-handshake.
-		target_compile_definitions(PicoMite PRIVATE
-			PICOMITEHDMIWEB
-			CYW43_HOST_NAME="PicoMiteHDMIWEB"
-		)
-	elseif(NOT IS_PC3 AND NOT IS_PICOCALC)
+		target_compile_definitions(PicoMite PRIVATE PICOMITEHDMIWEB)
+		if(IS_USBWIFI)
+			# HDMIUSBWIFI (PICOMITEUSBWIFI: the Pico Computers' build, its board set up at the first boot)
+			target_compile_definitions(PicoMite PRIVATE PICOMITEUSBWIFI CYW43_HOST_NAME="PicoMiteHDMIUSBWEB")
+			# TinyUSB's interrupt path in the SRAM: the adapter's bulk IN must not wait on the XIP cache, which a loadable
+			# program running from the PSRAM shares with the firmware (Peter: "anything time critical should be" in RAM)
+			target_compile_definitions(PicoMite PRIVATE PICO_RP2040_USB_FAST_IRQ=1)
+		else()
+			target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="PicoMiteHDMIWEB")
+		endif()
+	elseif(NOT IS_PC3 AND NOT IS_PICOCALC AND NOT IS_WEBUSB)
 		target_compile_definitions(PicoMite PRIVATE
 			CYW43_HOST_NAME="WebMite"
 		)
 	endif()
+endif()
+
+if(IS_USBWIFI)
+	# USBWIFI: the network on a USB Wi-Fi adapter, no CYW43 on the board (HDMIUSBWIFI, PICOUSBRP2350):
+	# usbwifi/host/pico/cyw43_arch.h stands in for pico-sdk's, ahead of it
+	target_compile_definitions(PicoMite PRIVATE USBWIFI USBWIFI_HOST)
+	target_include_directories(PicoMite BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/usbwifi/host)
+	target_sources(PicoMite PRIVATE net/USBWiFi.c)
 endif()
 
 if(USES_USB_HOST)
@@ -1334,6 +1441,23 @@ if(IS_PICOCALC)
 		GUICONTROLS
 		CYW43_HOST_NAME="PicoMitePicoCalc"
 	)
+endif()
+
+if(IS_WEBUSB)
+	# WebMite USB RP2350: PICOMITE for the PicoMite RP2350's display code paths (as the PicoCalc build), PICOMITEWEBUSB
+	# for the places where PICOMITE, PICOMITEWEB and USBKEYBOARD meet (the configuration.h budget, MES_SIGNON,
+	# MM.DEVICE$, the option struct). The IS_WEB block gives PICOMITEWEB and the heap and stack (0x2800/0x2000, as
+	# HDMIWEB, which has the USB host as well), and the USB host list USBKEYBOARD.
+	target_compile_definitions(PicoMite PRIVATE
+		PICOMITE
+		PICOMITEWEBUSB
+		GUICONTROLS
+	)
+	if(IS_USBWIFI) # (PICOUSBRP2350: the WiFi on a USB adapter)
+		target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="PicoMiteUSB")
+	else()
+		target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="WebMiteUSB")
+	endif()
 endif()
 
 if(IS_BT)
@@ -1426,8 +1550,35 @@ if(USES_PICO_RAND)
 	target_link_libraries(PicoMite pico_rand)
 endif()
 
-if(IS_WEB)
+if(IS_USBWIFI)
+	# Part of lwIP: TCP/IP is on the USB Wi-Fi adapter (usbwifi/README.md), and net/USBWiFi.c does tcp_*, udp_*, raw_*,
+	# dns_* and dhcp_* by messages to it, and TLS too (altcp_tls). Here only lwIP's buffers, timers and altcp.
+	target_link_libraries(PicoMite pico_lwip_arch pico_lwip_core_headers)
+	target_sources(PicoMite PRIVATE
+		${PICO_LWIP_PATH}/src/core/def.c
+		${PICO_LWIP_PATH}/src/core/inet_chksum.c
+		${PICO_LWIP_PATH}/src/core/mem.c
+		${PICO_LWIP_PATH}/src/core/memp.c
+		${PICO_LWIP_PATH}/src/core/pbuf.c
+		${PICO_LWIP_PATH}/src/core/stats.c
+		${PICO_LWIP_PATH}/src/core/altcp.c
+		${PICO_LWIP_PATH}/src/core/altcp_alloc.c
+		${PICO_LWIP_PATH}/src/core/altcp_tcp.c
+		${PICO_LWIP_PATH}/src/core/timeouts.c
+		${PICO_LWIP_PATH}/src/core/ipv4/ip4_addr.c
+	)
+	target_compile_definitions(PicoMite PRIVATE CYW43_LWIP=1)
+	target_link_options(PicoMite PRIVATE
+		"LINKER:--wrap=cyw43_arch_poll"
+		"LINKER:--wrap=cyw43_cb_process_ethernet"
+	)
+elseif(IS_WEB)
 	target_link_libraries(PicoMite pico_cyw43_arch_lwip_poll)
+	# WebInCallback set for as long as any poll runs or a packet is being handed to lwIP (net/WiFi.c)
+	target_link_options(PicoMite PRIVATE
+		"LINKER:--wrap=cyw43_arch_poll"
+		"LINKER:--wrap=cyw43_cb_process_ethernet"
+	)
 endif()
 
 if(IS_BT)
@@ -1490,10 +1641,16 @@ endif()
 # hardware-accel ALTs are enabled in mbedtls_config.h). Entropy is get_rand_64()
 # (pico_rand: ROSC on RP2040, TRNG on RP2350), pulled in by pico_mbedtls.
 if(IS_WEB)
-	target_link_libraries(PicoMite
-		pico_lwip_mbedtls
-		pico_mbedtls
-	)
+	if(IS_USBWIFI)
+		# TLS is on the USB Wi-Fi adapter (usbwifi/README.md): here only mbedTLS's headers, for the altcp_tls and mbedTLS
+		# calls net/USBWiFi.c stands in for
+		target_link_libraries(PicoMite pico_mbedtls_headers)
+	else()
+		target_link_libraries(PicoMite
+			pico_lwip_mbedtls
+			pico_mbedtls
+		)
+	endif()
 	# TLS record input buffer: 16 KB on RP2350 (PSRAM-backed heap) to accept
 	# large cert chains; 8 KB on RP2040 to fit the no-PSRAM 88 KB heap — ample
 	# for Gmail/SMTP2GO certs (~4-6.5 KB). mbedtls_config.h #ifndef-guards its

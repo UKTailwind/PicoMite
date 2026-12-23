@@ -167,6 +167,7 @@ typedef struct TCP_CLIENT_T_
    volatile int *buffer_write;
    volatile int *buffer_read;
    volatile char *hostname;
+   struct pbuf *kept; // what arrived while no command was reading, for the next READ (tcp_client_keep)
 } TCP_CLIENT_T;
 
 /* ============================================================================
@@ -188,7 +189,8 @@ extern volatile bool UDPreceive;
 /* NTP functions */
 void GetNTPTime(void);
 void cmd_ntp(unsigned char *tp);
-void BootNTP(int quarters); // the PicoMitePicoCalc's clock by NTP at boot (net/MMntp.c), OPTION TIMEZONE's offset
+void BootNTP(void); // the PicoMitePicoCalc's and WebMiteRP2350USB's clock by NTP at boot (net/MMntp.c)
+void NtpSetClock(int timeout); // the clock by NTP, in UTC: an MMBasic error if it fails (net/MMntp.c)
 
 /* PING command */
 void cmd_ping(unsigned char *tp);
@@ -228,6 +230,8 @@ bool mqtt_tls_open(void); // an MQTT connection over TLS is open (TLS builds onl
 
 /* TFTP functions */
 int cmd_tftp_server_init(void);
+void cmd_tftp_client(unsigned char *tp); // WEB TFTP GET / PUT (MMtftpclient.c)
+void tftp_client_stop(void);
 
 /* TLS functions */
 int cmd_tls(void);

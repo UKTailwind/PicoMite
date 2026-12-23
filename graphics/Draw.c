@@ -40,7 +40,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "hardware/spi.h"
 #include "Memory.h"
 #include "DrawInternal.h"
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -219,7 +219,7 @@ volatile uint32_t BufferCopyMark; // (Draw.h)
 volatile bool UpdateCoreRunning;  // (Draw.h)
 int SSD1963data = 0;
 int map[16] = {0};
-#if (defined(PICOMITEWEB) && !defined(PICOMITEPICOCALC)) || defined(PICOMITEMIN) // (the PicoMitePicoCalc: the PicoMite's, below)
+#if (defined(PICOMITEWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)) || defined(PICOMITEMIN) // (the PicoMitePicoCalc and WebMite USB: the PicoMite's, below)
 #ifndef rp2350
 short gui_font_width, gui_font_height;
 int last_bcolour, last_fcolour;
@@ -516,9 +516,21 @@ void MIPS16 cmd_guiMX170(void)
         Option.TOUCH_YSCALE = (MMFLOAT)(VRes - TARGET_OFFSET * 2) / (MMFLOAT)(bly - tly);
         Option.TOUCH_XZERO = ((MMFLOAT)tlx - ((MMFLOAT)TARGET_OFFSET / Option.TOUCH_XSCALE));
         Option.TOUCH_YZERO = ((MMFLOAT)tly - ((MMFLOAT)TARGET_OFFSET / Option.TOUCH_YSCALE));
-        SaveOptions();
         brx = (HRes - TARGET_OFFSET) - ((brx - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
         bry = (VRes - TARGET_OFFSET) - ((bry - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
+        if (screen320)
+        { /* Done on OPTION LCD320's or MODE 320's picture, which is in the middle of the panel: the calibration kept
+             is the panel's, as GetTouch takes it (Touch.c, Touch320Map). The deviation above is in the picture's
+             pixels, the ones the targets were drawn in. */
+            int off, mul;
+            Touch320Map(0, &off, &mul);
+            Option.TOUCH_XSCALE *= mul;
+            Option.TOUCH_XZERO = ((MMFLOAT)tlx - ((MMFLOAT)(TARGET_OFFSET * mul + off) / Option.TOUCH_XSCALE));
+            Touch320Map(1, &off, &mul);
+            Option.TOUCH_YSCALE *= mul;
+            Option.TOUCH_YZERO = ((MMFLOAT)tly - ((MMFLOAT)(TARGET_OFFSET * mul + off) / Option.TOUCH_YSCALE));
+        }
+        SaveOptions();
         if (abs(brx) > CAL_ERROR_MARGIN || abs(bry) > CAL_ERROR_MARGIN)
         {
             s = "Warning: Inaccurate calibration\r\n";
@@ -597,6 +609,9 @@ void MIPS16 cmd_guiMX170(void)
 #if defined(USBKEYBOARD) && defined(GUICONTROLS) && defined(PICOMITEVGA)
             bool tapdown = false;
             uint64_t taptime = 0;
+#endif
+#ifndef PICOMITEVGA
+            TouchCheckCalibrated(); // (Touch.c: a panel not calibrated draws nothing here, and said nothing)
 #endif
             ClearScreen(gui_bcolour);
             while (getConsole() < '\r')
@@ -5161,7 +5176,16 @@ void cmd_resolution(void)
         newres = R640x480f252;
         if (argc == 3)
         {
+#ifdef RES640_HIGH /* 472000 and 496000 too */
+            int i = getint(argv[2], Freq252P, Freq496P);
+            if (i == Freq472P)
+                newres = R640x480f472;
+            else if (i == Freq496P)
+                newres = R640x480f496;
+            else
+#else
             int i = getint(argv[2], Freq252P, Freq378P);
+#endif
             if (i == Freq480P)
                 newres = R640x480f315;
             else if (i == Freq378P)
@@ -6066,7 +6090,11 @@ void fun_getscanline(void)
             iret += 750;
         targ = T_INT;
     }
-    else if (Option.Resolution == R640x480f315)
+    else if (Option.Resolution == R640x480f315
+#ifdef RES640_HIGH
+             || Option.Resolution == R640x480f472 // (315's 75 Hz timing: 500 lines)
+#endif
+    )
     {
         iret = v_scanline - 20;
         if (iret < 0)
@@ -6087,7 +6115,11 @@ void fun_getscanline(void)
             iret += 625;
         targ = T_INT;
     }
-    else if (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378)
+    else if (Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378
+#ifdef RES640_HIGH
+             || Option.Resolution == R640x480f496
+#endif
+    )
     {
         iret = v_scanline - 45;
         if (iret < 0)

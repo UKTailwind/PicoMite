@@ -180,6 +180,9 @@ void cmd_spi(void);
 void cmd_spi2(void);
 void cmd_xmodem(void);
 void cmd_zmodem(void);
+#if defined(rp2350) && !defined(USBKEYBOARD)
+void cmd_ymodem(void); // (YMODEM's place in the table, kept so that no token moves: XModem.c)
+#endif
 #ifdef USE_THREADS
 void cmd_thread(void); /* THREAD START, YIELD, EXIT and the rest: threads for a BASIC program (core/Thread.c) */
 #endif
@@ -187,6 +190,9 @@ void cmd_thread(void); /* THREAD START, YIELD, EXIT and the rest: threads for a 
 void cmd_user(void); /* USER and USER(: a USER module's (misc/User.c) */
 void fun_user(void);
 void cmd_sql(void); /* SQL and SQL(: SQLite, the SQL module's (misc/SQL.c) */
+#ifdef PICOMITEWEB
+void cmd_git(void); /* GIT: GitHub, A:/git/git.mod's (misc/User.c; the Colour Maximite 2's) */
+#endif
 void fun_sql(void);
 #endif
 void cmd_ctrlval(void);
@@ -638,17 +644,21 @@ void fun_frame(void);
 	{(unsigned char *)"Backlight", T_CMD, 0, cmd_backlight},
 #endif
 #ifdef PICOMITEWEB
-#ifndef PICOMITEVGA
+#if !defined(PICOMITEVGA) && !defined(PICOMITE)
 	/* BACKLIGHT drives the SPI-LCD backlight; cmd_backlight is compiled
 	   only for non-VGA builds (External.c, #ifndef PICOMITEVGA). HDMIWEB is
 	   a PICOMITEVGA/HDMI build with no SPI panel, so it omits the command
-	   like every other HDMI variant. */
+	   like every other HDMI variant. A build that is PICOMITE as well as
+	   PICOMITEWEB (the PicoMitePicoCalc and the WebMiteRP2350USB) has it
+	   from the PICOMITE entry above: both were in the table up to
+	   8.00.00RC3, the second one never reached (10 December 2026). */
 	{(unsigned char *)"Backlight", T_CMD, 0, cmd_backlight},
 #endif
 	{(unsigned char *)"WEB", T_CMD, 0, cmd_web},
-#ifdef PICOMITEHDMIWEB
+#if defined(PICOMITEHDMIWEB) || defined(USBWIFI)
 	/* HDMIWEB carries the full 3D feature like HDMIBTH, so register Draw3D
-	   even though it is a PICOMITEWEB build. */
+	   even though it is a PICOMITEWEB build. So does the PicoMite USB RP2350, whose WiFi on a USB adapter (USBWIFI) did
+	   not take it away (19 December 2026: it had DRAW3D, TURTLE and TILEMAP() before, and their code stayed linked). */
 	{(unsigned char *)"Draw3D", T_CMD, 0, cmd_3D},
 #endif
 #else
@@ -685,9 +695,9 @@ void fun_frame(void);
 #endif
 	{(unsigned char *)"Fill", T_CMD, 0, cmd_fill},
 #if defined(rp2350) && !defined(USBKEYBOARD)
-	{(unsigned char *)"YModem", T_CMD, 0, cmd_xmodem},
+	{(unsigned char *)"YModem", T_CMD, 0, cmd_ymodem}, // removed: kept here so that the commands after it keep their tokens
 #endif
-#if (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)) && !defined(PICOMITEMIN)
+#if (!defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(USBWIFI)) && !defined(PICOMITEMIN)
 	{(unsigned char *)"Turtle", T_CMD, 0, cmd_turtle},
 #endif
 	{(unsigned char *)"LMid(", T_CMD | T_FUN, 0, cmd_lmid},
@@ -742,6 +752,10 @@ void fun_frame(void);
 #endif
 #ifdef USE_THREADS
 	{(unsigned char *)"Thread", T_CMD, 0, cmd_thread},
+#endif
+#if defined(LOADER) && defined(PICOMITEWEB)
+	/* GIT CLONE|STATUS|PULL|PUSH|LOG|CLOSE (14 Dec 2026): last, so that no other keyword's token moves */
+	{(unsigned char *)"GIT", T_CMD, 0, cmd_git},
 #endif
 
 {
@@ -919,7 +933,7 @@ void fun_frame(void);
 	{(unsigned char *)"Frame(", T_FUN | T_INT | T_NBR | T_STR, 0, fun_frame},
 #endif
 	// RAY( has no token of its own: tokenise() writes it SPRITE(RAY, and fun_sprite hands it to fun_ray (as on the CMM2)
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(USBWIFI)
 	{(unsigned char *)"Tilemap(", T_FUN | T_INT, 0, fun_tilemap},
 #endif
 #ifdef LOADER

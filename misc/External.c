@@ -486,7 +486,10 @@ void SoftReset(int code)
     _excep_code = code;
 #ifdef USBKEYBOARD
     USBenabled = false;
-    uSec(50000); // wait for outstanding requests to complete
+    // busy_wait_us, not uSec: on the WiFi builds uSec polls the network, and SoftReset ends the fault handler,
+    // where a fault raised in lwIP (its assert, issue #170) was polled back into lwIP from here: a second fault,
+    // inside the handler, locked the core up instead of restarting it. (The builds without WiFi wait this way.)
+    busy_wait_us(50000); // wait for outstanding requests to complete
 #endif
     watchdog_enable(1, 1);
     while (1)
@@ -1163,7 +1166,7 @@ void MIPS16 ExtCfg(int pin, int cfg, int option)
         ana = 1;
         gpio_set_drive_strength(PinDef[pin].GPno, GPIO_DRIVE_STRENGTH_8MA);
         break;
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: a Pico Computer's heartbeat, GP25)
     case EXT_HEARTBEAT:
         if (!(pin = HEARTBEATpin))
             StandardError(8);
@@ -2237,7 +2240,9 @@ void fun_pin(void)
     }
     if (checkstring(ep, (unsigned char *)"BOOTSEL"))
     {
+        Core1Hold(); // (the flash can't be read while the button is)
         iret = bb_get_bootsel_button();
+        Core1Release();
         targ = T_INT;
         return;
     }
@@ -2662,6 +2667,7 @@ void fun_pulsin(void)
     if (argc == 7)
         t2 = getint(argv[6], 5, 10000000);
     iret = -1; // in anticipation of a timeout
+    targ = T_INT; // (after the arguments, which may hold a function of another type: a timeout returns from below)
     writeusclock(0);
     if (polarity)
     {
@@ -2691,7 +2697,6 @@ void fun_pulsin(void)
     }
     t1 = readusclock();
     iret = t1;
-    targ = T_INT;
 }
 /****************************************************************************************************************************
 IR routines
@@ -6072,7 +6077,7 @@ void MIPS16 ClearExternalIO(void)
             ExtCfg(58, EXT_ANA_IN, 0);
     }
 #endif
-#if !defined(PICOMITEWEB) && !defined(PICOMITEBT) && !defined(PICOMITEBTH) && !defined(PICOMITEHDMIBTH) && !defined(PM_PIO_HDMI_Z0P1)
+#if !defined(CYW43_ON_BOARD) && !defined(PM_PIO_HDMI_Z0P1)
     /* Pins 41/42/44 are the Pico's SMPS, VBUS and VSYS lines, and the
        wireless interface on Pico W / Pico 2 W: the wireless builds have no
        Pico power pins and no GPIO heartbeat (the LED is on the radio). */
@@ -6526,7 +6531,7 @@ void __not_in_flash_func(gpio_callback)(uint gpio, uint32_t events)
     if (MOUSE_CLOCK && gpio == PinDef[MOUSE_CLOCK].GPno)
         MNInterrupt(data);
 #endif
-    if (gpio == PinDef[IRpin].GPno)
+    if (IRpin != 99 && gpio == PinDef[IRpin].GPno) // (99: IR not open, and no entry of PinDef)
         IRHandler();
     if (gpio == PinDef[Option.INT1pin].GPno)
         TM_EXTI_Handler_1();

@@ -34,210 +34,212 @@ A:                         MATH INTERPOLATE
 ADC                        MATH PID INIT
 ADC CLOSE                  MATH PID START
 ADC FREQUENCY              MATH PID STOP
-ADC OPEN                   MATH POWER
-ADC RUN                    MATH RANDOMIZE
-ADC START                  MATH SCALE
-AND                        MATH SENSORFUSION
-ARC                        MATH SET
-ARRAY                      MATH SHIFT
-ARRAY ADD                  MATH SINC
-ARRAY INSERT               MATH SLICE
-ARRAY SET                  MATH WINDOW
-ARRAY SLICE                MEMORY
-AS                         MEMORY COPY
-ASTRO                      MEMORY COPY FLOAT
-AUTOSAVE                   MEMORY COPY INTEGER
-BACKLIGHT                  MEMORY INPUT
-BEZIER                     MEMORY PACK
-BIT                        MEMORY PRINT
-BITBANG                    MEMORY SET
-BITSTREAM                  MEMORY SET BYTE
-BLIT                       MEMORY SET FLOAT
-BLIT CLOSE                 MEMORY SET INTEGER
-BLIT COMPRESSED            MEMORY SET SHORT
-BLIT FLASH                 MEMORY SET WORD
-BLIT FRAMEBUFFER           MEMORY SHARE CLIENT
-BLIT LOAD                  MEMORY SHARE HOST
-BLIT MEMORY                MEMORY SHARE STOP
-BLIT MEMORY332             MEMORY SHARE STOP CLIENT
-BLIT MERGE                 MEMORY SHARE STOP HOST
-BLIT READ                  MEMORY UNPACK
-BLIT RESIZE                MID$
-BLIT WRITE                 MIN
-BLUETOOTH                  MKDIR
-BLUETOOTH CONNECT          MOD
-BLUETOOTH DISCONNECT       MODE
-BLUETOOTH FORGET           MOUSE
-BLUETOOTH SCAN             MOUSE CLOSE
-BLUETOOTH STATUS           MOUSE INTERRUPT DISABLE
-BOX                        MOUSE INTERRUPT ENABLE
-BYTE                       MOUSE OPEN
-CALL                       MOUSE SET
-CAMERA                     MSGBOX
-CAMERA CAPTURE             NEW
-CAMERA CAPTURE JPEG        NEXT
-CAMERA CHANGE              NOT
-CAMERA CLOSE               ON ERROR ABORT
-CAMERA OPEN                ON KEY
-CAMERA REGISTER            ON PS2
-CAMERA TEST                ONESHOT
-CAMERA(OV2640)             ONESHOT DISABLE
-CAMERA(OV5640)             ONESHOT R
-CASE                       ONEWIRE
-CASE ELSE                  ONEWIRE RESET
-CAT                        OPEN
-CHAIN                      OPERATORS
-CHDIR                      OPTION PROFILING
-CIRCLE                     OR
-CLEAR                      PAUSE
-CLICK                      PEEK
-CLOSE                      PIN
-CLS                        PIO
-CMM2 LOAD                  PIO CLEAR
-CMM2 RUN                   PIO CONFIGURE
-COLOR                      PIO DMA RX
-COLOR AS INTEGER           PIO DMA RX OFF
-COLOUR                     PIO EXECUTE
-COLOUR MAP                 PIO INIT MACHINE
-CONFIGURE                  PIO INTERRUPT
-CONFIGURE LIST             PIO PROGRAM
-CONST                      PIO PROGRAM LINE
-CONST SOLID                PIO READ
-CONTINUE                   PIO SET BASE
-CONTINUE DO                PIO START
-COPY                       PIO STOP
-COPY A2A                   PIO SYNC
-CPU                        PIO WRITE
-CPU RESTART                PIO WRITEFIFO
-CPU SLEEP                  PIXEL
-CPU SPEED                  PLAY
-CSUB                       PLAY ARRAY
-CTRLVAL                    PLAY BBC ENVELOPE
-DATA                       PLAY BBC SOUND
-DATA COLLECT               PLAY CONTINUE
-DATA DAMAGE                PLAY FLAC
-DATA LADDER                PLAY HALT
-DATA SOLID                 PLAY LOAD SOUND
-DATE$                      PLAY MIDI
-DEFINEFONT                 PLAY MIDI CMD
-DEVICE                     PLAY MIDI TEST
-DEVICE BITSTREAM           PLAY MIDIFILE
-DEVICE CAMERA              PLAY MODFILE
-DEVICE GAMEPAD             PLAY MODSAMPLE
-DEVICE HUMID               PLAY MODSAMPLE CHANGE
-DEVICE KEYPAD              PLAY MODSAMPLE STOP
-DEVICE LCD                 PLAY MP3
-DEVICE MOUSE               PLAY NEXT
-DEVICE SERIALRX            PLAY NOTE OFF
-DEVICE SERIALTX            PLAY NOTE ON
-DEVICE WII                 PLAY PAUSE
-DEVICE WS2812              PLAY PREVIOUS
-DIM                        PLAY RELEASE
-DO                         PLAY SAMPLE
-DO UNTIL                   PLAY SOUND
-DO WHILE                   PLAY STOP
-DRAW3D                     PLAY STREAM
-DRAW3D CAMERA              PLAY TONE
-DRAW3D CLOSE               PLAY VOLUME
-DRAW3D CLOSE ALL           PLAY WAV
-DRAW3D CREATE              POKE
-DRAW3D DIAGNOSE            POKE BYTE
-DRAW3D HIDE                POKE DISPLAY
-DRAW3D HIDE ALL            POKE DISPLAY HRES
-DRAW3D LIGHT               POKE FLOAT
-DRAW3D RESET               POKE INTEGER
-DRAW3D RESTORE             POKE SHORT
-DRAW3D ROTATE              POKE VAR
-DRAW3D SET FLAGS           POKE WORD
-DRAW3D SHOW                POLYGON
-DRAW3D WRITE               PORT
-DRIVE                      PRINT
-EDIT                       PULSE
-EDIT FILE                  PWM
-ELSE                       PWM SYNC
-ELSE IF                    RAM
-ELSEIF                     RAM CHAIN
-END                        RAM ERASE
-END CSUB                   RAM ERASE ALL
-END DEFINEFONT             RAM FILE LOAD
-END FUNCTION               RAM LIST
-END IF                     RAM LOAD
-END SELECT                 RAM OVERWRITE
-END SUB                    RAM RUN
-END TYPE                   RAM SAVE
-ENDIF                      RANDOMIZE
-EPOCH                      RAY
-ERASE                      RAY CAMERA
-ERROR                      RAY CAST
-ESCAPE CODES               RAY CELL
-EXECUTE                    RAY CLOSE
-EXIT                       RAY COLOUR
-EXIT DO                    RAY DEFINE
-EXIT FOR                   RAY DOOR
-EXIT FUNCTION              RAY DOOR CLEAR
-EXIT SUB                   RAY DOOR CLOSE
-FILES                      RAY MAP
-FILL                       RAY MINIMAP
-FLAG                       RAY MOVE
-FLAGS                      RAY RENDER
-FLASH                      RAY SPRITE
-FLASH CHAIN                RAY SPRITE CLEAR
-FLASH DISK LOAD            RAY SPRITE REMOVE
-FLASH ERASE                RAY TURN
-FLASH ERASE ALL            RBOX
-FLASH LIST                 READ
-FLASH LOAD                 READ SAVE
-FLASH LOAD IMAGE           REDIM
-FLASH MODBUFF LOAD         REFRESH
-FLASH OVERWRITE            REM
-FLASH RUN                  RENAME
-FLASH SAVE                 RESOLUTION
-FLASH UF2                  RESTORE
-FLUSH                      RETURN
-FM                         RMDIR
-FONT                       RTC
-FOR                        RTC GETTIME
-FRAME                      RTC SETREG
-FRAME BOX                  RTC SETTIME
-FRAME CLEAR                RTC SETTIME MID$
-FRAME CLOSE                RUN
-FRAME CLS                  SAVE
-FRAME COLOUR               SAVE CONTEXT
-FRAME CREATE               SAVE DATA
-FRAME CURSOR               SAVE IMAGE
-FRAME DESTROY              SAVE PERSISTENT
-FRAME HIDE                 SAVE PNG
-FRAME HLINE                SEEK
-FRAME INPUT                SELECT
-FRAME OVERLAY              SELECT CASE
-FRAME PANEL                SERVO
-FRAME SCROLL               SETPIN
-FRAME SHOW                 SETTICK
-FRAME TITLE                SETTICK PAUSE
-FRAME VBUF                 SETTICK RESUME
-FRAME WRITE                SLEW
-FRAMEBUFFER                SORT
-FRAMEBUFFER AFFINE         SPI OPEN
-FRAMEBUFFER CLOSE          SPI2
-FRAMEBUFFER COPY           SPRITE
-FRAMEBUFFER CREATE         SPRITE CLOSE
-FRAMEBUFFER LAYER          SPRITE CLOSE ALL
-FRAMEBUFFER LAYER TOP      SPRITE COPY
-FRAMEBUFFER MERGE          SPRITE HIDE
-FRAMEBUFFER SPAN           SPRITE HIDE ALL
-FRAMEBUFFER SYNC           SPRITE HIDE SAFE
-FRAMEBUFFER WAIT           SPRITE INTERRUPT
-FRAMEBUFFER WARPH          SPRITE LOAD
-FRAMEBUFFER WARPV          SPRITE LOADARRAY
-FRAMEBUFFER WRITE          SPRITE LOADBMP
-FUNCTION                   SPRITE LOADPNG
-GAMEPAD                    SPRITE MOVE
-GAMEPAD COLOUR             SPRITE NEXT
-GAMEPAD CONFIGURE          SPRITE NOINTERRUPT
-GAMEPAD HAPTIC             SPRITE NOSTINTERRUPT
-GAMEPAD INTERRUPT DISABLE  SPRITE READ
-GAMEPAD INTERRUPT ENABLE   SPRITE RESTORE
-GAMEPAD MONITOR            SPRITE SCROLL
+ADC OPEN                   MATH POOL
+ADC RUN                    MATH POWER
+ADC START                  MATH RANDOMIZE
+AND                        MATH SCALE
+ARC                        MATH SENSORFUSION
+ARRAY                      MATH SET
+ARRAY ADD                  MATH SHIFT
+ARRAY INSERT               MATH SIGMOID
+ARRAY SET                  MATH SINC
+ARRAY SLICE                MATH SLICE
+AS                         MATH WINDOW
+ASTRO                      MEMORY
+AUTOSAVE                   MEMORY COPY
+BACKLIGHT                  MEMORY COPY FLOAT
+BEZIER                     MEMORY COPY INTEGER
+BIT                        MEMORY INPUT
+BITBANG                    MEMORY PACK
+BITSTREAM                  MEMORY PRINT
+BLIT                       MEMORY SET
+BLIT CLOSE                 MEMORY SET BYTE
+BLIT COMPRESSED            MEMORY SET FLOAT
+BLIT FLASH                 MEMORY SET INTEGER
+BLIT FRAMEBUFFER           MEMORY SET SHORT
+BLIT LOAD                  MEMORY SET WORD
+BLIT MEMORY                MEMORY SHARE CLIENT
+BLIT MEMORY332             MEMORY SHARE HOST
+BLIT MERGE                 MEMORY SHARE STOP
+BLIT READ                  MEMORY SHARE STOP CLIENT
+BLIT RESIZE                MEMORY SHARE STOP HOST
+BLIT WRITE                 MEMORY UNPACK
+BLUETOOTH                  MID$
+BLUETOOTH CONNECT          MIN
+BLUETOOTH DISCONNECT       MKDIR
+BLUETOOTH FORGET           MOD
+BLUETOOTH SCAN             MODE
+BLUETOOTH STATUS           MOUSE
+BOX                        MOUSE CLOSE
+BYTE                       MOUSE INTERRUPT DISABLE
+CALL                       MOUSE INTERRUPT ENABLE
+CAMERA                     MOUSE OPEN
+CAMERA CAPTURE             MOUSE SET
+CAMERA CAPTURE JPEG        MSGBOX
+CAMERA CHANGE              NEW
+CAMERA CLOSE               NEXT
+CAMERA OPEN                NOT
+CAMERA REGISTER            ON ERROR ABORT
+CAMERA TEST                ON KEY
+CAMERA(OV2640)             ON PS2
+CAMERA(OV5640)             ONESHOT
+CASE                       ONESHOT DISABLE
+CASE ELSE                  ONESHOT R
+CAT                        ONEWIRE
+CHAIN                      ONEWIRE RESET
+CHDIR                      OPEN
+CIRCLE                     OPERATORS
+CLEAR                      OPTION PROFILING
+CLICK                      OR
+CLOSE                      PAUSE
+CLS                        PEEK
+CMM2 LOAD                  PIN
+CMM2 RUN                   PIO
+COLOR                      PIO CLEAR
+COLOR AS INTEGER           PIO CONFIGURE
+COLOUR                     PIO DMA RX
+COLOUR MAP                 PIO DMA RX OFF
+CONFIGURE                  PIO EXECUTE
+CONFIGURE LIST             PIO INIT MACHINE
+CONST                      PIO INTERRUPT
+CONST SOLID                PIO PROGRAM
+CONTINUE                   PIO PROGRAM LINE
+CONTINUE DO                PIO READ
+COPY                       PIO SET BASE
+COPY A2A                   PIO START
+CPU                        PIO STOP
+CPU RESTART                PIO SYNC
+CPU SLEEP                  PIO WRITE
+CPU SPEED                  PIO WRITEFIFO
+CSUB                       PIXEL
+CTRLVAL                    PLAY
+DATA                       PLAY ARRAY
+DATA COLLECT               PLAY BBC ENVELOPE
+DATA DAMAGE                PLAY BBC SOUND
+DATA LADDER                PLAY CONTINUE
+DATA SOLID                 PLAY FLAC
+DATE$                      PLAY HALT
+DEFINEFONT                 PLAY LOAD SOUND
+DEVICE                     PLAY MIDI
+DEVICE BITSTREAM           PLAY MIDI CMD
+DEVICE CAMERA              PLAY MIDI TEST
+DEVICE GAMEPAD             PLAY MIDIFILE
+DEVICE HUMID               PLAY MODFILE
+DEVICE KEYPAD              PLAY MODSAMPLE
+DEVICE LCD                 PLAY MODSAMPLE CHANGE
+DEVICE MOUSE               PLAY MODSAMPLE STOP
+DEVICE SERIALRX            PLAY MP3
+DEVICE SERIALTX            PLAY NEXT
+DEVICE WII                 PLAY NOTE OFF
+DEVICE WS2812              PLAY NOTE ON
+DIM                        PLAY PAUSE
+DO                         PLAY PREVIOUS
+DO UNTIL                   PLAY RELEASE
+DO WHILE                   PLAY SAMPLE
+DRAW3D                     PLAY SOUND
+DRAW3D CAMERA              PLAY STOP
+DRAW3D CLOSE               PLAY STREAM
+DRAW3D CLOSE ALL           PLAY TONE
+DRAW3D CREATE              PLAY VOLUME
+DRAW3D DIAGNOSE            PLAY WAV
+DRAW3D HIDE                POKE
+DRAW3D HIDE ALL            POKE BYTE
+DRAW3D LIGHT               POKE DISPLAY
+DRAW3D RESET               POKE DISPLAY HRES
+DRAW3D RESTORE             POKE FLOAT
+DRAW3D ROTATE              POKE INTEGER
+DRAW3D SET FLAGS           POKE SHORT
+DRAW3D SHOW                POKE VAR
+DRAW3D WRITE               POKE WORD
+DRIVE                      POLYGON
+EDIT                       PORT
+EDIT FILE                  PRINT
+ELSE                       PULSE
+ELSE IF                    PWM
+ELSEIF                     PWM SYNC
+END                        RAM
+END CSUB                   RAM CHAIN
+END DEFINEFONT             RAM ERASE
+END FUNCTION               RAM ERASE ALL
+END IF                     RAM FILE LOAD
+END SELECT                 RAM LIST
+END SUB                    RAM LOAD
+END TYPE                   RAM OVERWRITE
+ENDIF                      RAM RUN
+EPOCH                      RAM SAVE
+ERASE                      RANDOMIZE
+ERROR                      RAY
+ESCAPE CODES               RAY CAMERA
+EXECUTE                    RAY CAST
+EXIT                       RAY CELL
+EXIT DO                    RAY CLOSE
+EXIT FOR                   RAY COLOUR
+EXIT FUNCTION              RAY DEFINE
+EXIT SUB                   RAY DOOR
+FILES                      RAY DOOR CLEAR
+FILL                       RAY DOOR CLOSE
+FLAG                       RAY MAP
+FLAGS                      RAY MINIMAP
+FLASH                      RAY MOVE
+FLASH CHAIN                RAY RENDER
+FLASH DISK LOAD            RAY SPRITE
+FLASH ERASE                RAY SPRITE CLEAR
+FLASH ERASE ALL            RAY SPRITE REMOVE
+FLASH LIST                 RAY TURN
+FLASH LOAD                 RBOX
+FLASH LOAD IMAGE           READ
+FLASH MODBUFF LOAD         READ SAVE
+FLASH OVERWRITE            REDIM
+FLASH RUN                  REFRESH
+FLASH SAVE                 REM
+FLASH UF2                  RENAME
+FLUSH                      RESOLUTION
+FM                         RESTORE
+FONT                       RETURN
+FOR                        RMDIR
+FRAME                      RTC
+FRAME BOX                  RTC GETTIME
+FRAME CLEAR                RTC SETREG
+FRAME CLOSE                RTC SETTIME
+FRAME CLS                  RTC SETTIME MID$
+FRAME COLOUR               RUN
+FRAME CREATE               SAVE
+FRAME CURSOR               SAVE CONTEXT
+FRAME DESTROY              SAVE DATA
+FRAME HIDE                 SAVE IMAGE
+FRAME HLINE                SAVE PERSISTENT
+FRAME INPUT                SAVE PNG
+FRAME OVERLAY              SEEK
+FRAME PANEL                SELECT
+FRAME SCROLL               SELECT CASE
+FRAME SHOW                 SERVO
+FRAME TITLE                SETPIN
+FRAME VBUF                 SETTICK
+FRAME WRITE                SETTICK PAUSE
+FRAMEBUFFER                SETTICK RESUME
+FRAMEBUFFER AFFINE         SLEW
+FRAMEBUFFER CLOSE          SORT
+FRAMEBUFFER COPY           SPI OPEN
+FRAMEBUFFER CREATE         SPI2
+FRAMEBUFFER LAYER          SPRITE
+FRAMEBUFFER LAYER TOP      SPRITE CLOSE
+FRAMEBUFFER MERGE          SPRITE CLOSE ALL
+FRAMEBUFFER SPAN           SPRITE COPY
+FRAMEBUFFER SYNC           SPRITE HIDE
+FRAMEBUFFER WAIT           SPRITE HIDE ALL
+FRAMEBUFFER WARPH          SPRITE HIDE SAFE
+FRAMEBUFFER WARPV          SPRITE INTERRUPT
+FRAMEBUFFER WRITE          SPRITE LOAD
+FUNCTION                   SPRITE LOADARRAY
+GAMEPAD                    SPRITE LOADBMP
+GAMEPAD COLOUR             SPRITE LOADPNG
+GAMEPAD CONFIGURE          SPRITE MOVE
+GAMEPAD HAPTIC             SPRITE NEXT
+GAMEPAD INTERRUPT DISABLE  SPRITE NOINTERRUPT
+GAMEPAD INTERRUPT ENABLE   SPRITE NOSTINTERRUPT
+GAMEPAD MONITOR            SPRITE READ
+GIT                        SPRITE RESTORE
+GIT CLONE                  SPRITE SCROLL
 GOSUB                      SPRITE SET TRANSPARENT
 GOTO                       SPRITE SHOW
 GUI                        SPRITE SHOW SAFE
@@ -361,181 +363,182 @@ LONGSTRING LCASE           WEB TCP CLIENT WRITE
 LONGSTRING LEFT            WEB TCP INTERRUPT
 LONGSTRING LOAD            WEB TCP READ
 LONGSTRING MID             WEB TCP SEND
-LONGSTRING PRINT           WEB TLS
-LONGSTRING REPLACE         WEB TLS CA
-LONGSTRING RESIZE          WEB TLS NOVERIFY
-LONGSTRING RIGHT           WEB TRANSMIT CODE
-LONGSTRING SETBYTE         WEB TRANSMIT FILE
-LONGSTRING TRIM            WEB TRANSMIT PAGE
-LONGSTRING UCASE           WEB UDP INTERRUPT
-LOOP                       WEB UDP SEND
-MANDELBROT                 WHILE
-MANDELBROT CENTRE          WII
-MANDELBROT DRAW            WII CLASSIC
-MANDELBROT PAN             WII CLASSIC OPEN
-MANDELBROT RESET           WII NUNCHUCK
-MANDELBROT ZOOM            WII NUNCHUCK CLOSE
-MAP                        WII NUNCHUCK OPEN
-MAP GREYSCALE              WS2812
-MAP MAXIMITE               XMODEM
-MAP RESET                  XMODEM SEND
-MAP SET                    XOR
-MATH                       YMODEM
-MATH ADD                   YMODEM SEND
-MATH AES128                ZMODEM
-MATH CLAMP                 ZMODEM SEND
+LONGSTRING PRINT           WEB TFTP GET
+LONGSTRING REPLACE         WEB TLS
+LONGSTRING RESIZE          WEB TLS CA
+LONGSTRING RIGHT           WEB TLS NOVERIFY
+LONGSTRING SETBYTE         WEB TRANSMIT CODE
+LONGSTRING TRIM            WEB TRANSMIT FILE
+LONGSTRING UCASE           WEB TRANSMIT PAGE
+LOOP                       WEB UDP INTERRUPT
+MANDELBROT                 WEB UDP SEND
+MANDELBROT CENTRE          WHILE
+MANDELBROT DRAW            WII
+MANDELBROT PAN             WII CLASSIC
+MANDELBROT RESET           WII CLASSIC OPEN
+MANDELBROT ZOOM            WII NUNCHUCK
+MAP                        WII NUNCHUCK CLOSE
+MAP GREYSCALE              WII NUNCHUCK OPEN
+MAP MAXIMITE               WS2812
+MAP RESET                  XMODEM
+MAP SET                    XMODEM SEND
+MATH                       XOR
+MATH ADD                   YMODEM
+MATH AES128                YMODEM SEND
+MATH CLAMP                 ZMODEM
+MATH CONV2D                ZMODEM SEND
 MATH FFT
 
 ~FUNCTIONS
 MMBasic functions
 
-ABS                        PEEK(CFUNADDR)
-ACOS                       PEEK(FLOAT)
-ASC                        PEEK(INTEGER)
-ASIN                       PEEK(PROGMEM)
-ATAN2                      PEEK(SHORT)
-ATN                        PEEK(SP)
-BASE$                      PEEK(STEPPER A)
-BIN$                       PEEK(STEPPER ACTIVE)
-BIN2STR$                   PEEK(STEPPER BUFFER)
-BOUND                      PEEK(STEPPER STATUS)
-CHOICE                     PEEK(STEPPER X)
-CHR$                       PEEK(STEPPER Y)
-CINT                       PEEK(STEPPER Z)
-CLICK(DOWN)                PEEK(VAR)
-CLICK(LASTREF)             PEEK(VARADDR)
-CLICK(LASTX)               PEEK(VARHEADER)
-CLICK(LASTY)               PEEK(VARTBL)
-CLICK(REF)                 PEEK(WORD)
-CLICK(UP)                  PEEK(WP)
-COS                        PI
-CWD$                       PIN(BOOTSEL)
-DATETIME$                  PIN(TEMP)
-DAY$                       PIO(.WRAP)
-DEG                        PIO(DMA RX POINTER)
-DEVICE(GAMEPAD)            PIO(EXECCTRL)
-DEVICE(MOUSE)              PIO(FDEBUG)
-DEVICE(NUNCHUCK)           PIO(FLEVEL)
-DEVICE(WII)                PIO(FSTAT)
-DIR$                       PIO(IDLE)
-DISTANCE                   PIO(NEXT LINE)
-DO WHILE SQL(FETCH)        PIO(PINCTRL)
-DRAW3D(DISTANCE)           PIO(READFIFO)
-DRAW3D(X)                  PIO(SHIFTCTRL)
-DRAW3D(XMAX)               PRINT TOUCH(X)
-DRAW3D(XMIN)               PULSIN
-DRAW3D(Y)                  RAD
-DRAW3D(YMAX)               RAY(CAMA)
-DRAW3D(YMIN)               RAY(CAMX)
-DRAW3D(Z)                  RAY(CAMY)
-EOF                        RAY(CASTDIST)
-EPOCH(DATETIME$)           RAY(CASTSIDE)
-EVAL                       RAY(CASTWALL)
-EXP                        RAY(CASTX)
-FIELD$                     RAY(CASTY)
-FIX                        RAY(CELL)
-FORMAT$                    RAY(DEFINE)
-FRAME(ACTIVE)              RAY(DIST)
-FRAME(BC)                  RAY(DOOR)
-FRAME(CELL)                RAY(MAPH)
-FRAME(FC)                  RAY(MAPW)
-FRAME(HEIGHT)              RAY(SPRITES)
-FRAME(INKEY)               RAY(SPRITEX)
-FRAME(OVERLAYS)            RAY(SPRITEY)
-FRAME(PANELS)              RAY(WALL)
-FRAME(PCELL)               RGB
-FRAME(PH)                  RIGHT$
-FRAME(PW)                  RND
-FRAME(PX)                  SELECT CASE TOUCH(LASTREF)
-FRAME(PY)                  SELECT CASE TOUCH(REF)
-FRAME(SX)                  SGN
-FRAME(SY)                  SIN
-FRAME(VH)                  SPACE$
-FRAME(VISIBLE)             SPI
-FRAME(VW)                  SPRITE(A)
-FRAME(WIDTH)               SPRITE(B)
-GETSCANLINE                SPRITE(C)
-GPS                        SPRITE(D)
-GUI FCOLOUR RGB(RED)       SPRITE(E)
-GUI FCOLOUR RGB(WHITE)     SPRITE(H)
-HEX$                       SPRITE(L)
-IF PIN(GP2)                SPRITE(N)
-INKEY$                     SPRITE(S)
-INPUT$                     SPRITE(ST COLLISION)
-INSTR                      SPRITE(ST OBJECT)
-INT                        SPRITE(ST)
-JSON$                      SPRITE(T)
-KEYBOARD(INKEY$)           SPRITE(V)
-KEYBOARD(KEYDOWN)          SPRITE(W)
-KEYDOWN                    SPRITE(X)
-LCASE$                     SPRITE(Y)
-LCOMPARE                   SQR
-LEFT$                      STR$
-LEN                        STR2BIN
-LGETBYTE                   STRING$
-LGETSTR$                   STRUCT(FIND)
-LINPUT                     STRUCT(OFFSET)
-LINSTR                     STRUCT(SIZEOF)
-LLEN                       STRUCT(TYPE)
-LOC                        TAB
-LOF                        TAN
-LOG                        TEMPR
-MATH(ATAN3)                TILEMAP(ATTR)
-MATH(BASE64)               TILEMAP(COLLISION)
-MATH(CHI)                  TILEMAP(COLS)
-MATH(CORREL)               TILEMAP(SPRITE HIT)
-MATH(COSH)                 TILEMAP(SPRITE TILE)
-MATH(CROSSING)             TILEMAP(SPRITE W)
-MATH(DOTPRODUCT)           TILEMAP(SPRITE X)
-MATH(LOG10)                TILEMAP(TILE)
-MATH(MAGNITUDE)            TILEMAP(VIEWX)
-MATH(MAX)                  TOUCH(CW)
-MATH(MEAN)                 TOUCH(DTAP)
-MATH(MEDIAN)               TOUCH(EXPAND)
-MATH(MIN)                  TOUCH(HOLD)
-MATH(PID)                  TOUCH(PINCH)
-MATH(RAND)                 TOUCH(ROTATE)
-MATH(SD)                   TOUCH(SWIPE)
-MATH(SINH)                 TOUCH(SWL)
-MATH(SUM)                  TOUCH(TAP)
-MATH(TANH)                 TOUCH(TTAP)
-MAX                        TOUCH(X)
-MM.INFO(KEYBOARD)          TRIM$
-OCT$                       UCASE$
-PEEK(BP)                   VAL
+ABS                         PEEK(CFUNADDR)
+ACOS                        PEEK(FLOAT)
+ASC                         PEEK(INTEGER)
+ASIN                        PEEK(PROGMEM)
+ATAN2                       PEEK(SHORT)
+ATN                         PEEK(SP)
+BASE$                       PEEK(STEPPER A)
+BIN$                        PEEK(STEPPER ACTIVE)
+BIN2STR$                    PEEK(STEPPER BUFFER)
+BOUND                       PEEK(STEPPER STATUS)
+CHOICE                      PEEK(STEPPER X)
+CHR$                        PEEK(STEPPER Y)
+CINT                        PEEK(STEPPER Z)
+CLICK(DOWN)                 PEEK(VAR)
+CLICK(LASTREF)              PEEK(VARADDR)
+CLICK(LASTX)                PEEK(VARHEADER)
+CLICK(LASTY)                PEEK(VARTBL)
+CLICK(REF)                  PEEK(WORD)
+CLICK(UP)                   PEEK(WP)
+COS                         PI
+CWD$                        PIN(BOOTSEL)
+DATETIME$                   PIN(TEMP)
+DAY$                        PIO(.WRAP)
+DEG                         PIO(DMA RX POINTER)
+DEVICE(GAMEPAD)             PIO(EXECCTRL)
+DEVICE(MOUSE)               PIO(FDEBUG)
+DEVICE(NUNCHUCK)            PIO(FLEVEL)
+DEVICE(WII)                 PIO(FSTAT)
+DIR$                        PIO(IDLE)
+DISTANCE                    PIO(NEXT LINE)
+DO WHILE SQL(FETCH)         PIO(PINCTRL)
+DRAW3D(DISTANCE)            PIO(READFIFO)
+DRAW3D(X)                   PIO(SHIFTCTRL)
+DRAW3D(XMAX)                PRINT TOUCH(X)
+DRAW3D(XMIN)                PULSIN
+DRAW3D(Y)                   RAD
+DRAW3D(YMAX)                RAY(CAMA)
+DRAW3D(YMIN)                RAY(CAMX)
+DRAW3D(Z)                   RAY(CAMY)
+EOF                         RAY(CASTDIST)
+EPOCH(DATETIME$)            RAY(CASTSIDE)
+EVAL                        RAY(CASTWALL)
+EXP                         RAY(CASTX)
+FIELD$                      RAY(CASTY)
+FIX                         RAY(CELL)
+FORMAT$                     RAY(DEFINE)
+FRAME(ACTIVE)               RAY(DIST)
+FRAME(BC)                   RAY(DOOR)
+FRAME(CELL)                 RAY(MAPH)
+FRAME(FC)                   RAY(MAPW)
+FRAME(HEIGHT)               RAY(SPRITES)
+FRAME(INKEY)                RAY(SPRITEX)
+FRAME(OVERLAYS)             RAY(SPRITEY)
+FRAME(PANELS)               RAY(WALL)
+FRAME(PCELL)                RGB
+FRAME(PH)                   RIGHT$
+FRAME(PW)                   RND
+FRAME(PX)                   SELECT CASE TOUCH(LASTREF)
+FRAME(PY)                   SELECT CASE TOUCH(REF)
+FRAME(SX)                   SGN
+FRAME(SY)                   SIN
+FRAME(VH)                   SPACE$
+FRAME(VISIBLE)              SPI
+FRAME(VW)                   SPRITE(A)
+FRAME(WIDTH)                SPRITE(B)
+GETSCANLINE                 SPRITE(C)
+GPS                         SPRITE(D)
+GUI FCOLOUR RGB(RED)        SPRITE(E)
+GUI FCOLOUR RGB(WHITE)      SPRITE(H)
+HEX$                        SPRITE(L)
+IF PIN(GP2)                 SPRITE(N)
+INKEY$                      SPRITE(S)
+INPUT$                      SPRITE(ST COLLISION)
+INSTR                       SPRITE(ST OBJECT)
+INT                         SPRITE(ST)
+JSON$                       SPRITE(T)
+KEYBOARD(INKEY$)            SPRITE(V)
+KEYBOARD(KEYDOWN)           SPRITE(W)
+KEYDOWN                     SPRITE(X)
+LCASE$                      SPRITE(Y)
+LCOMPARE                    SQR
+LEFT$                       STR$
+LEN                         STR2BIN
+LGETBYTE                    STRING$
+LGETSTR$                    STRUCT(FIND)
+LINPUT                      STRUCT(OFFSET)
+LINSTR                      STRUCT(SIZEOF)
+LLEN                        STRUCT(TYPE)
+LOC                         TAB
+LOF                         TAN
+LOG                         TEMPR
+MATH(ATAN3)                 TILEMAP(ATTR)
+MATH(BASE64)                TILEMAP(COLLISION)
+MATH(CHI)                   TILEMAP(COLS)
+MATH(CORREL)                TILEMAP(SPRITE HIT)
+MATH(COSH)                  TILEMAP(SPRITE TILE)
+MATH(CROSSING)              TILEMAP(SPRITE W)
+MATH(DOTPRODUCT)            TILEMAP(SPRITE X)
+MATH(LOG10)                 TILEMAP(TILE)
+MATH(MAGNITUDE)             TILEMAP(VIEWX)
+MATH(MAX)                   TOUCH(CW)
+MATH(MEAN)                  TOUCH(DTAP)
+MATH(MEDIAN)                TOUCH(EXPAND)
+MATH(MIN)                   TOUCH(HOLD)
+MATH(PID)                   TOUCH(PINCH)
+MATH(RAND)                  TOUCH(ROTATE)
+MATH(SD)                    TOUCH(SWIPE)
+MATH(SINH)                  TOUCH(SWL)
+MATH(SUM)                   TOUCH(TAP)
+MATH(TANH)                  TOUCH(TTAP)
+MAX                         TOUCH(X)
+MM.INFO(KEYBOARD)           TRIM$
+OCT$                        UCASE$
+PEEK(BP)                    VAL
 PEEK(BYTE)
 
 ~OPTIONS
 OPTION settings
 
-OPTION                         OPTION LIST
-OPTION ANGLE                   OPTION LOCAL KEYBOARD ON
-OPTION AUDIO                   OPTION LOCAL VARIABLES
-OPTION AUDIO BLUETOOTH         OPTION LOGGING ON
-OPTION AUDIO I2S               OPTION MILLISECONDS
-OPTION AUDIO SPI               OPTION MODBUFF
-OPTION AUDIO VS1053            OPTION MOUSE
-OPTION AUTOREFRESH             OPTION MOUSE DISABLE
-OPTION AUTORUN ON              OPTION MOUSE SENSITIVITY
-OPTION BACKLIGHT KBD           OPTION NOCHECK
-OPTION BASE                    OPTION PICO
-OPTION BAUDRATE                OPTION PICO PLUS
-OPTION BREAK                   OPTION PICOMITE
-OPTION CASE                    OPTION PIN
-OPTION CDC POLL RATE           OPTION PLATFORM
-OPTION COLOURCODE ON           OPTION POWER
-OPTION COMPILE ON              OPTION PRINTSCREEN
-OPTION CONSOLE                 OPTION PRINTSCREEN FORMAT
-OPTION CONTINUATION LINES      OPTION PROFILING ON
-OPTION COUNT                   OPTION PS2 PINS
-OPTION CPUSPEED                OPTION PSRAM PIN
-OPTION CYW43 PINS              OPTION RADIO
-OPTION DEFAULT                 OPTION RESET
-OPTION DEFAULT COLOURS         OPTION RESOLUTION
-OPTION DEFAULT MODE            OPTION RTC AUTO
-OPTION DISK SAVE               OPTION SCREEN KEYBOARD
-OPTION DISPLAY                 OPTION SDCARD
-OPTION ESCAPE                  OPTION SDCARD COMBINED CS
+OPTION                         OPTION LOCAL KEYBOARD ON
+OPTION ANGLE                   OPTION LOCAL VARIABLES
+OPTION AUDIO                   OPTION LOGGING ON
+OPTION AUDIO BLUETOOTH         OPTION MILLISECONDS
+OPTION AUDIO I2S               OPTION MODBUFF
+OPTION AUDIO SPI               OPTION MOUSE
+OPTION AUDIO VS1053            OPTION MOUSE DISABLE
+OPTION AUTOREFRESH             OPTION MOUSE SENSITIVITY
+OPTION AUTORUN ON              OPTION NOCHECK
+OPTION BACKLIGHT KBD           OPTION PICO
+OPTION BASE                    OPTION PICO PLUS
+OPTION BAUDRATE                OPTION PICOMITE
+OPTION BREAK                   OPTION PIN
+OPTION CASE                    OPTION PLATFORM
+OPTION CDC POLL RATE           OPTION POWER
+OPTION COLOURCODE ON           OPTION PRINTSCREEN
+OPTION COMPILE ON              OPTION PRINTSCREEN FORMAT
+OPTION CONSOLE                 OPTION PROFILING ON
+OPTION CONTINUATION LINES      OPTION PS2 PINS
+OPTION COUNT                   OPTION PSRAM PIN
+OPTION CPUSPEED                OPTION RADIO
+OPTION CYW43 PINS              OPTION RESET
+OPTION DEFAULT                 OPTION RESOLUTION
+OPTION DEFAULT COLOURS         OPTION RTC AUTO
+OPTION DEFAULT MODE            OPTION SCREEN KEYBOARD
+OPTION DISK SAVE               OPTION SDCARD
+OPTION DISPLAY                 OPTION SDCARD COMBINED CS
+OPTION ESCAPE                  OPTION SDCARD SDIO
 OPTION EXPLICIT                OPTION SERIAL CONSOLE
 OPTION FAST AUDIO              OPTION SERIAL CONSOLE DISABLE
 OPTION GPS                     OPTION SYMBOLS OFF
@@ -545,14 +548,15 @@ OPTION HEARTBEAT               OPTION TAB
 OPTION KEYBOARD                OPTION TCP SERVER PORT
 OPTION KEYBOARD I2C            OPTION TELNET CONSOLE
 OPTION KEYBOARD PINS           OPTION TFTP
-OPTION KEYBOARD REPEAT         OPTION TOUCH
-OPTION LCD SPI                 OPTION TOUCH FT6336
-OPTION LCD320                  OPTION UDP SERVER PORT
-OPTION LCDPANEL                OPTION VCC
-OPTION LCDPANEL CONSOLE        OPTION VGA PINS
-OPTION LCDPANEL NOCONSOLE      OPTION WEB MESSAGES
-OPTION LCDPANEL USER           OPTION WIFI
-OPTION LEGACY ON
+OPTION KEYBOARD REPEAT         OPTION TIMEZONE
+OPTION LCD SPI                 OPTION TOUCH
+OPTION LCD320                  OPTION TOUCH FT6336
+OPTION LCDPANEL                OPTION UDP SERVER PORT
+OPTION LCDPANEL CONSOLE        OPTION VCC
+OPTION LCDPANEL NOCONSOLE      OPTION VGA PINS
+OPTION LCDPANEL USER           OPTION WEB MESSAGES
+OPTION LEGACY ON               OPTION WIFI
+OPTION LIST
 
 ~VARIABLES
 Predefined read-only variables
@@ -588,31 +592,33 @@ MM.INFO$(CURRENT)          MM.INFO(FONT POINTER)
 MM.INFO$(DISK SIZE)        MM.INFO(FONT)
 MM.INFO$(DRIVE)            MM.INFO(FONTHEIGHT)
 MM.INFO$(EXISTS DIR)       MM.INFO(FREE SPACE)
-MM.INFO$(EXISTS FILE)      MM.INFO(HEAP)
-MM.INFO$(FCOLOUR)          MM.INFO(HEAPEND)
-MM.INFO$(FILESIZE)         MM.INFO(HPOS)
-MM.INFO$(FLASH ADDRESS)    MM.INFO(ID)
-MM.INFO$(FLASH)            MM.INFO(IP ADDRESS)
-MM.INFO$(FLASHTOP)         MM.INFO(LCD320)
-MM.INFO$(FONT ADDRESS)     MM.INFO(LCDPANEL)
-MM.INFO$(FONT POINTER)     MM.INFO(LINE)
-MM.INFO$(FONT)             MM.INFO(MAX CONNECTIONS)
-MM.INFO$(FONTHEIGHT)       MM.INFO(MAX GP)
-MM.INFO$(FREE SPACE)       MM.INFO(MAX VARS)
+MM.INFO$(EXISTS FILE)      MM.INFO(GIT STATUS)
+MM.INFO$(FCOLOUR)          MM.INFO(HEAP)
+MM.INFO$(FILESIZE)         MM.INFO(HEAPEND)
+MM.INFO$(FLASH ADDRESS)    MM.INFO(HPOS)
+MM.INFO$(FLASH)            MM.INFO(ID)
+MM.INFO$(FLASHTOP)         MM.INFO(IP ADDRESS)
+MM.INFO$(FONT ADDRESS)     MM.INFO(LCD320)
+MM.INFO$(FONT POINTER)     MM.INFO(LCDPANEL)
+MM.INFO$(FONT)             MM.INFO(LINE)
+MM.INFO$(FONTHEIGHT)       MM.INFO(MAX CONNECTIONS)
+MM.INFO$(FREE SPACE)       MM.INFO(MAX GP)
+MM.INFO$(GIT STATUS)       MM.INFO(MAX VARS)
 MM.INFO$(HEAP)             MM.INFO(MODBUFF ADDRESS)
 MM.INFO$(HEAPEND)          MM.INFO(MODIFIED)
-MM.INFO$(HPOS)             MM.INFO(OPTION)
-MM.INFO$(ID)               MM.INFO(PATH)
-MM.INFO$(IP ADDRESS)       MM.INFO(PIN)
-MM.INFO$(KEYBOARD)         MM.INFO(PINNO)
-MM.INFO$(LCD320)           MM.INFO(PIO RX DMA)
-MM.INFO$(LCDPANEL)         MM.INFO(PIO TX DMA)
-MM.INFO$(LINE)             MM.INFO(PLATFORM)
-MM.INFO$(MAX CONNECTIONS)  MM.INFO(PROGRAM)
-MM.INFO$(MAX GP)           MM.INFO(PS2)
-MM.INFO$(MAX VARS)         MM.INFO(PSRAM SIZE)
-MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PWM COUNT)
-MM.INFO$(MODIFIED)         MM.INFO(PWM DUTY)
+MM.INFO$(HPOS)             MM.INFO(OPTION TIMEZONE)
+MM.INFO$(ID)               MM.INFO(OPTION)
+MM.INFO$(IP ADDRESS)       MM.INFO(PATH)
+MM.INFO$(KEYBOARD)         MM.INFO(PIN)
+MM.INFO$(LCD320)           MM.INFO(PINNO)
+MM.INFO$(LCDPANEL)         MM.INFO(PIO RX DMA)
+MM.INFO$(LINE)             MM.INFO(PIO TX DMA)
+MM.INFO$(MAX CONNECTIONS)  MM.INFO(PLATFORM)
+MM.INFO$(MAX GP)           MM.INFO(PROGRAM)
+MM.INFO$(MAX VARS)         MM.INFO(PS2)
+MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PSRAM SIZE)
+MM.INFO$(MODIFIED)         MM.INFO(PWM COUNT)
+MM.INFO$(OPTION TIMEZONE)  MM.INFO(PWM DUTY)
 MM.INFO$(OPTION)           MM.INFO(PWM SLICE)
 MM.INFO$(PATH)             MM.INFO(SCREENBUFF)
 MM.INFO$(PIN)              MM.INFO(SCROLL)
@@ -632,18 +638,19 @@ MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
 MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
 MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
 MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
-MM.INFO$(STACK)            MM.INFO(TOUCH)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
-MM.INFO$(SYSTEM I2C)       MM.INFO(UPTIME)
-MM.INFO$(SYSTICK)          MM.INFO(USB PID)
-MM.INFO$(TCP PORT)         MM.INFO(USB VID)
-MM.INFO$(TCP REQUEST)      MM.INFO(USB)
-MM.INFO$(TCPIP STATUS)     MM.INFO(USBDRIVE)
-MM.INFO$(TELNET)           MM.INFO(VALID CPUSPEED)
-MM.INFO$(THREAD FREE)      MM.INFO(VARCNT)
-MM.INFO$(THREAD LOCK)      MM.INFO(VERSION)
-MM.INFO$(THREAD)           MM.INFO(WRITEBUFF)
-MM.INFO$(TILE HEIGHT)      MM.MESSAGE$
+MM.INFO$(STACK)            MM.INFO(TIMEZONE)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TOUCH)
+MM.INFO$(SYSTEM I2C)       MM.INFO(TRACK)
+MM.INFO$(SYSTICK)          MM.INFO(UPTIME)
+MM.INFO$(TCP PORT)         MM.INFO(USB PID)
+MM.INFO$(TCP REQUEST)      MM.INFO(USB VID)
+MM.INFO$(TCPIP STATUS)     MM.INFO(USB)
+MM.INFO$(TELNET)           MM.INFO(USBDRIVE)
+MM.INFO$(THREAD FREE)      MM.INFO(VALID CPUSPEED)
+MM.INFO$(THREAD LOCK)      MM.INFO(VARCNT)
+MM.INFO$(THREAD)           MM.INFO(VERSION)
+MM.INFO$(TILE HEIGHT)      MM.INFO(WRITEBUFF)
+MM.INFO$(TIMEZONE)         MM.MESSAGE$
 MM.INFO$(TOUCH)            MM.ONEWIRE
 MM.INFO$(TRACK)            MM.PERSISTENT
 MM.INFO$(UPTIME)           MM.PS2
@@ -2026,7 +2033,7 @@ CPU SPEED n
 
 NOT VGA OR HDMI VERSIONS
 Changes the CPU clock speed to 'n' KHz immediately and without restarting the
-firmware.  'n' has the same range as OPTION CPUSPEED (eg, 48000 to 444000 for
+firmware.  'n' has the same range as OPTION CPUSPEED (eg, 48000 to 472000 for
 the PicoMite on the RP2350).  The console and COM serial ports, the ADC and
 the audio output are automatically re-timed to suit the new clock speed and
 USB is unaffected, so the USB console connection is retained.
@@ -2147,7 +2154,8 @@ DATE$ ="YYYY-MM-DD"
 or
 DATE$="YYYY/MM/DD"
 
-Set the date of the internal clock/calendar.
+Set the date of the internal clock/calendar.  The date given is the local date
+(see OPTION TIMEZONE).
 DD, MM and YY are numbers, for example:   DATE$ = "28-7-2014"
 With OPTION RTC AUTO ENABLE the PicoMite firmware starts with the DATE$
 programmed in RTC. Without OPTION RTC AUTO ENABLE the PicoMite firmware starts
@@ -2157,7 +2165,8 @@ DATE$
 
 Returns the current date based on MMBasic's internal clock as a string in the form "DD-MM-YYYY".   For example, "28-07-2012".
 The internal clock/calendar will keep track of the time and date including
-leap years.  To set the date use the command DATE$ =.
+leap years.  To set the date use the command DATE$ =.  The date is the local
+date (see OPTION TIMEZONE).
 
 ~DATETIME$
 DATETIME$(n)
@@ -2166,6 +2175,9 @@ Returns the date and time corresponding to the epoch number 'n' (number of
 seconds that have elapsed since midnight GMT on January 1, 1970).
 The format of the returned string is "dd-mm-yyyy hh:mm:ss". Use the text NOW
 to get the current datetime string, ie,  DATETIME$(NOW)
+DATETIME$(NOW) is local time.  DATETIME$(UTC) returns the current date and
+time in UTC (see OPTION TIMEZONE); if the program has a numeric variable
+called UTC, that variable is used as 'n' instead.
 
 ~DAY$
 DAY$(date$)
@@ -2338,6 +2350,12 @@ DEVICE(GAMEPAD channel, funct)
 Returns data from a USB gamepad: a PS3 or PS4 controller, a Nintendo Switch
 Pro Controller, or a gamepad that the firmware supports or GAMEPAD CONFIGURE
 describes.
+A wired Xbox 360, Xbox One or Xbox Series X|S controller is read in its own
+protocol, not as a HID gamepad.  Its T is 131, and its buttons are mapped by
+position: Y (the top one) is bit 10, B bit 11, X bit 12 and A bit 13; START or
+MENU is start, BACK or VIEW is select and the Xbox button is home.  L and R
+are its triggers, 0 to 255, and a trigger pressed past an eighth of its travel
+sets its bit too.
 'funct' is a 1 or 2 letter code indicating the information to return as
 follows:
   LX     the position of the analog left joystick x axis
@@ -3305,6 +3323,9 @@ GMT on January 1, 1970) for the supplied DATETIME$ string.
 The format for DATETIME$ is "dd-mm-yyyy hh:mm:ss", "dd-mm-yy hh:mm:ss",  or
 "yyyy-mm-dd hh:mm:ss",. Use NOW to get the epoch number for the current date
 and time, i.e. PRINT EPOCH(NOW)
+EPOCH(NOW) is the number for the local date and time.  EPOCH(UTC) is the
+number for the current date and time in UTC, which is "Unix time"; the two
+differ by the time zone (see OPTION TIMEZONE).
 
 ~ERASE
 ERASE variable [,variable]..
@@ -3410,20 +3431,25 @@ Returns the exponential value of 'number', i.e. e^x where x is 'number'.
 FIELD$( string1, nbr, string2 [, string3] )
 
 Returns a particular field in a string with the fields separated by
-delimiters. Note that a space character cannot be used as a delimiter.
+delimiters.
 'nbr' is the field to return (the first is nbr 1).  'string1' is the string to
 search and 'string2' is a string holding the delimiters (more than one can be
-used). The space character may not be used as a delimiter.
+used). Spaces at the start and end of a field are removed, and if 'nbr' is
+past the last field an empty string is returned.
+If a space is one of the delimiters, the fields are words: a run of spaces
+counts as one delimiter, spaces at the start or end of 'string1' are ignored,
+and spaces next to another delimiter are part of it. So FIELD$("MOVE   3  4",
+3, " ") is "4", and FIELD$("a, b c", 3, ", ") is "c".
 'string3' is optional and if specified will include characters that are used
 to quote text in 'string1' (ie, quoted text will not be searched for a
-delimiter).
+delimiter). The quote characters are part of the field returned.
 For example:
-S$ = "foo, boo, zoo, doo"
+s$ = "foo, boo, zoo, doo"
 r$ = FIELD$(s$, 2, ",")
 will result in r$ = "boo".  While:
 s$ = "foo, 'boo, zoo', doo"
 r$ = FIELD$(s$, 2, ",", "'")
-will result in r$ = "boo, zoo".
+will result in r$ = "'boo, zoo'".
 
 ~FILES
 FILES [#nbr,] [fspec$] [,sort]
@@ -4867,8 +4893,8 @@ See also: DEVICE
 GAMEPAD HAPTIC channel left, right
 
 USB VERSIONS ONLY Causes the left and right vibration motors to operate on a
-PS4 controller on USB  channel 'channel'.  'left' and 'right' must be a number
-between 0 (off) and 255 (maximum).
+PS4 controller or a wired Xbox controller on USB  channel 'channel'.  'left'
+and 'right' must be a number between 0 (off) and 255 (maximum).
 
 ~GAMEPAD INTERRUPT DISABLE
 GAMEPAD INTERRUPT DISABLE channel
@@ -4904,6 +4930,47 @@ updates while the screen is being updated.
 The first visible line will return a value of 0. Any line number above 479 is
 in the frame blanking period.
 
+~GIT
+GIT is the first word of several entries:
+
+GIT CLONE
+
+List them all with:  HELP GIT*
+
+~GIT CLONE
+GIT CLONE "owner/repo" [, branch$] [, folder$]
+GIT STATUS
+GIT PULL
+GIT PUSH message$
+GIT LOG [n]
+GIT CLOSE
+
+PICOMITEPC3, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Keeps a folder of the
+card in step with a repository on GitHub (see the chapter GitHub).
+It uses the module git.mod in A:/git (or B:/git), from the git folder of the
+programs zip, and the access token in A:/git/token.  The chapter GitHub says
+how to set GitHub up for it, and how to use it.
+GIT CLONE copies the repository 'owner/repo' (as in its address,
+github.com/owner/repo) into a new folder below the current directory named
+after the repository, or into 'folder$', from its branch 'branch$' (the
+repository's default branch if not given).  The folder must not be there
+already, unless it is empty.
+GIT STATUS lists the files that are new, changed or deleted since the last
+clone, pull or push.  It needs no network.
+GIT PULL brings in what has changed on GitHub since.  A file changed only on
+GitHub is replaced and one changed only here is kept; one changed in both
+places is kept, with GitHub's version beside it, its name ending .remote.
+GIT PUSH sends every new, changed and deleted file to GitHub as one commit
+described by 'message$'.  It is refused if the branch has moved on GitHub
+since the last pull or push: GIT PULL first.
+GIT LOG lists the branch's last 'n' commits (10 if not given, at most 100).
+GIT works in the repository's folder or any folder below it.  GIT CLOSE
+unloads the module and gives back its memory; RUN, NEW and CHAIN unload it
+too, and the next GIT loads it again.  Ctrl-C stops a GIT command.  See also
+MM.INFO(GIT STATUS).
+
+See also: MM.INFO
+
 ~GOSUB
 GOSUB target
 
@@ -4934,6 +5001,8 @@ This function is described in detail in the file Option_GPS_User_Manual.pdf
 included in the firmware download zip file.
 The function GPS(VALID) should be checked before the data is accessed to
 ensure that the returned value is valid.
+GPS(TIME) and GPS(DATE) return local time in the time zone set with OPTION
+TIMEZONE (UTC if that is 0 or OFF).
 
 ~GUI
 GUI Caption #1, "Flow Rate", 20, 170,, RGB(brown),0
@@ -6613,11 +6682,14 @@ Reads an entire line from the console input into 'stringvariable$'.
 it will be printed first.  A question mark is not printed unless it is part of
 'prompt$'.  Unlike INPUT, this command will read a whole line, not stopping
 for comma delimited data items.
+A tab character in the line is replaced by spaces, up to the next position
+that is a multiple of four characters along the line.
 
 LINE INPUT #nbr, stringvariable$
 
 Same as above except that the input is read from a serial communications port
-or a file previously opened for INPUT as 'nbr'.  See the OPEN command.
+or a file previously opened for INPUT as 'nbr'.  See the OPEN command.  Tab
+characters read from the port or file are replaced by spaces in the same way.
 
 See also: OPEN
 
@@ -7334,6 +7406,15 @@ There are no restrictions on the number of dimensions and no restrictions on
 using the same array twice or even three times in the parameters.
 eg,    MATH C_MUL a%(),a%(),a%()     will square all the values in the array a%()
 
+MATH V_OUTER a(), b(), out()
+
+The outer product of the floating point vectors 'a()' and 'b()': out(i, j) =
+a(i) * b(j).  'out()' must be a two dimensional floating point array
+dimensioned (elements of 'a()', elements of 'b()'), which is the shape MATH
+V_MULT takes a layer's weights in, so in training MATH V_OUTER inputs(),
+errors(), change() gives the change to a layer's weights.  'a()' and 'b()' can
+be members of every element of an array of structures.
+
 MATH
 
 The math function performs many simple mathematical calculations that can be
@@ -7429,8 +7510,11 @@ Limits every element of 'in()' to the range 'lo' to 'hi' and puts the result
 in 'out()'.  Anything below 'lo' becomes 'lo', anything above 'hi' becomes
 'hi' and everything else is copied unchanged.  The two arrays must have the
 same number of elements but can be integer or floating point in any
-combination; when the output array is an integer array the limits are rounded
-to whole numbers.  An error is reported if 'lo' is greater than 'hi'.
+combination.  When both are integer arrays the limits are rounded to whole
+numbers, and a limit beyond the range of an integer (such as 1E300) stands for
+that end of the range; when only the output array is an integer array each
+result is rounded to a whole number, and one too large for an integer is an
+error.  An error is reported if 'lo' is greater than 'hi'.
 Note that this is not the same as MATH WINDOW, which rescales the data to fit
 the range given rather than clipping it.
 Example:
@@ -7438,6 +7522,22 @@ DIM v(3) = (-8,2,40,11)
 DIM w(3)
 MATH CLAMP v(),0,10,w()
 Will return w(0)=0, w(1)=2, w(2)=10, w(3)=10
+
+~MATH CONV2D
+MATH CONV2D in(), kernel(), out() [, stride]
+
+Two dimensional convolution, as a convolutional neural network does it: each
+element of 'out()' is the sum of a 'kernel()' sized square of 'in()', each
+value multiplied by the element of 'kernel()' in the same place.  out(x, y) is
+the square whose top left corner is in(x * stride, y * stride).  The kernel is
+not turned round (as it would be in mathematics' convolution) and there is no
+padding, so 'out()' must be dimensioned ((width of in - width of kernel) \
+stride + 1, (height of in - height of kernel) \ stride + 1).  'stride' is 1 if
+it is not given.  All three are two dimensional floating point arrays, the
+first dimension being x (the width), and 'out()' cannot be either of the
+others.
+A layer with several channels is one CONV2D for each pair of input and output
+channel, added up with MATH C_ADD.
 
 ~MATH FFT
 MATH FFT signalarray!(), FFTarray!()
@@ -7543,6 +7643,16 @@ deletes the internal data structures
 See
 For an example of setting up and running a PID controller
 
+~MATH POOL
+MATH POOL in(), size, out() [, AVERAGE | MAX]
+
+Pooling, as a convolutional neural network does it: each element of 'out()' is
+the largest (MAX, the default) or the average (AVERAGE) of a 'size' by 'size'
+square of 'in()', the squares side by side.  'out()' must be dimensioned
+(width of in \ size, height of in \ size): rows and columns left over at the
+right and the bottom are not used.  Both are two dimensional floating point
+arrays and 'out()' cannot be 'in()'.
+
 ~MATH POWER
 MATH POWER inarray(), power, outarray()
 
@@ -7607,6 +7717,25 @@ result in outarray%() (may be the same as inarray%()). nbr can be between -63
 and 63. Positive numbers are a left shift (multiply by power of 2). Negative
 number are a right shift.  The optional parameter ,U will force an unsigned
 shift.
+
+~MATH SIGMOID
+MATH SIGMOID in(), out()
+MATH TANH in(), out()
+MATH SOFTMAX in(), out()
+
+These apply a neural network's activation function to every element of the
+floating point array 'in()' and put the results in 'out()', which must be a
+floating point array with the same number of elements.  The arrays can have
+any number of dimensions, 'out()' can be 'in()' itself, and either can be a
+member of every element of an array of structures ('a().x').
+SIGMOID gives 1 / (1 + e^-x) for each element x: a number between 0 and 1.
+TANH gives the hyperbolic tangent: a number between -1 and 1.  (MATH(TANH x)
+is the function for a single number.)
+SOFTMAX gives e^x divided by the sum of e^x over all the elements, so the
+results are between 0 and 1 and add up to 1: the outputs of a network that
+chooses between several answers, made into probabilities.  The largest element
+is subtracted from each first, so large values do not overflow.
+The ReLU activation is MATH CLAMP in(), 0, 1E300, out().
 
 ~MATH SINC
 MATH SINC x_in(), y_in(), n , m, window, freq, x_out(), y_out()
@@ -8226,6 +8355,11 @@ MM.INFO$(FREE SPACE)
 
 Described with the rest of its family:  HELP MM.INFO(FREE SPACE)
 
+~MM.INFO$(GIT STATUS)
+MM.INFO$(GIT STATUS)
+
+Described with the rest of its family:  HELP MM.INFO(GIT STATUS)
+
 ~MM.INFO$(HEAP)
 MM.INFO$(HEAP)
 
@@ -8301,13 +8435,19 @@ MM.INFO$(MODIFIED file$)
 
 Returns the date/time that file$ was modified, Empty string if not found.
 
+~MM.INFO$(OPTION TIMEZONE)
+MM.INFO$(OPTION TIMEZONE)
+
+Returns the setting of OPTION TIMEZONE as it would be typed, for example "0",
+"9.5", "1, EU" or "OFF".
+
 ~MM.INFO$(OPTION)
 MM.INFO$(OPTION option)
 
 Returns the current value of a range of options that affect how a program
 will run. "option" can be one of AUTORUN, AUDIO, BASE, BREAK,
 CONSOLE, DEFAULT, EXPLICIT, KEYBOARD, ANGLE, HEIGHT, WIDTH, FLASH SIZE,
-AUTOREFRESH or SSID (WebMite only)
+AUTOREFRESH, TIMEZONE or SSID (WebMite only)
 
 ~MM.INFO$(PATH)
 MM.INFO$(PATH)
@@ -8470,6 +8610,11 @@ Described with the rest of its family:  HELP MM.INFO(THREAD)
 MM.INFO$(TILE HEIGHT)
 
 Described with the rest of its family:  HELP MM.INFO(TILE HEIGHT)
+
+~MM.INFO$(TIMEZONE)
+MM.INFO$(TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO(TIMEZONE)
 
 ~MM.INFO$(TOUCH)
 MM.INFO$(TOUCH)
@@ -8696,6 +8841,20 @@ MM.INFO(FREE SPACE)
 Returns the free space on the Flash Filesystem or SD Card whichever is the
 active drive.
 
+~MM.INFO(GIT STATUS)
+MM.INFO(GIT STATUS)
+MM.INFO$(GIT BRANCH)
+MM.INFO$(GIT REPO)
+MM.INFO$(GIT COMMIT)
+
+PICOMITEPC3, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Information about the
+GIT folder the current directory is in (see GIT).  They need no network.
+MM.INFO(GIT STATUS) is the number of files that are new, changed or deleted
+since the last clone, pull or push.  MM.INFO$(GIT BRANCH), MM.INFO$(GIT REPO)
+and MM.INFO$(GIT COMMIT) are the branch, the repository (owner/name) and the
+first seven digits of the commit the folder was last in step with ("" while
+the repository is empty).
+
 ~MM.INFO(HEAP)
 MM.INFO(HEAP)
 
@@ -8787,6 +8946,11 @@ Described with the rest of its family:  HELP MM.INFO$(MODBUFF ADDRESS)
 MM.INFO(MODIFIED)
 
 Described with the rest of its family:  HELP MM.INFO$(MODIFIED)
+
+~MM.INFO(OPTION TIMEZONE)
+MM.INFO(OPTION TIMEZONE)
+
+Described with the rest of its family:  HELP MM.INFO$(OPTION TIMEZONE)
 
 ~MM.INFO(OPTION)
 MM.INFO(OPTION)
@@ -8993,6 +9157,13 @@ MM.INFO(TILE HEIGHT)
 
 VGA AND HDMI VERSIONS ONLY
 Returns the current setting of the tile height.
+
+~MM.INFO(TIMEZONE)
+MM.INFO(TIMEZONE)
+
+Returns the number of hours that local time is ahead of UTC at this moment
+(negative when it is behind): the time zone set with OPTION TIMEZONE, with the
+hour of daylight saving when the option's rule has it in force.
 
 ~MM.INFO(TOUCH)
 MM.INFO(TOUCH)
@@ -9432,12 +9603,22 @@ OPTION RESOLUTION 800 x 480 (NB: reduces heap memory available)
   at 640x480 one of the two layers can be created if the program leaves enough
   of the heap free.
 
+MODE 320
+or
 MODE 400
 or
 MODE 800
 
 RP2350 PICOMITE VERSIONS ONLY
-Swaps between 400x240 and 800x480 modes for SSD1963 buffered drivers
+Switches a display configured with one of the SSD1963 buffered drivers between
+its modes, without rebooting.  MODE 400 is the buffered driver's 400x240.
+MODE 800 is 800x480, using the conventional driver.  MODE 320 is 320x240 in
+the centre of the display, using the buffered driver: each pixel is doubled
+and occupies the screen area 80,0 to 719,479, with the display blank either
+side.
+This command can only be used at the command prompt.  The screen is cleared
+and the mode remains until another MODE command or a restart.
+MODE 320 gives the same display as OPTION LCD320 ON, which a program can use.
 
 ~MOUSE
 MOUSE
@@ -9714,16 +9895,24 @@ OPEN comspec$ AS [#]fnbr
 Will open a serial communications port for reading and writing.  Two ports are
 available (COM1: and COM2:) and both can be open simultaneously; the versions
 with USB host support add COM3: to COM6: for USB serial devices and the
-Bluetooth host versions COM7: for a Bluetooth serial device.   For a full
-description with examples see Appendix A.
+Bluetooth host versions COM7: for a Bluetooth serial device.   An interrupt
+subroutine can be called when a given number of characters, or a particular
+character such as a line feed, has been received.   For a full description
+with examples see Appendix A.
 Using 'fnbr' the port can be written to and read from using any command or
 function that uses a file number.
 
 OPEN comspec$ AS GPS
-[,timezone_offset]  [,monitor]
+[, , monitor]
 
 Will open a serial communications port for reading from a GPS receiver.  The
 data can then be retrieved using the GPS() function.
+GPS(TIME) and GPS(DATE) are local time in the time zone set with OPTION
+TIMEZONE, and once that option has been given MMBasic also sets its clock from
+the GPS (see the chapter Time and Date).  Earlier versions took a time offset
+after GPS: one is now the error "Time offset not allowed: use OPTION
+TIMEZONE".  Its place is left empty when 'monitor' is given, eg, OPEN
+"COM1:9600" AS GPS, , 1
 This is described in detail in the file Option_GPS_User_Manual.pdf included in
 the firmware download zip file.
 
@@ -9995,9 +10184,9 @@ OPTION CPUSPEED speed
 NOT VGA OR HDMI VERSIONS
 Change the CPU clock speed.
 'speed' is the CPU clock in KHz.  The permitted range depends on the version:
-48000 to 420000 on the PicoMite versions (48000 to 444000 on the RP2350),
-126000 to 396000 on the WebMite versions (126000 to 444000 on the RP2350), and
-200000 to 444000 on the Bluetooth versions, with or without PSRAM.  Speeds
+48000 to 420000 on the PicoMite versions (48000 to 472000 on the RP2350),
+126000 to 396000 on the WebMite versions (126000 to 472000 on the RP2350), and
+200000 to 472000 on the Bluetooth versions, with or without PSRAM.  Speeds
 above 200MHz (150MHz on the RP2350) are regarded as overclocking as those are
 the chip manufacturer's specified maximums.
 The default speed is 200000 on both the RP2040 and the RP2350.
@@ -10111,6 +10300,9 @@ Configures the PicoMite to interface with a GPS module. This integration
 allows the PicoMite to automatically parse NMEA data streams in the
 background, making location, time, and speed data available to the user
 program via the 'GPS()' function.
+GPS(TIME) and GPS(DATE) are local time in the time zone set with OPTION
+TIMEZONE, and once that option has been given MMBasic also sets its clock from
+the GPS (see the chapter Time and Date).
 This is described in detail in the file Option_GPS_User_Manual.pdf included in
 the firmware download zip file.
 
@@ -10158,8 +10350,8 @@ chip.
 NOT WEBMITE VERSION
 By default, for RP2350A chips the heartbeat is enabled on GP25.
 If it is disabled the program can control the LED via GP25.
-For RP2350B chips the heartbeat is not enabled except for WebMiteRP2350 and
-HDMIWEB firmware.
+For RP2350B chips the heartbeat is not enabled except for WebMiteRP2350,
+WebMiteRP2350USB, PicoMitePicoCalc and HDMIWEB firmware.
 If the heartbeat is disabled then the command can be used both to enable it
 and optionally specify the pin to use (default GP25)
 
@@ -10245,6 +10437,14 @@ like games on these larger LCD displays. In the case of 800x480 displays the
 320x240 image is scaled by 2 and occupies the screen area 80,0 to 719,479
 In the case of 480x272 displays the 320x240 image is windowed and occupies the
 screen area 80,16 to 399,255
+The SSD1963 buffered drivers (RP2350) are also supported in their 400x240
+mode: the 320x240 image is scaled by 2 and centred in the same way.  After
+MODE 800 the display is a conventional one, and this command then needs one of
+the 16-bit drivers.
+The command can be used in a program or at the command prompt.  The 320x240
+mode then remains, at the command prompt as well, until OPTION LCD320 OFF or
+until the next RUN or NEW, which return to the full display (or to 320x240 if
+MODE 320 has been set).
 
 ~OPTION LCDPANEL
 OPTION LCDPANEL
@@ -10659,8 +10859,13 @@ Where 'nn' is:
 On the PicoMiteHDMIWEB version 1280x720 and 1024x768 are not available and the
 abbreviated form 1024 selects 1024x600, so write the resolution out in full if
 a program has to run on more than one HDMI version.  For 640x480 the display
-frequency can be set to 60Hz (252Mhz or 378MHz) or 75Hz (315MHz) by appending
-'cpuspeedinKHz' to the command (ie, 252000, 378000 or 315000).
+frequency can be set to 60Hz (252MHz, 378MHz or, on the RP2350 except the
+PicoMiteHDMIWEB and PicoMiteHDMIBTH, 496MHz) or 75Hz (315MHz or, on the same
+versions as 496MHz, 472MHz) by appending 'cpuspeedinKHz' to the command (ie,
+252000, 315000, 378000, 472000 or 496000).  472MHz and 496MHz need a core
+supply of about 1.6V and not every board will run at them.  496MHz, whose
+picture is at 59Hz, is for monitors that do not accept 75Hz.  It leaves very
+little margin, so use 472MHz if the monitor accepts it.
 Each VGA and HDMI resolution can operate in a number of modes which are set
 using the MODE command.
 Note that the 800x600, 848x480 and 800x480 resolutions reduce both the maximum
@@ -10726,6 +10931,22 @@ OPTION SDCARD COMBINED CS
 NOT VGA OR HDMI VERSIONS This specifies that the touch chip select pin is also
 used for the SDcard. In this case external circuitry is needed to implement
 the SD chip select.  See "SD Cards" in the chapter "Program and Data Storage".
+
+~OPTION SDCARD SDIO
+OPTION SDCARD SDIO CLKpin, CMDpin, D0pin
+
+RP2350 VERSIONS ONLY Specify that the SD Card is used in its 4-bit SD mode
+(often called SDIO) in place of SPI, and the I/O pins to use.  CLKpin is the
+card's clock, CMDpin its command line and D0pin the first of its four data
+lines.  D1, D2 and D3 must be wired to the three GPIO pins that follow D0pin.
+The clock and command pins can be any pins, but all six pins must be within
+GP0 to GP31 or within GP16 to GP47.
+This is much faster than SPI: four data lines and a card clock of up to 50
+MHz.  It uses PIO1, which is then not available to BASIC programs, and it
+cannot be used with the VGA222 display drivers, which need PIO1 too.  Use
+OPTION SDCARD DISABLE to remove it.  See "SD Cards" in the chapter "Program
+and Data Storage".
+This command must be run at the command prompt (not in a program).
 
 ~OPTION SERIAL CONSOLE
 OPTION SERIAL CONSOLE uartapin, uartbpin [,B]
@@ -10821,6 +11042,29 @@ OPTION TFTP OFF|ON
 
 WIFI VERSIONS ONLY
 Enables or disables the TFTP server.  Default is on.
+
+~OPTION TIMEZONE
+OPTION TIMEZONE hours [, rule] | OFF
+
+Sets the time zone.  'hours' is how far local standard (winter) time is from
+UTC, from -12 to 14 in whole quarters of an hour (eg, 1, -3.5 or 5.75).
+MMBasic's clock keeps UTC and the zone is added whenever it is read, so TIME$,
+DATE$, DATETIME$(NOW), EPOCH(NOW), DAY$(NOW), GPS(TIME), GPS(DATE) and the
+dates of files are local time.  TIME$ =, DATE$ = and the RTC commands take
+local time.
+'rule' is the daylight saving rule, which adds an hour between its two dates:
+EU, US, AU or NZ, or a string such as "M3.5.0,M10.5.0/3"
+(month.week.day[/hour] for the start and for the end, where week 5 is the last
+of the month, day 0 is Sunday and the hour is 2 if not given).  With no rule
+the hour never changes by itself.
+Once this option has been given, even as 0, the clock is set from a GPS
+receiver while one is in use.  WEB NTP sets the clock to UTC, and the
+PicoMitePicoCalc and the WebMiteRP2350USB do that by themselves at power up,
+once the WiFi has joined, unless OPTION RTC AUTO ENABLE is set.  With OFF
+local time is UTC and MMBasic never sets the clock itself, nor for a loadable
+program such as the internet radio.
+This command can be used in a program.  The option is saved, and is written to
+the flash only when it changes.  Default is 0.  See the chapter Time and Date.
 
 ~OPTION TOUCH
 OPTION TOUCH T_CS pin, T_IRQ pin [, Beep]
@@ -11413,7 +11657,7 @@ statemachine%, clockspeed
 [,startinstruction] [,sideout [,setout] [,outout]
 
 Initialises PIO 'pio%' with state machine 'statemachine%'. 'clockspeed' is the
-clock speed of the state machine in kHz. The first four optional arguments are
+clock speed of the state machine in Hz. The first four optional arguments are
 variables holding initialising values of the state machine registers and the
 address of the first instruction to execute (defaults to zero). These decide
 how the PIO will operate.
@@ -12929,9 +13173,11 @@ firmware.  'nn' is one of the resolutions supported by OPTION RESOLUTION:
 1280x720 or 1280
 The CPU clock speed is automatically changed to that required by the new
 resolution and the display restarts in MODE 1 (use the MODE command to select
-another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz
-or 378MHz) or 75Hz (315MHz) by appending 'cpuspeedinKHz' to the command (ie,
-252000, 378000 or 315000) as per OPTION RESOLUTION.
+another mode).  For 640x480 the display frequency can be set to 60Hz (252MHz,
+378MHz or, except on the PicoMiteHDMIWEB and PicoMiteHDMIBTH, 496MHz) or 75Hz
+(315MHz or, on the same versions as 496MHz, 472MHz) by appending
+'cpuspeedinKHz' to the command (ie, 252000, 315000, 378000, 472000 or 496000)
+as per OPTION RESOLUTION, which has the limits of 472MHz and 496MHz.
 The change is not saved; on reset or power up the resolution will return to
 that set by OPTION RESOLUTION.
 The 800x600, 848x480, 800x480 and 720x576 resolutions need a larger
@@ -13035,6 +13281,7 @@ features of the chip (alarms, output signals, etc).  They are also useful for
 storing temporary information in the chip's battery backed RAM.
 These chips are I2C devices and must be connected to the two I2C pins as
 specified by OPTION SYSTEM I2C with appropriate pullup resistors.
+The clock chip holds local time (see the chapter Time and Date).
 Also see the command OPTION RTC AUTO ENABLE.
 
 ~RTC GETTIME
@@ -13086,8 +13333,9 @@ value is passed to MM.CMDLINE$..  Notes:
 -         On an RP2350 a file name ending in .c or .C is compiled in memory and run as a C program.
 -         A file that starts with the ELF signature is loaded and run as native code on an RP2040 or an RP2350, whatever its extension.  It must be a relocatable ELF32/ARM object.
 -         In both cases RUN first clears the BASIC variables, open files and heap, and 'cmdline$' is split at blanks into the program's argv.  See the separate manual PicoMite-native-C-support.
--         On the PicoMitePC3, and on the PicoMiteHDMIUSB with its PSRAM
-enabled, a file whose name ends .app is a loadable program, such as
+-         On the PicoMitePC3 and the PicoMitePicoCalc, and on the
+PicoMiteHDMIUSB, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB with their
+PSRAM enabled, a file whose name ends .app is a loadable program, such as
 MicroPython or Doom: RUN loads it into the PSRAM and runs it, passes cmdline$
 to it, and carries on with the next statement when it ends. The PicoMite App
 User Guide (PicoMite_App_User_Guide.pdf) describes the programs that come with
@@ -14213,31 +14461,31 @@ Full details: SPRITE_User_Manual.pdf
 ~SQL
 SQL
 
-PICOMITEPC3 AND PICOMITEHDMIUSB ONLY Keeps data in an SQL database (SQLite), a
-file on the SD card (B:) or a USB drive (C:). SQL OPEN file$ [,poolKB
-[,cacheKB]] opens it (made if it is not there) and SQL CLOSE [QUERY] closes it
-(or ends a query early); SQL EXEC sql$ [,value ...] runs statements, the
-values given to their ? parameters; SQL QUERY sql$ [,value ...] starts a
-query, whose rows SQL( reads; SQL CREATE type [,table$] makes a table from a
-TYPE and SQL INSERT var [,table$] adds a structure, or an array of them, as
-rows. SQLite is a module, sql.mod, which SQL OPEN loads from A:/sql/sql.mod or
-B:/sql/sql.mod and SQL CLOSE unloads. The commands are the Colour Maximite
-2's.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Keeps
+data in an SQL database (SQLite), a file on the SD card (B:) or a USB drive
+(C:). SQL OPEN file$ [,poolKB [,cacheKB]] opens it (made if it is not there)
+and SQL CLOSE [QUERY] closes it (or ends a query early); SQL EXEC sql$ [,value
+...] runs statements, the values given to their ? parameters; SQL QUERY sql$
+[,value ...] starts a query, whose rows SQL( reads; SQL CREATE type [,table$]
+makes a table from a TYPE and SQL INSERT var [,table$] adds a structure, or an
+array of them, as rows. SQLite is a module, sql.mod, which SQL OPEN loads from
+A:/sql/sql.mod or B:/sql/sql.mod and SQL CLOSE unloads. The commands are the
+Colour Maximite 2's.
 This is described in detail in the file SQL_Databases.pdf included in the
 firmware download zip file, with an example; the module sql.mod, the example
 and its sample database are in the sql folder of the programs zip.
 
 SQL( ... )
 
-PICOMITEPC3 AND PICOMITEHDMIUSB ONLY Reads the database the SQL command
-opened: SQL(NEXT) moves the query to its next row (1, or 0 when there are no
-more), SQL(n) is column n of the row, SQL(FETCH var) puts the next row into a
-structure by its members' names, and SQL(SELECT sql$, array() [,value ...])
-puts the rows of a query into an array and returns how many. SQL(COLUMNS),
-SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS), SQL(ID) and SQL(LONGSTRING
-n, a%()) give the query's columns and their names, whether a value is null,
-its type, the rows the last change changed, the last key inserted, and text of
-any length.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Reads
+the database the SQL command opened: SQL(NEXT) moves the query to its next row
+(1, or 0 when there are no more), SQL(n) is column n of the row, SQL(FETCH
+var) puts the next row into a structure by its members' names, and SQL(SELECT
+sql$, array() [,value ...]) puts the rows of a query into an array and returns
+how many. SQL(COLUMNS), SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS),
+SQL(ID) and SQL(LONGSTRING n, a%()) give the query's columns and their names,
+whether a value is null, its type, the rows the last change changed, the last
+key inserted, and text of any length.
 This is described in detail in the file SQL_Databases.pdf included in the
 firmware download zip file, with an example; the module sql.mod, the example
 and its sample database are in the sql folder of the programs zip.
@@ -15773,13 +16021,14 @@ TIME$ = n
 
 Sets the time of the internal clock.  MM and SS are optional and will default
 to zero if not specified.  For example TIME$ = "14:30" will set the clock to
-14:30 with zero seconds.
-TIME$ = n moves the clock by n seconds (back when n is negative).  Setting the
-time either way starts the milliseconds (OPTION MILLISECONDS) at zero, so
-TIME$ = 0 at a pulse from an external source, such as a GPS receiver's one
-pulse per second output, lines the clock's seconds up with it without changing
-the time.  It keeps the current second: if the clock is slow and still reads
-the second before the one the pulse marks, it ends up a second behind.
+14:30 with zero seconds.  The time given is local time (see OPTION TIMEZONE).
+TIME$ = n moves the clock by n seconds (back when n is negative), and the date
+with it if that crosses midnight.  Setting the time either way starts the
+milliseconds (OPTION MILLISECONDS) at zero, so TIME$ = 0 at a pulse from an
+external source, such as a GPS receiver's one pulse per second output, lines
+the clock's seconds up with it without changing the time.  It keeps the
+current second: if the clock is slow and still reads the second before the one
+the pulse marks, it ends up a second behind.
 With OPTION RTC AUTO ENABLE the PicoMite firmware starts with the TIME$
 programmed in RTC.  Without OPTION RTC AUTO ENABLE the firmware starts with
 TIME$="00:00:00"
@@ -15787,7 +16036,8 @@ TIME$="00:00:00"
 TIME$
 
 Returns the current time based on MMBasic's internal clock as a string in the form "HH:MM:SS" in 24 hour notation.   For example, "14:30:00".
-To set the current time use the command TIME$ = .
+This is local time (see OPTION TIMEZONE).  To set the current time use the
+command TIME$ = .
 
 ~TIMER
 TIMER = msec
@@ -16161,8 +16411,11 @@ The WEB commands are used to manage the Internet capability of the WebMite.
 ~WEB CLOSE TCP CLIENT
 WEB CLOSE TCP CLIENT
 
-Closes the connection to the remote server opened with WEB OPEN TCP CLIENT.
-This must be done before another open is attempted.
+Closes the connection to the remote server opened with WEB OPEN TCP CLIENT or
+one of the other WEB OPEN commands.
+It does not have to be closed before another connection is opened, as the WEB
+OPEN commands close it first.  (A WEB OPEN that fails because its address
+cannot be found, or TLS cannot be set up, leaves it open.)
 
 ~WEB CONNECT
 WEB CONNECT [ssid$, passwd$, [name$] [,ipaddress$, mask$, gateway$]
@@ -16217,14 +16470,16 @@ Unsubscribe from an MQTT broker topic.
 'topic$' is the topic name.
 
 ~WEB NTP
-WEB NTP [timeoffset [, NTPserver$]] [,timeout]]]
+WEB NTP [, NTPserver$ [, timeout]]
 
-Get the date/time from an NTP server and set the internal WebMite date/time
-clock.
-' timeoffset' is the local time zone, and if omitted the date/time will be set
-to GMT.  ' NTPserver$' is the timeserver to use and if omitted will default to
-an international timeserver pool.  'timeout' is the optional time out in
-milliseconds and defaults to 5000.
+Get the date/time from an NTP server and set the internal date/time clock.
+The clock is set to UTC, and TIME$ and DATE$ then give local time in the time
+zone set with OPTION TIMEZONE.  'NTPserver$' is the timeserver to use and if
+omitted will default to an international timeserver pool.  'timeout' is the
+optional time out in milliseconds and defaults to 5000.
+Note the comma in front of 'NTPserver$'.  Earlier versions took a time offset
+as the first argument: one is now the error "Time offset not allowed: use
+OPTION TIMEZONE".
 
 ~WEB OPEN TCP CLIENT
 WEB OPEN TCP CLIENT address$, port [,timeout]
@@ -16234,7 +16489,9 @@ Opens a TCP client connection to a WEB server.
 be either a URL (eg, "api.openweathermap.org") or an IP address (eg,
 "192.168.1.111").   'port' is the number of the port to use.
 Used with WEB TCP CLIENT REQUEST to interrogate the server.
-Note that one CLIENT connection is allowed.
+Only one client connection can be open at a time.  If one is open already it
+is closed first.  If the new one's address cannot be found, or TLS cannot be
+set up, the one that was open is left open.
 
 ~WEB OPEN TCP STREAM
 WEB OPEN TCP STREAM address$, port [,timeout]
@@ -16245,7 +16502,8 @@ WEB TCP CLIENT REQUEST.
 'address$' is a string and is the address of the server to connect to.  It can
 be either a URL (eg, "api.openweathermap.org") or an IP address (eg,
 "192.168.1.111").   'port' is the number of the port to use.
-Note that one CLIENT connection is allowed.
+Only one client connection can be open at a time.  If one is open already it
+is closed first.
 
 ~WEB OPEN TLS CLIENT
 WEB OPEN TLS CLIENT address$, port [,timeout]
@@ -16295,8 +16553,9 @@ links wait.
 ~WEB TCP CLIENT READ
 WEB TCP CLIENT READ buff%() [,timeout]
 
-Wait for and read the next data sent by the remote server opened with WEB OPEN
-TCP CLIENT, without first transmitting anything.
+Read the data sent by the remote server since the last WEB TCP CLIENT READ or
+REQUEST or, if there is none, wait for the next data it sends, without
+transmitting anything.
 'buff%()' is an integer array which will receive the response as a LONGSTRING.
 The size of this buffer will limit the amount of data received from the
 server.
@@ -16306,10 +16565,11 @@ This is typically used to read a server's unsolicited greeting (for example
 the SMTP 220 banner) before sending the first command, so that the WebMite is
 not treated as an 'early talker' by servers that delay or withhold their
 greeting.
-On a TLS connection a server that sends its greeting immediately (for example
-SMTP over TLS) does so during WEB OPEN TLS CLIENT, before control returns;
-that greeting is consumed there and cannot be read with this command, so send
-the first command (eg, EHLO) directly.
+Up to about 10 KB of data that arrives before this command is run, including a
+greeting on a TLS connection, is kept for it.  Anything more than that is
+lost, so if the server is still sending when the command is run there can be a
+gap in the data after the part that was kept.  WEB TCP CLIENT REQUEST discards
+any data that arrived before it.
 
 ~WEB TCP CLIENT REQUEST
 WEB TCP CLIENT REQUEST request$, buff%() [,timeout]
@@ -16388,6 +16648,30 @@ header, nor does it close the TCP connection after transmission. It just sends
 exactly what is in the LONGSTRING data%() and it is up to the Basic programmer
 to close the connection when appropriate.
 
+~WEB TFTP GET
+WEB TFTP GET server$, remote$ [, local$] [, ASCII]
+WEB TFTP PUT server$, local$ [, remote$] [, ASCII]
+
+A TFTP client.  WEB TFTP GET fetches the file remote$ from the TFTP server
+server$, and WEB TFTP PUT sends the file local$ to it.  server$ is an IP
+address or a name, and the server is reached on port 69.
+If local$ (for GET) or remote$ (for PUT) is left out it is the last part of
+the other name, so WEB TFTP GET "192.168.1.20", "pics/cat.png" writes cat.png
+in the current directory.
+Transfers are binary.  With ASCII the server converts a text file's line ends:
+a file from a Linux server arrives with the CR LF of the PicoMite's own files,
+and goes back with LF.
+GET writes local$ with .part added to its name, and renames it local$ only
+when the whole file has arrived, so a transfer that fails or is stopped leaves
+an existing local$ as it was.
+The command waits until the transfer has finished, and then prints "TFTP get
+complete" (or "TFTP put complete") and the number of bytes, unless OPTION WEB
+MESSAGES is OFF.  A server that stops answering is given up after about 12
+seconds ("TFTP timeout"), a refusal stops with "TFTP server error:" and the
+server's own message, and Ctrl-C stops a transfer and tells the server.
+The WebMite's own TFTP server (OPTION TFTP) is not affected, and works at the
+same time.
+
 ~WEB TLS
 WEB TLS CA file$
 WEB TLS NOVERIFY
@@ -16397,7 +16681,9 @@ file 'file$' and turns on server certificate verification for all subsequent
 TLS connections (including MQTT over TLS).  The clock must be set first (eg,
 with WEB NTP) as verification checks the certificate expiry dates.  A suitable
 bundle of the common root certificates (cacert.pem) can be downloaded from
-https://curl.se/docs/caextract.html.
+https://curl.se/docs/caextract.html.  RUN, NEW and LOAD clear the bundle: a
+TLS connection is then refused, with an error, until WEB TLS CA is run again,
+so run it in the program.
 WEB TLS NOVERIFY removes the loaded certificates and returns to the default in
 which connections are encrypted but the server is not verified.
 

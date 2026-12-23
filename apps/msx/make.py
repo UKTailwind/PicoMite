@@ -1,0 +1,122 @@
+"""make.py: builds apps/msx/out/msx.app, an MSX and MSX2 for the PicoMite (the PC3, the PicoMiteHDMIUSB with its PSRAM...), from esp32msx
+(Robert Lucencic's MSX for two ESP32 boards) and the Z80 of his esp32emu, each fetched the first time into this folder (git ignores them) at the
+commits below, patches/*.patch applied to the source each is named for. Its machine (components/msx: the slots, the TMS9918A and V9938, the
+AY-3-8910 and SCC, the WD2793, the Sunrise IDE, the cartridges' mappers, the clock) is built as it is but for the patches; msx_pico.c is the rest,
+on the loader's services: the screen, the sound, the keyboard, the gamepads and the menu. It is the Colour Maximite 2's (its apps/msx, whose
+msx_cmm2.c, esp32msx-0001 and C-BIOS these are), with a display of the PicoMite's (Peter, 15 Dec 2026).
+
+The program is MIT licensed, as esp32msx and esp32emu are. C-BIOS, the free BIOS built into it for when there is no other, is BSD 2-Clause: its
+ROMs are taken from openMSX's repository at the commit below, each checked by its SHA-1. No MSX BIOS, BASIC or disk ROM of Microsoft's comes with
+it: the user's own are used when they are in its folder.
+
+    python apps/msx/make.py [sram=z80,vdp,...] [stack=BYTES]
+then put out/msx.app in B:/msx, with the cartridges (.rom) and disks (.dsk), and at the prompt:
+    RUN "B:/msx/msx.app"                        or RUN "B:/msx/msx.app", "game.rom"
+"""
+import glob, hashlib, os, subprocess, sys, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+MSX = os.path.join(HERE, 'esp32msx')
+EMU = os.path.join(HERE, 'esp32emu')
+REPOS = [(MSX, 'https://github.com/rlucencic/esp32msx.git', '8481637e458481d5bd5090f752b92c08a77f89ba'),    # 2 Dec 2026
+         (EMU, 'https://github.com/rlucencic/esp32emu.git', '935d5563ca59289a10d4e0ff135993ed6cfe2a8f')]    # 14 Dec 2026
+
+# C-BIOS, as openMSX has it (its C-BIOS_MSX1_DISK.xml and C-BIOS_MSX2_DISK.xml give these SHA-1s)
+CBIOS_URL = 'https://raw.githubusercontent.com/openMSX/openMSX/47bd9e2f0ae52bd8eccc579d87b893cb0b99baec/Contrib/cbios/'
+CBIOS = [('cbios_main_msx1.rom', 'cbios_main1', '3d11865fda1fa5a2b3a2857f44e6174c901cb875'),
+         ('cbios_logo_msx1.rom', 'cbios_logo1', '2450618b486ab3bc3b28bb9ca7af96d6ef4562d4'),
+         ('cbios_main_msx2.rom', 'cbios_main2', '437dd262dd09254a88f3922a2ffc0c1beec42e78'),
+         ('cbios_logo_msx2.rom', 'cbios_logo2', '06dadbd31adf814dbb748379ec4c27a8148666e3'),
+         ('cbios_sub.rom', 'cbios_sub', '4f9191f7464e4ed98d9baaf7bb3bdf6d13bda23e'),
+         ('cbios_disk.rom', 'cbios_disk', 'd2e7c4ec699d3bbc7622525a768013c485482adf')]
+
+# PICOMITE: the patches'; the Z80 with the MSX's memory (8 KB banks, $FFFF), and no debugger
+DEFINES = ['PICOMITE', 'CONFIG_Z80_MSX=1', 'CONFIG_Z80_READ_SPECIAL=1', 'EMUDBG_OFF']
+
+# the SRAM part (build.py --sram: the code the PSRAM's 16 KB XIP cache cannot hold), by sram=z80,vdp,...; out: msx_pico.c's line to the page
+CORE = os.path.join(MSX, 'components', 'msx')
+SRAM_FILES = {'z80': os.path.join(EMU, 'components', 'z80', 'z80.c'), 'vdp': os.path.join(CORE, 'vdp.c'), 'msx': os.path.join(CORE, 'msx.c'),
+              'psg': os.path.join(CORE, 'psg.c')}
+SRAM_DEFAULT = ['z80', 'vdp', 'out']
+STACK_DEFAULT = 0x1800   # (1 KB used)
+
+
+def fetch():
+    """each repository at its commit: that commit alone"""
+    for d, url, commit in REPOS:
+        if not os.path.isdir(d):
+            subprocess.run(['git', 'init', '-q', d], check=True)
+            subprocess.run(['git', '-C', d, 'fetch', '-q', '--depth', '1', url, commit], check=True)
+            subprocess.run(['git', '-C', d, 'checkout', '-q', 'FETCH_HEAD'], check=True)
+        head = subprocess.run(['git', '-C', d, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+        if head != commit:                      # (first: in a folder with a broken .git, git -C falls through to the firmware's repository)
+            sys.exit('%s is at %s, not %s' % (d, head, commit))
+
+
+def patch():
+    """the patches applied to each source's files, once: again (from the commit) only when they change"""
+    for d, _, _ in REPOS:
+        patches = sorted(glob.glob(os.path.join(HERE, 'patches', os.path.basename(d) + '-*.patch')))
+        want = hashlib.sha1(b''.join(open(p, 'rb').read() for p in patches)).hexdigest()
+        stamp = os.path.join(d, '.pm-patches')
+        if os.path.exists(stamp) and open(stamp).read().strip() == want:
+            continue
+        subprocess.run(['git', '-C', d, 'checkout', '-q', '--', '.'], check=True)
+        for p in patches:
+            subprocess.run(['git', '-C', d, 'apply', p], check=True)
+        open(stamp, 'w').write(want + '\n')
+
+
+def cbios(gen):
+    """out/gen/cbios.c: C-BIOS's ROMs, fetched into dl/ and refused unless their SHA-1s are right"""
+    dl = os.path.join(HERE, 'dl')
+    os.makedirs(dl, exist_ok=True)
+    text = ['/* Generated by apps/msx/make.py: C-BIOS (cbios.sourceforge.net), BSD 2-Clause */\n#include <stdint.h>\n']
+    for name, sym, sha in CBIOS:
+        path = os.path.join(dl, name)
+        if not os.path.exists(path):
+            urllib.request.urlretrieve(CBIOS_URL + name, path + '.part')
+            os.replace(path + '.part', path)
+        rom = open(path, 'rb').read()
+        if hashlib.sha1(rom).hexdigest() != sha:
+            sys.exit('%s has SHA-1 %s, not %s' % (path, hashlib.sha1(rom).hexdigest(), sha))
+        rows = [', '.join('0x%02x' % b for b in rom[i:i + 24]) for i in range(0, len(rom), 24)]
+        text.append('const uint8_t %s[%d] = {\n    %s\n};\n' % (sym, len(rom), ',\n    '.join(rows)))
+    os.makedirs(gen, exist_ok=True)
+    path = os.path.join(gen, 'cbios.c')
+    if not os.path.exists(path) or open(path).read() != ''.join(text):
+        open(path, 'w').write(''.join(text))
+    return path
+
+
+def main():
+    fetch()
+    patch()
+    out = os.path.join(HERE, 'out')
+    comp = os.path.join(EMU, 'components')
+    parts, stack = SRAM_DEFAULT, STACK_DEFAULT
+    for a in sys.argv[1:]:
+        if a.startswith('sram='):
+            parts = [p for p in a[5:].split(',') if p]
+        elif a.startswith('stack='):
+            stack = int(a[6:], 0)
+    srcs = [os.path.join(CORE, f + '.c') for f in ('msx', 'vdp', 'psg', 'fdc', 'ide', 'cart', 'rtc')]
+    srcs += [SRAM_FILES['z80'], os.path.join(comp, 'diskspace', 'fat.c'), os.path.join(HERE, 'msx_pico.c'), cbios(os.path.join(out, 'gen'))]
+    listfile = os.path.join(out, 'sources.txt')
+    open(listfile, 'w').write('\n'.join(s.replace('\\', '/') for s in srcs) + '\n')
+    cmd = [sys.executable, '-I', os.path.join(REPO, 'tools', 'sdk', 'build.py'), os.path.join(out, 'msx.app'),
+           '--sources', listfile, '--api', '1', '--psram', '--stack', hex(stack), '--heap', str(2 << 20)]
+    for p in parts:
+        cmd += ['--sram', SRAM_FILES[p]] if p in SRAM_FILES else ['--cflag=-DMSX_SRAM_' + p.upper()]
+    for d in (os.path.join(CORE, 'include'), CORE, os.path.join(comp, 'z80', 'include'), os.path.join(comp, 'emudbg', 'include'),
+              os.path.join(comp, 'diskspace', 'include')):
+        cmd += ['-I', d]
+    cmd += ['--cflag=-D' + d for d in DEFINES]
+    cmd += ['--cflag=' + a for a in sys.argv[1:] if a.startswith('-')]
+    print('the SRAM part: %s; stack %d' % (', '.join(parts) or 'none', stack), flush=True)
+    sys.exit(subprocess.run(cmd).returncode)
+
+
+if __name__ == '__main__':
+    main()

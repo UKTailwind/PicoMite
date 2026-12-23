@@ -1,0 +1,105 @@
+diff --git a/components/m6502/m6502.c b/components/m6502/m6502.c
+index a1f8f55..37ee20c 100644
+--- a/components/m6502/m6502.c
++++ b/components/m6502/m6502.c
+@@ -26,7 +26,20 @@
+  * cycle, and the register window spills of a deep call chain, cost more
+  * than the code size
+  */
++#ifdef M6502_COMPACT
++/* The PicoMite's (its apps/electron): 15 KB of code in place of 220, to run
++ * from SRAM, which is short: optimised for size (-O2 is 31 KB, and a tenth
++ * faster); a bus cycle is a call (rd and wr, below); no stalls (stall_from, stall_writes, the DMA tables): the
++ * Electron's RAM waits are its slow pages' and its callbacks'
++ */
++#if !M6502_SLOW
++#error "M6502_COMPACT is for the Electron: M6502_SLOW_PAGES"
++#endif
++#pragma GCC optimize ("Os")
++#define INLINE static inline
++#else
+ #define INLINE static inline __attribute__((always_inline))
++#endif
+ 
+ /* ---- Bus cycles ---- */
+ 
+@@ -178,6 +191,57 @@ INLINE void resync(m6502_t *c, regs_t *r)
+     }
+ }
+ 
++#ifdef M6502_COMPACT
++
++static uint8_t __attribute__((noinline)) rd_out(m6502_t *c, regs_t *r, uint16_t a)
++{
++    uint8_t v = rd_slow(c, a, r->base + r->n);
++    resync(c, r);
++    return v;
++}
++
++static void __attribute__((noinline)) wr_out(m6502_t *c, regs_t *r, uint16_t a, uint8_t v)
++{
++    wr_slow(c, a, v, r->base + r->n);
++    resync(c, r);
++}
++
++static inline __attribute__((always_inline)) uint8_t rd_page(m6502_t *c, regs_t *r, uint32_t a)
++{
++    const uint8_t *p = c->rd[a >> 8];
++    if (__builtin_expect(p == NULL, 0)) {
++        return rd_out(c, r, a);
++    }
++    uint32_t n = r->n;
++    if (c->slow[a >> 8]) {
++        n += ((n + r->odd) & 1) + 1;            /* the next even cycle; two of them */
++    }
++    r->n = n + 1;
++    return p[a & 0xFF];
++}
++
++static uint8_t __attribute__((noinline)) rd(m6502_t *c, regs_t *r, uint32_t a)
++{
++    return rd_page(c, r, a);
++}
++
++static void __attribute__((noinline)) wr(m6502_t *c, regs_t *r, uint32_t a, uint32_t v)
++{
++    uint8_t *p = c->wr[a >> 8];
++    if (__builtin_expect(p == NULL, 0)) {
++        wr_out(c, r, a, v);
++        return;
++    }
++    uint32_t n = r->n;
++    if (c->slow[a >> 8]) {
++        n += ((n + r->odd) & 1) + 1;
++    }
++    r->n = n + 1;
++    p[a & 0xFF] = v;
++}
++
++#else
++
+ INLINE uint8_t rd(m6502_t *c, regs_t *r, uint16_t a)
+ {
+     const uint8_t *p = c->rd[a >> 8];
+@@ -229,6 +293,8 @@ slow:;
+     resync(c, r);
+ }
+ 
++#endif
++
+ INLINE uint8_t fetch(m6502_t *c, regs_t *r)
+ {
+     return rd(c, r, r->pc++);
+@@ -616,7 +682,12 @@ void m6502_run(m6502_t *c)
+          */
+         uint32_t n0 = r->n;
+         i_before = r->p & I_;
++#ifdef M6502_COMPACT
++        uint8_t op = rd_page(c, r, r->pc);
++        r->pc++;
++#else
+         uint8_t op = fetch(c, r);
++#endif
+         switch (op) {
+         /* ---- Loads and stores ---- */
+         case 0xA9: r->a = fetch(c, r); nz(c, r, r->a); break;

@@ -133,7 +133,7 @@
    }
    *buf_reg16 = value & (uint16_t)~USB_BUF_CTRL_AVAIL; // write other bits first
  
-@@ -186,7 +287,15 @@
+@@ -186,7 +287,20 @@
      // double-buffered bulk path is unaffected.)
      const bool is_iso = (((ep_ctrl >> EP_CTRL_BUFFER_TYPE_LSB) & 0x3u) == TUSB_XFER_ISOCHRONOUS);
    #if CFG_TUH_ENABLED
@@ -144,13 +144,18 @@
 +     * double-buffered on EPX completed after the first 64 bytes with the other
 +     * buffer still armed, and the status stage hit "buf_ctrl already
 +     * available". Full rationale in tinyusb-0.21's copy of this file. */
++    /* PicoMite, 18 Dec 2026: every host IN as well, on the RP2350. A short packet ending a double-buffered IN drops
++     * whatever the other buffer has taken (below: "Host mode current does not save next transfer data"), and a USB
++     * network adapter (CDC-NCM) sends its next NTB straight after the short packet or ZLP that ends one: the next
++     * NTB's first 64 bytes, its header, were lost, the rest of it refused, and the data toggle left wrong (DATA_SEQ). */
 +    const bool force_single = is_iso || (rp2usb_is_host_mode() &&
 +                              (ep->interrupt_num > 0 ||
-+                               (tu_edpt_number(ep->ep_addr) == 0 && !CFG_TUSB_RP2_ERRATA_E4)));
++                               ((tu_edpt_number(ep->ep_addr) == 0 || tu_edpt_dir(ep->ep_addr) == TUSB_DIR_IN) &&
++                                !CFG_TUSB_RP2_ERRATA_E4)));
    #else
      const bool force_single = is_iso;
    #endif
-@@ -220,6 +329,9 @@
+@@ -220,6 +334,9 @@
    ep->remaining_len = total_len;
    ep->xferred_len   = 0;
    ep->state         = EPSTATE_ACTIVE;
@@ -160,7 +165,7 @@
  
    #if CFG_TUD_EDPT_DEDICATED_HWFIFO
    if (ff != NULL) {
-@@ -346,6 +458,16 @@
+@@ -346,6 +463,16 @@
    const bool     is_last    = buf_ctrl16 & USB_BUF_CTRL_LAST;
    const bool     is_short   = xact_bytes < ep->max_packet_size;
    const bool     is_done    = is_short || is_last;
@@ -177,7 +182,7 @@
  
    // Short packet on rx with double buffer: abort the other half (if not last) and reset the buffer control.
    // The other buffer may be: (a) still AVAIL, (b) in-progress (controller receiving), or (c) already completed.
-@@ -416,6 +538,20 @@
+@@ -416,6 +543,20 @@
    #endif
      {
        // ping-pong: arm the completed buffer with new data

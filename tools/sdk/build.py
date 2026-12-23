@@ -18,8 +18,9 @@ need: printf's %f is otherwise always there.
 --sram SOURCE (or an object among the sources) puts that file's code in the program's SRAM part (app.ld's .sram:
 the loader copies it into a block of the SRAM heap for the run), as __attribute__((section(".sram"))) does a
 function's: for the hot code that the PSRAM's 16 KB XIP cache, which code and data share, cannot hold.
-The ELF and its map are left beside OUT.app. --base 0x11400000 makes a copy that the loader must move (its
-relocations are then used): the test of the relocations.
+The ELF and its map are left beside OUT.app. --base 0x30000000 makes a copy that the loader must move (its
+relocations are then used): the test of the relocations. (An address inside the PSRAM, such as 0x11400000, does not:
+the loader leaves a program at its link address whenever that is inside the memory it has borrowed.)
 
 The objects go in OUT's stem + ".obj/", each named by its source's path (engines share file names), and are compiled
 JOBS at a time (default: every core). A source is compiled again only when it, or a header it read (gcc -MMD), is
@@ -93,10 +94,11 @@ def to_sram(o):
     import mkimage
     d = open(o, 'rb').read()
     names = [s['name'] for s in mkimage.sections(d) if s['name'].startswith(('.text', '.time_critical'))]
-    cmd = [os.path.join(tooldir, 'arm-none-eabi-objcopy' + EXE)]
-    for n in names:
-        cmd += ['--rename-section', '%s=.sram%s' % (n, n)]
-    subprocess.run(cmd + [o, out], check=True)
+    # the renames from a file (objcopy's @file): a C++ object's section a function has hundreds of long names, more than
+    # Windows takes on a command line (apps/spectrum's Z80_JLS.o, 4 Dec 2026)
+    rsp = o[:-2] + '.sram.rsp'
+    open(rsp, 'w').write(''.join('--rename-section\n%s=.sram%s\n' % (n, n) for n in names))
+    subprocess.run([os.path.join(tooldir, 'arm-none-eabi-objcopy' + EXE), '@' + rsp, o, out], check=True)
     return out
 
 

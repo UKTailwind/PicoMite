@@ -48,16 +48,11 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #define PACKET_SIZE_128 128
 #define PACKET_SIZE_1024 1024
 #define PACKET_TIMEOUT 3000000 // 3 seconds
-#define YMAXRETRANS 25
 #define X_BUF_SIZE PACKET_SIZE_128 + 6
 #define MAXRETRANS 25
 #define DLY_1S 1000000
 #define X_BLOCK_SIZE 128
-#if defined(rp2350) && !defined(USBKEYBOARD)
-#define XMODEMBUFFERSIZE EDIT_BUFFER_SIZE - 4096
-#else
-#define XMODEMBUFFERSIZE EDIT_BUFFER_SIZE
-#endif
+#define XMODEMBUFFERSIZE EDIT_BUFFER_SIZE // (the RP2350 builds without a USB keyboard had 4 KB less, YMODEM's, until it went)
 // Calculate CRC-16 (CCITT)
 static const unsigned short crc16_ccitt_table[256] = {
     0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7,
@@ -95,16 +90,12 @@ static const unsigned short crc16_ccitt_table[256] = {
 
 void xmodemTransmit(char *p, int fnbr, long data_size);
 void xmodemReceive(char *sp, int maxbytes, int fnbr, int crunch);
-#if defined(rp2350) && !defined(USBKEYBOARD)
-void ymodemTransmit(char *p, int fnbr, char *filename, long file_size);
-void ymodemReceive(char *sp, int maxbytes, int fnbr, int crunch);
-#endif
 int FindFreeFileNbr(void);
 bool rcvnoint = false;
 
 /*  @endcond */
 
-// the buffer a program is received into, for XMODEM, YMODEM and ZMODEM RECEIVE with no file name: the program
+// the buffer a program is received into, for XMODEM and ZMODEM RECEIVE with no file name: the program
 // and everything else in the heap is cleared to make room
 char *ProgramReceiveBuffer(int *size)
 {
@@ -114,7 +105,7 @@ char *ProgramReceiveBuffer(int *size)
     return GetTempMemory(XMODEMBUFFERSIZE);
 }
 
-// the program in memory as text, each line ending in CR LF, for XMODEM, YMODEM and ZMODEM SEND with no file name.
+// the program in memory as text, each line ending in CR LF, for XMODEM and ZMODEM SEND with no file name.
 // A first line of "'#" (the file LOAD read the program from) is left out, and copied to name if name is not NULL.
 char *ProgramToText(char *name)
 {
@@ -165,22 +156,22 @@ char *ProgramToText(char *name)
     return buf;
 }
 
+#if defined(rp2350) && !defined(USBKEYBOARD)
+/* YMODEM was removed on 18 December 2026 (Peter: deprecated). Its entry stays in the command table, on the builds that
+   had it, so that the commands after it keep their token numbers and a program saved before still reads right. */
+void cmd_ymodem(void)
+{
+    error("YMODEM has been removed: use ZMODEM");
+}
+#endif
+
 void MIPS16 cmd_xmodem(void)
 {
     THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
     char *buf, BreakKeySave;
     int rcv = 0, fnbr, crunch = false;
     char *fname;
-    bool xmodem = true;
     rcvnoint = false;
-#if defined(rp2350) && !defined(USBKEYBOARD)
-    if (cmdtoken == GetCommandValue((unsigned char *)"YModem"))
-    {
-        xmodem = false;
-        if (Option.CPU_Speed < 200000)
-            error("Minimum CPU speed 200,000KHz for YMODEM");
-    }
-#endif
     ClearExternalIO();
     if (mytoupper(*cmdline) == 'R')
         rcv = true;
@@ -207,25 +198,14 @@ void MIPS16 cmd_xmodem(void)
         {
             int size;
             buf = ProgramReceiveBuffer(&size);
-            if (xmodem)
-                xmodemReceive(buf, size, 0, crunch);
-#if defined(rp2350) && !defined(USBKEYBOARD)
-            else
-                ymodemReceive(buf, size, 0, crunch);
-#endif
+            xmodemReceive(buf, size, 0, crunch);
             ClearSavedVars(); // clear any saved variables
             SaveProgramToFlash((unsigned char *)buf, true, PROGRAM_FLASH);
         }
         else
         {
-            char name[FF_MAX_LFN] = {0}; // "B:/dir/name.bas" from the "'#" line: YMODEM sends the name from its 3rd character
-            buf = ProgramToText(name);
-            if (xmodem)
-                xmodemTransmit(buf, 0, 0); // send it off
-#if defined(rp2350) && !defined(USBKEYBOARD)
-            else
-                ymodemTransmit(buf, 0, strlen(name) > 2 ? name + 2 : NULL, 0); // send it off
-#endif
+            buf = ProgramToText(NULL);
+            xmodemTransmit(buf, 0, 0); // send it off
         }
     }
     else
@@ -249,18 +229,7 @@ void MIPS16 cmd_xmodem(void)
                 rcvnoint = true;
                 uart_set_irq_enables((Option.SerialConsole & 3) == 1 ? uart0 : uart1, false, false);
             }
-            if (xmodem)
-            {
-                xmodemReceive(NULL, 0, fnbr, false);
-            }
-#if defined(rp2350) && !defined(USBKEYBOARD)
-            else
-            {
-                if (filesource[fnbr] != FATFSFILE)
-                    error("YMODEM receive not available to A: drive");
-                ymodemReceive(NULL, 0, fnbr, false);
-            }
-#endif
+            xmodemReceive(NULL, 0, fnbr, false);
             if (rcvnoint)
                 uart_set_irq_enables((Option.SerialConsole & 3) == 1 ? uart0 : uart1, true, false);
         }
@@ -269,12 +238,7 @@ void MIPS16 cmd_xmodem(void)
             int fsize = FileSize(fname);
             if (!BasicFileOpen(fname, fnbr, FA_READ))
                 return;
-            if (xmodem)
-                xmodemTransmit(NULL, fnbr, fsize);
-#if defined(rp2350) && !defined(USBKEYBOARD)
-            else
-                ymodemTransmit(NULL, fnbr, fname, fsize);
-#endif
+            xmodemTransmit(NULL, fnbr, fsize);
         }
         FileClose(fnbr);
     }
@@ -385,16 +349,7 @@ char _outbyte(char c, int f)
 // for the MX470 we don't want any XModem data echoed to the LCD panel
 // #define _outbyte(c,d) SerialConsolePutC(c,d)
 
-// YMODEM Protocol Implementation with Flow Control
-// Optimized for systems with slow disk I/O
-//
-// KEY CHANGE: ACK is sent AFTER disk write completes, not before.
-// This prevents sender from transmitting next packet while we're busy writing.
-//
-// IMPORTANT: For CDC/USB connections, ACK characters must be transmitted
-// immediately for proper flow control. The _outbyte() function with f=1
-// parameter should flush both stdio AND the USB layer (tud_cdc_write_flush()).
-
+// CRC-16 (CCITT) of a packet, for XMODEM's CRC mode
 unsigned short crc16_ccitt(unsigned char *buf, int len)
 {
     unsigned short crc = 0;
@@ -407,669 +362,6 @@ unsigned short crc16_ccitt(unsigned char *buf, int len)
     return crc;
 }
 
-#if defined(rp2350) && !defined(USBKEYBOARD)
-
-// Parse file size from YMODEM header
-long parse_file_size(unsigned char *data)
-{
-    // Format: "filename\0size rest..."
-    // Skip filename
-    int i = 0;
-    while (i < 128 && data[i] != 0)
-        i++;
-    i++; // Skip null
-
-    if (i >= 128)
-        return 0;
-
-    // Parse decimal number
-    long size = 0;
-    while (i < 128 && data[i] >= '0' && data[i] <= '9')
-    {
-        size = size * 10 + (data[i] - '0');
-        i++;
-    }
-    return size;
-}
-
-// Receive a YMODEM/XMODEM packet
-// Returns: packet size on success, 0 on error, -1 on EOT, -2 on CAN
-int receive_packet(unsigned char *buf, int *packet_num, int use_crc)
-{
-    int c;
-    unsigned char seq, seq_comp;
-    int packet_size;
-    unsigned short crc_recv, crc_calc;
-    unsigned char csum_recv, csum_calc;
-    int i;
-
-    // Get packet start (SOH or STX)
-    c = _inbyte(PACKET_TIMEOUT);
-    if (c < 0)
-        return 0; // Timeout
-
-    if (c == EOT)
-        return -1; // End of transmission
-    if (c == CAN)
-    {
-        // Check for second CAN
-        if (_inbyte(1000000) == CAN)
-            return -2; // Cancelled
-        return 0;      // False alarm
-    }
-
-    if (c == SOH)
-    {
-        packet_size = PACKET_SIZE_128;
-    }
-    else if (c == STX)
-    {
-        packet_size = PACKET_SIZE_1024;
-    }
-    else
-    {
-        return 0; // Invalid start
-    }
-
-    // Get sequence number
-    if ((c = _inbyte(PACKET_TIMEOUT)) < 0)
-        return 0;
-    seq = c;
-
-    // Get complement of sequence number
-    if ((c = _inbyte(PACKET_TIMEOUT)) < 0)
-        return 0;
-    seq_comp = c;
-
-    // Verify sequence numbers are complements
-    if (seq != (unsigned char)(~seq_comp))
-    {
-        return 0; // Sequence error
-    }
-
-    // Read data
-    for (i = 0; i < packet_size; i++)
-    {
-        if ((c = _inbyte(PACKET_TIMEOUT)) < 0)
-            return 0;
-        buf[i] = c;
-    }
-
-    // Read and verify checksum/CRC
-    if (use_crc)
-    {
-        // CRC-16
-        if ((c = _inbyte(PACKET_TIMEOUT)) < 0)
-            return 0;
-        crc_recv = (c << 8);
-        if ((c = _inbyte(PACKET_TIMEOUT)) < 0)
-            return 0;
-        crc_recv |= c;
-
-        crc_calc = crc16_ccitt(buf, packet_size);
-        if (crc_calc != crc_recv)
-        {
-            return 0; // CRC error
-        }
-    }
-    else
-    {
-        // Simple checksum
-        if ((c = _inbyte(PACKET_TIMEOUT)) < 0)
-            return 0;
-        csum_recv = c;
-
-        csum_calc = 0;
-        for (i = 0; i < packet_size; i++)
-        {
-            csum_calc += buf[i];
-        }
-        if (csum_calc != csum_recv)
-        {
-            return 0; // Checksum error
-        }
-    }
-
-    *packet_num = seq;
-    return packet_size; // Return packet size on success
-}
-
-// YMODEM receive function with aggressive flow control for slow disks
-void ymodemReceive(char *sp, int maxbytes, int fnbr, int crunch)
-{
-    unsigned char buf[PACKET_SIZE_1024];
-    // REDUCED buffer size for more frequent writes = better flow control
-    // Write every 2-4 packets instead of 8 to keep ACK delays shorter
-    unsigned char *write_buffer = GetTempMemory(PACKET_SIZE_1024 * 4); // Buffer 4 packets (4KB)
-    int write_buffer_used = 0;
-    int packet_num;
-    int expected_seq = 0;
-    int retry;
-    int result;
-    int use_crc = 1; // Always use CRC-16 for YMODEM
-    long file_size = 0;
-    long bytes_received = 0;
-    int receiving_file = 0;
-    int to_disk = (sp == NULL); // Are we writing to disk?
-
-    CrunchData((unsigned char **)&sp, 0); // Initialize crunch if needed
-
-    // Wait for sender - use NAK instead of 'C' to avoid printing
-    for (retry = 0; retry < 10; retry++)
-    {
-        _outbyte(NAK, 1);
-
-        // Wait to see if sender responds
-        result = receive_packet(buf, &packet_num, use_crc);
-        if (result > 0)
-            break; // Got a packet
-
-        if (retry == 5)
-        {
-            // Try fallback to checksum mode
-            use_crc = 0;
-        }
-    }
-
-    if (retry >= 10)
-    {
-        error("Sender did not respond");
-        return;
-    }
-
-    // First packet should be header (packet 0)
-    if (packet_num != 0)
-    {
-        _outbyte(CAN, 0);
-        _outbyte(CAN, 1);
-        error("Expected header packet");
-        return;
-    }
-
-    // Parse file info from header
-    if (buf[0] != 0)
-    {
-        file_size = parse_file_size(buf);
-        receiving_file = 1;
-    }
-
-    // ACK the header
-    _outbyte(ACK, 0);
-    _outbyte(CRC16, 1); // Ready for first data packet
-
-    expected_seq = 1;
-
-    // Main receive loop
-    while (receiving_file)
-    {
-        result = receive_packet(buf, &packet_num, use_crc);
-
-        if (result == -1)
-        {
-            // EOT - end of file
-            _outbyte(NAK, 1); // NAK the first EOT
-
-            // Wait for second EOT
-            result = receive_packet(buf, &packet_num, use_crc);
-            if (result == -1)
-            {
-                // Flush any remaining buffered data to file BEFORE ACK
-                if (to_disk && write_buffer_used > 0)
-                {
-                    FilePutData((char *)write_buffer, fnbr, write_buffer_used);
-                    write_buffer_used = 0;
-                }
-
-                _outbyte(ACK, 1); // ACK after flush
-
-                // Terminate data if saving to memory
-                if (sp != NULL && maxbytes > 0)
-                {
-                    *sp = 0;
-                }
-
-                // Send 'C' to see if there are more files
-                _outbyte(CRC16, 1);
-
-                // Wait for next header or final EOT
-                result = receive_packet(buf, &packet_num, use_crc);
-                if (result == -1)
-                {
-                    // Final EOT - all done
-                    _outbyte(ACK, 1);
-                    return;
-                }
-                else if (result > 0 && packet_num == 0)
-                {
-                    // Received header packet - ACK it FIRST
-                    _outbyte(ACK, 1);
-
-                    if (buf[0] == 0)
-                    {
-                        // Empty header means end of batch - all done
-                        return;
-                    }
-                    // Non-empty header means another file
-                    return;
-                }
-                else if (result == 0)
-                {
-                    // Timeout waiting - assume complete
-                    return;
-                }
-                // Unexpected case
-                return;
-            }
-            return;
-        }
-        else if (result == -2)
-        {
-            // Cancelled by sender
-            error("Cancelled by remote");
-            return;
-        }
-        else if (result == 0)
-        {
-            // Timeout or error
-            _outbyte(NAK, 1);
-            if (++retry > YMAXRETRANS)
-            {
-                _outbyte(CAN, 0);
-                _outbyte(CAN, 1);
-                error("Too many errors");
-                return;
-            }
-            continue;
-        }
-
-        // Check sequence number
-        if (packet_num != expected_seq)
-        {
-            // If it's the previous packet, sender didn't get our ACK
-            if (packet_num == ((expected_seq - 1) & 0xFF))
-            {
-                _outbyte(ACK, 1); // Re-ACK it
-                continue;
-            }
-            // Otherwise, sequence error
-            _outbyte(NAK, 1);
-            continue;
-        }
-
-        // Good packet received with correct sequence
-        // CRITICAL CHANGE: Process data BEFORE sending ACK
-        // This provides flow control - sender won't send next packet
-        // until we've finished writing to disk
-
-        retry = 0; // Reset retry counter on success
-        expected_seq = (expected_seq + 1) & 0xFF;
-
-        int bytes_to_process = result; // Packet size (128 or 1024)
-
-        // If we know the file size, don't process beyond it
-        if (file_size > 0 && bytes_received + bytes_to_process > file_size)
-        {
-            bytes_to_process = file_size - bytes_received;
-        }
-
-        // Only save data if we haven't already received the full file
-        if (file_size == 0 || bytes_received < file_size)
-        {
-            if (sp != NULL)
-            {
-                // Write to memory (fast - no flow control needed)
-                for (int i = 0; i < bytes_to_process; i++)
-                {
-                    if (--maxbytes > 0)
-                    {
-                        if (buf[i] == 0)
-                            continue; // Skip nulls
-                        if (crunch)
-                            CrunchData((unsigned char **)&sp, buf[i]);
-                        else
-                            *sp++ = buf[i];
-                    }
-                }
-            }
-            else
-            {
-                // Write to file with aggressive flow control
-                // Strategy: Write frequently in smaller chunks to minimize ACK delay
-                // At 150MHz, even small disk writes can cause timeouts if delayed
-
-                memcpy(&write_buffer[write_buffer_used], buf, bytes_to_process);
-                write_buffer_used += bytes_to_process;
-
-                // VERY AGGRESSIVE: Flush after EVERY 1024-byte packet
-                // This ensures each ACK delay is minimal
-                // Trade-off: More disk writes, but prevents buffer overruns
-                int should_flush = (write_buffer_used >= PACKET_SIZE_1024);
-
-                // Also flush if this is the last data we're expecting
-                if (file_size > 0 && bytes_received + bytes_to_process >= file_size)
-                {
-                    should_flush = 1;
-                }
-
-                if (should_flush && write_buffer_used > 0)
-                {
-                    FilePutData((char *)write_buffer, fnbr, write_buffer_used);
-                    write_buffer_used = 0;
-                    // Flow control: ACK sent after this write completes
-                    // At 150MHz, this keeps the delay short enough to prevent overruns
-                }
-            }
-
-            bytes_received += bytes_to_process;
-
-            // Remove the redundant flush check since we now flush more aggressively above
-        }
-
-        // NOW send ACK - after all processing is complete
-        // This is the key to flow control: sender can't send next packet
-        // until we're ready to receive it
-        _outbyte(ACK, 1);
-    }
-}
-
-// YMODEM transmit function
-// p: pointer to data in memory (NULL if sending from file)
-// fnbr: file number if sending from file
-// filename: base filename only (e.g., "data.txt"), path will be stripped
-//           Use NULL or "" for default "FILE.DAT"
-// file_size: exact size in bytes, 0 to auto-calculate from memory or file
-void ymodemTransmit(char *p, int fnbr, char *filename, long file_size)
-{
-    unsigned char buf[PACKET_SIZE_1024];
-    int packet_num = 0;
-    int retry;
-    int c;
-    int use_crc = 0;
-    long bytes_sent = 0;
-    int use_1k = 1; // Use 1024-byte packets
-    // Validate filename - use default if NULL or empty
-    if (filename == NULL || filename[0] == 0)
-    {
-        filename = "FILE.DAT";
-    }
-
-    // If file_size not provided, try to determine it
-    if (file_size == 0)
-    {
-        if (p != NULL)
-        {
-            // Sending from memory - calculate string length
-            file_size = strlen(p);
-        }
-        else
-        {
-            // Sending from file - file_size should be provided by caller
-            file_size = 0;
-        }
-    }
-
-    // Wait for receiver to request start (C or NAK)
-    for (retry = 0; retry < 60; retry++)
-    {
-        c = _inbyte(1000000);
-        if (c == CRC16)
-        {
-            use_crc = 1;
-            break;
-        }
-        else if (c == NAK)
-        {
-            use_crc = 0;
-            break;
-        }
-        else if (c == CAN)
-        {
-            error("Cancelled by remote");
-            return;
-        }
-    }
-
-    if (retry >= 60)
-    {
-        error("Receiver did not respond");
-        return;
-    }
-
-    // Send header packet (packet 0)
-    memset(buf, 0, PACKET_SIZE_128);
-
-    // Format: "filename\0size\0"
-    // Only use basename, strip any path separators
-    char *basename = filename;
-    char *p_slash = strrchr(filename, '/');
-    char *p_backslash = strrchr(filename, '\\');
-    if (p_backslash > p_slash)
-        basename = p_backslash + 1;
-    else if (p_slash != NULL)
-        basename = p_slash + 1;
-
-    // Build header: filename\0size\0
-    int offset = 0;
-    while (*basename && offset < 127)
-    {
-        buf[offset++] = *basename++;
-    }
-    buf[offset++] = 0; // Null terminator
-
-    // Add file size if known
-    if (file_size > 0 && offset < 120)
-    {
-        sprintf((char *)&buf[offset], "%ld", file_size);
-    }
-
-    for (retry = 0; retry < YMAXRETRANS; retry++)
-    {
-        _outbyte(SOH, 0);
-        _outbyte(0, 0);    // Packet number 0
-        _outbyte(0xFF, 1); // Complement
-
-        // Send data
-        for (int i = 0; i < PACKET_SIZE_128; i++)
-        {
-            _outbyte(buf[i], 0);
-        }
-        // Send CRC or checksum
-        if (use_crc)
-        {
-            unsigned short crc = crc16_ccitt(buf, PACKET_SIZE_128);
-            _outbyte((crc >> 8) & 0xFF, 0);
-            _outbyte(crc & 0xFF, 1);
-        }
-        else
-        {
-            unsigned char csum = 0;
-            for (int i = 0; i < PACKET_SIZE_128; i++)
-            {
-                csum += buf[i];
-            }
-            _outbyte(csum, 1);
-        }
-
-        // Wait for ACK
-        c = _inbyte(PACKET_TIMEOUT);
-        if (c == ACK)
-        {
-            // Wait for 'C' to start data
-            c = _inbyte(PACKET_TIMEOUT);
-            if (c == CRC16 || c == NAK)
-            {
-                break;
-            }
-        }
-        else if (c == CAN)
-        {
-            error("Cancelled by remote");
-            return;
-        }
-    }
-
-    if (retry >= YMAXRETRANS)
-    {
-        _outbyte(CAN, 0);
-        _outbyte(CAN, 1);
-        error("Header not acknowledged");
-        return;
-    }
-
-    packet_num = 1;
-
-    // Send data packets
-    while (1)
-    {
-        int packet_size = use_1k ? PACKET_SIZE_1024 : PACKET_SIZE_128;
-        int data_len = 0;
-
-        // Check if we're already done before reading more
-        if (bytes_sent >= file_size)
-            break;
-
-        // Read data
-        memset(buf, 0, packet_size); // Fill with NULL (padding)
-
-        if (p != NULL)
-        {
-            // From memory
-            while (data_len < packet_size && bytes_sent + data_len < file_size)
-            {
-                buf[data_len] = *p++;
-                data_len++;
-            }
-        }
-        else
-        {
-            // From file
-            while (data_len < packet_size && !FileEOF(fnbr))
-            {
-                buf[data_len++] = FileGetChar(fnbr);
-            }
-        }
-
-        // If we read no data at all, we're done
-        if (data_len == 0)
-            break;
-
-        // Send packet with retries
-        for (retry = 0; retry < YMAXRETRANS; retry++)
-        {
-            _outbyte(use_1k ? STX : SOH, 0);
-            _outbyte(packet_num & 0xFF, 0);
-            _outbyte((~packet_num) & 0xFF, 0);
-
-            // Send data
-            for (int i = 0; i < packet_size; i++)
-            {
-                _outbyte(buf[i], 0);
-            }
-
-            // Send CRC or checksum
-            if (use_crc)
-            {
-                unsigned short crc = crc16_ccitt(buf, packet_size);
-                _outbyte((crc >> 8) & 0xFF, 0);
-                _outbyte(crc & 0xFF, 1);
-            }
-            else
-            {
-                unsigned char csum = 0;
-                for (int i = 0; i < packet_size; i++)
-                {
-                    csum += buf[i];
-                }
-                _outbyte(csum, 1);
-            }
-
-            // Wait for ACK
-            c = _inbyte(PACKET_TIMEOUT);
-            if (c == ACK)
-            {
-                break;
-            }
-            else if (c == CAN)
-            {
-                error("Cancelled by remote");
-                return;
-            }
-            else if (c == NAK)
-            {
-                // Receiver wants us to resend - retry
-                continue;
-            }
-            // Timeout - retry
-        }
-
-        if (retry >= YMAXRETRANS)
-        {
-            _outbyte(CAN, 0);
-            _outbyte(CAN, 1);
-            error("Too many errors");
-            return;
-        }
-
-        packet_num = (packet_num + 1) & 0xFF;
-        bytes_sent += data_len;
-    }
-
-    // Send EOT
-    for (retry = 0; retry < 10; retry++)
-    {
-        _outbyte(EOT, 1);
-        c = _inbyte((PACKET_TIMEOUT) << 1);
-        if (c == ACK)
-        {
-            break;
-        }
-        else if (c == NAK)
-        {
-            continue;
-        }
-    }
-
-    if (retry >= 10)
-    {
-        return;
-    }
-
-    // TeraTerm will now send 'C' or NAK asking for next file
-    // Send empty header to indicate no more files
-    c = _inbyte(PACKET_TIMEOUT);
-    if (c == CRC16 || c == NAK)
-    {
-        // Send empty header (null filename = end of batch)
-        memset(buf, 0, PACKET_SIZE_128);
-
-        _outbyte(SOH, 0);
-        _outbyte(0, 0);
-        _outbyte(0xFF, 0);
-
-        for (int i = 0; i < PACKET_SIZE_128; i++)
-        {
-            _outbyte(buf[i], 0);
-        }
-
-        if (use_crc)
-        {
-            unsigned short crc = crc16_ccitt(buf, PACKET_SIZE_128);
-            _outbyte((crc >> 8) & 0xFF, 0);
-            _outbyte(crc & 0xFF, 1);
-        }
-        else
-        {
-            unsigned char csum = 0;
-            _outbyte(csum, 1);
-        }
-
-        c = _inbyte(PACKET_TIMEOUT);
-    }
-
-    return;
-}
-
-#endif
 // XMODEM Protocol Implementation
 // Simple, efficient file transfer protocol
 // Uses 128-byte blocks with CRC-16 for reliability
@@ -1077,9 +369,8 @@ void ymodemTransmit(char *p, int fnbr, char *filename, long file_size)
 #include <string.h>
 #include <stdio.h>
 
-// Note: Protocol constants (SOH, EOT, ACK, NAK, CAN, CRC16) are shared with YMODEM
-// Note: PACKET_TIMEOUT is shared with YMODEM
-// Note: Uses crc16_ccitt() function and table from YMODEM implementation
+// Note: the protocol constants (SOH, EOT, ACK, NAK, CAN, CRC16), PACKET_TIMEOUT and crc16_ccitt() are above.
+// (YMODEM, which shared them, was removed on 18 December 2026: ZMODEM is the fast transfer.)
 
 #define XPACKET_SIZE 128
 #define XMAXRETRANS 25

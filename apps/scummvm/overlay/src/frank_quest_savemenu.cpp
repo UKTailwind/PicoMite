@@ -17,6 +17,7 @@
 #include "graphics/surface.h"
 #include "scumm/scumm.h"
 
+extern "C" void *psram_malloc(size_t size);             // NULL without the memory (malloc ends the program then)
 void frankQuestDrawText(Graphics::Surface *surf, int x, int y, const char *s, uint8_t color);
 void frankQuestFillRect(Graphics::Surface *surf, int x, int y, int w, int h, uint8_t color);
 
@@ -33,7 +34,7 @@ public:
 		Graphics::Surface *s = g_system->lockScreen();
 		if (s && s->getPixels() && s->getWidth() > 0) {
 			_size = (size_t)s->getPitch() * s->getHeight();
-			_copy = (byte *)malloc(_size);
+			_copy = (byte *)psram_malloc(_size);
 			if (_copy)
 				memcpy(_copy, s->getPixels(), _size);
 		}

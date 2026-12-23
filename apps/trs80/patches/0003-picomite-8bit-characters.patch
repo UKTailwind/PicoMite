@@ -1,0 +1,86 @@
+diff --git a/src/trs_sdl_interface.c b/src/trs_sdl_interface.c
+--- a/src/trs_sdl_interface.c
++++ b/src/trs_sdl_interface.c
+@@ -1813,10 +1813,20 @@
+   }
+ }
+ 
++/* PicoMite: the characters and the 2x3 blocks at 8 bits a pixel, their colours the screen's palette numbers. At 32 bits, as sdltrs makes them, the
++   256 characters' six forms were 2 MB of the 3.6 MB of PSRAM the program has. */
++static Uint8 colour8(int rgb)
++{
++  SDL_PixelFormat const f8 = { NULL, 8, 1, 0, 0, 0, 0 };
++
++  return (Uint8)SDL_MapRGB(&f8, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
++}
++
+ static void
+ boxes_init(int fg_color, int bg_color, int width, int height, int expanded)
+ {
+   int graphics_char, bit;
++  Uint8 const fg = colour8(fg_color), bg = colour8(bg_color);
+   SDL_Rect fullrect;
+   SDL_Rect bits[6];
+ 
+@@ -1844,19 +1854,14 @@
+       SDL_FreeSurface(trs_box[expanded][graphics_char]);
+ 
+     trs_box[expanded][graphics_char] =
+-      SDL_CreateRGBSurface(SDL_SWSURFACE, width, height, 32,
+-#if defined(big_endian) && !defined(__linux__)
+-          0x000000ff, 0x0000ff00, 0x00ff0000, 0);
+-#else
+-          0x00ff0000, 0x0000ff00, 0x000000ff, 0);
+-#endif
++      SDL_CreateRGBSurface(SDL_SWSURFACE, width, height, 8, 0, 0, 0, 0);
+ 
+     /* Clear everything */
+-    SDL_FillRect(trs_box[expanded][graphics_char], &fullrect, bg_color);
++    SDL_FillRect(trs_box[expanded][graphics_char], &fullrect, bg);
+ 
+     for (bit = 0; bit < 6; ++bit) {
+       if (graphics_char & (1 << bit))
+-        SDL_FillRect(trs_box[expanded][graphics_char], &bits[bit], fg_color);
++        SDL_FillRect(trs_box[expanded][graphics_char], &bits[bit], fg);
+     }
+   }
+ }
+@@ -1869,9 +1874,10 @@
+    * "bitmap_free" function.
+    */
+   int i, j, w;
+-  int *fontdata = (int*)calloc(1, TRS_CHAR_WIDTH * MAX_CHAR_HEIGHT *
+-      scale_x * scale_y * sizeof(int));
+-  int *currdata = fontdata;
++  Uint8 const fg = colour8(fg_color), bg = colour8(bg_color);
++  Uint8 *fontdata = (Uint8 *)calloc(1, TRS_CHAR_WIDTH * MAX_CHAR_HEIGHT *
++      scale_x * scale_y);
++  Uint8 *currdata = fontdata;
+   Uint8 pixels[TRS_CHAR_WIDTH * MAX_CHAR_HEIGHT] = { 0 };
+ 
+   if (fontdata == NULL)
+@@ -1889,21 +1895,16 @@
+     for (w = TRS_CHAR_WIDTH; w--;) {
+       if (*currpixel++ == 0) {
+         for (i = scale_x; i--;)
+-          *currdata++ = bg_color;
++          *currdata++ = bg;
+       } else {
+         for (i = scale_x; i--;)
+-          *currdata++ = fg_color;
++          *currdata++ = fg;
+       }
+     }
+   }
+ 
+   return SDL_CreateRGBSurfaceFrom(fontdata, TRS_CHAR_WIDTH * scale_x,
+-         MAX_CHAR_HEIGHT * scale_y, 32, TRS_CHAR_WIDTH * scale_x * 4,
+-#if defined(big_endian) && !defined(__linux__)
+-         0x000000ff, 0x0000ff00, 0x00ff0000, 0);
+-#else
+-         0x00ff0000, 0x0000ff00, 0x000000ff, 0);
+-#endif
++         MAX_CHAR_HEIGHT * scale_y, 8, TRS_CHAR_WIDTH * scale_x, 0, 0, 0, 0);
+ }
+ 
+ static void

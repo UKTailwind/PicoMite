@@ -111,6 +111,7 @@ Dim STRING kk
 
 ' ---------------------------------------------------------------- setup
 CheckFirmware                        ' before the display is touched
+CheckDisplay                         ' an HDMI build, for RESOLUTION
 Restore ArkRoundLen  : For i = 0 To N_ROUNDS - 1 : Read rlen(i) : Next i
 Restore ArkRoundData : For i = 0 To RND_BYTES - 1 : Read rdat(i) : Next i
 Restore ArkBallVX    : For i = 0 To 31 : Read velx(i) : Next i
@@ -1992,6 +1993,22 @@ Sub CheckFirmware
   Print "Picanoid needs PicoMite firmware 6.03.02b11 or later."
   Print "This board is running "; Str$(MM.VER, 1, 6); "."
   Error "firmware too old for this game"
+End Sub
+
+'  The display is set with RESOLUTION, for the 75 Hz the game's speeds rest
+'  on, and only the HDMI builds have that command: on any other build the
+'  setup would stop at that line with nothing to say why.  Their MM.DEVICE$
+'  is PicoMiteHDMI..., or PicoMitePC3 for the PicoComputer 3.
+Sub CheckDisplay
+  Local STRING d$
+  d$ = MM.Device$
+  If Left$(d$, 12) = "PicoMiteHDMI" Then Exit Sub
+  If Left$(d$, 11) = "PicoMitePC3" Then Exit Sub
+  Option CONSOLE BOTH
+  Print "Picanoid needs an HDMI build of the firmware: it sets its own"
+  Print "75 Hz display with RESOLUTION, which only the HDMI builds have."
+  Print "This board is running "; d$; "."
+  Error "not an HDMI build"
 End Sub
 
 Sub InstallImage(slot As INTEGER, f$ As STRING, wantW As INTEGER, wantH As INTEGER)
