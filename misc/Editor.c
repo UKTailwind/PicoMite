@@ -1383,6 +1383,50 @@ static int fm_path_exists_dir(int filesystem, const char *path)
     return ok;
 }
 
+/* What is at path, given with its drive letter or without: 0 nothing, 1 a file, 2 a directory, -1 if it cannot be told
+   (status says why). Not inlined, so that its buffers are off the stack before FM asks anything or copies. */
+static int __attribute__((noinline)) fm_path_type(int filesystem, const char *path, char *status, int statuslen)
+{
+    int type = -1;
+
+    if (path[0] && path[1] == ':')
+        path += 2;
+    if (filesystem == 0)
+    {
+        struct lfs_info info;
+        int rc = lfs_stat(&lfs, path, &info);
+        if (rc == 0)
+            type = (info.type == LFS_TYPE_DIR) ? 2 : 1;
+        else if (rc == LFS_ERR_NOENT)
+            type = 0;
+        else
+            snprintf(status, statuslen, "Cannot read %c:%s (%d)", fm_drive_letter(filesystem), path, rc);
+    }
+    else
+    {
+        int oldfs = FatFSFileSystem, oldabort = OptionFileErrorAbort, olderrno = MMerrno;
+        FILINFO info;
+        FatFSFileSystem = filesystem;
+        OptionFileErrorAbort = 0;
+        if (!InitSDCard())
+            snprintf(status, statuslen, "Drive %c: not ready", fm_drive_letter(filesystem));
+        else
+        {
+            FRESULT fr = f_stat(path, &info);
+            if (fr == FR_OK)
+                type = (info.fattrib & AM_DIR) ? 2 : 1;
+            else if (fr == FR_NO_FILE || fr == FR_NO_PATH)
+                type = 0;
+            else
+                snprintf(status, statuslen, "Cannot read %c:%s (%d)", fm_drive_letter(filesystem), path, (int)fr);
+        }
+        OptionFileErrorAbort = oldabort;
+        FatFSFileSystem = oldfs;
+        MMerrno = olderrno;
+    }
+    return type;
+}
+
 static int fm_parse_panel_context_line(const char *line, fm_panel_t *panel)
 {
     char tmp[FF_MAX_LFN * 2 + 64];
@@ -2367,7 +2411,7 @@ static int fm_select_name(fm_panel_t *panel, const char *name)
         return 0;
     for (int i = 0; i < panel->entry_count; i++)
     {
-        if (strcmp(panel->entries[i].name, name) == 0)
+        if ((panel->filesystem ? fm_stricmp(panel->entries[i].name, name) : strcmp(panel->entries[i].name, name)) == 0)
         {
             panel->top += i - panel->selected;
             panel->selected = i;
@@ -2620,11 +2664,11 @@ static int fm_prompt_text(const char *label, const char *initial, char *out, int
     }
 }
 
-static int fm_confirm_action(const char *prompt)
+/* prompt and suffix on the status line, then the key pressed: one of keys, which are capitals, or ESC */
+static int fm_ask(const char *prompt, const char *suffix, const char *keys)
 {
     int c = -1;
     char line[STRINGSIZE * 2];
-    const char *suffix = " [Y/N]";
     int room;
 
     strncpy(line, prompt ? prompt : "Confirm", sizeof(line) - 1);
@@ -2644,11 +2688,74 @@ static int fm_confirm_action(const char *prompt)
             continue;
         if (c >= 'a' && c <= 'z')
             c = mytoupper(c);
-        if (c == 'Y')
-            return 1;
-        if (c == 'N' || c == ESC)
-            return 0;
+        if (c == ESC || (c > 0 && c < 128 && strchr(keys, c)))
+            return c;
     }
+}
+
+static int fm_confirm_action(const char *prompt)
+{
+    return fm_ask(prompt, " [Y/N]", "YN") == 'Y';
+}
+
+/* A file that is there already: Copy, Duplicate and Move ask before they replace it. */
+#define FM_STOP 0    // the command ends here, status says why
+#define FM_DONE 1    // copied, moved, or may be written
+#define FM_SKIPPED 2 // left alone; on with the next one
+static int fm_overwrite_all; // "All" was pressed. Both are cleared as each command starts (fm_overwrite_start)
+static int fm_skipped;       // the files left alone
+
+static void fm_overwrite_start(void)
+{
+    fm_overwrite_all = 0;
+    fm_skipped = 0;
+}
+
+static void fm_add_skipped(char *status, int statuslen)
+{
+    int len = (int)strlen(status);
+    if (fm_skipped)
+        snprintf(status + len, statuslen - len, ", %d file%s skipped", fm_skipped, fm_skipped == 1 ? "" : "s");
+}
+
+/* FM_DONE if path may be written: there is nothing there, or the user says so */
+static int fm_may_write(int filesystem, const char *path, char *status, int statuslen)
+{
+    static const char suffix[] = " [Y/N/All/Esc]";
+    int type = fm_path_type(filesystem, path, status, statuslen);
+    int len = (int)strlen(path);
+    int room = Option.Width - (int)strlen("Overwrite ?") - (int)strlen(suffix);
+    int c;
+
+    if (type < 0)
+        return FM_STOP;
+    if (type == 2)
+    {
+        snprintf(status, statuslen, "%s is a directory", path);
+        return FM_STOP;
+    }
+    if (type == 0 || fm_overwrite_all)
+        return FM_DONE;
+
+    if (room > 5 && len > room) // a narrow screen: the end of the path, with the name, and the keys
+        snprintf(status, statuslen, "Overwrite ...%s?", path + len - (room - 3));
+    else
+        snprintf(status, statuslen, "Overwrite %s?", path);
+    fm_flush_keyboard_buffer(); // (Y is also the key that copies)
+    c = fm_ask(status, suffix, "YNA");
+    if (c == ESC)
+    {
+        snprintf(status, statuslen, "Stopped at %s", path);
+        return FM_STOP;
+    }
+    if (c == 'N')
+    {
+        fm_skipped++;
+        return FM_SKIPPED;
+    }
+    if (c == 'A')
+        fm_overwrite_all = 1;
+    return FM_DONE;
 }
 
 static int fm_rename_path(int filesystem, const char *oldpath, const char *newpath, char *status, int statuslen)
@@ -2658,7 +2765,11 @@ static int fm_rename_path(int filesystem, const char *oldpath, const char *newpa
 
     if (filesystem == 0)
     {
-        int rc = lfs_rename(&lfs, oldpath, newpath);
+        // lfs_rename replaces a file that is there, where f_rename below stops with FR_EXIST
+        int rc = fm_path_type(filesystem, newpath, status, statuslen);
+        if (rc < 0)
+            return 0;
+        rc = rc ? LFS_ERR_EXIST : lfs_rename(&lfs, oldpath, newpath);
         if (rc == 0)
             return 1;
         if (rc == LFS_ERR_EXIST)
@@ -3364,6 +3475,17 @@ static int fm_go_to_path(fm_panel_t *panel, char *status, int statuslen)
     return 1;
 }
 
+/* N on a name that is there already: -1 if it is a file, 0 if not (status says which) */
+static int fm_name_in_use(int filesystem, const char *path, const char *name, char *status, int statuslen)
+{
+    int type = fm_path_type(filesystem, path, status, statuslen);
+    if (type < 0)
+        return 0;
+    snprintf(status, statuslen, type == 2 ? "%s is a directory" : "%s already exists", name);
+    return type == 1 ? -1 : 0;
+}
+
+/* 1 made, 0 not, -1 not because the file is there already */
 static int fm_create_empty_file(int filesystem, const char *dir, const char *name, char *status, int statuslen)
 {
     char path[FM_PATH_MAX];
@@ -3379,7 +3501,9 @@ static int fm_create_empty_file(int filesystem, const char *dir, const char *nam
         lfs_file_t file;
         int rc;
         memset(&file, 0, sizeof(file));
-        rc = lfs_file_open(&lfs, &file, path, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC);
+        rc = lfs_file_open(&lfs, &file, path, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_EXCL);
+        if (rc == LFS_ERR_EXIST)
+            return fm_name_in_use(filesystem, path, name, status, statuslen);
         if (rc < 0)
         {
             snprintf(status, statuslen, "Create file failed (%d)", rc);
@@ -3405,12 +3529,14 @@ static int fm_create_empty_file(int filesystem, const char *dir, const char *nam
             return 0;
         }
 
-        fr = f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS);
+        fr = f_open(&f, path, FA_WRITE | FA_CREATE_NEW);
         if (fr == FR_OK)
             f_close(&f);
         OptionFileErrorAbort = oldabort;
         FatFSFileSystem = oldfs;
 
+        if (fr == FR_EXIST || (fr == FR_DENIED && fm_path_exists_dir(filesystem, path)))
+            return fm_name_in_use(filesystem, path, name, status, statuslen);
         if (fr != FR_OK)
         {
             snprintf(status, statuslen, "Create file failed (%d)", (int)fr);
@@ -3508,9 +3634,14 @@ static int fm_duplicate_selected(fm_panel_t *panel, char *status, int statuslen)
         snprintf(status, statuslen, "Path too long");
         return 0;
     }
-    if (!fm_copy_file_path(panel->filesystem, srcpath, panel->filesystem, dstpath,
-                           status, statuslen, &files, &dirs))
+    int rc = fm_copy_file_path(panel->filesystem, srcpath, panel->filesystem, dstpath,
+                               status, statuslen, &files, &dirs);
+    if (rc != FM_DONE)
+    {
+        if (rc == FM_SKIPPED)
+            snprintf(status, statuslen, "Duplicate cancelled");
         return 0;
+    }
 
     snprintf(status, statuslen, "Duplicated %s", newname);
     return 1;
@@ -3578,9 +3709,14 @@ static int fm_move_selected(fm_panel_t *src, fm_panel_t *dst, char *status, int 
             snprintf(status, statuslen, "Path too long");
             return 0;
         }
-        if (!fm_copy_file_path(src->filesystem, srcfile, dst->filesystem, dstpath,
-                               status, statuslen, &files, &dirs))
-            return 0;
+        int rc = fm_copy_file_path(src->filesystem, srcfile, dst->filesystem, dstpath,
+                                   status, statuslen, &files, &dirs);
+        if (rc != FM_DONE) // not copied: it stays here
+        {
+            if (rc == FM_SKIPPED)
+                snprintf(status, statuslen, "Skipped %s", entry.name);
+            return rc;
+        }
         if (!fm_delete_path(src->filesystem, srcpath, 0, status, statuslen))
             return 0;
     }
@@ -3619,7 +3755,10 @@ static int fm_move_marked(fm_panel_t *src, fm_panel_t *dst, char *status, int st
         if (!src->marks[i] || !fm_entry_is_markable(&src->entries[i]))
             continue;
         src->selected = i;
-        if (!fm_move_selected(src, dst, status, statuslen))
+        int rc = fm_move_selected(src, dst, status, statuslen);
+        if (rc == FM_SKIPPED)
+            continue;
+        if (rc != FM_DONE)
             break; // the status says why
         moved++;
         if (i <= old_selected)
@@ -3630,6 +3769,7 @@ static int fm_move_marked(fm_panel_t *src, fm_panel_t *dst, char *status, int st
     if (i < src->entry_count)
         return 0;
     snprintf(status, statuslen, "Moved %d marked item%s", moved, moved == 1 ? "" : "s");
+    fm_add_skipped(status, statuslen);
     return moved > 0;
 }
 
@@ -3863,6 +4003,10 @@ static void fm_copy_progress(const char *item, int files, int dirs)
 
 static int fm_copy_file_path(int srcfs, const char *srcfile, int dstfs, const char *dstfile, char *status, int statuslen, int *file_count, int *dir_count)
 {
+    int may = fm_may_write(dstfs, dstfile, status, statuslen);
+    if (may != FM_DONE)
+        return may;
+
     int oldabort = OptionFileErrorAbort;
     int olderrno = MMerrno;
 
@@ -4104,6 +4248,7 @@ static int fm_copy_selected(fm_panel_t *src, fm_panel_t *dst, char *status, int 
         if (!fm_copy_dir_recursive(src->filesystem, srcpath, dst->filesystem, dstpath, status, statuslen, &file_count, &dir_count))
             return 0;
         snprintf(status, statuslen, "Copied directory %s (%d files, %d dirs)", entry.name, file_count, dir_count);
+        fm_add_skipped(status, statuslen);
         return 1;
     }
     if (!fm_make_full_filename(src->filesystem, src->path, entry.name, srcpath, sizeof(srcpath)) ||
@@ -4118,8 +4263,13 @@ static int fm_copy_selected(fm_panel_t *src, fm_panel_t *dst, char *status, int 
         return 0;
     }
 
-    if (!fm_copy_file_path(src->filesystem, srcpath, dst->filesystem, dstpath, status, statuslen, &file_count, &dir_count))
-        return 0;
+    int rc = fm_copy_file_path(src->filesystem, srcpath, dst->filesystem, dstpath, status, statuslen, &file_count, &dir_count);
+    if (rc != FM_DONE)
+    {
+        if (rc == FM_SKIPPED)
+            snprintf(status, statuslen, "Skipped %s", entry.name);
+        return rc;
+    }
 
     snprintf(status, statuslen, "Copied %s", entry.name);
     return 1;
@@ -4141,16 +4291,19 @@ static int fm_copy_marked(fm_panel_t *src, fm_panel_t *dst, char *status, int st
         if (!src->marks[i] || !fm_entry_is_markable(&src->entries[i]))
             continue;
         src->selected = i;
-        if (!fm_copy_selected(src, dst, status, statuslen))
+        int rc = fm_copy_selected(src, dst, status, statuslen);
+        if (rc == FM_STOP)
         {
             src->selected = old_selected;
             return 0;
         }
-        copied++;
+        if (rc == FM_DONE)
+            copied++;
     }
 
     src->selected = old_selected;
     snprintf(status, statuslen, "Copied %d marked item%s", copied, copied == 1 ? "" : "s");
+    fm_add_skipped(status, statuslen);
     return copied > 0;
 }
 
@@ -5510,8 +5663,11 @@ fm_relaunch:
                 break;
             }
 
-            if (!fm_create_empty_file(p->filesystem, p->path, newname, status, sizeof(status)))
+            int made = fm_create_empty_file(p->filesystem, p->path, newname, status, sizeof(status));
+            if (made <= 0)
             {
+                if (made < 0 && fm_select_name(p, newname)) // highlighted, unless the filter hides it
+                    snprintf(status, sizeof(status), "Already exists - use F4 to edit");
                 need_full_redraw = 1;
                 break;
             }
@@ -5537,12 +5693,14 @@ fm_relaunch:
             break;
         }
         case 'D':
+            fm_overwrite_start();
             fm_duplicate_selected(p, status, sizeof(status));
             p->count = 0;
             p->cache_valid = 0;
             need_full_redraw = 1;
             break;
         case 'M':
+            fm_overwrite_start();
             fm_move_marked(&panels[active], &panels[active ^ 1], status, sizeof(status));
             panels[active].count = 0;
             panels[active ^ 1].count = 0;
@@ -5652,6 +5810,7 @@ fm_relaunch:
             break;
         case 'Y':
         case F5:
+            fm_overwrite_start();
             if (!fm_build_panel_cache(&panels[active], errmsg, sizeof(errmsg)))
                 snprintf(status, sizeof(status), "%s", errmsg);
             else if (panels[active].marked_count > 0)

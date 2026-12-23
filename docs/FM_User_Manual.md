@@ -38,7 +38,7 @@ On serial terminals, FM requests the terminal to resize if the configured `Optio
 
 | Drive letter | Storage device |
 |---|---|
-| `A:` | Internal SD card (always available) |
+| `A:` | Internal flash (always available) |
 | `B:` | Second storage device (SD, NOR flash, or similar) |
 | `C:` | USB Mass Storage Class device (RP2350 USB builds only) |
 
@@ -181,7 +181,11 @@ Filters affect the file list only; directory entries are always shown.
 
 Copies the selected item (or all marked items) from the active panel to the other panel's current directory.
 
-- File copy overwrites the destination silently.
+- If a file of that name is already there, FM asks before replacing it: `Overwrite B:/data/log.txt? [Y/N/All/Esc]`
+  - `Y` replaces it.
+  - `N` leaves it as it is and goes on with the next file.
+  - `A` replaces it, and any others in this copy without asking again.
+  - `Esc` stops the copy. Files already copied stay in the destination.
 - Directory copy is recursive and works across drives.
 
 ### Delete — `DEL`
@@ -197,15 +201,15 @@ Removes the selected item (or all marked items) recursively. Two separate confir
 
 ### Rename — `R`
 
-Prompts for a new name for the selected item. Only the leaf name may be changed; the item stays in its current directory.
+Prompts for a new name for the selected item. Only the leaf name may be changed; the item stays in its current directory. A name that is already in use is refused (`Target already exists`).
 
 ### Duplicate — `D`
 
-Creates a copy of the selected item in the same panel directory. FM prompts for the new name.
+Creates a copy of the selected item in the same panel directory. FM prompts for the new name, and asks before replacing a file that already has it, as Copy does.
 
 ### Move — `M`
 
-Moves the selected item (or all marked items) to the other panel's current directory. Same-drive moves are performed as a rename. A file moved to another drive is copied there and then deleted here. A directory cannot be moved to another drive, and if one is marked nothing is moved; use copy (`F5`) then recursive delete (`X`).
+Moves the selected item (or all marked items) to the other panel's current directory. Same-drive moves are performed as a rename, and never replace a file: if the name is already in use there, the move stops with `Target already exists`. A file moved to another drive is copied there and then deleted here. If the name is in use there, FM asks as Copy does, and a file you skip with `N` stays where it is. A directory cannot be moved to another drive, and if one is marked nothing is moved; use copy (`F5`) then recursive delete (`X`).
 
 ### Make Directory — `F11` / `K`
 
@@ -213,7 +217,7 @@ Prompts for a directory name and creates it in the active panel's current path.
 
 ### New File — `N`
 
-Prompts for a filename, creates an empty file in the active panel's current path, and immediately opens it in the built-in editor.
+Prompts for a filename, creates an empty file in the active panel's current path, and immediately opens it in the built-in editor. If the file already exists it is not changed: FM highlights it, ready for `F4` to edit it.
 
 ### Go To Path — `G`
 
