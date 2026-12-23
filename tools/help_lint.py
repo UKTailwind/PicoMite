@@ -1,15 +1,15 @@
 """Check a help.txt against what cmd_help() will actually do with it.
 
 The reader here is a transcription of cmd_help() in core/Commands.c and
-pattern_matching() in third_party_mod/ff.c, so "the linter found it" means the
-firmware would trip over it too.
+pattern_matching() in third_party_mod/ff.c. The checks also cover the
+reference file format used by earlier firmware.
 
     python tools/help_lint.py docs/help.txt
     python tools/help_lint.py docs/help.txt --lookup "MATH*"
 
 Checks:
   * every topic header is reachable by typing its own name at HELP
-  * CRLF endings (the seek-back in cmd_help() assumes them)
+  * CRLF endings (for compatibility with older readers)
   * no line >= 256 bytes (the reader's buffer, which it does not bound-check)
   * ASCII; in body lines also code page 437's box drawing (0xB3-0xDA), which
     cmd_help() prints as it is and MMBasic's fonts draw; header lines 7-bit
@@ -115,8 +115,8 @@ def lint(path):
     lf = raw.count(b"\n")
     if crlf != lf:
         problems.append(
-            "%d of %d line endings are bare LF - cmd_help()'s seek-back "
-            "assumes CRLF" % (lf - crlf, lf))
+            "%d of %d line endings are bare LF - use CRLF for compatibility "
+            "with older readers" % (lf - crlf, lf))
 
     # One character per byte, so that offsets and lengths stay byte counts.
     text = raw.decode("latin-1")

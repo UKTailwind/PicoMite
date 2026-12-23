@@ -1,7 +1,7 @@
 # The MMBasic `help.txt` file format
 
-MMBasic's `HELP` command reads its text from a plain file called `help.txt` on
-the A: drive. A reference file is supplied with the firmware, but you can edit
+MMBasic's `HELP` command reads its text from a plain file called `help.txt`.
+A reference file is supplied with the firmware, but you can edit
 it or write your own — for a library you maintain, for your own notes, or in
 another language.
 
@@ -11,36 +11,40 @@ topic simply never appears.
 
 ## Installing the file
 
-The file must be at `A:/help.txt` — the internal flash drive, lower case.
-LittleFS is case sensitive, so `HELP.TXT` will not be found.
+With an SD card configured, `HELP` looks for `B:/PicoMite/help.txt` first,
+regardless of the current drive or folder. If the card or file is missing,
+or no card is configured, it looks for `A:/help.txt` in internal flash.
+It searches only the file it finds first, even if a topic is missing.
 
-```basic
-' from an SD card
-COPY "B:/help.txt" TO "A:/help.txt"
-```
+To use the SD card, create the `PicoMite` folder at its root and put the
+file there as `help.txt`. A file at `B:/help.txt` is ignored.
 
-or send it over the serial link with `XMODEM RECEIVE "A:/help.txt"`, or, on a
-WiFi build with TFTP enabled, push it from a PC with any TFTP client.
-
-Check the room you have first — the full reference file is about 570 KB:
+To use internal flash, keep the name in lower case. LittleFS is case
+sensitive. Check the free space on the target drive and back up any
+existing help file before replacing it.
 
 ```basic
 PRINT MM.INFO(DISK SIZE), MM.INFO$(FREE SPACE)
 ```
 
-Three files are supplied, all with the same 1151 topics. Copy whichever one fits
-and rename it to `help.txt` on the drive:
+If you have the file at the root of the SD card, you can copy it to
+internal flash with `COPY "B:/help.txt" TO "A:/help.txt"`. You can also
+send it over the serial link with `XMODEM RECEIVE "A:/help.txt"` or use
+TFTP on a WiFi build with TFTP enabled.
 
-| File | Size | What each topic gives you |
-|---|---|---|
-| `help.txt` | 569 KB | the full description from the manual |
-| `helpmin.txt` | 250 KB | the syntax and a one or two sentence summary |
-| `helptiny.txt` | 108 KB | the syntax only |
+Choose the version that fits the space available on the target drive.
+All three cover the same topics. Rename the file you install to `help.txt`.
 
-`helptiny.txt` is the one to use if you mostly want reminding of an argument
-order and have the manual to hand for everything else.
+| File | Contents |
+|---|---|
+| [`help.txt`](help.txt) | Full descriptions |
+| [`helpmin.txt`](helpmin.txt) | Syntax and a short summary |
+| [`helptiny.txt`](helptiny.txt) | Syntax only |
 
 ## Using HELP
+
+With the file installed, type `HELP` for the search syntax or `HELP HELP`
+for examples and a list of indexes.
 
 ```basic
 HELP PRINT
@@ -90,9 +94,9 @@ normal and the reference file accepts it.
 
 ### Rules
 
-1. **CRLF line endings.** The reader steps backwards over a line by its length
-   plus two, so a file saved with bare LF endings will not be read correctly.
-   Save as "Windows (CRLF)" in your editor.
+1. **CRLF line endings.** Save as "Windows (CRLF)" for compatibility with
+   older firmware and the supplied tools. The current reader scans forward
+   on both drives.
 2. **Keep lines under 250 characters.** The reader has a fixed 256-byte line
    buffer. Long paragraphs are fine — just break them across lines and let the
    firmware re-wrap them.
