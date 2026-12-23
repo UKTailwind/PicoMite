@@ -2237,7 +2237,7 @@ The screen is the same on every board, 53 characters across where it is 320 pixe
 
 - **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed. The time of day is at its right, or --:-- if the clock has not been set.
 - **The list** is the favourite stations, the stations a search found, the podcasts you follow or a search found, or a podcast's episodes. The arrows move the bar, and Enter plays the line or opens the podcast.
-- **What is playing** is below the list: Playing, Buffering, Opening or Paused, then its name; the title the station sends, or how far through an episode you are; its format; and two bars, for the sound in hand and the volume.
+- **What is playing** is below the list: Playing, Buffering, Opening, Rejoining, No network or Paused, then its name; the title the station sends, or how far through an episode you are; its format; and two bars, for the sound in hand and the volume.
 - **A line for messages**, which is also where you type a search.
 - **The keys** that do something where you are.
 
@@ -2327,6 +2327,8 @@ If you press S, A or B on a real keyboard instead, the keyboard on the screen st
 About nine in ten of the directory's stations play. Most of the rest have gone, or refuse the request: the radio says which, with the web server's answer, such as *the server answered 404*.
 
 **The best sound a station has.** A station on HLS often offers several bit rates. The radio takes the highest of them, and if your link proves too slow for it (the sound runs dry twice in a minute and a half) it takes the next one down, and says so. The BBC's stations are always opened this way, whichever of their entries in the directory you choose, so BBC Radio 3 plays at its best rate, 320 kbit/s in stereo, where your link allows.
+
+**When a station drops.** Many stations end a listener's connection after some hours, often after a day, and a network can fail for a while. The radio then joins the station again by itself, from the address you chose it by, so a station that gave out an address for one listen gives a new one. It tries after 1 second, then after 2, 4, 8, 15 and 30 seconds, and then every 30 seconds for as long as it takes. It says *Lost it (and why): trying again in 8 s*, and *Joined again* once it has. It does the same when a station goes quiet without dropping: nothing has come for 10 seconds, or there has been no sound for 15. While the Wi-Fi is down it shows *No network*, and tries again when the network is back. A station that has never played is given up after eight tries. If the Wi-Fi does not come back by itself, leave the radio (Q) and type `WEB CONNECT`.
 
 ### Going Back: a Concert from Its Start
 

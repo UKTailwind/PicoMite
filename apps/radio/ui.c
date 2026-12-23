@@ -75,6 +75,7 @@ static uint64_t note_until;
 static int typing, typed_len;
 static char typed[300];
 static int playing, paused, last_st, said_format;   /* playing: 0 nothing, 1 a station or an address, 2 an episode */
+static int lost, last_fails, last_offline;      /* lost: dropped, and not yet joined again */
 static entry now;
 
 /* The screen, in pixels from its top:
@@ -253,7 +254,8 @@ static void draw_panel(void) {
     if(osk_shown) { draw_typed(); return; }
     if(playing) {
         if(paused) state = "Paused", colour = C_WARN;
-        else if(!said_format) state = last_st == SRC_WAIT ? "Rejoining" : "Opening", colour = C_WARN;
+        else if(lost) state = sinfo.offline ? "No network" : "Rejoining", colour = C_WARN;
+        else if(!said_format) state = "Opening", colour = C_WARN;
         else if(player_playing()) state = "Playing", colour = C_GOOD;
         else state = "Buffering", colour = C_WARN;
     }
@@ -438,6 +440,7 @@ static void begin(const char *name) {
     snprintf(now.name, sizeof now.name, "%s", name);
     last_st = -1;
     said_format = 0;
+    lost = last_fails = last_offline = 0;
     player_reset();
     player_volume(muted ? 0 : *vol);
     dirty |= D_PANEL;
@@ -465,10 +468,19 @@ static void pump(void) {
     if(!playing) return;
     st = source_pump();
     player_step();
-    if(st != last_st) {
+    if(st != last_st || (st == SRC_WAIT && (sinfo.fails != last_fails || sinfo.offline != last_offline))) {
         if(st == SRC_FAILED) { say(C_BAD, "Cannot play it: %s", sinfo.error); stop(); return; }
-        if(st == SRC_WAIT) say(C_WARN, "Lost it (%s): trying again", sinfo.error);
+        if(st == SRC_WAIT) {
+            if(!sinfo.offline) say(C_WARN, "Lost it (%s): trying again in %d s", sinfo.error, sinfo.wait_s);
+            else if(!last_offline) say(C_WARN, "No network: waiting for it");
+            lost = 1;
+        } else if(st == SRC_STREAM && lost) {
+            say(C_TEXT, "Joined again");
+            lost = 0;
+        }
         last_st = st;
+        last_fails = sinfo.fails;
+        last_offline = sinfo.offline;
         dirty |= D_PANEL;
     }
     if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) {

@@ -102,6 +102,16 @@ the HTTPS stations then fail on their certificates' dates.
 the next rate down is taken. The BBC's stations are always opened from their list of rates, whichever of them the
 directory's entry names, so BBC Radio 3 plays at 320 kbit/s (AAC, 48 kHz stereo) where the link allows.
 
+**When a station drops.** Many stations end a listener's connection after some hours (a day, often), and a network
+can fail. The station is then joined again from the address it was chosen by, its playlists, redirects and HLS master
+read again, so that an address handed out for one listen (with a token in it) is not asked again. It is tried after
+1 s, then 2, 4, 8, 15 and 30 s, and every 30 s from then on, for as long as it takes: *Lost it (why): trying again in
+8 s*, then *Joined again*. A station that goes quiet without dropping is treated the same: nothing has come for 10 s
+on a transfer the radio has not held back, or no sound for 15 s (a trickle, an HLS playlist that has stopped moving).
+While `net_poll` says the Wi-Fi is down it shows *No network*, and the tries wait for it, uncounted. A live HLS
+station gone back in (90 s or more behind) goes on from where it was. One that has never played is given up after
+eight tries, and an answer of 4xx then ends it at once, as before.
+
 **On a PicoMitePC3, turn Bluetooth off for it** (`OPTION RADIO WEB`). With the chip's Bluetooth half on, the WiFi
 brought 20 to 40 KB/s at best on the test board, and nothing for seconds at a time; with it off, a steady flow.
 

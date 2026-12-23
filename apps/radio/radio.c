@@ -173,7 +173,7 @@ static void keep(const entry *e) {
    is stopped. fav: what F keeps, or NULL. Returns 0, or 1 if it could not be played. */
 static int play(const char *url, const char *path, const entry *fav) {
     char buf[160];
-    int st, last_st = -1, said_format = 0, said_playing = -1, pause = 0, c, failed = 0;
+    int st, last_st = -1, said_format = 0, said_playing = -1, pause = 0, c, failed = 0, lost = 0, last_fails = 0, last_offline = 0;
     uint64_t t0, now, t_poll = 0, t_stat = 0, last_us = 0, gap, worst_gap = 0, t_loop;
     uint32_t last_bytes = 0;
 
@@ -189,12 +189,18 @@ static int play(const char *url, const char *path, const entry *fav) {
         gap = now - t_loop;                     /* the longest the loop was away: what the sound ring must cover */
         t_loop = now;
         if(gap > worst_gap && player_playing()) worst_gap = gap;
-        if(st != last_st) {
+        if(st != last_st || (st == SRC_WAIT && (sinfo.fails != last_fails || sinfo.offline != last_offline))) {
             if(st == SRC_OPENING && last_st != SRC_WAIT) printf("Opening %s\n", sinfo.url);
+            else if(st == SRC_STREAM && lost) { puts("Joined again"); lost = 0; }
             else if(st == SRC_STREAM && sinfo.connects <= 1 && sinfo.name[0]) printf("Station: %s%s%s%s\n", sinfo.name, sinfo.genre[0] ? " (" : "", sinfo.genre, sinfo.genre[0] ? ")" : "");
-            else if(st == SRC_WAIT) printf("Lost it (%s): trying again\n", sinfo.error);
-            else if(st == SRC_FAILED) { printf("Cannot play it: %s\n", sinfo.error); failed = 1; break; }
+            else if(st == SRC_WAIT) {
+                if(!sinfo.offline) printf("Lost it (%s): trying again in %d s\n", sinfo.error, sinfo.wait_s);
+                else if(!last_offline) puts("No network: waiting for it");
+                lost = 1;
+            } else if(st == SRC_FAILED) { printf("Cannot play it: %s\n", sinfo.error); failed = 1; break; }
             last_st = st;
+            last_fails = sinfo.fails;
+            last_offline = sinfo.offline;
         }
         if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) { printf("%s\n", radio_format(buf, sizeof buf)); said_format = 1; if(path || source_behind(NULL) >= 90) progress(); }
         if(sinfo.title_changed) { sinfo.title_changed = 0; printf("Title: %s\n", sinfo.title); }

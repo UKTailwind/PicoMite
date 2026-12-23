@@ -12,8 +12,15 @@
      segments are fetched one after another, starting three from the end of a live one, and the playlist read
      again when they run out. A segment is MPEG-TS (the audio stream's PES packets taken out) or packed audio (its
      ID3 tag passed over); fragmented MP4 and encrypted segments are refused.
-   - A station that drops is joined again after 1 s, then 2, 4 and 8; eight failures in a row end it. What had
-     arrived goes on playing meanwhile, and the player finds the next frame in what comes after. */
+   - A station that drops is joined again from its own address, the one asked for: the playlists, redirects and
+     HLS master are read again, so that an address found on the way with a token that has run out (or a server
+     that turns away who stayed too long: a day, often) is not asked again. What had arrived goes on playing
+     meanwhile, and the player finds the next frame in what comes after. Once it has played it is tried after
+     1 s, then 2, 4, 8, 15 and 30 s, and every 30 s from then on, for as long as it takes; while the network is
+     down (net_poll) the tries wait for it, uncounted. One that has never played is given up after eight tries.
+   - A live station that has gone quiet is dropped and joined again: when nothing has come for 10 s on a transfer
+     that is not held back (by the stream ring being full), or the sound has been out for 15 s (a trickle too slow
+     for it, an HLS playlist that no longer moves, what comes not sound). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,9 +51,13 @@ int hls_back;                                   /* -back: a station is begun thi
 int hls_seek(int seconds) { (void)seconds; return -1; }
 int source_behind(int *kept) { (void)kept; return -1; }
 #endif
+#define QUIET_S   10                            /* nothing come for this long on a transfer: dropped */
+#define STARVED_S 15                            /* a live station's sound out for this long: dropped */
+
 static int state, verbose, verify, depth, fails, retry_s;
 static const char *ca_file;
-static uint64_t retry_at, stream_t;
+static uint64_t retry_at, stream_t, got_t, sound_t;     /* got_t: when the transfer last gave bytes (or began);
+                                                           sound_t: when a live station's sound was last playing */
 static int fd = -1, fd_ts;
 
 /* rel as an address of its own, from the address it was found at (a playlist's line, a redirect) */
@@ -63,11 +74,21 @@ static void url_join(char *out, size_t size, const char *base, const char *rel) 
     else snprintf(out, size, "%.*s%s", (int)(q - base), base, rel);
 }
 
+static int has_played(void) { return sinfo.connects > 0 && pinfo.decoded > 0; }
+
+/* the station dropped: joined again after a wait (source_pump), or given up if it has never played */
 static void retry(const char *why) {
+    static const uint8_t played_wait[] = { 1, 2, 4, 8, 15, 30 };
     if(why != NULL) snprintf(sinfo.error, sizeof sinfo.error, "%s", why);
-    if(++fails > 8) { state = SRC_FAILED; return; }
-    retry_s = retry_s ? (retry_s < 8 ? retry_s * 2 : 8) : 1;
+    ++fails;
+    if(!has_played()) {
+        if(fails > 8) { state = SRC_FAILED; return; }
+        retry_s = fails < 4 ? 1 << (fails - 1) : 8;
+    } else
+        retry_s = played_wait[fails <= 6 ? fails - 1 : 5];
     retry_at = now_us() + (uint64_t)retry_s * 1000000u;
+    sinfo.fails = fails;
+    sinfo.wait_s = retry_s;
     state = SRC_WAIT;
 }
 
@@ -206,6 +227,8 @@ static uint64_t hls_hold;                       /* no segment asked for before t
 static char *pl, pl_url[sizeof sinfo.url];      /* the media playlist, and where it came from */
 static int pl_len;
 static long hls_first, hls_count, hls_next = -1, hls_target;
+static long hls_resume = -1;                    /* joined again: the segment to go on from, if it had been gone back in */
+static char origin[sizeof sinfo.url];           /* the address asked for (source_open's): what a drop is joined from */
 static uint64_t hls_loaded;
 static long seg_ms = 6000;                      /* a segment's length, from the playlist's first #EXTINF */
 static uint32_t seg_got, seg_size;
@@ -357,11 +380,17 @@ static void hls_playlist(const char *from) {
         hls_first = first;
         hls_count = count;
         if(hls_next < 0) {                      /* the start: a live one three segments from its end */
-            hls_next = hls_endlist || count <= 3 ? first : first + count - 3;
-            if(hls_back > 0 && !hls_endlist) {  /* (begun behind: as far back as asked, or as the playlist goes) */
-                hls_next -= (long)hls_back * 1000 / seg_ms;
-                if(hls_next < first) hls_next = first;
+            if(hls_resume >= first && hls_resume < first + count) hls_next = hls_resume;   /* (joined again behind live: where it was) */
+            else {
+                hls_next = hls_endlist || count <= 3 ? first : first + count - 3;
+                if(hls_back > 0 && !hls_endlist) {  /* (begun behind: as far back as asked, or as the playlist goes) */
+                    hls_next -= (long)hls_back * 1000 / seg_ms;
+                    if(hls_next < first) hls_next = first;
+                }
             }
+            hls_resume = -1;
+            dry_seen = pinfo.underruns;         /* (a drop's silence is not the link being too slow) */
+            dry_count = 0;
             sinfo.live = !hls_endlist;
             player_live(0);                     /* (the rings' level is ours to set here: no trim) */
             sinfo.connects++;
@@ -465,11 +494,53 @@ static void hls_step(void) {
     }
 }
 
+/* sinfo.url opened: source_open's, and a drop's joined again */
+static void begin_net(void) {
+    hls = H_OFF;
+    master[0] = 0;
+    trying_master = 0;
+    depth = 0;
+    {   /* (a Unified Streaming media playlist: its master first, see above) */
+        const char *p = strstr(sinfo.url, ".isml/");
+        size_t n = strlen(sinfo.url);
+        if(p != NULL && n > 5 && !strcasecmp(sinfo.url + n - 5, ".m3u8") && strcmp(p + 6, ".m3u8") != 0 && strchr(p + 6, '/') == NULL) {
+            snprintf(given, sizeof given, "%s", sinfo.url);
+            snprintf(sinfo.url + (p + 6 - sinfo.url), sizeof sinfo.url - (size_t)(p + 6 - sinfo.url), ".m3u8");
+            trying_master = 1;
+        }
+    }
+    start(sinfo.url, 0);
+}
+
+/* The station as it is given up, to be joined again from its own address after retry's wait (source_pump). A live
+   HLS station that had been gone back in (90 s or more behind) goes on from where it was, if its playlist still has
+   it; one at its live end starts there again. */
+static void drop(const char *why) {
+    int behind = source_behind(NULL);
+    hls_resume = behind >= 90 ? hls_next : -1;
+    if(easy != NULL) {
+        curl_multi_remove_handle(multi, easy);
+        curl_easy_cleanup(easy);
+        easy = NULL;
+    }
+    hls = H_OFF;
+    sinfo.drops++;
+    retry(why);
+}
+
+/* an HLS station's transfers keep failing: one that has played is joined again, as a plain stream is; one that has
+   never played is given up */
+static void hls_lost(const char *why) {
+    if(trying_master || !has_played()) { hls_fail(why); return; }
+    fails = 0;
+    drop(why);
+}
+
 /* an HLS transfer has ended */
 static void hls_finished(CURLcode result, const char *from, const char *why) {
     if(hls == H_PLAYLIST) {
         if(result == CURLE_OK && mode == 2) { fails = 0; retry_s = 0; hls_playlist(from); return; }
-        if(pl != NULL) { hls = H_IDLE; hls_loaded = now_us(); hls_changed = 0; if(++fails > 8) hls_fail(why); return; }   /* (read it again shortly) */
+        if(pl != NULL) { hls = H_IDLE; hls_loaded = now_us(); hls_changed = 0; if(++fails > 8) hls_lost(why); return; }   /* (read it again shortly) */
         hls = H_OFF;
         retry(why);
         return;
@@ -490,7 +561,7 @@ static void hls_finished(CURLcode result, const char *from, const char *why) {
             if(++hls_missed >= 4) {             /* nor will any: the station is not sending */
                 char msg[sizeof sinfo.error];
                 snprintf(msg, sizeof msg, "its segments do not come (%.200s)", why);
-                hls_fail(msg);
+                hls_lost(msg);
                 return;
             }
         }
@@ -545,6 +616,7 @@ static int has(const char *s, const char *word) { return strstr(s, word) != NULL
 static size_t write_cb(char *p, size_t size, size_t nmemb, void *user) {
     int n = (int)(size * nmemb);
     (void)user;
+    got_t = now_us();
     if(mode == 0 && want) {
         mode = want;
         text_len = 0;
@@ -684,8 +756,9 @@ static void finished(CURLcode result) {
     if(result == CURLE_HTTP_RETURNED_ERROR) snprintf(sinfo.error, sizeof sinfo.error, "the server answered %ld", code);
     else snprintf(sinfo.error, sizeof sinfo.error, "%s", result == CURLE_OK ? "the server closed the stream" : errbuf[0] ? errbuf : curl_easy_strerror(result));
     if(was == 1 && !sinfo.live) { player_eof(); state = SRC_DONE; return; }  /* (a file cut short: what there is) */
-    if(result == CURLE_HTTP_RETURNED_ERROR && code >= 400 && code < 500 && code != 408 && code != 429) {
-        state = SRC_FAILED;                     /* refused, or not there: asking again will not change it */
+    if(result == CURLE_HTTP_RETURNED_ERROR && code >= 400 && code < 500 && code != 408 && code != 429 && !has_played()) {
+        state = SRC_FAILED;                     /* refused, or not there: asking again will not change it (once it has
+                                                   played, it may: a token run out, a listener turned away for a time) */
         return;
     }
     retry(NULL);
@@ -717,6 +790,7 @@ static int start(const char *url, int what) {
     mode = paused = 0;
     want = what;
     errbuf[0] = 0;
+    got_t = now_us();
     curl_easy_setopt(easy, CURLOPT_URL, url);
     source_common(easy);
     curl_easy_setopt(easy, CURLOPT_HTTPHEADER, hdrs);
@@ -730,6 +804,32 @@ static int start(const char *url, int what) {
     curl_multi_add_handle(multi, easy);
     if(what != 3 && hls != H_IDLE && !(hls == H_PLAYLIST && pl != NULL)) state = SRC_OPENING;
     return 0;
+}
+
+/* the network there: net_poll says 2 joined (with an address), 1 not joined, 0 no Wi-Fi here (taken as there, as the
+   firmware has its own way). A PC's is there unless a file "offline" is in the folder it runs in (a test's). */
+static int net_up(void) {
+#ifdef HOST
+    return access("offline", F_OK) != 0;
+#else
+    return cmm2->net_poll() != 1;
+#endif
+}
+
+/* a live station gone quiet, dropped (see the top) */
+static void watch(void) {
+    char why[48];
+    uint64_t t = now_us();
+    if(state != SRC_STREAM || !sinfo.live || !player_starved()) sound_t = t;
+    else if(t - sound_t > (uint64_t)STARVED_S * 1000000u) {
+        snprintf(why, sizeof why, "no sound for %d s", STARVED_S);
+        drop(why);
+        return;
+    }
+    if(state == SRC_STREAM && sinfo.live && easy != NULL && !paused && t - got_t > (uint64_t)QUIET_S * 1000000u) {
+        snprintf(errbuf, sizeof errbuf, "nothing has come for %d s", QUIET_S);
+        finished(CURLE_OPERATION_TIMEDOUT);
+    }
 }
 #endif
 
@@ -757,21 +857,12 @@ int source_open(const char *url) {
         return state = SRC_STREAM;
     }
 #ifdef WITH_NET
-    hls = H_OFF;
-    master[0] = 0;
-    trying_master = no_lower = dry_count = 0;
+    snprintf(origin, sizeof origin, "%s", url);
+    no_lower = dry_count = 0;
     cur_bw = hls_cap = stepping = 0;
     dry_seen = 0;
-    {   /* (a Unified Streaming media playlist: its master first, see above) */
-        const char *p = strstr(sinfo.url, ".isml/");
-        size_t n = strlen(sinfo.url);
-        if(p != NULL && n > 5 && !strcasecmp(sinfo.url + n - 5, ".m3u8") && strcmp(p + 6, ".m3u8") != 0 && strchr(p + 6, '/') == NULL) {
-            snprintf(given, sizeof given, "%s", sinfo.url);
-            snprintf(sinfo.url + (p + 6 - sinfo.url), sizeof sinfo.url - (size_t)(p + 6 - sinfo.url), ".m3u8");
-            trying_master = 1;
-        }
-    }
-    start(sinfo.url, 0);
+    hls_resume = -1;
+    begin_net();
     return state;
 #else
     snprintf(sinfo.error, sizeof sinfo.error, "this build has no network");
@@ -793,7 +884,16 @@ int source_pump(void) {
         return state;
     }
 #ifdef WITH_NET
-    if(state == SRC_WAIT && now_us() >= retry_at) start(sinfo.url, 0);
+    if(state == SRC_WAIT && now_us() >= retry_at) {
+        if(!net_up()) {                         /* (no network: waited for, the tries not counted) */
+            sinfo.offline = 1;
+            retry_at = now_us() + 1000000u;
+        } else {
+            if(sinfo.offline) { sinfo.offline = 0; fails = 0; }
+            snprintf(sinfo.url, sizeof sinfo.url, "%s", origin);   /* (its own address again) */
+            begin_net();
+        }
+    }
     if(master[0] && hls != H_OFF && pinfo.underruns != dry_seen) {  /* the sound ran dry: twice in 90 s is the link */
         uint64_t t = now_us();
         dry_seen = pinfo.underruns;
@@ -804,11 +904,12 @@ int source_pump(void) {
     if(easy != NULL) {
         CURLMsg *m;
         int running, left;
-        if(paused && player_room() >= 32768) { paused = 0; curl_easy_pause(easy, CURLPAUSE_CONT); }
+        if(paused && player_room() >= 32768) { paused = 0; got_t = now_us(); curl_easy_pause(easy, CURLPAUSE_CONT); }
         curl_multi_perform(multi, &running);
         while(easy != NULL && (m = curl_multi_info_read(multi, &left)) != NULL)
             if(m->msg == CURLMSG_DONE && m->easy_handle == easy) finished(m->data.result);
     }
+    watch();
 #endif
     return state;
 }

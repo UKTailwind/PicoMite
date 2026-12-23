@@ -70,6 +70,7 @@ int player_room(void) { return (int)(ssize - scount); }
 int player_stream_bytes(void) { return (int)scount + ilen - ipos; }
 int player_short(void) { return player_stream_bytes() >= (64 << 10) && rwr - rrd < rframes / 3 * 2; }
 int player_playing(void) { return playing; }
+int player_starved(void) { return out_mode != OUT_NONE && !playing && !held; }
 void player_pause(int on) { held = on; }
 void player_volume(int percent) { gain = percent <= 0 ? 0 : percent >= 100 ? 4096 : percent * 4096 / 100; }
 void player_eof(void) { eof = 1; }
@@ -192,8 +193,10 @@ HOT static void resample(const int16_t *in, int n, int ch, int rate) {
 
 /* the sound not yet decoded, in milliseconds: the stream ring's and frame buffer's bytes at the stream's mean rate */
 static int stream_ms(void) {
-    if(pinfo.bytes_in == 0 || pinfo.rate == 0) return 0;
-    return (int)((uint64_t)player_stream_bytes() * pinfo.frames_in * 1000u / pinfo.bytes_in / (uint32_t)pinfo.rate);
+    uint64_t per_s;                             /* (the stream's bytes a second) */
+    if(pinfo.frames_in == 0 || pinfo.rate == 0) return 0;
+    per_s = pinfo.bytes_in * (uint32_t)pinfo.rate / pinfo.frames_in;
+    return per_s ? (int)((uint64_t)player_stream_bytes() * 1000u / per_s) : 0;
 }
 
 /* The trim, once a second while a live station plays: the sound not yet played (in both rings) is held near what it
