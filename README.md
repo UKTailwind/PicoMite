@@ -89,13 +89,17 @@ Each variant is selected with `-DCOMPILE=<variant>`, which forces the matching
 Valid `<variant>` names:
 
 - **RP2040:** `PICO` &nbsp; `PICOMIN` &nbsp; `PICOUSB` &nbsp; `VGA` &nbsp; `M2P1VGA` &nbsp; `M1P1VGA` &nbsp; `M1P1HDMI` &nbsp; `Z0P1HDMI` &nbsp; `VGAUSB` &nbsp; `WEB`
-- **RP2350:** `PICORP2350` &nbsp; `PICOUSBRP2350` &nbsp; `VGARP2350` &nbsp; `VGAUSBRP2350` &nbsp; `WEBRP2350` &nbsp; `PICOBTRP2350` &nbsp; `PICOBTHRP2350` &nbsp; `HDMI` &nbsp; `M2P2HDMI` &nbsp; `M2P2HDMIUSB` &nbsp; `M2P2VGA` &nbsp; `M1P2VGA` &nbsp; `M1P2HDMI` &nbsp; `Z0P2HDMI` &nbsp; `HDMIUSB` &nbsp; `HDMIWEB` &nbsp; `HDMIBTH` &nbsp; `PC3` &nbsp; `PICOCALC`
+- **RP2350:** `PICORP2350` &nbsp; `PICOUSBRP2350` &nbsp; `VGARP2350` &nbsp; `VGAUSBRP2350` &nbsp; `WEBRP2350` &nbsp; `PICOBTRP2350` &nbsp; `PICOBTHRP2350` &nbsp; `HDMI` &nbsp; `M2P2HDMI` &nbsp; `M2P2HDMIUSB` &nbsp; `M2P2VGA` &nbsp; `M1P2VGA` &nbsp; `M1P2HDMI` &nbsp; `Z0P2HDMI` &nbsp; `HDMIUSB` &nbsp; `HDMIWEB` &nbsp; `HDMIBTH` &nbsp; `PC3` &nbsp; `PICOCALC` &nbsp; `WEBUSBRP2350` &nbsp; `HDMIUSBWIFI`
 
 (Variant names are case-insensitive on the command line.)
 
 `PICOCALC` is the dedicated RP2350B PicoCalc build for 16 MiB Flash and
 PSRAM, with WiFi, buffered LCD and APP support. See the
 [PicoCalc review](docs/PicoCalc_Build_Review.md). Fork hardware UAT is pending.
+
+`HDMIUSBWIFI` is HDMI and USB with WiFi through a Pico W or Pico 2 W on the
+USB port ([USB Wi-Fi adapter](usbwifi/README.md)). `WEBUSBRP2350` has WiFi, a
+USB keyboard and loadable programs without a video output.
 
 `M2P2HDMI`, `M2P2VGA` and `M2P1VGA` set the factory wiring of the
 Murmulator 2 boards. Both M2 VGA variants use PicoMiteVGA's 4-bit RGB121
@@ -131,10 +135,11 @@ settings, I2S setup and PIO/DMA resources, and the
 
 ## Documentation
 
-The **PicoMite V8 native C/TCC/ELF RC8** release notes
-are in [`docs/PicoMite-V8.00.00-tcc-elf-RC8.md`](docs/PicoMite-V8.00.00-tcc-elf-RC8.md).
-The 30-configuration audit is in [RC8 build and Flash layout](docs/PicoMite-V8-RC8-build-and-flash.md).
-The [RC7 notes](docs/PicoMite-V8.00.00-tcc-elf-RC7.md) and its
+The **PicoMite V8 native C/TCC/ELF RC9** release notes
+are in [`docs/PicoMite-V8.00.00-tcc-elf-RC9.md`](docs/PicoMite-V8.00.00-tcc-elf-RC9.md).
+The 32-configuration audit is in [RC9 build and Flash layout](docs/PicoMite-V8-RC9-build-and-flash.md).
+The [RC8 notes](docs/PicoMite-V8.00.00-tcc-elf-RC8.md) with their
+[build audit](docs/PicoMite-V8-RC8-build-and-flash.md), and the [RC7 notes](docs/PicoMite-V8.00.00-tcc-elf-RC7.md) and its
 [build audit](docs/PicoMite-V8-merge-build-and-flash.md) remain historical records.
 
 The fork's **V7.00.00 native C / TCC / ELF RC6** notes (tag
