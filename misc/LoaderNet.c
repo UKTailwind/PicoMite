@@ -212,9 +212,9 @@ static void ln_udp_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip
 /* ---- the services ---- */
 int LoaderNetPoll(void)
 {
+    WifiJoinWait(0); // (the boot's join, if its first try is still going on: net/WiFi.c)
     if (!startupcomplete)
         return 0;
-    WifiJoinWait(0); // (the boot's join, if its first try is still going on: net/WiFi.c)
     ProcessWeb(1);
     ProcessBT(); // (a program that waits on the network keeps a Bluetooth speaker fed)
     struct netif *n = netif_list;
@@ -311,9 +311,9 @@ int LoaderNetDns(const char *name, uint8_t ip[4])
         memcpy(ip, &a, 4);
         return 0;
     }
+    WifiJoinWait(0); // (as net_poll)
     if (!startupcomplete)
         return -E_NODEV;
-    WifiJoinWait(0); // (as net_poll)
     if (ln_dnsstate && strcmp(name, ln_dnsname) == 0)
     {
         if (ln_dnsstate == 1)

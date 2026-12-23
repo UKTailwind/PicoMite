@@ -289,7 +289,7 @@
                 WifiJoinNTP = 1; // no RTC configured: its clock by NTP once it has joined, as WEBUSBRP2350's boot does
 #endif
         }
-        else if (*Option.SSID)
+        else if (*Option.SSID && !CurrentLinePtr && !LoaderActive) // (not into a program's output)
             MMPrintString("WiFi adapter not found\r\n");
     }
 #endif
@@ -469,15 +469,26 @@
         return WifiJoining == 1 && wj.first;
     }
 
+    // there is something to wait for: the first try, or a USB Wi-Fi adapter still to be looked for (UsbWifiLook, 5 s from
+    // the start), whose join follows
+    static bool wj_coming(void)
+    {
+#ifdef USBWIFI_HOST
+        if (USBWIFI_LOOKING)
+            return true;
+#endif
+        return WifiJoining == 2 || WifiJoinFirst();
+    }
+
     /* The network is asked for: the first try waited for, if it is going on (say: what it comes to is printed). USB,
        Bluetooth and the consoles run meanwhile, and a Ctrl-C ends it; the join goes on whatever ends the wait. */
     void WifiJoinWait(int say)
     {
-        if (WebInCallback || !(WifiJoining == 2 || WifiJoinFirst()))
+        if (WebInCallback || !wj_coming())
             return;
         uint8_t was = wj.waited;
         wj.waited = say ? 2 : 1;
-        while (!MMAbort && (WifiJoining == 2 || WifiJoinFirst()))
+        while (!MMAbort && wj_coming())
         {
             ProcessWeb(1);
             ProcessBT();
@@ -500,8 +511,8 @@
         WifiJoinNTP = 0;
     }
 
-    // the boot's, and a late USB Wi-Fi adapter's: the join started, and not waited for
-    void WebConnectBoot(void)
+    // the join started, and not waited for (say: "connecting to WiFi..." is printed)
+    static void wj_connect(int say)
     {
         WifiJoining = 0; // (one going on is started again here)
         WifiJoinNTP = 0;
@@ -521,16 +532,17 @@
                 cyw43_arch_enable_sta_mode();
             if (*Option.hostname)
             {
-                MMPrintString(Option.hostname);
+                if (say)
+                    MMPrintString(Option.hostname);
                 netif_set_hostname(cyw43_state.netif, Option.hostname);
             }
             cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
-            MMPrintString(" connecting to WiFi...\r\n");
+            if (say)
+                MMPrintString(" connecting to WiFi...\r\n");
             WIFIconnected = 0;
             LastWifiErr = 0;
             wj.wait_s = 1;
             wj.refusals = 0;
-            wj.waited = 0; // (an error that ended a wait left it set)
             wj.first = time_us_64() + WJ_FIRST_US;
             wj_start();
             WifiJoining = 1;
@@ -542,10 +554,17 @@
         }
     }
 
-    // WEB CONNECT's: the same, and its first try waited for
+    // the boot's, and a USB Wi-Fi adapter's found after it (while a program may be running)
+    void WebConnectBoot(void)
+    {
+        wj_connect(!CurrentLinePtr && !LoaderActive);
+    }
+
+    // WEB CONNECT's: the first try waited for
     void WebConnect(void)
     {
-        WebConnectBoot();
+        wj.waited = 0; // (an error that ended a wait left it set)
+        wj_connect(1);
         WifiJoinWait(1);
     }
 
@@ -908,6 +927,8 @@ void cmd_web(void)
 #endif
 {
         unsigned char *tp;
+        if (!startupcomplete)
+                WifiJoinWait(!CurrentLinePtr); // (a USB Wi-Fi adapter not looked for yet)
         if (!startupcomplete) // the radio didn't start at boot: nothing here can reach it
         {
 #if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)

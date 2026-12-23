@@ -2018,6 +2018,11 @@ void usbwifi_look_at(uint64_t at)
     if (ADAPTER_MODE)
         UW->look_at = at;
 }
+
+bool usbwifi_looking(void)
+{
+    return ADAPTER_MODE && UW->look_at;
+}
 #else
 bool cyw43_wifi_scan_active(cyw43_t *self)
 {
