@@ -284,7 +284,8 @@ When the program finishes (normally, with `END`, or with an error), FM relaunche
 FM saves its full state when exiting or launching a program:
 
 - Both panel paths, drives, and scroll positions.
-- Active panel selection.
+- The highlighted file in each panel, by name: the highlight goes back to the same file when a program has added or deleted others.
+- Which panel is active.
 - Per-panel sort mode.
 - Per-panel filename filter.
 

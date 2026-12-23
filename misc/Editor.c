@@ -1043,6 +1043,7 @@ static int fm_path_contains_icase(const char *parent, const char *child);
 static int fm_copy_dir_recursive(int srcfs, const char *srcdir, int dstfs, const char *dstdir,
                                  char *status, int statuslen, int *file_count, int *dir_count);
 static int fm_get_entry_at(fm_panel_t *panel, int index, fm_entry_t *entry, char *errmsg, int errmsglen);
+static int fm_select_name(fm_panel_t *panel, const char *name);
 static const char *fm_top_help_line(int width);
 static void fm_format_panel_entry(const fm_panel_t *panel, int idx, char *out, int outlen);
 
@@ -1454,14 +1455,17 @@ static int fm_parse_panel_context_line(const char *line, fm_panel_t *panel)
     return 1;
 }
 
-static int fm_load_context(fm_panel_t *panels, int *active)
+// (noinline, and fm_save_context: their buffers would be on the stack for as long as FM is open)
+static int __attribute__((noinline)) fm_load_context(fm_panel_t *panels, int *active)
 {
     lfs_file_t file;
-    char buf[FF_MAX_LFN * 2 + 256];
+    char buf[FF_MAX_LFN * 4 + 256];
     char *line;
     int n;
     int restored_any = 0;
     int degraded = 0;
+    int restored[2] = {0, 0};
+    char *name[2] = {NULL, NULL};
 
     if (!panels || !active)
         return 0;
@@ -1485,14 +1489,14 @@ static int fm_load_context(fm_panel_t *panels, int *active)
         if (strncmp(line, "P0=", 3) == 0)
         {
             if (fm_parse_panel_context_line(line + 3, &panels[0]))
-                restored_any = 1;
+                restored_any = restored[0] = 1;
             else
                 degraded = 1;
         }
         else if (strncmp(line, "P1=", 3) == 0)
         {
             if (fm_parse_panel_context_line(line + 3, &panels[1]))
-                restored_any = 1;
+                restored_any = restored[1] = 1;
             else
                 degraded = 1;
         }
@@ -1504,12 +1508,31 @@ static int fm_load_context(fm_panel_t *panels, int *active)
             else
                 degraded = 1;
         }
+        else if (strncmp(line, "N0=", 3) == 0)
+            name[0] = line + 3;
+        else if (strncmp(line, "N1=", 3) == 0)
+            name[1] = line + 3;
+    }
+
+    /* The line numbers are the lists' as they were: a program run from FM, or anything done at the prompt, may have
+       added or deleted a file since, so the highlight goes back to the file it was on. */
+    for (int i = 0; i < 2; i++)
+    {
+        if (restored[i] && name[i] && name[i][0])
+            fm_select_name(&panels[i], name[i]);
     }
 
     return restored_any ? (degraded ? 2 : 1) : 0;
 }
 
-static void fm_save_context(const fm_panel_t *panels, int active)
+static const char *fm_selected_name(const fm_panel_t *panel)
+{
+    if (!panel->cache_valid || !panel->entries || panel->selected < 0 || panel->selected >= panel->entry_count)
+        return "";
+    return panel->entries[panel->selected].name;
+}
+
+static void __attribute__((noinline)) fm_save_context(const fm_panel_t *panels, int active)
 {
     lfs_file_t file;
     /* Dedup cache: skip the flash write when the context is unchanged.
@@ -1519,7 +1542,7 @@ static void fm_save_context(const fm_panel_t *panels, int active)
        collision can never match a different-length context. */
     static int prev_len = -1;
     static uint32_t prev_crc = 0;
-    char data[FF_MAX_LFN * 2 + 256] = {0};
+    char data[FF_MAX_LFN * 4 + 256] = {0};
     int n;
 
     if (!panels)
@@ -1547,6 +1570,13 @@ static void fm_save_context(const fm_panel_t *panels, int active)
 
     if (n <= 0 || n >= (int)sizeof(data))
         return;
+
+    /* The highlighted files' names, on lines of their own (older firmware passes over them); left out if they do not fit */
+    int names = snprintf(data + n, sizeof(data) - n, "N0=%s\nN1=%s\n", fm_selected_name(&panels[0]), fm_selected_name(&panels[1]));
+    if (names > 0 && names < (int)sizeof(data) - n)
+        n += names;
+    else
+        data[n] = 0;
     uint32_t crc = lfs_crc(0xffffffff, data, n);
     if (n == prev_len && crc == prev_crc)
         return; // unchanged -> skip the flash write
@@ -2327,6 +2357,24 @@ static int fm_get_entry_at(fm_panel_t *panel, int index, fm_entry_t *entry, char
 
     *entry = panel->entries[index];
     return 1;
+}
+
+/* The highlight put on the entry called name, on the row of the screen it was on. Left where it is if there is none
+   (the file deleted, or hidden by the filter). */
+static int fm_select_name(fm_panel_t *panel, const char *name)
+{
+    if (!fm_build_panel_cache(panel, NULL, 0))
+        return 0;
+    for (int i = 0; i < panel->entry_count; i++)
+    {
+        if (strcmp(panel->entries[i].name, name) == 0)
+        {
+            panel->top += i - panel->selected;
+            panel->selected = i;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void fm_set_status_to_selected(fm_panel_t *panel, char *status, int statuslen)
@@ -5481,6 +5529,8 @@ fm_relaunch:
             }
 
             fm_pending_edit_seek_valid = 0;
+            p->cache_valid = 0; // the new file highlighted: FM comes back to it from the editor, or after F2 there runs it
+            fm_select_name(p, newname);
             snprintf(status, sizeof(status), "Created %s", newname);
             edit_from_fm = 1;
             done = 1;
