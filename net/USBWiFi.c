@@ -158,6 +158,7 @@ typedef struct
     uint32_t join_count;
     usbwifi_join_t last_join; // the last network joined, for an adapter that comes back (it is in RAM only)
     bool join_wanted;
+    bool join_seen;  // the last join has been seen to join (cyw43_tcpip_link_status)
     bool ip_cfg_due; // a static address to give again once the link is up
     uint32_t country_code;
 } uw_vars_t;
@@ -238,6 +239,7 @@ static void uw_vars_clear(void)
 #define join_count (UW->join_count)
 #define last_join (UW->last_join)
 #define join_wanted (UW->join_wanted)
+#define join_seen (UW->join_seen)
 #define ip_cfg_due (UW->ip_cfg_due)
 #define country_code (UW->country_code)
 
@@ -1729,6 +1731,7 @@ static void adapter_back(void)
     if (join_wanted)
     {
         join_result = CYW43_LINK_JOIN;
+        join_seen = false;
         if (control(USBWIFI_REQ_JOIN, false, &last_join, sizeof(last_join), 1000) >= 0)
             join_count = status_count;
         ip_cfg_due = ip_cfg_given && (ip_cfg[0] | ip_cfg[1] | ip_cfg[2] | ip_cfg[3]); // (a static address)
@@ -1874,6 +1877,16 @@ int cyw43_tcpip_link_status(cyw43_t *self, int itf)
     struct netif *n = &self->netif[itf];
     if (itf != CYW43_ITF_STA || !sta_on)
         return CYW43_LINK_DOWN;
+    /* The adapter keeps its power, and its network, while this end restarts, and a join makes it leave and join again. Its
+       address and its link were still the old ones for a second or so, and were taken for the new join's: "Connected" at
+       once, and then nothing answered for 3 s (23 December 2026). So a join counts once a status from after it shows a
+       signal, which the adapter gives as 0 while it is not joined. */
+    if (!join_seen)
+    {
+        if (status_count <= join_count + 1 || !(status.rssi || status.channel))
+            return cyw43_wifi_link_status(self, itf);
+        join_seen = true;
+    }
     if ((n->flags & (NETIF_FLAG_UP | NETIF_FLAG_LINK_UP)) == (NETIF_FLAG_UP | NETIF_FLAG_LINK_UP))
         return ip4_addr_isany_val(*netif_ip4_addr(n)) ? CYW43_LINK_NOIP : CYW43_LINK_UP;
     return cyw43_wifi_link_status(self, itf);
@@ -1899,6 +1912,7 @@ int cyw43_arch_wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_
     j.country[0] = (char)(country_code & 0xFF);
     j.country[1] = (char)(country_code >> 8 & 0xFF);
     join_result = CYW43_LINK_JOIN;
+    join_seen = false;
     last_join = j;
     join_wanted = true;
     if (control(USBWIFI_REQ_JOIN, false, &j, sizeof(j), 1000) < 0)
