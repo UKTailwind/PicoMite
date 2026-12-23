@@ -115,6 +115,28 @@ static void layout(void) {
 }
 static int list_rows(void) { return n_rows; }
 
+/* The screen is dimmed after a minute without a key or a touch, to spare it: the radio plays for hours on the same
+   picture. The next one brings its colours back (Peter, 23 December 2026). */
+#define DIM_AFTER 60000000u
+static int dimmed;
+static uint64_t input_at;                       /* the last key or touch */
+
+static int awake(void) {                        /* a key or a touch has come: 1 if the screen was dimmed */
+    int was = dimmed;
+    input_at = now_us();
+    if(was) {
+        scr_dim(dimmed = 0);
+        if(chatty) printf("[ui] screen bright\n");
+    }
+    return was;
+}
+
+static void dim(void) {
+    if(dimmed || now_us() - input_at < DIM_AFTER) return;
+    scr_dim(dimmed = 1);
+    if(chatty) printf("[ui] screen dimmed\n");
+}
+
 static void say(int colour, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -709,6 +731,7 @@ static void typed_key(int c) {
 
 static void key(int c) {
     char path[260];
+    awake();
     if(c == K_F12 || c == K_CTRLP) {            /* (while something is typed too: the keyboard's picture) */
         snprintf(path, sizeof path, "%sshot%02d.bmp", dir, ++shots);
         if(scr_save(path) == 0) printf("The screen is in %s\n", path);  /* (not on the screen: the next picture would show it) */
@@ -888,7 +911,9 @@ static void touches(void) {                     /* 50 times a second */
         t_gone = 0;
         t_x = t[0] < 0 ? 0 : t[0] >= scr_w ? scr_w - 1 : t[0];
         t_y = t[1] < 0 ? 0 : t[1] >= scr_h ? scr_h - 1 : t[1];
-        if(!t_down) touch_down(t_x, t_y);
+        if(awake() && !t_down) t_down = 1, t_on = P_NONE;       /* (a touch on a dimmed screen only brings it back: it may
+                                                                   have landed on Stop or Quit) */
+        else if(!t_down) touch_down(t_x, t_y);
         else touch_held(t_x, t_y);
     } else if(t_down && (from_sim || ++t_gone >= 2)) touch_up();     /* (a screen's own: gone for two readings) */
 }
@@ -961,6 +986,8 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
         note_until = now_us() + 60000000u;
     }
     wanted = ui_play;
+    dimmed = 0;
+    input_at = now_us();
     while(!quit) {
         pump();
         t = now_us();
@@ -978,6 +1005,7 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
                 if(alone) key(27);
             }
             touches();
+            dim();
         }
         if(!have_touch && t - t_find >= 1000000u) { find_touch(); t_find = t; }
         settle();

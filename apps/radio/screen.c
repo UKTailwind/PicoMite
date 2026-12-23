@@ -47,6 +47,14 @@ int scr_open(void) {
     return 0;
 }
 
+/* Only the colours change, so nothing is drawn again. Three tenths of each (Peter's choice, by eye), but four of the
+   chosen line's: with less, a mode that shows 8 levels of red and green and 4 of blue has it as black as the page. */
+void scr_dim(int on) {
+    uint8_t p[sizeof palette];
+    for(unsigned i = 0; i < sizeof palette; i++) p[i] = on ? (uint8_t)(palette[i] * (i / 3 == C_SELECT ? 4 : 3) / 10) : palette[i];
+    cmm2->video_palette(0, 16, p);
+}
+
 /* n pixels of line y from x, colour c: each of the mode's copies of the line. In 16 colours the left pixel of a pair
    is the low half of its byte. */
 static void span(int x, int y, int n, int c) {

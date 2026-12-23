@@ -2253,6 +2253,8 @@ The screen is the same on every board, 53 characters across where it is 320 pixe
 
 What is playing goes on playing while you look through the lists, search, or read a podcast's episodes.
 
+From the release after V8.00.00RC7, the screen goes dim when nobody has touched it or pressed a key for a minute, to spare it: the same picture in darker colours, with the sound as it was. The next key or touch brings the colours back. A key also does what it always does. A touch only brings the colours back, so that a finger put anywhere to wake the screen does not stop the radio.
+
 ### Stations
 
 Press S, type some words of a station's name and press Enter. The radio lists up to 20 stations from the directory, the most listened to first, each with its kind, its bit rate and its country. Enter plays the one on the bar. F keeps it as a favourite, and Esc goes back to your favourites.

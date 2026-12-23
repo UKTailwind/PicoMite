@@ -20,6 +20,7 @@ enum { C_BACK, C_PANEL, C_BAR, C_DIM, C_TEXT, C_BRIGHT, C_ACCENT, C_SELECT, C_GO
 extern int scr_w, scr_h;                        /* the screen, in pixels */
 
 int  scr_open(void);                            /* the mode set and the palette: 0, or -1 if this display cannot */
+void scr_dim(int on);                           /* the same picture in darker colours, or in its own again */
 void scr_rect(int x, int y, int w, int h, int colour);              /* filled */
 /* s from x in a field w pixels wide and 12 high: cut to the characters that fit, the rest of the field in bg */
 void scr_str(int x, int y, int w, const char *s, int fg, int bg);
