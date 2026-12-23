@@ -18,7 +18,8 @@
      frame at 1,023,000 a second (frank-apple's).
    - The keyboard: the character the firmware's layout (OPTION KEYBOARD) makes of a key is what the Apple is given; Return, Esc, Tab, Backspace (the left
      arrow, as on an Apple), Delete (DELETE) and the arrows as the Apple's. The Apple //e's Caps Lock is down at the start, as programs of the time want
-     capitals: the PC's Caps Lock key lets it up and puts it down again, and with it up, Shift makes the capitals. A key held repeats as an Apple's does.
+     capitals: the PC's Caps Lock key lets it up and puts it down again, and with it up, Shift makes the capitals. The PicoCalc's CapsLk does so too,
+     told by the letters it sends (picocalc_caps). A key held repeats as an Apple's does.
      The left Alt and Windows keys are the Open Apple key (button 0), the right ones the Closed Apple (button 1). frank-apple's keys: F11 the disk menu,
      F12 held runs as fast as it can, Scroll Lock does so until pressed again, F9 shows the speed; Ctrl+Alt+Delete starts the Apple again from cold.
      Ctrl+Pause (Ctrl+Break) is Ctrl+Reset: with the left Alt (Open Apple) held too, a //e starts again from cold. F10 changes MII's colour sets: NTSC,
@@ -480,6 +481,15 @@ static uint8_t apple_key(int c, int mods) {
     return (uint8_t)c;
 }
 
+/* The PicoCalc's CapsLk is not in the report: its keyboard keeps it, and sends the letters as capitals while it is on. So there (the one 320 x 320
+   screen) a letter without Shift tells it: a capital, CapsLk is on, which lets the Apple's Caps Lock up; a small letter, off, and the Apple's is down.
+   Not with Alt, which has it send capitals too, nor with Ctrl */
+static void picocalc_caps(int c, int mods) {
+    if(mode3 || video.width != 320 || video.height != 320 || (mods & (M_SHIFT | M_CTRL | M_LALT | M_RALT))) return;
+    if(c >= 'a' && c <= 'z') caps = true;
+    else if(c >= 'A' && c <= 'Z') caps = false;
+}
+
 /* a key going down: frank-apple's F-keys, the disk menu's keys while it is up, else the Apple's (main.c's process_keyboard) */
 static void colour_next(void);
 static void key_down(uint8_t key) {
@@ -603,6 +613,7 @@ static void keyboard_frame(void) {
         last = c;
         clear_held_key();
         if(c && !keypad) {
+            picocalc_caps(c, mods);
             uint8_t k = apple_key(c, mods);
             if(c == 10 && !in_raw(raw, 0x28) && !in_raw(raw, 0x58)) k = 0x0A;   /* (10 is Enter's, and Ctrl+J's: the Apple's down arrow) */
             if(k) key_down(k);
