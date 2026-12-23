@@ -14,12 +14,14 @@ radio. The Pico W runs `dongle/` (copy its .uf2 to it once). Three builds use it
 
 usbwifi/release holds what is posted with each release of the firmware for the adapter and for a USB Bluetooth dongle
 (tools/release_preflight.py checks them; Peter, 19 December 2026: "add the adapter and Realtek files to the release
-assets"): the adapter's firmware, usbwifi_adapter_picow_v0.5.uf2 and usbwifi_adapter_pico2w_v0.5.uf2, with
+assets"): the adapter's firmware, usbwifi_adapter_picow_v0.6.uf2 and usbwifi_adapter_pico2w_v0.6.uf2, with
 usbwifi_adapter_LICENCES.txt (the licences of the Pico SDK, TinyUSB, lwIP, Mbed TLS and the CYW43 driver, in full);
 Realtek's rtl8761bu_fw.bin and rtl8761bu_config.bin for a TP-Link UB500 or another RTL8761B dongle, unchanged from
-linux-firmware's rtl_bt, with LICENCE.rtlwifi-firmware.txt; and SHA256SUMS.txt. They are the Colour Maximite 2's
-8.00.00RC5 assets, byte for byte. To make the adapter's again after a change to dongle/ or usbwifi_protocol.h, build
-dongle/ with the Pico SDK for each board, name the .uf2 after main.c's VERSION, and write SHA256SUMS.txt again:
+linux-firmware's rtl_bt, with LICENCE.rtlwifi-firmware.txt; and SHA256SUMS.txt. All but the adapter's two .uf2 files
+are the Colour Maximite 2's 8.00.00RC5 assets, byte for byte (that release had v0.5; v0.6, 23 December 2026, ends a
+scan that a join cut off, after which v0.5 did no other until it lost its power). To make the adapter's again after a
+change to dongle/ or usbwifi_protocol.h, build dongle/ with the Pico SDK for each board, name the .uf2 after main.c's
+VERSION, and write SHA256SUMS.txt again:
 
     cmake -G Ninja -DPICO_BOARD=pico_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico_w
     cmake -G Ninja -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico2_w
@@ -217,7 +219,7 @@ link was back in under 8 s, then NTP, HTTPS and TFTP worked, and a download that
 A reset that leaves the adapter's USB controller as it was (a debugger's reset of the processors only) is not seen as
 the adapter going: the PicoMite then talks to an adapter that has forgotten it until the USB is reset.
 
-An adapter that hangs restarts itself: its firmware (v0.5, 18 December 2026) runs a hardware watchdog of 8 s, fed once a
+An adapter that hangs restarts itself: its firmware (from v0.5, 18 December 2026) runs a hardware watchdog of 8 s, fed once a
 pass of the main loop (the longest pass, a TLS handshake's arithmetic or the radio started again, takes a second or two).
 The SDK's watchdog resets all of the chip but its oscillators, the USB included, so the PicoMite sees the adapter go and
 come back. Its scratch register 0 counts these restarts (4 to 7 are the SDK's and the boot ROM's). Tested on the Pico 2 W

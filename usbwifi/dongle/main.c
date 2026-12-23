@@ -72,7 +72,7 @@ int mbedtls_ssl_flush_output(mbedtls_ssl_context *ssl); // (mbedTLS's own, in ss
 #include "tusb.h"
 #include "../usbwifi_protocol.h"
 
-#define VERSION "0.5 " __DATE__
+#define VERSION "0.6 " __DATE__
 
 uint8_t tud_network_mac_address[6]; // (the NCM function's iMACAddress: usb_descriptors.c)
 
@@ -1001,7 +1001,12 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
     return false;
 }
 
-/* ---- the scan ---- */
+/* ---- the scan ----
+   The driver ends a scan only when the chip says that it is complete. One cut off by a join says something else, so it
+   was under way for ever: no later scan was started, and WEB SCAN listed nothing until the adapter lost its power
+   (23 December 2026). One takes about a second, so after SCAN_MS it is over. */
+#define SCAN_MS 4000
+static uint32_t scan_ms; // (when the last was started)
 static int scan_result(void *env, const cyw43_ev_scan_result_t *r)
 {
     (void)env;
@@ -1197,10 +1202,13 @@ int main(void)
             leave_asked = false;
             cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
         }
+        if (cyw43_wifi_scan_active(&cyw43_state) && to_ms_since_boot(get_absolute_time()) - scan_ms > SCAN_MS)
+            cyw43_state.wifi_scan_state = 2; // (cut off: see the scan, above)
         if (scan_asked && !cyw43_wifi_scan_active(&cyw43_state))
         {
             cyw43_wifi_scan_options_t opts = {0};
             results.count = 0;
+            scan_ms = to_ms_since_boot(get_absolute_time());
             cyw43_wifi_scan(&cyw43_state, &opts, NULL, scan_result);
             scan_asked = false;
         }
