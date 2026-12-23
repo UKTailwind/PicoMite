@@ -434,6 +434,7 @@ def merge(topics):
                 cur.extend_last(extra, [])
         else:
             cur.sections.extend(t.sections)
+    add_handwritten(by_name)
     # MM.INFO(X) and MM.INFO$(X) are the same enquiry; the manual documents each
     # under one spelling, so give the other spelling a stub to land on.
     for key, t in list(by_name.items()):
@@ -1063,6 +1064,62 @@ BIN$(), OCT$() and HEX$() are shortcuts for BASE$(2, ...), BASE$(8, ...) and
 BASE$(16, ...).  Use BASE$ directly for any other base.
 
 See also: BIN$, OCT$, HEX$, STR$, VAL"""),
+    "CPU POWEROFF": ("COMMAND", ["CPU POWEROFF"], """\
+PICOCALC ONLY
+Shuts down the RP2040 PicoMite and discards unsaved work. Save your work
+and close all files before using this command.
+
+If a file is open, MMBasic reports "Close files first". Shutdown can take
+several seconds. To resume the same session later, use CPU STANDBY."""),
+    "CPU STANDBY": ("COMMAND", ["CPU STANDBY"], """\
+PICOCALC ONLY
+Pauses the session on the RP2040 PicoMite. Tap ON/OFF to resume with
+unsaved edits intact.
+
+You can also tap ON/OFF to enter standby. A program resumes at the next
+statement. For example, this prints 42 when you wake the PicoCalc.
+
+    CPU STANDBY : PRINT 42
+
+Standby still uses battery power. Save your work before a long break.
+Use OPTION AUTOSLEEP for automatic standby."""),
+    "OPTION AUTOSLEEP": ("OPTION", ["OPTION AUTOSLEEP seconds", "OPTION AUTOSLEEP OFF"], """\
+PICOCALC ONLY
+Sets the idle time before standby on the RP2040 PicoMite (1 to 65535
+seconds). The default is OFF.
+
+The timer runs at the prompt, in EDIT and in FM. It does not interrupt
+a running program, even while INPUT waits for a reply. Tap ON/OFF to wake.
+
+    OPTION AUTOSLEEP 300
+
+This sets a five-minute delay. The setting survives a restart. Read it
+with PRINT MM.INFO(OPTION AUTOSLEEP)."""),
+    "MM.INFO(OPTION AUTOSLEEP)": ("FUNCTION", ["MM.INFO(OPTION AUTOSLEEP)"], """\
+PICOCALC ONLY
+Returns the automatic standby delay on the RP2040 PicoMite in seconds,
+or 0 if disabled.
+
+After OPTION AUTOSLEEP 300, PRINT MM.INFO(OPTION AUTOSLEEP) returns 300
+throughout the countdown."""),
+    "MM.INFO(STANDBY)": ("FUNCTION", ["MM.INFO(STANDBY)"], """\
+PICOCALC ONLY
+Returns the last standby mode on the RP2040 PicoMite as a string.
+The result is "NONE" before the first standby, "LIGHT" for light standby
+or "SLEEP" if the processor entered sleep mode.
+
+Use MM.INFO(WAKE) to check how the PicoCalc woke up."""),
+    "MM.INFO(WAKE)": ("FUNCTION", ["MM.INFO(WAKE)"], """\
+PICOCALC ONLY
+Returns the last wake source on the RP2040 PicoMite as a string.
+The initial value is "NONE".
+
+    GP9     Wake signal on GP9
+    I2C     Controller polled over I2C
+    FIFO    ON/OFF read from the keyboard queue
+    ERROR   Controller wake or acknowledgement failed
+
+Use MM.INFO(STANDBY) to check the standby mode."""),
 }
 
 
@@ -1072,7 +1129,7 @@ def add_handwritten(by_name):
             continue                  # a manual documents it now - prefer that
         t = Topic(name, section)
         t.add(syntax, body.split("\n"))
-        t.always = True
+        t.always = name == "BASE$"  # keep the original long entry in the tiny build
         by_name[name.upper()] = t
 
 
@@ -1194,7 +1251,6 @@ def main():
     topics, stats = harvest(args.manual)
     by_name = merge(topics)
     add_extra_topics(Document(args.manual), by_name)
-    add_handwritten(by_name)
     documented = set(by_name)
     hidden = internal_tokens(os.path.join(ROOT, "core", "MMBasic.c"),
                              documented, firmware_tokens(args.tokens))
