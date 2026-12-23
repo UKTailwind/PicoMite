@@ -458,7 +458,7 @@ static err_t tcp_server_accept(void *arg, struct tcp_pcb *client_pcb, err_t err)
 static bool tcp_server_open(void *arg)
 {
         TCP_SERVER_T *state = (TCP_SERVER_T *)arg;
-        if (TCP_PORT && WIFIconnected)
+        if (TCP_PORT && WIFIconnected && !optionsuppressstatus) // (as the UDP server's)
         {
                 MMPrintString("Starting TCP server at ");
                 MMPrintString(ip4addr_ntoa(netif_ip4_addr(netif_list)));

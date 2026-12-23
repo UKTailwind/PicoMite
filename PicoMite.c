@@ -2870,9 +2870,9 @@ int __not_in_flash_func(MMInkey)(void)
     {
 #ifdef PICOMITEWEB
 #ifdef USBWIFI
-        if (WIFIconnected || WebScanActive || USBWIFI_LOOKING) // (the USB Wi-Fi adapter is to be looked for again)
+        if (WIFIconnected || WebScanActive || WifiJoining || USBWIFI_LOOKING) // (the USB Wi-Fi adapter is to be looked for again)
 #else
-        if (WIFIconnected || WebScanActive) // no network work without a connection
+        if (WIFIconnected || WebScanActive || WifiJoining) // no network work without a connection, or one being joined
 #endif
             ProcessWeb(1);
 #endif
@@ -4991,16 +4991,16 @@ uint32_t testPSRAM(void)
                     if (PC3_WIFI_ON)
                     {
                         startupcomplete = 1;
-                        WebConnect();
+                        WebConnectBoot(); // (not waited for: the USB devices are looked for from the prompt or the program)
                     }
                     if (PC3_BT_ON)
                         btc_chip_ready(); /* the Bluetooth host on the same radio, unless there is a USB dongle (btc_service) */
 #else
                     startupcomplete = 1;
-                    WebConnect();
+                    WebConnectBoot(); // (not waited for)
 #if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
-                    if (WIFIconnected && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
-                        BootNTP(); // (net/MMntp.c) no RTC configured: its clock by NTP
+                    if (WifiJoining && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
+                        WifiJoinNTP = 1; // no RTC configured: its clock by NTP once it has joined (net/WiFi.c)
 #endif
 #if defined(PICOMITEHDMIBTH)
                     bt_keyboard_init(); /* (PC3: the Bluetooth host on the same radio) */
@@ -5067,6 +5067,11 @@ uint32_t testPSRAM(void)
                 // Error in program - print message but continue to prompt
                 PrintPreprogramError();
             }
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+            /* a program about to run has the clock right, as when the boot waited for the network and set it by NTP */
+            if (WifiJoinNTP && ProgramValid && (Option.Autorun || FindSubFun((unsigned char *)"MM.STARTUP", 0) >= 0))
+                WifiJoinWait(1);
+#endif
             if (ProgramValid && FindSubFun((unsigned char *)"MM.STARTUP", 0) >= 0)
             {
                 ExecuteProgram((unsigned char *)"MM.STARTUP\0");

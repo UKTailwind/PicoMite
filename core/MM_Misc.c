@@ -9331,6 +9331,8 @@ void MIPS16 fun_info(void)
     }
     else if (checkstring(ep, (unsigned char *)"IP ADDRESS"))
     {
+        if (CurrentLinePtr)
+            WifiJoinWait(0); // (a program's: the boot's join, if its first try is still going on)
         /* no interface at all if the radio didn't start */
         strcpy((char *)sret, netif_list ? ip4addr_ntoa(netif_ip4_addr(netif_list)) : "0.0.0.0");
         CtoM(sret);
@@ -9345,6 +9347,8 @@ void MIPS16 fun_info(void)
     }
     else if (checkstring(ep, (unsigned char *)"WIFI STATUS"))
     {
+        if (CurrentLinePtr)
+            WifiJoinWait(0);
         int live = cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA);
         if (live < 0)
             iret = live;
@@ -9357,6 +9361,8 @@ void MIPS16 fun_info(void)
     }
     else if (checkstring(ep, (unsigned char *)"TCPIP STATUS"))
     {
+        if (CurrentLinePtr)
+            WifiJoinWait(0);
         iret = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
         targ = T_INT;
         return;

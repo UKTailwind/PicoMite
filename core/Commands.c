@@ -3715,7 +3715,7 @@ void do_end(bool ecmd)
 				while (SerialTxStatus(FileTable[i].com) && !MMAbort)
 				{
 #ifdef PICOMITEWEB
-					if (WIFIconnected || WebScanActive)
+					if (WIFIconnected || WebScanActive || WifiJoining)
 						ProcessWeb(1);
 #endif
 					ProcessBT();

@@ -283,19 +283,228 @@
         if (usbwifi_start() == 0)
         {
             startupcomplete = 1;
-            WebConnect();
+            WebConnectBoot();
 #if defined(PICOMITEWEBUSB)
-            extern void BootNTP(void);
-            if (WIFIconnected && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
-                BootNTP(); // (net/MMntp.c) no RTC configured: its clock by NTP, as WEBUSBRP2350's boot does
+            if (WifiJoining && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
+                WifiJoinNTP = 1; // no RTC configured: its clock by NTP once it has joined, as WEBUSBRP2350's boot does
 #endif
         }
         else if (*Option.SSID)
             MMPrintString("WiFi adapter not found\r\n");
     }
 #endif
-    void WebConnect(void)
+    /* Joining OPTION WIFI's network (the boot, WEB CONNECT, a USB Wi-Fi adapter found late). A join is started
+       (wj_start) and then looked at at each poll (wj_step) until it has joined with an address. On the way it can
+       report a failure that is not one, as the radio's driver has it (cyw43-driver's cyw43_ctrl.c): at the edge of the
+       cell an authentication that timed out is reported as a wrong password, and taken back when a later one succeeds,
+       and a network not heard in time is reported as not there. pico-sdk's cyw43_arch_wifi_connect_timeout_ms ended
+       the join at the first such report, and only a plain failure was tried again (three times). So here a network not
+       found and a failure are joined again, a refusal must stand for 3 s, and three joins refused one after another
+       are taken to be a wrong password; each join has 30 s.
+       It is all done from the poll (ProcessWeb, WifiJoining), for as long as it takes. The boot starts it and goes on:
+       until 23 December 2026 the boot waited for it, up to 30 s, and nothing ran meanwhile, so no USB device was found
+       until it had joined (Peter: "The usb should enumerate immediately and the background join continues if needed").
+       What does need the network waits for it where it asks (WifiJoinWait), in the first 30 s only: the first try. That
+       is WEB CONNECT, the other WEB commands, a program's MM.INFO(IP ADDRESS), (WIFI STATUS) and (TCPIP STATUS), and a
+       loadable program's net_poll, so a program run by OPTION AUTORUN finds the network there as it did when the boot
+       waited. After the first try the wait between joins doubles each time, up to 30 s. WEB CONNECT starts it again; a
+       program's own join (LoaderNetJoin) ends it (WifiJoinStop), and WEB SCAN holds it while it scans. */
+    volatile int WifiJoining = 0; // 1: being joined; 2: joined, the boot's clock by NTP still to come
+    int WifiJoinNTP = 0;          // the boot's: the clock by NTP once it has joined (PicoMite.c)
+    static struct
     {
+        uint64_t started;  // when the join under way was started
+        uint64_t next;     // when the next is to be started; 0: one is under way
+        uint64_t refused;  // when the one under way was first seen refused (CYW43_LINK_BADAUTH); 0: it has not been
+        uint64_t first;    // when the first try ends; 0: it has
+        uint8_t wait_s;    // the wait before the next join
+        uint8_t refusals;  // joins one after another that were refused
+        uint8_t waited;    // WifiJoinWait is waiting: 1 silently, 2 saying what it comes to
+    } wj;
+#define WJ_JOIN_US 30000000u   // a join's time
+#define WJ_REFUSED_US 3000000u // how long a refusal must stand to end a join
+#define WJ_WAIT_MAX_S 30
+#ifndef WJ_FIRST_US // the first try (a test build's may be shorter: -DWJ_FIRST_US=1000000)
+#define WJ_FIRST_US 30000000u
+#endif
+
+    static void wj_start(void)
+    {
+        /* A timeout of 0 starts a join and returns: pico-sdk's loop returns PICO_ERROR_TIMEOUT at its first look, and
+           a USB Wi-Fi adapter's stand-in (net/USBWiFi.c) once it has sent the join. So the one call serves both. */
+        int r = cyw43_arch_wifi_connect_timeout_ms((char *)Option.SSID, (char *)(*Option.PASSWORD ? Option.PASSWORD : NULL),
+                                                   *Option.PASSWORD ? CYW43_AUTH_WPA2_MIXED_PSK : CYW43_AUTH_OPEN, 0);
+        wj.started = time_us_64();
+        wj.refused = 0;
+        wj.next = (r == PICO_ERROR_TIMEOUT || r == PICO_OK) ? 0 : wj.started + 1000000; // (not started: in 1 s)
+    }
+
+    // the join under way has failed (why: a CYW43_LINK_ status): the next after the wait, 1 s during the first try
+    static void wj_again(int why)
+    {
+        LastWifiErr = why < 0 ? why : CYW43_LINK_FAIL;
+        wj.next = time_us_64() + (uint64_t)wj.wait_s * 1000000u;
+        if (!wj.first && wj.wait_s < WJ_WAIT_MAX_S)
+            wj.wait_s = wj.wait_s * 2 > WJ_WAIT_MAX_S ? WJ_WAIT_MAX_S : wj.wait_s * 2;
+    }
+
+    // 1: joined, with an address; -1: the password is wrong (three joins refused); 0: still being joined
+    static int wj_step(void)
+    {
+        uint64_t now = time_us_64();
+        int s = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
+        if (s == CYW43_LINK_UP)
+            return 1; // (one given up as too slow may join after all, in the wait before the next)
+        if (wj.next)
+        {
+            if (now >= wj.next)
+                wj_start();
+            return 0;
+        }
+        if (s == CYW43_LINK_BADAUTH)
+        {
+            if (!wj.refused)
+                wj.refused = now;
+            else if (now - wj.refused >= WJ_REFUSED_US)
+            {
+                if (++wj.refusals >= 3)
+                {
+                    LastWifiErr = CYW43_LINK_BADAUTH;
+                    return -1;
+                }
+                wj_again(s);
+            }
+            return 0;
+        }
+        wj.refused = 0; // (taken back: a later authentication succeeded)
+        if (s == CYW43_LINK_NONET || s == CYW43_LINK_FAIL || now - wj.started >= WJ_JOIN_US)
+        {
+            wj.refusals = 0;
+            wj_again(s);
+        }
+        return 0;
+    }
+
+    /* Joined, with an address: the servers (TCP and telnet, TFTP, UDP) started, which is only ever done here. say: the
+       line that says so, %s the address; NULL: a program is running, and neither that nor the servers' own lines
+       ("Starting TCP server at...") go into its output */
+    static void WebJoined(const char *say)
+    {
+        bool quiet = optionsuppressstatus;
+        WIFIconnected = 1;
+        LastWifiErr = 0;
+        if (!say)
+            optionsuppressstatus = 1;
+        if (say)
+        {
+            char buff[STRINGSIZE] = {0};
+            sprintf(buff, say, ip4addr_ntoa(netif_ip4_addr(netif_list)));
+            MMPrintString(buff);
+        }
+        cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
+        open_tcp_server();
+        if (!Option.disabletftp)
+            cmd_tftp_server_init();
+        if (Option.UDP_PORT)
+            open_udp_server();
+        optionsuppressstatus = quiet;
+    }
+
+    /* ProcessWeb's, after each poll of the radio while WifiJoining: the join goes on. With nobody waiting for it, what
+       it comes to is said at the prompt only, as a USB keyboard's connection is, not into a program's output. The boot's
+       clock by NTP, which may take 5 s, is for the prompt too, or for a program that has asked for the network. */
+    void WifiJoinService(void)
+    {
+        static int busy; // (printing polls the network again: putConsole)
+        if (busy || WebScanActive)
+            return;
+        busy = 1;
+        bool notice = !CurrentLinePtr && !LoaderActive && !wj.waited;
+        if (WifiJoining == 2)
+        {
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+            if (notice || wj.waited)
+            {
+                extern void BootNTP(void);
+                WifiJoining = 0;
+                BootNTP(); // (net/MMntp.c)
+            }
+#else
+            WifiJoining = 0;
+#endif
+        }
+        else
+        {
+            int r = wj_step();
+            if (r)
+            {
+                WifiJoining = 0;
+                if (r > 0)
+                {
+                    WebJoined(wj.waited == 2 ? "Connected %s\r\n" : notice ? "\r\nWiFi connected %s\r\n" : NULL);
+                    if (notice)
+                        MMPrintString("> "); // (after the servers' lines)
+                    if (WifiJoinNTP)
+                        WifiJoining = 2;
+                }
+                else if (wj.waited == 2)
+                    MMPrintString("failed to connect: wrong password\r\n");
+                else if (notice)
+                    MMPrintString("\r\nWiFi not connected: wrong password\r\n> ");
+                WifiJoinNTP = 0;
+            }
+            else if (wj.first && time_us_64() >= wj.first)
+            {
+                wj.first = 0;
+                if (notice)
+                    MMPrintString("\r\nWiFi not connected yet: still trying\r\n> ");
+            }
+        }
+        busy = 0;
+    }
+
+    // the first try is going on: the PC3's Bluetooth, on the same radio, leaves it the air (bluetooth/BTController.c)
+    bool WifiJoinFirst(void)
+    {
+        return WifiJoining == 1 && wj.first;
+    }
+
+    /* The network is asked for: the first try waited for, if it is going on (say: what it comes to is printed). USB,
+       Bluetooth and the consoles run meanwhile, and a Ctrl-C ends it; the join goes on whatever ends the wait. */
+    void WifiJoinWait(int say)
+    {
+        if (WebInCallback || !(WifiJoining == 2 || WifiJoinFirst()))
+            return;
+        uint8_t was = wj.waited;
+        wj.waited = say ? 2 : 1;
+        while (!MMAbort && (WifiJoining == 2 || WifiJoinFirst()))
+        {
+            ProcessWeb(1);
+            ProcessBT();
+            routinechecks();
+            NetYield();
+        }
+        wj.waited = was;
+        if (say && WifiJoining == 1 && !wj.first)
+            MMPrintString("failed to connect: trying again in the background\r\n");
+        if (MMAbort)
+            CheckAbort(); // (to the prompt; a loadable program's is its own to see)
+    }
+
+    // the join ended: a program joins a network of its own (misc/LoaderNet.c)
+    void WifiJoinStop(void)
+    {
+        if (WifiJoining == 1 && !wj.next)
+            cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA); // (the join under way)
+        WifiJoining = 0;
+        WifiJoinNTP = 0;
+    }
+
+    // the boot's, and a late USB Wi-Fi adapter's: the join started, and not waited for
+    void WebConnectBoot(void)
+    {
+        WifiJoining = 0; // (one going on is started again here)
+        WifiJoinNTP = 0;
         if (*Option.SSID)
         {
             if (*Option.ipaddress)
@@ -317,54 +526,27 @@
             }
             cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
             MMPrintString(" connecting to WiFi...\r\n");
-            /* The first join after a CPU RESTART can fail with LINK_FAIL
-               (PICO_ERROR_CONNECT_FAILED) where a second one a second later
-               succeeds. Retry that error only, up to three tries in all, with
-               1 s of polling between them; any other error ends it at once. */
-            int connect_result;
-            for (int attempt = 1;; attempt++)
-            {
-                connect_result = cyw43_arch_wifi_connect_timeout_ms((char *)Option.SSID, (char *)(*Option.PASSWORD ? Option.PASSWORD : NULL), (*Option.PASSWORD ? CYW43_AUTH_WPA2_MIXED_PSK : CYW43_AUTH_OPEN), 30000);
-                if (connect_result != PICO_ERROR_CONNECT_FAILED || attempt == 3)
-                    break;
-                for (int i = 0; i < 100; i++)
-                {
-                    { cyw43_arch_poll(); NetYield(); }
-                    uSec(10000);
-                }
-            }
-            if (connect_result)
-            {
-                MMPrintString("failed to connect.\r\n");
-                WIFIconnected = 0;
-                if (connect_result == PICO_ERROR_BADAUTH)
-                    LastWifiErr = CYW43_LINK_BADAUTH;
-                else
-                {
-                    int live = cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA);
-                    LastWifiErr = (live < 0) ? live : CYW43_LINK_FAIL;
-                }
-            }
-            else
-            {
-                char buff[STRINGSIZE] = {0};
-                sprintf(buff, "Connected %s\r\n", ip4addr_ntoa(netif_ip4_addr(netif_list)));
-                MMPrintString(buff);
-                WIFIconnected = 1;
-                LastWifiErr = 0;
-                open_tcp_server();
-                if (!Option.disabletftp)
-                    cmd_tftp_server_init();
-                if (Option.UDP_PORT)
-                    open_udp_server();
-            }
+            WIFIconnected = 0;
+            LastWifiErr = 0;
+            wj.wait_s = 1;
+            wj.refusals = 0;
+            wj.waited = 0; // (an error that ended a wait left it set)
+            wj.first = time_us_64() + WJ_FIRST_US;
+            wj_start();
+            WifiJoining = 1;
         }
         else
         {
             cyw43_arch_enable_sta_mode();
             cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
         }
-        cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
+    }
+
+    // WEB CONNECT's: the same, and its first try waited for
+    void WebConnect(void)
+    {
+        WebConnectBoot();
+        WifiJoinWait(1);
     }
 
     /* Runs the network: polls the WiFi chip (in lwIP's poll mode nothing moves
@@ -417,7 +599,7 @@
         if (USBWIFI_LOOK_DUE)
             UsbWifiLook(); // (the adapter was not ready at the start; the PC3 build's: net/USBWiFi.c, usbwifi_service)
 #endif
-        if (!startupcomplete || WebInCallback || !(WIFIconnected || WebScanActive))
+        if (!startupcomplete || WebInCallback || !(WIFIconnected || WebScanActive || WifiJoining))
             return;
         uint64_t timenow = time_us_64();
         if (testcount == 0 || timenow > lastusec)
@@ -425,6 +607,13 @@
             lastusec = timenow + 1000;
             testcount = 0;
             cyw43_arch_poll();
+            if (WifiJoining)
+                WifiJoinService(); // (above)
+        }
+        if (WifiJoining && !WIFIconnected)
+        {
+            testcount = 1; // (as WEB SCAN's, below: the next poll at the next millisecond)
+            return;
         }
         if (WebScanActive)
         {
@@ -662,19 +851,19 @@ static int scan_result(void *env, const cyw43_ev_scan_result_t *result)
                 //        int found=0;
                 if (scan_dups == NULL)
                         return 0;
+                /* Each access point once (the scan hears one again on each channel and in each probe's answer), by its
+                   MAC, not by its network's name: by the name, a network with a repeater showed only whichever of the
+                   two answered first, which could be the weaker, and every network that hides its name showed as one
+                   (23 December 2026). Up to 100, the MACs in the first 6 of each 32 bytes. */
                 for (int i = 0; i < scan_dups[32 * 100]; i++)
                 {
-                        if (strcmp((char *)result->ssid, (char *)&scan_dups[32 * i]) == 0)
+                        if (memcmp(result->bssid, (const char *)&scan_dups[32 * i], 6) == 0)
                                 return 0;
                 }
-                for (int i = 0; i < 100; i++)
+                if (scan_dups[32 * 100] < 100)
                 {
-                        if (scan_dups[32 * i] == 0)
-                        {
-                                strcpy((char *)&scan_dups[32 * i], (char *)result->ssid);
-                                scan_dups[32 * 100]++;
-                                break;
-                        }
+                        memcpy((char *)&scan_dups[32 * scan_dups[32 * 100]], result->bssid, 6);
+                        scan_dups[32 * 100]++;
                 }
                 sprintf(buff, "ssid: %-32s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u\r\n",
                         result->ssid, result->rssi, result->channel,
@@ -849,6 +1038,13 @@ void cmd_web(void)
                 uint32_t btc_saved = 1, btc_off = 0;
                 int btc_changed = PC3_BT_ON && btc_mode_rw(0, &btc_saved) == 0 && btc_mode_rw(1, &btc_off) == 0;
 #endif
+                if (WifiJoining == 1)
+                { /* the join going on from the poll (WebConnect) gives the radio up to the scan, and is started again
+                     after it (WifiJoinService waits while WebScanActive) */
+                        if (!wj.next)
+                                cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+                        wj.next = time_us_64() + 1000000;
+                }
                 WebScanActive = 1; // ProcessWeb must poll for the results even with no connection
                 cyw43_wifi_scan_options_t scan_options = {0};
                 int err = cyw43_wifi_scan(&cyw43_state, &scan_options, NULL, scan_result);
@@ -883,6 +1079,7 @@ void cmd_web(void)
                 web_async_check_error(); // (one held back while the scan ran)
                 return;
         }
+        WifiJoinWait(!CurrentLinePtr); // (the boot's join, if its first try is still going on)
         if (!(WIFIconnected && cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP))
                 error("WIFI not connected");
         tp = checkstring(cmdline, (unsigned char *)"NTP");

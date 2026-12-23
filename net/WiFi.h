@@ -16,6 +16,7 @@ void ProcessWeb(int mode);
 /* WiFi association + deferred async-error helpers (set from lwIP/cyw43
    callbacks that stay in PicoMite.c, checked from the main thread). */
 void WebConnect(void);
+void WebConnectBoot(void);
 void web_async_set_error(const char *msg);
 void web_async_check_error(void);
 int wifi_country_from_string(const char *iso);

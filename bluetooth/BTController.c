@@ -394,7 +394,14 @@ void btc_service(void)
     if (WebInCallback)
         return;
 #endif
-    if (here == had && (BTController != BTC_NONE || here || !chip_ok || now_ms() < BOOT_WAIT_MS))
+    bool chip_may = chip_ok && now_ms() >= BOOT_WAIT_MS;
+#ifdef PICOMITEWEB
+    /* The boot no longer waits for the WiFi to join (net/WiFi.c), and the keyboard search listens all the time on the
+       radio that is joining, so it has the radio once the first try has joined or ended (30 s) */
+    if (WifiJoinFirst())
+        chip_may = false;
+#endif
+    if (here == had && (BTController != BTC_NONE || here || !chip_may))
         return;
     busy = true;
     if (here && !had)
@@ -413,7 +420,7 @@ void btc_service(void)
             run_on(BTC_NONE); /* (the CYW43's is started, if it may be, the next time) */
         bt_notice("USB Bluetooth dongle disconnected\r\n> "); /* (after its devices' own) */
     }
-    if (BTController == BTC_NONE && chip_ok && now_ms() >= BOOT_WAIT_MS)
+    if (BTController == BTC_NONE && chip_may)
         run_on(BTC_CHIP);
     busy = false;
 }

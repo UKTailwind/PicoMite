@@ -214,6 +214,7 @@ int LoaderNetPoll(void)
 {
     if (!startupcomplete)
         return 0;
+    WifiJoinWait(0); // (the boot's join, if its first try is still going on: net/WiFi.c)
     ProcessWeb(1);
     ProcessBT(); // (a program that waits on the network keeps a Bluetooth speaker fed)
     struct netif *n = netif_list;
@@ -229,6 +230,7 @@ int LoaderNetJoin(const char *ssid, const char *password)
     if (ssid == NULL || !*ssid || strlen(ssid) > 32 || (password && strlen(password) > 63))
         return -E_INVAL;
     int open = password == NULL || !*password, r;
+    WifiJoinStop(); // (OPTION WIFI's network, if the boot or WEB CONNECT left it being joined: net/WiFi.c)
     cyw43_arch_enable_sta_mode();
     cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
     for (int attempt = 1;; attempt++)
@@ -258,6 +260,7 @@ int LoaderNetLeave(void)
 {
     if (!startupcomplete)
         return -E_NODEV;
+    WifiJoinStop();
     cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
     WIFIconnected = 0;
     return 0;
@@ -265,6 +268,7 @@ int LoaderNetLeave(void)
 
 int LoaderNetIfconfig(uint8_t a[16])
 {
+    WifiJoinWait(0); // (as net_poll)
     struct netif *n = netif_list;
     memset(a, 0, 16);
     if (!startupcomplete || n == NULL)
@@ -309,6 +313,7 @@ int LoaderNetDns(const char *name, uint8_t ip[4])
     }
     if (!startupcomplete)
         return -E_NODEV;
+    WifiJoinWait(0); // (as net_poll)
     if (ln_dnsstate && strcmp(name, ln_dnsname) == 0)
     {
         if (ln_dnsstate == 1)
@@ -340,6 +345,7 @@ int LoaderNetDns(const char *name, uint8_t ip[4])
 
 int LoaderSockOpen(int type)
 {
+    WifiJoinWait(0); // (as net_poll)
     if (!startupcomplete)
         return -E_NODEV;
     if (type != LN_TCP && type != LN_UDP)

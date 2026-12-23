@@ -741,6 +741,12 @@ extern int radioready;
 #define PC3_HEARTBEAT_GP 25
 #endif
 extern int WebScanActive; // WEB SCAN is waiting for results: ProcessWeb polls with no connection
+extern volatile int WifiJoining; // (net/WiFi.c) OPTION WIFI's network is being joined: ProcessWeb polls with no connection
+bool WifiJoinFirst(void);        // (net/WiFi.c) ...and it is the first try, 30 s from the boot or WEB CONNECT
+void WifiJoinWait(int say);      // (net/WiFi.c) that first try waited for, if there is one: the network is asked for
+void WifiJoinStop(void);         // (net/WiFi.c) that join ended: a program joins a network of its own
+void WifiJoinService(void);      // (net/WiFi.c) ProcessWeb's: that join goes on
+extern int WifiJoinNTP;          // (net/WiFi.c) the boot's clock by NTP once that join has joined
 #ifdef LOADER
 extern volatile int LoaderActive; // (misc/Loader.c) a loadable program is running
 #else
@@ -954,6 +960,7 @@ void bt_console_process(void);
 #ifdef PICOMITEWEB
 void ProcessWeb(int mode);
 void WebConnect(void);
+void WebConnectBoot(void); // (net/WiFi.c) the boot's: the join started and not waited for
 void close_tcpclient(void);
 /* Deferred error mechanism for lwIP / cyw43 callbacks.
    Callbacks must NOT call error() directly (longjmp out of lwIP corrupts its
