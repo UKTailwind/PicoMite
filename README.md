@@ -14,9 +14,7 @@ Pre-built `.uf2` binaries for every supported variant are attached to each
 release — see **[Releases](https://github.com/UKTailwind/PicoMite/releases/latest)**.
 
 **Using UF2 Loader on an RP2040? Back up `A:` before upgrading.**
-PicoMite reserves the loader's flash sectors when it detects UF2 Loader.
-This can reduce the size of `A:`. If PicoMite cannot mount the existing
-filesystem at the new size, it reformats `A:` on first boot.
+If the upgrade reduces the size of `A:`, PicoMite may reformat it on first boot.
 
 Download the file matching your board and configuration and copy it to the
 Pico in BOOTSEL mode.
