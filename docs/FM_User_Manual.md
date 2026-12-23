@@ -38,7 +38,7 @@ On serial terminals, FM requests the terminal to resize if the configured `Optio
 
 | Drive letter | Storage device |
 |---|---|
-| `A:` | Internal SD card (always available) |
+| `A:` | Internal flash |
 | `B:` | Second storage device (SD, NOR flash, or similar) |
 | `C:` | USB Mass Storage Class device (RP2350 USB builds only) |
 
@@ -288,7 +288,9 @@ FM saves its full state when exiting or launching a program:
 - Per-panel sort mode.
 - Per-panel filename filter.
 
-On the next `FM` invocation the state is restored. If a saved path is no longer accessible (e.g. drive removed), FM reports a partial restore on the status line and defaults the affected panel to the drive root.
+FM restores this state the next time it opens. If a saved path is inaccessible, the status line reports a partial restore.
+
+If a drive is unavailable, FM keeps that panel's saved folder, filter, sort order and position until you choose another drive or folder in that panel. For example, you can open and close FM without the SD card. Insert the card before reopening FM to return to the saved folder. The other panel saves its changes as usual.
 
 ## Notes For Manual Integration
 
