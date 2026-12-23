@@ -288,9 +288,7 @@ FM saves its full state when exiting or launching a program:
 - Per-panel sort mode.
 - Per-panel filename filter.
 
-FM restores this state the next time it opens. If a saved path is inaccessible, the status line reports a partial restore.
-
-If a drive is unavailable, FM keeps that panel's saved folder, filter, sort order and position until you choose another drive or folder in that panel. For example, you can open and close FM without the SD card. Insert the card before reopening FM to return to the saved folder. The other panel saves its changes as usual.
+On the next `FM` invocation the state is restored. If a saved path is no longer accessible, FM reports a partial restore on the status line. To recover a missing drive's saved path, reconnect the drive and reopen `FM` before changing drives or directories in that panel.
 
 ## Notes For Manual Integration
 
