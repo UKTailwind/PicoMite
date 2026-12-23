@@ -720,8 +720,14 @@ extern int radioready;
 /* The board has the radio chip: every board this firmware runs on but the two without one, the Pico Computer 2
    (HDMIUSBI2S) and the Olimex RP2350pc (RP2350PC), whose platforms say which they are. On those the WiFi half of
    OPTION RADIO is a USB Wi-Fi adapter (net/USBWiFi.c), and Bluetooth is a USB dongle's; the chip's four pins are
-   never touched and the heartbeat is GP25. */
-#define PC3_HAS_CHIP (strcmp((char *)Option.platform, "HDMIUSBI2S") && strcmp((char *)Option.platform, "RP2350PC"))
+   never touched and the heartbeat is GP25. Unless a chip has been wired to one of them and given with OPTION CYW43 PINS
+   (Option.CYW43_ON), and the boot has taken those pins (ReserveCYW43Pins, misc/Custom.c: not refused): then it is
+   started as a PC3's is, and a chip that does not answer falls back to the adapter, as on a PC3 (PicoMite.c). Pins
+   that were refused leave the board without a chip, not with one on the PC3's own GP23-GP25 and GP29, which are
+   another option's here. RC7 left such a chip alone (a Pico Computer 2 with one on GP0-GP3, Back Shed, 23 December
+   2026: "WiFi adapter not found", where RC5 and RC6 joined). */
+#define PC3_HAS_CHIP ((Option.CYW43_ON && !cyw43_pins_refused) || \
+                      (strcmp((char *)Option.platform, "HDMIUSBI2S") && strcmp((char *)Option.platform, "RP2350PC")))
 #define PC3_RADIO_USED ((PC3_WIFI_ON || PC3_BT_ON) && PC3_HAS_CHIP) /* the chip is started */
 #define PC3_HEARTBEAT_GP 25 /* OPTION RADIO NONE: the LED on GP25 instead of the chip's GPIO0 */
 #endif
