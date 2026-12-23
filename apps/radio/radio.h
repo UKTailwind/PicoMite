@@ -114,6 +114,12 @@ int  lib_stations(const char *words, entry *out, int max, char *err, size_t errs
 int  lib_podcasts(const char *words, entry *out, int max, char *err, size_t errsize);
 int  lib_feed(const char *url, episode *out, int max, char *title, size_t tsize, char *err, size_t errsize);
 int  lib_load(const char *file, entry *out, int max);              /* a list on the card, "name|address" a line */
+/* the entry called words (-play), or -1. LIB_OWN: among the favourites, the same name, or the same but for what is in
+   brackets after it or the words before it ("Radio 4" is "BBC Radio 4 (128k)", never "BBC Radio 4 Extra").
+   LIB_FOUND: among what the directory found, the same name, the same but for the brackets, or else the first, the
+   most listened to. LIB_LIKE: a favourite with the words anywhere in its name. */
+enum { LIB_OWN, LIB_FOUND, LIB_LIKE };
+int  lib_named(const char *words, const entry *e, int n, int how);
 extern int lib_volume;                                             /* and the last one read's "volume=NN" line, or -1 */
 int  lib_save(const char *file, const entry *e, int n, int volume);   /* volume: that line written first, or -1 for none */
 
@@ -127,6 +133,7 @@ const char *radio_format(char *buf, size_t size);                  /* "AAC, 4800
 void radio_episode_path(const char *url, const char *datadir, char *path, size_t size);   /* its file in the folder pod */
 /* the screens: 0 when the user leaves, 1 if Ctrl-C ended the program; volume is kept in stations.txt */
 int  ui_run(const char *datadir, int *volume, int verbose);
+extern const char *ui_play;                     /* -play: the station played as the screens open, or NULL */
 extern int ui_keys_only;                        /* -keys: the screens laid out for a keyboard, a touch screen not looked for */
 int  radio_clock_unset(void);                   /* 1 if the machine's clock has not been set: certificates will fail */
 /* A page read whole, each piece handed to sink, which returns non-zero to stop it there. 0, or -1 with why in err.

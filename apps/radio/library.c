@@ -162,6 +162,39 @@ int lib_stations(const char *words, entry *out, int max, char *err, size_t errsi
     return n;
 }
 
+/* ---- a station by its name (-play) ---- */
+/* the length of a name without what is in brackets at its end: "BBC Radio 3 (128k)" is 11 */
+static size_t bare(const char *s) {
+    size_t n = strlen(s);
+    while(n && s[n - 1] == ' ') n--;
+    if(n && (s[n - 1] == ')' || s[n - 1] == ']')) {
+        char open = s[n - 1] == ')' ? '(' : '[';
+        size_t i = n - 1;
+        while(i && s[i] != open) i--;
+        if(i) { n = i; while(n && s[n - 1] == ' ') n--; }
+    }
+    return n;
+}
+
+int lib_named(const char *words, const entry *e, int n, int how) {
+    size_t w = strlen(words);
+    int i;
+    if(w == 0) return -1;
+    if(how == LIB_LIKE) {
+        for(i = 0; i < n; i++)
+            for(const char *p = e[i].name; *p; p++) if(!strncasecmp(p, words, w)) return i;
+        return -1;
+    }
+    for(i = 0; i < n; i++) if(!strcasecmp(e[i].name, words)) return i;
+    for(i = 0; i < n; i++) if(bare(e[i].name) == w && !strncasecmp(e[i].name, words, w)) return i;
+    if(how == LIB_FOUND) return n > 0 ? 0 : -1;
+    for(i = 0; i < n; i++) {                    /* (its last words: "Radio 4" for "BBC Radio 4") */
+        size_t b = bare(e[i].name);
+        if(b > w && e[i].name[b - w - 1] == ' ' && !strncasecmp(e[i].name + b - w, words, w)) return i;
+    }
+    return -1;
+}
+
 int lib_podcasts(const char *words, entry *out, int max, char *err, size_t errsize) {
     char url[400], w[200], *text;
     const char *p, *end;

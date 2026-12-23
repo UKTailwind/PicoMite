@@ -77,6 +77,9 @@ static char typed[300];
 static int playing, paused, last_st, said_format;   /* playing: 0 nothing, 1 a station or an address, 2 an episode */
 static int lost, last_fails, last_offline;      /* lost: dropped, and not yet joined again */
 static entry now;
+static const char *wanted;                      /* -play: still to be found and played, or NULL */
+static uint64_t wanted_at;
+static int wanted_tries, wanted_told;
 
 /* The screen, in pixels from its top:
      0                 Stations | Podcasts, and where one is within them      TAB_H
@@ -436,6 +439,7 @@ static void stop(void) {
 
 static void begin(const char *name) {
     stop();
+    wanted = NULL;                              /* (something else was chosen first) */
     memset(&now, 0, sizeof now);
     snprintf(now.name, sizeof now.name, "%s", name);
     last_st = -1;
@@ -557,6 +561,59 @@ static void feed(const entry *pod) {
     show(V_EPS);
 }
 
+/* -play's station (radio.h, lib_named): a favourite is played at once, and waits for the network by itself; the
+   directory is asked when there is a network, five times if it does not answer. */
+static void play_named(void) {
+    char err[160];
+    entry e;
+    int i, m;
+    if(strstr(wanted, "://") != NULL) {
+        memset(&e, 0, sizeof e);
+        snprintf(e.url, sizeof e.url, "%s", wanted);
+        snprintf(e.name, sizeof e.name, "%.90s", wanted);
+        play_station(&e);
+        return;
+    }
+    if((i = lib_named(wanted, favs, count[V_FAVS], LIB_OWN)) >= 0) {
+        sel[V_FAVS] = i;
+        move(0);
+        play_station(&favs[i]);
+        return;
+    }
+    if(cmm2->net_poll() == 1) {
+        if(!wanted_told++) say(C_WARN, "No network: waiting for it, to find %s", wanted);
+        note_until = now_us() + 3000000u;       /* (shown until there is one) */
+        wanted_at = now_us() + 1000000u;
+        return;
+    }
+    snprintf(err, sizeof err, "Looking for %.100s...", wanted);
+    waiting(err);
+    m = lib_stations(wanted, found, FOUND, err, sizeof err);
+    if(m < 0 && ++wanted_tries < 5) {
+        say(C_WARN, "The search failed: %s", err);
+        wanted_at = now_us() + 5000000u;
+        return;
+    }
+    if((i = lib_named(wanted, found, m, LIB_FOUND)) >= 0) {
+        count[V_FOUND] = m;
+        count[V_PFOUND] = 0;
+        snprintf(crumb[V_FOUND], sizeof crumb[V_FOUND], "found for \"%.60s\"", wanted);
+        top[V_FOUND] = 0;
+        sel[V_FOUND] = i;
+        show(V_FOUND);
+        move(0);
+        play_station(&found[i]);
+    } else if((i = lib_named(wanted, favs, count[V_FAVS], LIB_LIKE)) >= 0) {
+        sel[V_FAVS] = i;
+        move(0);
+        play_station(&favs[i]);
+    } else {
+        if(m < 0) say(C_BAD, "The search failed: %s", err);
+        else say(C_BAD, "No station found called %s", wanted);
+        wanted = NULL;
+    }
+}
+
 static void keep(void) {
     const entry *e = NULL;
     int podcast = view == V_PFOUND, n;
@@ -659,6 +716,7 @@ static void key(int c) {
         return;
     }
     if(typing) { typed_key(c); return; }
+    if(c == 's' || c == 'S' || c == 'a' || c == 'A' || c == 'x' || c == 'X') wanted = NULL;    /* (-play's: given up for this) */
     switch(c) {
     case K_UP:    move(-1); break;
     case K_DOWN:  move(1); break;
@@ -902,9 +960,11 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
         say(C_WARN, "Clock not set, so HTTPS will fail: OPTION TIMEZONE");
         note_until = now_us() + 60000000u;
     }
+    wanted = ui_play;
     while(!quit) {
         pump();
         t = now_us();
+        if(wanted != NULL && !(dirty & D_ALL) && t >= wanted_at) play_named();    /* (once the screen has been drawn) */
         if(t - t_poll >= 2000) {                /* (often: a Bluetooth speaker is fed by the firmware's poll) */
             t_poll = t;
             if(cmm2->poll()) { ended_program = 1; break; }
