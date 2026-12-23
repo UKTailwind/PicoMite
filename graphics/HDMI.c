@@ -115,12 +115,97 @@
     // During the vertical active period, we take two IRQs per scanline: one to
     // post the command list, and another to post the pixels.
     static bool vactive_cmdlist_posted = false;
+    /* The handler losing step with the two channels (7 December 2026, found on a PicoMitePC3 while the SD card's
+       DMA worked on PSRAM: docs/Internet_Radio_Study.md). Each channel chains to the other, so if both finish before
+       this handler has run once (it was held off for longer than the short one takes: a line's command list, about
+       5 us), the first has already been started again by the second, from the address and with the count it ended
+       on, and HSTX has been sent words that were never a line. HSTX then reads pixels as commands and empties its
+       FIFO faster than any handler can follow, and a handler that only toggled dma_pong reloaded the wrong channel
+       from then on: "no signal" until the resolution was set again. So the DMA's status is read as the handler
+       starts, and finding both finished (or not the one expected) is taken as step lost: hdmi_resync asks the
+       scan-out loop to return, as a live RESOLUTION switch does, and HDMICore rebuilds the scan-out at the same
+       resolution (about 30 ms without a picture). hdmi_resyncs counts them. The same would follow from anything
+       else that holds the DMA or this interrupt up, a program's own DMA to a PIO among them. */
+    volatile bool hdmi_resync = false;
+    volatile uint32_t hdmi_resyncs = 0;
+    /* Not while clk_sys is being moved (a live RESOLUTION switch: CPUSpeedRuntime, then restartHDMI). The scan-out
+       stumbles then by design, and HDMICore's tail must not touch HSTX while core0 has its clock stopped (it
+       faulted the bus there, 7 December 2026). HDMIHoldResync (PicoMite.c) sets hdmi_resync_hold and waits out a
+       rebuild already under way (hdmi_resync, or hdmi_rebuilding: the tail to the end of the set-up); restartHDMI
+       lets go when the switch is done. */
+    volatile bool hdmi_resync_hold = false;
+    volatile bool hdmi_rebuilding = false;
+
+    /* Core 1 and the flash (18 December 2026). The scan-out loops and the DMA's handler are in the SRAM, but HDMICore's
+       set-up, and so every rebuild (hdmi_resync, a live RESOLUTION switch), runs from the flash, which cannot be read
+       while core 0 erases or programs it (FileIO.c: the QMI in direct mode). A rebuild that started during a write to
+       A: faulted core 1 (an instruction bus error, then lockup: a PicoMiteHDMIUSBWEB whose resolution, left from another
+       build, made it resync thousands of times), and the screen stopped with core 0 waiting on v_scanline. So core 1
+       and the flash's writes keep out of each other's way, as on the PICOMITE builds (PicoMite.c, above UpdateCore):
+       Core1Busy is set while core 1 runs from the flash, from before it starts (PicoMite.c) and from the moment a loop
+       leaves for a rebuild (HDMILeaveSram) until the next loop starts (HDMIInSram); core 0 puts each write between
+       Core1Hold, which waits while Core1Busy is set, and Core1Release. A loop sets Core1Busy and then looks at
+       FlashHold, and Core1Hold sets FlashHold and then looks at Core1Busy, so one of them always sees the other; it
+       is core 1 that gives way, waiting in the SRAM until the write is done, then rebuilding. It does not go on
+       scanning out to try again at the next line: a lost step can stop the DMA, and then no next line comes (the
+       first try of this hung core 0 on v_scanline, with core 1 asleep in HDMIWaitLine). Core 0's wait has a limit
+       (a rebuild takes about 30 ms), for a core 1 that has stopped. */
+    volatile uint32_t Core1Busy = 0, FlashHold = 0;
+    void Core1Hold(void) // (nests: fs_flash_prog's, and safe_flash_range_program's inside it)
+    {
+        if (get_core_num() != 0)
+            return;
+        FlashHold++;
+        __dmb();
+        uint64_t limit = time_us_64() + 1000000;
+        while (Core1Busy && time_us_64() < limit)
+            tight_loop_contents();
+    }
+    void Core1Release(void)
+    {
+        if (get_core_num() != 0)
+            return;
+        __dmb();
+        FlashHold--;
+    }
+    /* a loop returns to HDMICore for a rebuild: once core 0 is not writing the flash, or after 5 s (no write takes so long:
+       a hold left by core 0, which error() clears) */
+    static inline void __attribute__((always_inline)) HDMILeaveSram(void)
+    {
+        uint32_t t0 = timer_hw->timerawl;
+        while (1)
+        {
+            Core1Busy = 1;
+            __dmb();
+            if (!FlashHold)
+                return;
+            Core1Busy = 0;
+            __dmb();
+            while (FlashHold && timer_hw->timerawl - t0 < 5000000u)
+                tight_loop_contents();
+            if (FlashHold)
+            {
+                Core1Busy = 1;
+                return;
+            }
+        }
+    }
+    // a loop has started: core 1 is in the SRAM until it returns
+    static inline void __attribute__((always_inline)) HDMIInSram(void)
+    {
+        __dmb();
+        Core1Busy = 0;
+    }
     void MIPS64 __not_in_flash_func(dma_irq_handler0)()
     {
         // dma_pong indicates the channel that just finished, which is the one
         // we're about to reload.
         uint ch_num = dma_pong ? DMACH_PONG : DMACH_PING;
         dma_channel_hw_t *ch = &dma_hw->ch[ch_num];
+        // (Time-critical: the reload below must be done before the other channel finishes, well under a
+        // microsecond after a line of pixels. All that is added ahead of it is this one read of the status,
+        // taken before ours is cleared; what it says is looked at after the reload.)
+        uint32_t done = dma_hw->ints0;
         dma_hw->intr = 1u << ch_num;
         dma_pong = !dma_pong;
 
@@ -159,22 +244,47 @@
             }
 #endif
         }
+        // Step lost (see above): the one expected was not the only one of the two that had finished.
+        if (__builtin_expect((done & ((1u << DMACH_PING) | (1u << DMACH_PONG))) != (1u << ch_num), 0) && !hdmi_resync && !hdmi_resync_hold)
+        {
+            hdmi_resync = true; // (the loops return on this, as on hdmi_switch_pending: HDMICore's tail)
+            hdmi_resyncs++;
+        }
     }
 
     // ----------------------------------------------------------------------------
     // Main program
 
+    /* Every scan-out loop below waits for the next line here, asleep until core 1's next interrupt (the scan-out's
+       DMA, which moves v_scanline and sets hdmi_resync), instead of spinning on v_scanline. Spinning flat out at
+       504 MHz made core 0 fault (PC3 v3.4, 12 December 2026: a register lost while printing to the screen, never
+       with the spin replaced by this). Interrupts are off around the test so that one arriving between the test and
+       the WFI still ends it. The DMA runs until core 1 itself takes it down, after a loop returns (HDMICore's tail),
+       so the next interrupt always comes. */
+    static inline void __attribute__((always_inline)) HDMIWaitLine(int last_line)
+    {
+        uint32_t s = save_and_disable_interrupts();
+        if (v_scanline == last_line && !hdmi_switch_pending && !hdmi_resync)
+            __wfi();
+        restore_interrupts(s);
+    }
+
     void MIPS32 __not_in_flash_func(HDMIloopX)(void)
     {
         int last_line = 2, load_line, line_to_load, Line_dup, Line_quad;
+        HDMIInSram();
         while (1)
         {
+            HDMIWaitLine(last_line);
+            /* Return so HDMICore can rebuild: a new resolution, or a lost step (asked for at a wake without a new
+               line too, as the DMA may have stopped then) */
+            if (hdmi_switch_pending || hdmi_resync)
+            {
+                HDMILeaveSram();
+                return;
+            }
             if (v_scanline != last_line)
             {
-                /* Return so HDMICore can rebuild for a new resolution
-                   (live RESOLUTION switch). */
-                if (hdmi_switch_pending)
-                    return;
                 last_line = v_scanline;
                 load_line = v_scanline - (MODE_V_X_TOTAL_LINES - MODE_V_X_ACTIVE_LINES);
                 Line_dup = load_line >> 1;
@@ -432,13 +542,19 @@
     void MIPS32 __not_in_flash_func(HDMIloopBTH640)(void)
     {
         int last_line = 2, load_line, line_to_load, Line_dup;
+        HDMIInSram();
         while (1)
         {
+            HDMIWaitLine(last_line);
+            /* Return so HDMICore can rebuild: a new resolution, or a lost step (asked for at a wake without a new
+               line too, as the DMA may have stopped then) */
+            if (hdmi_switch_pending || hdmi_resync)
+            {
+                HDMILeaveSram();
+                return;
+            }
             if (v_scanline != last_line)
             {
-                /* Return so HDMICore can rebuild for a new resolution. */
-                if (hdmi_switch_pending)
-                    return;
                 last_line = v_scanline;
                 load_line = v_scanline - (MODE_V_TOTAL_LINES - MODE_V_ACTIVE_LINES);
                 Line_dup = load_line >> 1;
@@ -585,14 +701,19 @@
     void MIPS32 __not_in_flash_func(HDMIloop1)(void)
     {
         int last_line = 2, load_line, line_to_load, Line_dup, Line_quad;
+        HDMIInSram();
         while (1)
         {
+            HDMIWaitLine(last_line);
+            /* Return so HDMICore can rebuild: a new resolution, or a lost step (asked for at a wake without a new
+               line too, as the DMA may have stopped then) */
+            if (hdmi_switch_pending || hdmi_resync)
+            {
+                HDMILeaveSram();
+                return;
+            }
             if (v_scanline != last_line)
             {
-                /* Return so HDMICore can rebuild for a new resolution
-                   (live RESOLUTION switch). */
-                if (hdmi_switch_pending)
-                    return;
                 last_line = v_scanline;
                 load_line = v_scanline - (MODE_V_W_TOTAL_LINES - MODE_V_W_ACTIVE_LINES);
                 Line_dup = load_line >> 1;
@@ -837,14 +958,19 @@
     void MIPS32 __not_in_flash_func(HDMIloop2)(void)
     {
         int last_line = 2, load_line, line_to_load, Line_dup, Line_quad;
+        HDMIInSram();
         while (1)
         {
+            HDMIWaitLine(last_line);
+            /* Return so HDMICore can rebuild: a new resolution, or a lost step (asked for at a wake without a new
+               line too, as the DMA may have stopped then) */
+            if (hdmi_switch_pending || hdmi_resync)
+            {
+                HDMILeaveSram();
+                return;
+            }
             if (v_scanline != last_line)
             {
-                /* Return so HDMICore can rebuild for a new resolution
-                   (live RESOLUTION switch). */
-                if (hdmi_switch_pending)
-                    return;
                 last_line = v_scanline;
                 load_line = v_scanline - (MODE_V_L_TOTAL_LINES - MODE_V_L_ACTIVE_LINES);
                 Line_dup = load_line >> 1;
@@ -1095,14 +1221,19 @@
     void MIPS32 __not_in_flash_func(HDMIloop3)(void)
     {
         int last_line = 2, load_line, line_to_load, Line_dup;
+        HDMIInSram();
         while (1)
         {
+            HDMIWaitLine(last_line);
+            /* Return so HDMICore can rebuild: a new resolution, or a lost step (asked for at a wake without a new
+               line too, as the DMA may have stopped then) */
+            if (hdmi_switch_pending || hdmi_resync)
+            {
+                HDMILeaveSram();
+                return;
+            }
             if (v_scanline != last_line)
             {
-                /* Return so HDMICore can rebuild for a new resolution
-                   (live RESOLUTION switch). */
-                if (hdmi_switch_pending)
-                    return;
                 last_line = v_scanline;
                 load_line = v_scanline - (MODE_V_TOTAL_LINES - MODE_V_ACTIVE_LINES);
                 Line_dup = load_line >> 1;
@@ -1256,14 +1387,19 @@
     void MIPS32 __not_in_flash_func(HDMIloop0)(void)
     {
         int last_line = 2, load_line, line_to_load, line;
+        HDMIInSram();
         while (1)
         {
+            HDMIWaitLine(last_line);
+            /* Return so HDMICore can rebuild: a new resolution, or a lost step (asked for at a wake without a new
+               line too, as the DMA may have stopped then) */
+            if (hdmi_switch_pending || hdmi_resync)
+            {
+                HDMILeaveSram();
+                return;
+            }
             if (v_scanline != last_line)
             {
-                /* Return so HDMICore can rebuild for a new resolution
-                   (live RESOLUTION switch). */
-                if (hdmi_switch_pending)
-                    return;
                 uint8_t transparent16 = (uint8_t)transparent;
                 uint8_t transparent16s = (uint8_t)transparents;
                 last_line = v_scanline;
@@ -1462,8 +1598,11 @@
     }
     void HDMICore(void)
     {
+        static int hdmi_built_res;      // the resolution the scan-out below is built for (the tail's resync test)
+        static bool hdmi_ack_switch = true; // this pass answers restartHDMI's request (the tail says; cold boot: harmless)
         mapreset();
     hdmi_setup:
+        hdmi_built_res = Option.Resolution;
 #ifdef HDMICUTDOWN
         /* HDMIBTH/HDMIWEB RGB332 resolutions, all 8-bit (FullColour is false
            for every one), so only the timing geometry and the HSTX source
@@ -1826,6 +1965,9 @@
            any divider behind, so set it EXPLICITLY on every (re)entry.
            The ratios reproduce the boot values exactly:
              640x480f378            -> clk_sys * 332/1000 (25.1 MHz pixel)
+             640x480f472 and 720x576 -> clk_sys / 3 (472 / 3 = 157.33 MHz:
+                                         31.47 MHz pixel, 315's 75 Hz timing)
+             640x480f496            -> clk_sys / 4 (124 MHz, 59 Hz)
              other FullColour and
              MediumRes (not 1024x600) -> clk_sys / 2
              1280x720 / 1024x768 /
@@ -1840,6 +1982,13 @@
         {
             uint32_t hstx_input = clock_get_hz(clk_sys);
             uint32_t hstx_target;
+#ifdef RES640_HIGH /* 472 MHz / 3 = 157.33 MHz, as 315 / 2: the 75 Hz timing, as at any speed not a multiple of 126 MHz */
+            if (Option.Resolution == R640x480f472)
+                hstx_target = hstx_input / 3;
+            else if (Option.Resolution == R640x480f496) /* 124 MHz, 59 Hz; the 2-bit INT field takes 4 as 0, its max + 1 */
+                hstx_target = hstx_input / 4;
+            else
+#endif
             if (Option.Resolution == R640x480f378)
                 hstx_target = (uint32_t)(((uint64_t)hstx_input * 332) / 1000);
 #ifdef HDMICUTDOWN
@@ -2046,7 +2195,12 @@
            first pass) before entering the scanout loop. restartHDMI()
            waits on this clear, so it only returns once MODE*SIZE / timing
            / clk_hstx are all in place for the new resolution. */
-        hdmi_switch_pending = false;
+        /* Not after a rebuild that was only the handler's (hdmi_resync): a request that core0 made while that
+           rebuild was under way has not been met by it (it may have been built for the old resolution, or half
+           of each), so the flag is left set, the loop returns at once and the tail rebuilds for the request. */
+        if (hdmi_ack_switch)
+            hdmi_switch_pending = false;
+        hdmi_rebuilding = false;
         __dmb();
 #ifdef HDMICUTDOWN
         /* HDMIBTH/HDMIWEB pick an RGB332 loop by runtime resolution:
@@ -2060,7 +2214,11 @@
         else
             HDMIloopX();
 #else
-        if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R720x400 || Option.Resolution == R720x576)
+        if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f378 || Option.Resolution == R640x480f252 || Option.Resolution == R720x400 || Option.Resolution == R720x576
+#ifdef RES640_HIGH
+            || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
+#endif
+        )
             HDMIloop0();
         else if (Option.Resolution == R1280x720)
             HDMIloop1();
@@ -2076,6 +2234,9 @@
            IRQ off, HSTX stopped, and both chained DMA channels aborted
            together (writing both abort bits at once) so neither
            re-triggers the other. */
+        hdmi_rebuilding = true;
+        __dmb();
+        bool for_switch = hdmi_switch_pending; /* (read once, here: core0 may set it at any moment from now on) */
         irq_set_enabled(DMA_IRQ_0, false);
         /* Tear down the chained DMA correctly. PING and PONG CHAIN_TO each
            other, so aborting one can RE-TRIGGER the other and the abort
@@ -2129,7 +2290,13 @@
            (→ HSTX stops → "no signal"). Mode 1 only reads the plain
            bitmap, so it is always safe. setmode() sets the real mode once
            the new resolution is live. */
-        DISPLAY_TYPE = SCREENMODE1;
+        /* Not when the rebuild is only the handler's (hdmi_resync, above) at the resolution this scan-out was
+           built for: the geometry is the same, core0 knows nothing of it and will call no setmode(), and the
+           program's mode must stay as it was. */
+        if (for_switch || !hdmi_resync || Option.Resolution != hdmi_built_res)
+            DISPLAY_TYPE = SCREENMODE1;
+        hdmi_resync = false;
+        hdmi_ack_switch = for_switch;
         v_scanline = 2;
         dma_pong = false;
         vactive_cmdlist_posted = false;

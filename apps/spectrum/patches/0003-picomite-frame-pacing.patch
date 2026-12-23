@@ -1,0 +1,27 @@
+diff --git a/src/ESPectrum.cpp b/src/ESPectrum.cpp
+--- a/src/ESPectrum.cpp
++++ b/src/ESPectrum.cpp
+@@ -2563,7 +2563,23 @@
+       OSD::osdCenteredMsg(msg, LEVEL_WARN, 5000);
+       debug_number = 0;
+     }
++#ifdef CMM2_APP
++    // A loadable program on the PicoMite: each frame paced from when the last
++    // one was due to end, not from when it did. The firmware's polls take up
++    // to 6 ms on the PicoCalc, and this loop runs from the PSRAM, so frames
++    // paced from their own starts came 0.7% slow (49.7 a second for the 48K's
++    // 50.08), and the sound, which goes by the frames, ran dry. A frame more
++    // than a frame late (a menu, a pause) starts the count again.
++    {
++      static int64_t due;
++      int64_t now = (int64_t)time_us_64();
++      if (due == 0 || now < due || now - due > target) due = now;
++      ts_start = due;
++      due += target;
++    }
++#else
+     ts_start = time_us_64();
++#endif
+ 
+     if (!CPU::paused) {
+       uint64_t _aud_t0 = time_us_64();

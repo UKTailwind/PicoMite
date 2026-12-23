@@ -4140,6 +4140,15 @@ static void ProcessTouchImpl(void)
         {
             /* Touch panel: read the coordinates now via GetTouch.
                If the pen has already lifted (TOUCH_ERROR), abort. */
+#ifndef PICOMITEVGA
+            if (TouchNotCalibrated())
+            { /* a touch on a program's controls, on a panel that is not
+                 calibrated: said (Touch.c), where GetTouch's "no touch"
+                 left the controls dead with no reason given */
+                TouchUp = TouchDown = false;
+                error("Touch not calibrated");
+            }
+#endif
             TouchX = GetTouch(GET_X_AXIS);
             TouchY = GetTouch(GET_Y_AXIS);
         }
@@ -4156,8 +4165,8 @@ static void ProcessTouchImpl(void)
             touch_gesture_on_down(TouchX, TouchY);
         LastRef = CurrentRef = 0;
         TouchUp = TouchDown = false;
-        if (!gui_click_from_mouse && TouchX == TOUCH_ERROR)
-            return; // pen lifted before we read
+        if (!gui_click_from_mouse && (TouchX == TOUCH_ERROR || TouchY == TOUCH_ERROR))
+            return; // pen lifted before we read, or while we did
         if (InvokingCtrl)
         { // the keyboard/keypad takes complete control when activated
             if (Ctrl[InvokingCtrl].type == CTRL_FMTBOX)
@@ -4651,6 +4660,8 @@ void fun_msgbox(void)
            touch panel, GetTouch is the stub that returns TOUCH_ERROR. */
         x = GetTouch(GET_X_AXIS);
         y = GetTouch(GET_Y_AXIS);
+        if (y == TOUCH_ERROR)
+            x = TOUCH_ERROR; // (the pen came up while Y was read: no touch)
         if (x == TOUCH_ERROR)
         {
             if (nunstruct[2].L || gui_click_synthetic_down)

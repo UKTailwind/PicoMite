@@ -268,7 +268,7 @@ extern MMFLOAT GPSdop;
 extern MMFLOAT GPSaltitude;
 extern int GPSvalid;
 extern int GPSfix;
-extern int GPSadjust;
+extern volatile uint32_t GPSlineUs; // time_us_32() when the line in gpsready was finished (Serial.c)
 extern int GPSsatellites;
 extern char GPStime[9];
 extern char GPSdate[11];

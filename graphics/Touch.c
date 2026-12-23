@@ -41,7 +41,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "pico/cyw43_arch.h"
 #endif
 
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -514,6 +514,109 @@ void MIPS16 GetCalibration(int x, int y, int *xval, int *yval)
 // ========================================
 
 /**
+ * The panel's touch is set up (OPTION TOUCH) and has not been calibrated (GUI CALIBRATE).
+ *
+ * GetTouch() below reports "no touch" for such a panel and no longer raises an error, because it is polled from
+ * routinechecks() (the gestures) and called by programs that take a mouse, a USB touch screen or GUI CLICK on a board
+ * with no panel. That left an uncalibrated panel silently dead: TOUCH(), GUI TEST TOUCH and the GUI controls said
+ * nothing and did nothing (Peter, 8 December 2026: "In all cases it should say not calibrated if I try and use it").
+ * So the places where a program or the user asks for the panel call TouchCheckCalibrated(): TOUCH(), GUI TEST TOUCH,
+ * and a touch that lands on a program's GUI controls; a loadable program is told by its touch service (Loader.c).
+ * A USB touch screen needs no calibration: while one is plugged in it is the touch, and nothing is said.
+ */
+bool TouchNotCalibrated(void)
+{
+#ifdef USBKEYBOARD
+    if (usb_touch_present)
+        return false;
+#endif
+    return (Option.TOUCH_CS || Option.TOUCH_IRQ) && !Option.TOUCH_XZERO && !Option.TOUCH_YZERO;
+}
+void TouchCheckCalibrated(void)
+{
+    if (TouchNotCalibrated())
+        error("Touch not calibrated");
+}
+
+/* OPTION LCD320 and MODE 320 draw a 320x240 picture in the middle of a wider panel, and the touch calibration is the
+   panel's. This gives where the picture's first column (y false) or line is on the panel, and how many of the panel's
+   pixels one of the picture's is:
+   - a buffered SSD1963 (MODE 320, and OPTION LCD320 there): 40 columns in, at the buffer's own 400x240 scale
+     (screen320 is the 40: SSD1963.c, SSDBuff320);
+   - the 4.3" 16-bit panel: 80 columns in and 16 lines down;
+   - the other 16-bit panels: doubled, 80 columns in (SSD1963.c, DrawRectangle320).
+   Nothing put the touch there. A pen on the 320 picture was read 40 columns from where it was (80, and at twice the
+   scale, on the direct panels), the picture's left edge could not be touched and the blank margin to its right could;
+   and a GUI CALIBRATE done there saved a calibration that was out by as much on the full screen (a user's report,
+   10 December 2026). */
+void Touch320Map(int y, int *off, int *mul)
+{
+    *off = 0;
+    *mul = 1;
+    if (!screen320)
+        return;
+#if PICOMITERP2350
+    if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+    {
+        if (!y)
+            *off = screen320;
+        return;
+    }
+#endif
+    if (Option.DISPLAY_TYPE == SSD1963_4_16)
+        *off = y ? 16 : 80;
+    else
+    {
+        *mul = 2;
+        if (!y)
+            *off = 80;
+    }
+}
+
+/* A reading the calibration has scaled to the panel, put on the screen in use: TOUCH_ERROR if it is off it. */
+int TouchOnScreen(int i, int y)
+{
+    if (screen320)
+    {
+        int off, mul;
+        Touch320Map(y, &off, &mul);
+        i -= off;
+        if (i < 0)
+            return TOUCH_ERROR;
+        i /= mul;
+    }
+    if (i < 0 || i >= (y ? VRes : HRes))
+        return TOUCH_ERROR;
+    return i;
+}
+
+/* A resistive panel's reading of one axis, on the screen: TOUCH_ERROR if the pen came up while it was taken (or it is
+   off the screen). The samples of a finger leaving the panel mean nothing (they slide toward an edge), and the pen was
+   checked only before them: a user's "ghost pixels" as a touch lands and lifts (13 December 2026). Logged on a Palm
+   Pico, every reading far from the finger was one during which the pen came up, the axis read last the wrong one, and
+   none with the pen still down at its end was more than 9 pixels off. GetTouchAxis has given the XPT2046 its pen
+   detection back and the pin its pull-up: a pen that is down holds the line low, a lifted one's line takes a moment to
+   rise. So X and then Y both good means the pen was down from the start of the one to the end of the other. */
+#define TOUCH_PEN_SETTLE_US 100
+static int __not_in_flash_func(ResistiveAxis)(int y)
+{
+    int raw, i;
+    if (y)
+        raw = GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_X : CMD_MEASURE_Y);
+    else
+        raw = GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X);
+    TOUCH_GETIRQTRIS = 0;
+    busy_wait_us(TOUCH_PEN_SETTLE_US);
+    if (PinRead(Option.TOUCH_IRQ))
+        return TOUCH_ERROR;
+    if (y)
+        i = ((MMFLOAT)(raw - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
+    else
+        i = ((MMFLOAT)(raw - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
+    return TouchOnScreen(i, y);
+}
+
+/**
  * Main function to get a touch reading
  * Returns scaled pixel coordinates or TOUCH_ERROR if pen is not down
  * @param y: if true, return Y reading; otherwise return X reading
@@ -558,8 +661,7 @@ int __not_in_flash_func(GetTouch)(int y)
         else
             i = (MMFLOAT)(raw - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE;
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
 
         TOUCH_GETIRQTRIS = 1;
         return i;
@@ -633,28 +735,12 @@ int __not_in_flash_func(GetTouch)(int y)
         }
 
         // Validate range
-        if (i < 0 || i >= (y ? VRes : HRes))
-        {
-            i = TOUCH_ERROR;
-        }
+        i = TouchOnScreen(i, y);
     }
     else
     {
-        // Resistive touch reading
-        if (y)
-        {
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_X : CMD_MEASURE_Y) - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
-        }
-        else
-        {
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X) - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
-        }
-
-        // Validate range
-        if (i < 0 || i >= (y ? VRes : HRes))
-        {
-            i = TOUCH_ERROR;
-        }
+        // Resistive touch reading: TOUCH_ERROR if the pen came up while it was taken
+        i = ResistiveAxis(y);
     }
 
     TOUCH_GETIRQTRIS = 1;
@@ -706,8 +792,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
         else
             i = (MMFLOAT)(raw - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE;
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
 
         TOUCH_GETIRQTRIS = 1;
         return i;
@@ -757,8 +842,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
         else
             i = (MMFLOAT)(i - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE;
 
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = TouchOnScreen(i, y);
     }
     else
     {
@@ -768,13 +852,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
             TOUCH_GETIRQTRIS = 1;
             return TOUCH_ERROR;
         }
-        if (y)
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_X : CMD_MEASURE_Y) - Option.TOUCH_YZERO) * Option.TOUCH_YSCALE);
-        else
-            i = ((MMFLOAT)(GetTouchAxis(Option.TOUCH_SWAPXY ? CMD_MEASURE_Y : CMD_MEASURE_X) - Option.TOUCH_XZERO) * Option.TOUCH_XSCALE);
-
-        if (i < 0 || i >= (y ? VRes : HRes))
-            i = TOUCH_ERROR;
+        i = ResistiveAxis(y);
     }
 
     TOUCH_GETIRQTRIS = 1;
@@ -971,8 +1049,15 @@ int __not_in_flash_func(GetTouchValue)(int cmd)
     int val;
     unsigned int lb, hb;
 
-    // Set SPI speed
+    // Set SPI speed. The SSD1963 panels' touch controller is read at the slow clock, and so are the buffered types of
+    // them: those are numbered above VIRTUAL_C, outside SSDTYPE, and were read at the fast one. So MODE 400 and 320
+    // read the pen at 300 kHz and MODE 800 at 120 kHz: right over the whole screen in MODE 800, and in MODE 400 only
+    // in its middle, the readings jumping about (a user's report, 10 December 2026).
+#if PICOMITERP2350
+    if (!SSDTYPE && Option.DISPLAY_TYPE < SSD1963_5_12BUFF)
+#else
     if (!SSDTYPE)
+#endif
     {
         SPISpeedSet(TOUCH);
     }
@@ -1044,6 +1129,7 @@ void __not_in_flash_func(TDelay)(void)
 void fun_touch(void)
 {
     unsigned char *tp;
+    TouchCheckCalibrated(); // (a panel set up and not calibrated: said, not a touch that never comes)
     if (checkstring(ep, (unsigned char *)"X"))
         iret = GetTouch(GET_X_AXIS);
     else if (checkstring(ep, (unsigned char *)"Y"))

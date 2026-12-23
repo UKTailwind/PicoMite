@@ -61,6 +61,35 @@ static void __attribute__((noinline)) tftp_guard_leave(tftp_guard_t *g)
     memcpy(MMErrMsg, g->msg, MAXERRMSG);
 }
 
+extern char filepath[HAS_USB_MSC ? 3 : 2][FF_MAX_LFN]; // (FileIO.c) each drive's current directory, "A:/..."
+
+/* True when getfullfilename(), which BasicFileOpen() runs first, takes name on drive without an error. Its length
+   tests, and those of splitfilepath() and fullpath() under it, call error() directly, not through ErrorThrow(), and
+   from here that longjmps out of lwIP's receive callback: the packet never freed, the guard never undone, a running
+   program stopped by an error it did not cause (issue #171). So the test is made here first.
+   dir is the directory as fullpath() joins it, with its drive ("A:/games/data"): the root for "/name", "A:" and the
+   name's directory for an absolute name, otherwise the current directory and the name's. leaf is what follows the
+   last '/'. getfullfilename() refuses when dir without its "A:", a '/' and leaf do not fit FF_MAX_LFN with their
+   zero: dir + leaf > FF_MAX_LFN. That one test covers the others: with it the directory and the name are each
+   under FF_MAX_LFN (splitfilepath()'s two, and fullpath()'s of the joined path), and fullpath()'s tests against
+   STRINGSIZE cannot fail, the current directory being under FF_MAX_LFN too. The directory is measured before "."
+   and ".." are resolved, which can only shorten it: a name that would fit only once they were resolved is refused
+   as well. */
+static bool tftp_path_fits(const char *name, int drive)
+{
+    int n = strlen(name), i = n > 0 ? n - 1 : 0, cur = strlen(filepath[drive]), dir;
+    while (i > 0 && name[i] != '/')
+        i--; // (as splitfilepath(): the directory is name's first i characters)
+    int leaf = n - i - (i > 0 || name[0] == '/');
+    if (name[0] == '/')
+        dir = i ? 2 + i : 3;
+    else if (i == 0)
+        dir = cur;
+    else
+        dir = cur + i + (filepath[drive][cur - 1] != '/');
+    return dir + (leaf > 0 ? leaf : 1) <= FF_MAX_LFN; // (a name ending in '/': the directory alone must fit)
+}
+
 void *tftp_open(const char *fname, const char *fmode, u8_t write)
 {
     // Take the drive from the name the client sent. getfullfilename() only
@@ -99,11 +128,21 @@ void *tftp_open(const char *fname, const char *fmode, u8_t write)
             fnbr = i;
     if (fnbr == 0 || (target == 1 && !SDCardConfigured()))
         return NULL;
+    /* What would raise error() directly is refused here, so that none runs from this callback (issue #171): a drive
+       and nothing more ("Z:", drivecheck()'s "Invalid disk"), a path too long, and no memory for the file
+       (GetMemory()'s). The client is told the file could not be opened; the console says why. */
+    const char *why = NULL;
+    if (fname[0] && fname[1] == ':' && fname[2] == 0)
+        why = "Invalid disk";
+    else if (!tftp_path_fits(name, target))
+        why = "Pathname too long";
+    else if (!FileOpenMemoryFits(target))
+        why = "Not enough memory";
     tftp_guard_t g;
     tftp_guard_enter(&g);
     void *handle = NULL;
     FatFSFileSystem = target;
-    if (InitSDCard())
+    if (why == NULL && InitSDCard())
     {
         BYTE mode = write ? FA_WRITE | FA_CREATE_ALWAYS : FA_READ;
         if (!optionsuppressstatus)
@@ -125,7 +164,7 @@ void *tftp_open(const char *fname, const char *fmode, u8_t write)
     if (handle == NULL && !optionsuppressstatus)
     {
         MMPrintString("TFTP error: ");
-        MMPrintString(*MMErrMsg ? MMErrMsg : "cannot open the file");
+        MMPrintString(why ? (char *)why : *MMErrMsg ? MMErrMsg : "cannot open the file");
         PRet();
     }
     tftp_guard_leave(&g);

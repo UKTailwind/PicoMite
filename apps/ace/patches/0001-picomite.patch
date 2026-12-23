@@ -1,0 +1,112 @@
+diff --git a/src/core/hot.h b/src/core/hot.h
+index cd1f03b..4952cbc 100644
+--- a/src/core/hot.h
++++ b/src/core/hot.h
+@@ -28,7 +28,13 @@
+ #define PICO_ACE_RAM_TIER 0
+ #endif
+ 
++#ifdef CMM2_APP
++/* A PicoMite loadable program: the loader copies .sram.* into the SRAM
++ * heap for the run (tools/sdk/README.md). */
++#define ACE_IN_RAM_(name) __attribute__((section(".sram.ace_" #name))) name
++#else
+ #define ACE_IN_RAM_(name) __attribute__((section(".time_critical.ace_" #name))) name
++#endif
+ 
+ #if PICO_ACE_RAM_TIER >= 1
+ #define ACE_HOT1(name) ACE_IN_RAM_(name)
+diff --git a/src/port/menu.c b/src/port/menu.c
+index a4d9c79..28782c9 100644
+--- a/src/port/menu.c
++++ b/src/port/menu.c
+@@ -75,7 +75,12 @@ enum { N_SLOT, N_SAVE, N_LOAD, N_DELETE, N_FIRST };
+ 
+ /* The Setup page, as pico-atom's has it, less the Atom's display rows:
+  * the lines, the backlight, the volume and the keys, then fast tape. */
++#ifdef CMM2_APP
++/* A PicoMite has no backlight to set (apps/ace on the PicoMite). */
++enum { D_STATUS, D_PERF, D_VOLUME, D_KEYS, D_FAST, D_COUNT };
++#else
+ enum { D_STATUS, D_PERF, D_BACKLIGHT, D_VOLUME, D_KEYS, D_FAST, D_COUNT };
++#endif
+ 
+ /* The Machine page: the RAM size staged, and the power-on that applies
+  * it. */
+@@ -137,7 +142,11 @@ static const char *on_off(bool v) {
+ static void draw_main(void) {
+     static const char *const items[I_COUNT] = {
+         " Tapes...", " Snapshots...", " Setup...", " Machine...", " Reset",
++#ifdef CMM2_APP
++        " Save settings", " Exit to MMBasic", " About...",
++#else
+         " Save settings", " Exit to shell", " About...",
++#endif
+     };
+     for (int i = 0; i < I_COUNT; i++)
+         textpage_line(s_scr, ROW_TOP + i, items[i], i == s.item);
+@@ -222,9 +231,11 @@ static void draw_setup(void) {
+         case D_PERF:
+             snprintf(line, sizeof line, " Perf line       < %s >", on_off(g_ui.perf_line));
+             break;
++#ifndef CMM2_APP
+         case D_BACKLIGHT:
+             snprintf(line, sizeof line, " Backlight       < %u >", g_ui.backlight);
+             break;
++#endif
+         case D_VOLUME:
+             snprintf(line, sizeof line, " Volume          < %u >", g_ui.volume);
+             break;
+@@ -265,8 +276,15 @@ static void draw_about(void) {
+     /* Whole degrees and uncalibrated (hardware-notes.md §8.1), clamped
+      * so the row is never more than TEXT_COLS. */
+     int t = s.temp_c < -99 ? -99 : s.temp_c > 999 ? 999 : s.temp_c;
++#ifdef CMM2_APP
++    (void)sb;
++    (void)t;
++    snprintf(line, sizeof line, " %s at %u MHz", b->chip ? b->chip : "?",
++             (unsigned)((b->clk_sys_hz / 1000000u) % 1000u));
++#else
+     snprintf(line, sizeof line, " %s rev %X %u MHz SB %s %dC", b->chip ? b->chip : "?",
+              b->chip_version & 0xFu, (unsigned)((b->clk_sys_hz / 1000000u) % 1000u), sb, t);
++#endif
+     textpage_line(s_scr, 4, line, false);
+     snprintf(line, sizeof line, " Machine %s", ace_ram_name(s.m->cfg.ram));
+     textpage_line(s_scr, 5, line, false);
+@@ -301,6 +319,9 @@ static void draw_help(void) {
+         { "Alt+G",  "Graphics" },
+         { "Alt+V",  "Inverse video" },
+         { "Alt+X",  "Delete line" },
++#ifdef CMM2_APP
++        { "Ctl+Alt+End", "Exit to MMBasic" },
++#endif
+     };
+     char line[TEXT_COLS + 1];
+     for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+@@ -645,12 +666,14 @@ static void cycle_keys(int dir) {
+     keymapio_choose(at ? keymapio_get((unsigned)(at - 1)) : NULL);
+ }
+ 
++#ifndef CMM2_APP
+ static void set_backlight(int dir) {
+     int v = (int)g_ui.backlight + dir;
+     v = v < 1 ? 1 : v > 15 ? 15 : v;
+     g_ui.backlight = (unsigned)v;
+     (void)sb_write(SB_REG_BKL, (uint8_t)(v * (int)BKL_STEP), NULL);
+ }
++#endif
+ 
+ static void key_setup(uint8_t c) {
+     int dir = 0;
+@@ -667,9 +690,11 @@ static void key_setup(uint8_t c) {
+     /* Core 1 draws the lines; they show once the menu closes. */
+     case D_STATUS: g_ui.status = !g_ui.status; break;
+     case D_PERF:   g_ui.perf_line = !g_ui.perf_line; break;
++#ifndef CMM2_APP
+     case D_BACKLIGHT:
+         if (dir) set_backlight(dir);
+         break;
++#endif
+     case D_VOLUME:
+         if (dir) {
+             int v = (int)g_ui.volume + dir;

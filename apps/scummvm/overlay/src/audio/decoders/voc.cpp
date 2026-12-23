@@ -39,6 +39,8 @@
 #include "audio/decoders/pcm.h"
 #include "audio/decoders/voc.h"
 
+extern "C" void *psram_malloc(size_t size);             // NULL without the memory (malloc ends the program then)
+
 namespace Audio {
 
 namespace {
@@ -174,7 +176,7 @@ VocStream::VocStream(Common::SeekableReadStream *stream, bool isUnsigned, Dispos
 void VocStream::inMemory(int32 start) {
 	enum { kMaxInMemory = 4 * 1024 * 1024 };
 	const uint32 len = (start >= 0 && _end > (uint32)start) ? _end - (uint32)start : 0;
-	byte *buf = (len && len <= kMaxInMemory) ? (byte *)malloc(len) : 0;
+	byte *buf = (len && len <= kMaxInMemory) ? (byte *)psram_malloc(len) : 0;
 	bool ok = buf != 0;
 	if (ok) {
 		_stream->seek(start, SEEK_SET);

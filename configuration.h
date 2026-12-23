@@ -30,6 +30,13 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #ifndef __CONFIGURATION_H
 #define __CONFIGURATION_H
 
+/* A CYW43 radio on the board (Pico W, Pico 2 W, Pico Plus 2 W): its pins, its PIO, the heartbeat LED on it. Every
+   WiFi and Bluetooth build has one, except HDMIUSBWIFI (USBWIFI), whose network is a USB adapter (net/USBWiFi.c) and
+   whose pins are a Pico Computer's, as on the PicoMiteHDMIUSB. */
+#if (defined(PICOMITEWEB) && !defined(USBWIFI)) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#define CYW43_ON_BOARD 1
+#endif
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -77,7 +84,7 @@ extern "C"
 
 #ifdef HDMI // RP2350 HDMI
 #define MAXMODES 5
-#define MAX_CPU Freq576 // 576p's 404 MHz (graphics/Screens.h)
+#define MAX_CPU 496000 // 640x480 at 496 MHz (graphics/Screens.h)
 #define MIN_CPU FreqX
 #ifdef USBKEYBOARD
 #if defined(PICOMITEPC3)
@@ -128,7 +135,8 @@ extern "C"
       (243-254 KB over their old offsets), so the link check may ask for more. */
    /* +48 KiB (2026-11-02): image ends at 0x101BF57C (1789.37 KiB),
       leaving 35,460 bytes before 1824 KiB flash storage. */
-#define FLASH_TARGET_OFFSET (1856 * 1024)
+   /* +16 KB (2026-12-23, fork RC9): 5.9 KB left; the firmware ends at 1850.1 KB. */
+#define FLASH_TARGET_OFFSET (1872 * 1024)
    /* +4 KB (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~5.2 KB of RAM margin left for the stack. */
    /* -12 KB (2026-10-06, bt-audio): dual-mode btstack for Bluetooth speaker
       output added ~12.6 KB of BSS (less what dropping VS1053 and PWM/SPI
@@ -162,22 +170,40 @@ extern "C"
       ~250 KB of flash); the firmware ends at 1821.1 KB. */
    /* +48 KiB (2026-11-02): the firmware ends at 0x101CF91C (1854.28 KiB);
       reserve 1888 KiB, leaving 34532 bytes before flash storage. */
+#ifdef USBWIFI
+   /* Fork: HDMIUSBWIFI has no CYW43 firmware or driver, and ends at 1563.2 KB with TinyCC. */
+#define FLASH_TARGET_OFFSET (1584 * 1024)
+#else
 #define FLASH_TARGET_OFFSET (1920 * 1024)
+#endif
    /* The BASIC heap is separate from the 96 KiB HDMI framebuffer pool.
       TLS uses CallocMemory/FreeMemory: allocations go to PSRAM when present,
       otherwise to the BASIC heap (core/Memory.c, net/mbedtls_config.h). */
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
    /* +20 KB (2026-10-02): the SUB/FUNCTION table's RAM (funtbl) given to the heap by the name index; ~3.4 KB of RAM margin left for the stack. */
    /* +4 KB heap and +4 KB program (2026-10-02, Peter): libgcc's complex arithmetic left RAM; ~4 KB of RAM margin left for the stack.  The larger program size moves the flash layout and A:. */
+   /* -4 KB (2026-11-26, Peter): threads left 840 bytes of RAM margin for the stack, 4.8 KB now (a stack margin, not the TLS tension
+      above: the C heap between BSS and the stack gains the 4 KB). MAX_PROG_SIZE is pinned. */
+#ifdef USBWIFI
+/* HDMIUSBWIFI: the full HDMI framebuffer (153,600 bytes, HDMIUSB's, not HDMIWEB's 96,000), its TCP/IP and TLS being on
+   the USB Wi-Fi adapter. 180 KB leaves about 16 KB of RAM margin above the C heap's 16 KB, for the data the adapter has
+   sent that a program has not yet read: up to its TCP window, 23 KB, a connection (net/USBWiFi.c). */
+#define HEAP_MEMORY_SIZE (180 * 1024)
+#else
    /* -8 KiB (2026-11-02): __end__=0x2007D990 and the 0x2800 SDK heap
       extended to 0x20080190, 400 bytes past main RAM. At 200 KiB the heap
       ends at 0x2007E190, leaving 7792 bytes of additional RAM headroom. */
 #define HEAP_MEMORY_SIZE (200 * 1024)
+#endif
 #define MAX_PROG_SIZE (156 * 1024) // (144 KB until 2026-10-01, 152 KB until 2026-10-02: each larger heap took 4 KB more of program; each move moved the flash layout and A:)
    /* Bumped 0x57EB1A44 -> 0x57EB1A45 when the factory default resolution
       changed from 1024x600 to 640x480@315000 so existing devices pick up
       the new default via ResetOptions on first boot. */
+#ifdef USBWIFI
+#define MagicKey 0x3B7F52C2 /* HDMIUSBWIFI: HDMIWEB's budget, its own options (a Pico Computer's) */
+#else
 #define MagicKey 0x59203D2B
+#endif
 #else
    /* HDMIUSB: full 153600-byte framebuffer pool (unlike HDMIBTH/HDMIWEB,
       which use the shrunk 96000-byte one) plus the TinyUSB host stack's
@@ -206,11 +232,8 @@ extern "C"
       0.4 KB over; the firmware ends at 1408.4 KB. */
    /* +16 KB (2026-11-04): editor F2 support exceeded 1424 KB.  This moves
       options and program slots, but the RP2350 A: drive stays at 4 MB. */
-#if defined(MURMULATOR_M2P2) && defined(USBKEYBOARD)
-#define FLASH_TARGET_OFFSET (1600 * 1024)
-#else
-#define FLASH_TARGET_OFFSET (1504 * 1024)
-#endif
+   /* (2026-12-23, fork RC9): 1504 KB left 1.5 KB, and M2P2HDMIUSB's 1600 KB 97 KB: both end at 1502.6 KB, so 1520 KB. */
+#define FLASH_TARGET_OFFSET (1520 * 1024)
    /* -4 KB (2026-09-29): the 64 more global slots (MAXGLOBALVARS 544) put the
       C heap 872 bytes past the end of RAM. */
    /* +40 KB (2026-10-01): the variable table's records moved into the heap (compact-vars); ~4 KB of RAM margin left for the stack. */
@@ -242,8 +265,9 @@ extern "C"
       went 2.7 KB over; the firmware ends at 1346.7 KB. */
    /* +16 KB (2026-10-30): the C API to FRAMEBUFFER and BLIT left 5.5 KB; the
       firmware ends at 1370.5 KB. */
+   /* (2026-12-23, fork RC9): M2P2HDMI, with the program loader, ends at 1451.1 KB: 1472 KB in place of 1600. */
 #if defined(MURMULATOR_M2P2)
-#define FLASH_TARGET_OFFSET (1600 * 1024)
+#define FLASH_TARGET_OFFSET (1472 * 1024)
 #else
 #define FLASH_TARGET_OFFSET (1440 * 1024)
 #endif
@@ -260,10 +284,11 @@ extern "C"
 #define MAXMODES 3
 #ifdef PM_PIO_HDMI
 #define MAX_CPU 504000
+#elif defined(MURMULATOR_RP2350_VGA222)
+#define MAX_CPU 404000 // the RGB222 scanout sets its own 378 MHz at boot
 #else
-#define MAX_CPU 404000 // the nearest to 405 MHz the PLL makes, for 576p (graphics/Screens.h's Freq576)
+#define MAX_CPU 496000 // 640x480 at 496 MHz (graphics/Screens.h)
 #endif
-#define MIN_CPU 252000
 #define MIN_CPU 252000
 #ifdef USBKEYBOARD
    /* +32 KB (2026-09-29): Route B (P1-P5) went 19.5 KB over. */
@@ -444,11 +469,11 @@ extern "C"
    block above already owns MAX_CPU/MIN_CPU, MAXSUBFUN/MAXVARS, MagicKey,
    HEAP_MEMORY_SIZE and FLASH_TARGET_OFFSET. Skip the WebMite budget here
    so the two definitions don't collide; MaxPcb and the lwipopts include
-   below are still shared. The PicoMitePicoCalc likewise: it is a PICOMITE build too, and its budget is in the
-   PICOMITE block. */
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
+   below are still shared. The PicoMitePicoCalc and the WebMite USB likewise: they are PICOMITE builds too, and their
+   budgets are in the PICOMITE block. */
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
 #ifdef rp2350
-#define MAX_CPU 444000 // (see the PICOMITE block)
+#define MAX_CPU 472000 // (see the PICOMITE block)
 #else
 #define MAX_CPU 396000
 #endif
@@ -501,7 +526,7 @@ extern "C"
       (1393.82 KiB); reserve 1424 KiB, leaving 30,908 bytes of margin. */
 #define FLASH_TARGET_OFFSET (1440 * 1024)
 #endif
-#endif /* !PICOMITEHDMIWEB && !PICOMITEPICOCALC */
+#endif /* !PICOMITEHDMIWEB && !PICOMITEPICOCALC && !PICOMITEWEBUSB */
 
 #include "lwipopts_examples_common.h"
 
@@ -522,11 +547,55 @@ extern "C"
       written in direct mode at its own clock (FileIO.c) and its read timing worked out from clk_sys (PicoMite.c's
       flash_m0_timing): A: writes, the flash and a PSRAM test good at every 12 MHz step from 378 to 456 MHz; at 468
       the CPU failed (a branch to a bad address in an interrupt) with the flash slowed to a crawl. So 444 MHz, a step
-      below 456, for the builds without a display, PSRAM or not */
-#define MAX_CPU 444000
+      below 456, for the builds without a display, PSRAM or not.
+      504 MHz on every RP2350 build from 5 December 2026 (Peter): a Pico Computer 2 with its DVDD at 1.6 V from
+      its own regulator runs 640x480 at 504 MHz. 472 MHz from 14 December 2026 (Peter): at 504 a PC3 v3.4 (its
+      core from a 1.6 V regulator) faulted in a loadable program with its code in SRAM (the Dragon emulator), and
+      ran it at 472 without a fault; 640x480 at 472 MHz takes 315 MHz's 75 Hz timing, with HSTX or the VGA PIO at
+      clk_sys / 3 (graphics/Screens.h). Options saved above a build's limit come back at it (PicoMite.c's boot).
+      The HDMI and VGA builds take 496 MHz since 22 December 2026, for a 60 Hz picture. A board
+      on the RP2350's own regulator gets 1.60 V above 320 MHz (PicoMite.c); whether a chip runs at a given speed
+      is for the user to find. */
+#define MAX_CPU 472000
 #define MAXSUBFUN 512
 
-#ifdef USBKEYBOARD
+#if defined(PICOMITEWEBUSB) && defined(USBWIFI)
+   /* PicoMite USB RP2350 with the WiFi on a USB Wi-Fi adapter (18 December 2026, Peter: "I would like the wifi
+      functionality added to the PICOUSBRP2350 build. That will then cover users who want an LCD rather than hdmi"):
+      the build below (USBKEYBOARD) with WEBUSBRP2350's shape (PICOMITE and PICOMITEWEB, and the option struct's), the
+      network of net/USBWiFi.c and none of the CYW43's. It runs on a plain Pico 2, without PSRAM: its program, the Route
+      B flash stream and the PSRAM reserve are the PicoMite USB RP2350's. Its own MagicKey, as the options have the
+      network's now: they, and A:, start again on the first boot after the update, the flash offset having moved too. */
+#define MagicKey 0x6B1E2E95
+   /* +32 KB on the PicoMite USB RP2350's 1232: the network, 34 KB, from 1219.7 KB used to 1253.7 KB. -20 KB of heap on
+      its 356: its RAM (12.4 KB, net/USBWiFi.c's 7.3 of it) and the C heap's 8 KB more (0x2800, every WiFi build's, for
+      received data and the network's state), leaving 2.6 KB of RAM margin for the stack (3.0 KB before).
+      1280 KB from 19 December 2026 (Peter: "Restore them, 1280 KB"): DRAW3D, TURTLE and TILEMAP(), which it had before
+      the WiFi and the WiFi builds leave out (AllCommands.h), are 23.3 KB more; MM.SUPPLY is back too. */
+   /* Fork: + TinyCC and the native C runtime (see the measured margins in docs/PicoMite-V8-RC9-build-and-flash.md) */
+#define FLASH_TARGET_OFFSET (1600 * 1024)
+#define HEAP_MEMORY_SIZE (336 * 1024)
+#define MAX_PROG_SIZE (208 * 1024) // (see RB_STREAM_SLOTS)
+#elif defined(PICOMITEWEBUSB)
+   /* WebMite USB RP2350 (7 December 2026, docs/Loader_More_Builds_Review.md): the PicoMite USB RP2350 with WebMite's
+      WiFi, lwIP and TLS and the loadable programs, as the PC3 is with HDMI. Peter: the PC3's 256 KB program, and so
+      its 2.5 MB PSRAM reserve and no Route B flash stream (below). MIN_CPU as the WebMite's. The flash offset and the
+      heap from the first build: 1666.9 KB used, so 1680 KB (13.2 KB spare); a 292 KB heap left 872 bytes of RAM for
+      the stack, so 288 KB (about 4.9 KB). */
+#undef MIN_CPU
+#define MIN_CPU 126000
+#define MagicKey 0x5EB1A35D
+   /* +16 KB (2026-12-18, Peter: "move the flash offset for all affected"): the TFTP client (WEB TFTP GET and PUT,
+      net/MMtftpclient.c) went 1956 bytes over 1680 KB; 196 bytes had been left. A: starts 16 KB higher, so the
+      upgrade finds it unformatted. */
+   /* -16 KB (2026-12-19, Peter: "review the flash offset for all web builds and reduce it where possible by 16K"): the
+      TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1680 KB, with 16.0 KB left. Options and
+      A: start again on the first boot after the update. */
+   /* Fork: + TinyCC and the native C runtime (see the measured margins in docs/PicoMite-V8-RC9-build-and-flash.md) */
+#define FLASH_TARGET_OFFSET (1984 * 1024)
+#define HEAP_MEMORY_SIZE (288 * 1024)
+#define MAX_PROG_SIZE (256 * 1024)
+#elif defined(USBKEYBOARD)
 #define MagicKey 0x3F43F5D6
    /* +48 KB (2026-09-29): Route B (P1-P5) went 30.7 KB over. */
    /* +272 KB (2026-10-30): TinyCC (RUN "file.c", TCC, C CSUBs, <picomite/...>).
@@ -568,7 +637,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 126000
 #undef MAX_CPU
-#define MAX_CPU 444000 // (see the PICOMITE block above)
+#define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0x51CA1C30
 /* Fork: provisional flash budget for TCC/ELF; measure before release. */
 #define FLASH_TARGET_OFFSET (2016 * 1024)
@@ -586,7 +655,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 200000
 #undef MAX_CPU
-#define MAX_CPU 444000
+#define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0xEA885E8C
    /* +32 KB (2026-09-29): Route B (P1-P5) went 17.9 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
@@ -607,7 +676,7 @@ extern "C"
 #undef MIN_CPU
 #define MIN_CPU 200000
 #undef MAX_CPU
-#define MAX_CPU 444000
+#define MAX_CPU 472000 // (see the PICOMITE block above)
 #define MagicKey 0x8D8086E7
    /* +32 KB (2026-09-29): Route B (P1-P5) went 15.7 KB over. */
    /* +16 KB (2026-10-04): Route B's items 5, 7 and 8 and VAL, CHOICE, MM.INFO and
@@ -674,7 +743,8 @@ extern "C"
       flash image to 0x10101474 (1029.1 KB). Move the program/storage boundary
       to 1056 KB, leaving 27532 bytes for further firmware growth.
       This intentionally relocates options, LIBRARY and the A: filesystem. */
-#define FLASH_TARGET_OFFSET (1072 * 1024)
+   /* +16 KB (2026-12-23, fork RC9): 7.9 KB left; the firmware ends at 1064.1 KB. */
+#define FLASH_TARGET_OFFSET (1088 * 1024)
    /* -4 KB (2026-09-07): the newlib C heap is the gap between __end__ (top of
       BSS) and __StackLimit, and TinyUSB 0.21 + CFG_TUH_TASK_QUEUE_SZ 64 pushed
       __end__ up until that gap fell well under 4096 bytes - below which
@@ -864,6 +934,19 @@ extern "C"
  * Operating characteristics - Limits and maximums
  * ============================================================================ */
 #define MAXERRMSG 64     // Max error msg size (MM.ErrMsg$ is truncated to this)
+
+/* The clock in UTC (core/Zone.c, docs/Time_UTC_Plan.md 4.12). Every build has the core: OPTION TIMEZONE, the time
+   and date relative to it, EPOCH(UTC) and DATETIME$(UTC). What uses much RAM or flash is behind a switch, set here
+   build by build, so that a build can be tuned afterwards (Peter, 10 December 2026: "put any large ram or flash
+   users behind a gate so we can tune retrospectively"):
+     CLOCK_DST        OPTION TIMEZONE's daylight saving rule. On in every build (Peter, 10 December 2026: "switch
+                      it on in every build"): it costs about 1 KB of flash (984 bytes on a PicoMitePC3, 1,096 on a
+                      PicoMiteRP2040) and no RAM, and fits them all. A rule given to a build without it is an error.
+     CLOCK_GPS_SET    A GPS sets the clock by itself, once a zone is given (core/Clock.c, ClockGPS). On in every
+                      build.
+   CLOCK_RTC_ALIGN and CLOCK_BOOT_NTP come with their code (the plan's steps 4 and 5). */
+#define CLOCK_DST 1
+#define CLOCK_GPS_SET 1
 #define MAXSOUNDS 4      // Maximum simultaneous sounds
 #define MAXKEYLEN 64     // Maximum key length
 #define MAXPID 8         // Maximum PIDs
@@ -932,7 +1015,7 @@ extern "C"
    and the stream.  2 MB everywhere; 2.5 MB on the PC3 (Peter, 2026-10-11),
    whose 256 KB program needs 384 KB + 8 x 256 KB = 2432 KB of it.  Used by
    PicoMite.c (PSRAMsize), FileIO.c (the assertions) and psram.c (the clear). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI))
 #define PSRAM_RESERVE (2560 * 1024)
 #else
 #define PSRAM_RESERVE (2 * 1024 * 1024)
@@ -968,7 +1051,7 @@ extern "C"
 #define FNV_prime 16777619
 #define FNV_offset_basis 2166136261
 #define DISKCHECKRATE 500 // Check for SD card removal every 500ms
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(HEAPKB)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) || defined(HEAPKB)
    /* PC3: the program-text buffer (EDIT, LOAD, AUTOSAVE, LIBRARY LOAD and SAVE,
       the X/Y/ZMODEM program transfers) is 512 KB from PSRAM, room for a 256 KB
       program's source: GetTempMemory's SRAM search fails on it and falls
@@ -1165,6 +1248,24 @@ extern "C"
 #define SHARE_DMA_DATA 10
 #define SHARE_DMA_CTRL 11
 #endif
+#ifdef rp2350
+/* OPTION SDCARD SDIO: the SD card in 4-bit SD mode on PIO1 (misc/SDIO.c, docs/SDIO_4bit_Design_Review.md), about
+   7.2 KB of flash and 0.9 KB of RAM. In every RP2350 build but the PicoMitePicoCalc, whose SD card is fixed and
+   so has no use for it. The two DMA channels are fixed, like the others above, and claimed at boot. */
+/* Fork: nor in the PIO HDMI builds, whose scanout has DMA channels 13 and 14 (PM_PIO_HDMI_DMA_R_*). */
+/* Nor in the Murmulator RGB222 VGA builds: their card has D0 on GP4 and D3 on GP5, where the driver needs D0 to D3 on
+   consecutive pins, and its 0.9 KB of RAM is not there (M2P2VGA was 844 bytes over). */
+#if !defined(PICOMITEPICOCALC) && !defined(PM_PIO_HDMI) && !defined(MURMULATOR_RP2350_VGA222)
+#define SDIOCARD 1
+#define SDIO_DMA_DATA 13
+#define SDIO_DMA_CRC 14
+#define SDIO_SELECTED (Option.SDIO) /* the saved option, where the driver is there to act on it */
+// #define SDIO_DEBUG 1 /* builds in OPTION SDCARD SDIO TEST, a development aid described in misc/SDIO.c (about 1.5 KB) */
+#endif
+#endif
+#ifndef SDIO_SELECTED
+#define SDIO_SELECTED 0
+#endif
 
 /* ============================================================================
  * Timing and frequency configuration
@@ -1191,7 +1292,7 @@ extern "C"
 /* The PC3 has PSRAM by definition, so it keeps no flash stream: the area is
    empty and the system flash ends at the program (a board whose PSRAM does
    not answer runs its programs as text - RBSlotSize() is 0). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) // (USBWIFI: PICOUSBRP2350's, which may have no PSRAM)
 #define RB_STREAM_FLASH_SLOTS 0
 #else
 #define RB_STREAM_FLASH_SLOTS RB_STREAM_SLOTS
@@ -1300,7 +1401,7 @@ extern "C"
       MMHEIGHT,
       MMPERSISTENT,
       MMCODE,
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: the Pico 2's own GP29, as in core/Functions.c)
       MMSUPPLY,
 #endif
       MMERRLINE, // appended (not inserted) so the ~() codes of the entries above stay stable

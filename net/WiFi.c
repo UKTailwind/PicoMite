@@ -103,8 +103,17 @@
        After WEB TLS CA loads a bundle, the config requires verification. */
     struct altcp_tls_config *picomite_tls_get_client_config(void)
     {
+#ifdef USBWIFI_HOST
+        {
+            extern bool usbwifi_tls_config_lost(struct altcp_tls_config *conf);
+            if (usbwifi_tls_config_lost(picomite_tls_client_config)) // (net/USBWiFi.c: its certificates were on the adapter)
+                error("Run WEB TLS CA again: the Wi-Fi adapter has started again");
+        }
+#endif
         if (picomite_tls_client_config == NULL)
         {
+            if (picomite_tls_verify_required) // (its CA bundle went with the heap: picomite_tls_heap_wipe)
+                error("Run WEB TLS CA again: RUN, NEW and LOAD clear it");
             picomite_tls_client_config = altcp_tls_create_config_client(NULL, 0);
         }
         return picomite_tls_client_config;
@@ -147,6 +156,28 @@
     bool picomite_tls_verify_is_required(void)
     {
         return picomite_tls_verify_required;
+    }
+
+    /* The heap's wipe (InitHeap: RUN, NEW, LOAD, CHAIN...). mbedTLS allocates in MMBasic's heap (net/mbedtls_config.h,
+       MBEDTLS_PLATFORM_CALLOC_MACRO CallocMemory), so the shared client config, the CA bundle WEB TLS CA parsed into
+       it, and every TLS session made with it would be left pointing at freed memory, and the next WEB TLS CA freed it
+       again (15 Dec 2026, found by reading while porting the GIT command, whose TLS goes with the heap the same way).
+       So they go first, while the heap is still there: a TLS client connection and an MQTT connection over TLS are
+       closed, then the config freed. A CA bundle that was loaded stays required: the next TLS connection is refused
+       until WEB TLS CA is run again (in the program: RUN wipes the heap), rather than made without the check. */
+    void picomite_tls_heap_wipe(void)
+    {
+        if (TCP_CLIENT != NULL && TCP_CLIENT->tls)
+            close_tcpclient();
+#if LWIP_ALTCP && LWIP_ALTCP_TLS
+        if (mqtt_tls_open())
+            closeMQTT();
+#endif
+        if (picomite_tls_client_config != NULL)
+        {
+            altcp_tls_free_config(picomite_tls_client_config);
+            picomite_tls_client_config = NULL;
+        }
     }
 #endif /* PICOMITEWEB_TLS */
 
@@ -237,6 +268,32 @@
         return -1;
     }
 
+#ifdef USBWIFI_HOST
+    /* The USB Wi-Fi adapter is not waited for at the start (net/USBWiFi.c, cyw43_arch_init_with_country), so that a
+       board without one starts at once: if it was not ready then, it is looked for once more 5 s later, from the poll
+       (ProcessWeb, and CheckAbort while that is waiting), and the network is started as the boot would have started it.
+       An adapter plugged in after that is used from the next start. (The PC3 build keeps the time with the adapter's
+       state, over the radio chip's pool: no RAM of its own.) */
+#ifndef USBWIFI_DUAL
+    volatile uint64_t UsbWifiLookAt;
+#endif
+    void UsbWifiLook(void)
+    {
+        USBWIFI_LOOK_AT(0); // (once: not again from inside WebConnect's waits)
+        if (usbwifi_start() == 0)
+        {
+            startupcomplete = 1;
+            WebConnect();
+#if defined(PICOMITEWEBUSB)
+            extern void BootNTP(void);
+            if (WIFIconnected && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
+                BootNTP(); // (net/MMntp.c) no RTC configured: its clock by NTP, as WEBUSBRP2350's boot does
+#endif
+        }
+        else if (*Option.SSID)
+            MMPrintString("WiFi adapter not found\r\n");
+    }
+#endif
     void WebConnect(void)
     {
         if (*Option.SSID)
@@ -316,14 +373,51 @@
        The poll keeps the cadence it was tuned to: at most once per 100 calls
        or once per ms. The housekeeping works to seconds (the server's response
        timeout) and to 5 ms (the telnet flush), so it runs once per ms rather
-       than after every statement. The heartbeat LED is WebHeartbeat's job. */
+       than after every statement. The heartbeat LED is WebHeartbeat's job.
+       Not from a callback of the poll (WebInCallback): one that prints got
+       here from putConsole and polled again, entering lwIP in the middle of
+       its own callback. A TFTP client's next request was then read while the
+       last transfer's "TFTP transfer complete" was being printed, and refused
+       ("Only one connection at a time is supported"). */
+    volatile int WebInCallback = 0;
+    extern void __real_cyw43_arch_poll(void);
+#ifdef USBWIFI_DUAL
+    extern void uw_cyw43_arch_poll(void); /* (net/USBWiFi.c: the USB Wi-Fi adapter's, radioready 2) */
+#endif
+    void __wrap_cyw43_arch_poll(void) /* every poll (CMakeLists.txt: --wrap) */
+    {
+        int was = WebInCallback; /* a callback that waits (tcp_server_send_data) polls again */
+        WebInCallback = 1;
+#ifdef USBWIFI_DUAL
+        if (radioready == 2)
+            uw_cyw43_arch_poll();
+        else
+#endif
+            __real_cyw43_arch_poll();
+        WebInCallback = was;
+    }
+    /* A packet handed to lwIP, the same: the driver passes on what comes while
+       it waits for the answer to a command too (the heartbeat LED, say),
+       outside any poll, where a poll would take that answer from it. */
+    extern void __real_cyw43_cb_process_ethernet(void *cb_data, int itf, size_t len, const uint8_t *buf);
+    void __wrap_cyw43_cb_process_ethernet(void *cb_data, int itf, size_t len, const uint8_t *buf)
+    {
+        int was = WebInCallback;
+        WebInCallback = 1;
+        __real_cyw43_cb_process_ethernet(cb_data, itf, len, buf);
+        WebInCallback = was;
+    }
     void __not_in_flash_func(ProcessWeb)(int mode)
     {
         static uint64_t flushtimer = 0;
         static uint64_t lastusec = 0;
         static uint64_t nexthousekeeping = 0;
         static int testcount = 0;
-        if (!startupcomplete || !(WIFIconnected || WebScanActive))
+#ifdef USBWIFI
+        if (USBWIFI_LOOK_DUE)
+            UsbWifiLook(); // (the adapter was not ready at the start; the PC3 build's: net/USBWiFi.c, usbwifi_service)
+#endif
+        if (!startupcomplete || WebInCallback || !(WIFIconnected || WebScanActive))
             return;
         uint64_t timenow = time_us_64();
         if (testcount == 0 || timenow > lastusec)
@@ -333,9 +427,20 @@
             cyw43_arch_poll();
         }
         if (WebScanActive)
-            return; /* WEB SCAN: only the poll, so that nothing stops the scan with
-                       an error before it has put the radio back (see cmd_web) */
-        web_async_check_error();
+        {
+            /* WEB SCAN: only the poll, so that nothing stops the scan with
+               an error before it has put the radio back (see cmd_web). The
+               next poll at the next millisecond: testcount was left at 0 here,
+               so the scan's wait loop polled on every one of its thousands of
+               calls a millisecond (the Colour Maximite 2's, 19 December 2026,
+               where a USB Wi-Fi adapter's acknowledgements crowded the USB that
+               a Bluetooth dongle shares). */
+            testcount = 1;
+            return;
+        }
+        if (!LoaderActive)
+            web_async_check_error(); /* (a loadable program has none of the connections it is about: it waits for the
+                                        BASIC program that ran it) */
         testcount++;
         if (testcount == 100)
             testcount = 0;
@@ -367,7 +472,8 @@
                 if (timenow - state->pcbopentime[i] > 1000 * (uint32_t)Option.ServerResponceTime && !state->keepalive[i])
                 {
                     //                    printf("Warning PCB %d still open\r\n", i);
-                    if (state->buffer_recv[i])
+                    if (state->buffer_recv[i] && !LoaderActive) /* (one that came before a loadable program was
+                                                                   run is only closed: BASIC cannot answer it) */
                     {
                         tcp_server_close(state, i);
                         error("No response to request from connection no. %", i + 1);
@@ -394,7 +500,6 @@
        transaction), so it is driven from the main loop: routinechecks calls
        this every 100 us or so, connected or not. It blinks every 0.5 s with a
        connection and every 1 s without. */
-    volatile int WebInCallback = 0;
     void __not_in_flash_func(WebHeartbeat)(uint64_t timenow)
     {
         static int lastonoff = 0;
@@ -406,7 +511,8 @@
         if (WebInCallback)
             return;
 #ifdef PICOMITEPC3
-        if (!radioready) /* the chip is up in every OPTION RADIO setting; the WiFi need not be */
+        if (!radioready) /* the chip is up in every OPTION RADIO setting; the WiFi need not be (2, the WiFi a USB
+                            adapter on a board without the chip: its LED calls do nothing, net/USBWiFi.c) */
             return;
 #else
         if (!startupcomplete)
@@ -727,6 +833,13 @@ void cmd_web(void)
                    come out ahead of it. */
                 MMPrintString("\nPerforming wifi scan\r\n");
 #ifdef PICOMITEPC3
+                /* A Bluetooth speaker's stream stopped first, as RUN stops it
+                   (Peter, 19 December 2026: "The web scan should do the same as
+                   run and stop any ongoing stream"; bluetooth/BTAudio.c). */
+                {
+                        extern void bt_audio_stream_stop(void);
+                        bt_audio_stream_stop();
+                }
                 /* With Bluetooth on, the chip shares the radio between it and
                    WiFi (btc_mode 1), and the scan reported networks at rssi 0,
                    found fewer and read them weaker than with Bluetooth off.
@@ -745,8 +858,14 @@ void cmd_web(void)
                         sprintf(buff, "Failed to start scan: %d\r\n", err);
                         MMPrintString(buff);
                 }
-                Timer4 = 500;
-                while (Timer4)
+                /* Until the scan says it has finished (cyw43_wifi_scan_active),
+                   500 ms at least, as before, and 5 s at most (19 December 2026,
+                   the Colour Maximite 2's): through the USB Wi-Fi adapter the
+                   results are fetched while the scan sweeps the channels, which
+                   takes about a second, so a scan slowed at all (a Bluetooth
+                   speaker on a dongle beside it) listed nothing. */
+                Timer4 = 5000;
+                while (Timer4 && (Timer4 > 4500 || cyw43_wifi_scan_active(&cyw43_state)))
                         if (startupcomplete)
                                 { ProcessWeb(0); NetYield(); }
                 WebScanActive = 0;
@@ -782,6 +901,12 @@ void cmd_web(void)
         if (tp)
         {
                 cmd_udp(tp);
+                return;
+        }
+        tp = checkstring(cmdline, (unsigned char *)"TFTP"); // the client: WEB TFTP GET / PUT (MMtftpclient.c)
+        if (tp)
+        {
+                cmd_tftp_client(tp);
                 return;
         }
         if (cmd_mqtt())

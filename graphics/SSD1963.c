@@ -1678,12 +1678,17 @@ void MIPS16 InitSSD1963(void)
     WriteData(0x01);                // GPIO[3:0] used as normal GPIOs
 
     // LL Reset to LCD!!!
+    // The panel's own reset (GPIO0), held low for 50ms: a few frames, not 1ms. Nothing else resets the panel
+    // on a warm boot (CPU RESTART, the reset button, a firmware update), and a panel left running from before
+    // kept its picture out of step: the top lines shown again at the bottom of the glass, every warm boot,
+    // with all of the SSD1963's registers right. A 1ms pulse, inside one frame (about 18ms on a 5" panel),
+    // was ignored; 50ms cleared it (EastRising 5" panel on an e510512 board; Peter, 9 December 2026).
     GPIO_WR(LCD_SPENA, 1);
     GPIO_WR(LCD_SPCLK, 1);
     GPIO_WR(LCD_SPDAT, 1);
     GPIO_WR(LCD_RESET, 1);
     GPIO_WR(LCD_RESET, 0);
-    uSec(1000);
+    uSec(50000);
     GPIO_WR(LCD_RESET, 1);
 
     // setup the pixel write order
@@ -1721,7 +1726,13 @@ void MIPS16 InitSSD1963(void)
         SetBacklightSSD1963(0);
     if (!(restart_reason & 0xFFFFFFF0 || restart_reason & 0x30000))
         uSec(500000);            // Give time for power to stabilise
-    WriteComand(CMD_ON_DISPLAY); // Turn on display; show the image on display
+#if PICOMITERP2350
+    // A buffered one stays off: its picture is in ScreenBuffer, not yet in the panel's memory, which after a warm
+    // reset still holds the old screen. BufferedPanelShow (SPI-LCD.c) sends the picture whole and then switches it
+    // on, as for the SPI buffered panels: at boot once core 1 runs (PicoMite.c), and after MODE 400 (cmd_mode).
+    if (Option.DISPLAY_TYPE < SSD1963_5_12BUFF)
+#endif
+        WriteComand(CMD_ON_DISPLAY); // Turn on display; show the image on display
     if (!Option.DISPLAY_BL)
     {
         for (int i = 0; i < Option.BackLightLevel; i++)
@@ -2648,7 +2659,7 @@ void ReadBLITBufferSSD1963(int x1, int y1, int x2, int y2, unsigned char *p)
         uSec(2);
         SetAreaSSD1963(x1, 0, x2, y2 - VRes);
         WriteComand(CMD_RD_MEMSTART);
-        gpio_set_dir_in_masked64(0xFFFF);
+        gpio_set_dir_in_masked64((uint64_t)0xFFFF << SSD1963data); // (was 0xFFFF: GP0-GP15, wherever the bus is)
         uSec(2);
         for (i = (x2 - x1 + 1) * (y2 - VRes + 1); i > 1; i--)
         { // NB loop counter terminates 1 pixel earlier
@@ -2662,7 +2673,7 @@ void ReadBLITBufferSSD1963(int x1, int y1, int x2, int y2, unsigned char *p)
             gpio_put(SSD1963_RD_GPPIN, 1);
             *pp++ = ((gpio_get_all64() & ((uint64_t)0xFFFF << SSD1963data)) >> SSD1963data);
         }
-        gpio_set_dir_out_masked64((uint64_t)0xFFFF < SSD1963data);
+        gpio_set_dir_out_masked64((uint64_t)0xFFFF << SSD1963data); // (was "<": no pin, the bus left as inputs)
         uSec(2);
     }
     else
@@ -3009,24 +3020,37 @@ void DrawBitmap320(int x1, int y1, int width, int height, int scale, int fg, int
 ***********************************************************************************************/
 void ScrollSSD1963(int lines)
 {
-    int t;
+    int t, vres = VRes;
 
     t = ScrollStart;
 
+    /* OPTION LCD320's 320x240 on a 16-bit panel (not the 4.3", which is not doubled): each of its lines is two of the
+       panel's, and the scroll start is in the panel's lines, of which there are 480 (the 320 routines draw with VRes
+       at 480). It was scrolled as the 800x480 screen: half a line of text for each line, the erased lines at the
+       panel's left and not in the window, and the start wrapped at 240 (a user's report, 10 December 2026). */
+    if (screen320 == 1 && Option.DISPLAY_TYPE != SSD1963_4_16)
+    {
+        if (lines >= 0)
+            DrawRectangle320(0, 0, HRes - 1, lines - 1, gui_bcolour); // erase the lines to be scrolled off
+        lines *= 2;
+        vres = 480;
+    }
+    else if (lines >= 0)
+        DrawRectangleSSD1963(0, 0, HRes - 1, lines - 1, gui_bcolour); // erase the line to be scrolled off
+
     if (lines >= 0)
     {
-        DrawRectangleSSD1963(0, 0, HRes - 1, lines - 1, gui_bcolour); // erase the line to be scrolled off
         while (lines--)
         {
             if (Option.DISPLAY_ORIENTATION == LANDSCAPE)
             {
-                if (++t >= VRes)
+                if (++t >= vres)
                     t = 0;
             }
             else if (Option.DISPLAY_ORIENTATION == RLANDSCAPE)
             {
                 if (--t < 0)
-                    t = VRes - 1;
+                    t = vres - 1;
             }
         }
     }
@@ -3037,11 +3061,11 @@ void ScrollSSD1963(int lines)
             if (Option.DISPLAY_ORIENTATION == LANDSCAPE)
             {
                 if (--t < 0)
-                    t = VRes - 1;
+                    t = vres - 1;
             }
             else if (Option.DISPLAY_ORIENTATION == RLANDSCAPE)
             {
-                if (++t >= VRes)
+                if (++t >= vres)
                     t = 0;
             }
         }
@@ -3054,6 +3078,61 @@ void ScrollSSD1963(int lines)
     ScrollStart = t;
 }
 #if PICOMITERP2350
+#include "pico/multicore.h"
+/* Core 1 stopped and waited for before a MODE switch: a picture or scroll the 1ms tick or the console had already
+   sent it would otherwise reach the panel after InitDisplaySSD (the scroll there no longer the one the drawing
+   assumes), or be on the bus at the same time as it. Command 8 sets BufferCopyMark once what was sent before is done
+   (Draw.h); the time limit is for a core 1 that is not taking commands (a merge running). */
+static void Core1Wait(void)
+{
+    uint32_t mark = BufferCopyMark + 1;
+    multicore_fifo_push_blocking(8);
+    multicore_fifo_push_blocking(mark);
+    uint64_t dl = time_us_64() + 500000;
+    while (BufferCopyMark != mark && time_us_64() < dl)
+        ;
+}
+static void ModeQuietCore1(void)
+{
+    Option.Refresh = 0; // no more pictures from the tick
+    Core1Wait();
+}
+/* MODE 320 is in force (cmd_mode): what a program's OPTION LCD320 goes back to when the next one starts (clear320). */
+uint8_t Mode320 = 0;
+/* The buffered panels' 320x240 (OPTION LCD320 ON, MODE 320): the middle 320 columns of the 400. ScreenBuffer is then
+   320 to a line (HRes) and is sent 40 columns in (screen320: SPI-LCD.c, copybuffertoscreen). on enters it; 0 leaves
+   it for the 400. Nothing is done when it is already so, and so nothing at boot.
+   The panel is cleared at its full width first, and that seen to be sent, so the columns either side of the 320 are
+   blank and no picture is in the buffer when its line length changes; core 1 is waited for before, so that nothing
+   already sent to it is copied with the new length. Then the console is put at the top with its width worked out
+   again (SetFont). OPTION LCD320 did none of this: it took no ON or OFF (either switched it on), nothing switched
+   it off, at the next program or at MODE, and the console kept the 400's width (a user's report, 10 December
+   2026). */
+void SSDBuff320(int on)
+{
+    if (Option.DISPLAY_TYPE < SSD1963_5_12BUFF || (screen320 != 0) == (on != 0))
+        return;
+    int refresh = Option.Refresh;
+    ModeQuietCore1();
+    screen320 = 0;
+    HRes = 400;
+    ClearScreen(gui_bcolour); // (and the scroll back at the top: Draw.c)
+    multicore_fifo_push_blocking(6);
+    multicore_fifo_push_blocking((uint32_t)(HRes - 1) << 16);
+    multicore_fifo_push_blocking((uint32_t)(VRes - 1) << 16);
+    multicore_fifo_push_blocking((uint32_t)ScrollStart);
+    Core1Wait();
+    if (on)
+    {
+        HRes = 320;
+        screen320 = 40;
+    }
+    low_x = low_y = silly_low; // (all of it sent)
+    high_x = high_y = silly_high;
+    SetFont(gui_font); // the console's width
+    CurrentX = CurrentY = 0;
+    Option.Refresh = refresh;
+}
 void cmd_mode(void)
 {
     if (ProgramRunning())
@@ -3063,6 +3142,7 @@ void cmd_mode(void)
           Option.DISPLAY_TYPE == SSD1963_7_16BUFF ||
           Option.DISPLAY_TYPE == SSD1963_8_16BUFF ||
           Option.DISPLAY_TYPE == SSD1963_5_12BUFF ||
+          Option.DISPLAY_TYPE == SSD1963_7_12BUFF ||
           Option.DISPLAY_TYPE == SSD1963_5_BUFF ||
           Option.DISPLAY_TYPE == SSD1963_7_BUFF ||
           Option.DISPLAY_TYPE == SSD1963_8_BUFF ||
@@ -3081,12 +3161,23 @@ void cmd_mode(void)
         *qq++ = *pp++;
     if (LocalOption.DISPLAY_TYPE < SSD1963_5_12BUFF)
         error("Default display type must be buffered");
-    if (checkstring(cmdline, (unsigned char *)"400"))
+    /* MODE 320: the buffered panel's 320x240 in the middle of the screen (SSDBuff320), until MODE 400 or 800 or a
+       restart. A program's OPTION LCD320 ON is the same picture; this is the one the prompt keeps. */
+    int want320 = checkstring(cmdline, (unsigned char *)"320") != NULL;
+    if (want320 && !(Option.DISPLAY_ORIENTATION == LANDSCAPE || Option.DISPLAY_ORIENTATION == RLANDSCAPE))
+        error("Invalid for this display");
+    if (want320 || checkstring(cmdline, (unsigned char *)"400"))
     {
         if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+        { // buffered already: only the 320 changes
+            Mode320 = want320;
+            SSDBuff320(want320);
             return;
-        Option.Refresh = 0; // stop any more request
-        uSec(100000);       // wait for the fifo to drain
+        }
+        if (screen320)
+            clear320(); // (OPTION LCD320 ON left on in MODE 800: its buffer freed, the panel's own drawing put back)
+        ModeQuietCore1();
+        LiveDisplayType = 0;
         Option.DISPLAY_TYPE = LocalOption.DISPLAY_TYPE;
         Option.TOUCH_XZERO = LocalOption.TOUCH_XZERO;
         Option.TOUCH_YZERO = LocalOption.TOUCH_YZERO;
@@ -3097,26 +3188,41 @@ void cmd_mode(void)
     {
         if (Option.DISPLAY_TYPE < VIRTUAL)
             return;
+        ModeQuietCore1();
+        screen320 = 0; // (the buffered 320 ends: InitDisplaySSD puts HRes back. Left set, the next error bound the
+        Mode320 = 0;   // unbuffered 320's drawing, FrameBuffer.c restorepanel, with no buffer for it)
         if (Option.DISPLAY_TYPE == SSD1963_5_16BUFF)
             Option.DISPLAY_TYPE = SSD1963_5_16;
         else if (Option.DISPLAY_TYPE == SSD1963_7_16BUFF)
             Option.DISPLAY_TYPE = SSD1963_7_16;
         else if (Option.DISPLAY_TYPE == SSD1963_8_16BUFF)
             Option.DISPLAY_TYPE = SSD1963_8_16;
-        else if (Option.DISPLAY_TYPE == SSD1963_5_BUFF)
+        // (no 12-bit mode at 800x480: a 12-bit panel runs as the 8-bit one, on its bus's low 8 lines. The 5" one was
+        // left buffered, tested as 5_16BUFF twice, and the 7" one refused above.)
+        else if (Option.DISPLAY_TYPE == SSD1963_5_BUFF || Option.DISPLAY_TYPE == SSD1963_5_12BUFF)
             Option.DISPLAY_TYPE = SSD1963_5;
-        else if (Option.DISPLAY_TYPE == SSD1963_7_BUFF)
+        else if (Option.DISPLAY_TYPE == SSD1963_7_BUFF || Option.DISPLAY_TYPE == SSD1963_7_12BUFF)
             Option.DISPLAY_TYPE = SSD1963_7;
-        else if (Option.DISPLAY_TYPE == SSD1963_8_BUFF || Option.DISPLAY_TYPE == SSD1963_5_16BUFF) // no 12 bit mode for 800x480
+        else if (Option.DISPLAY_TYPE == SSD1963_8_BUFF)
             Option.DISPLAY_TYPE = SSD1963_8;
         Option.TOUCH_XZERO = LocalOption.TOUCH_XZERO;
         Option.TOUCH_YZERO = LocalOption.TOUCH_YZERO;
         Option.TOUCH_XSCALE = LocalOption.TOUCH_XSCALE * 2;
         Option.TOUCH_YSCALE = LocalOption.TOUCH_YSCALE * 2;
+        LiveDisplayType = Option.DISPLAY_TYPE; // (kept across an error: FileIO.c, ReloadOptionsKeepLive)
     }
+    else
+        SyntaxError(); // (anything else initialised the panel again and said nothing)
     //    SaveOptions();
     InitDisplaySSD();
+    CurrentX = CurrentY = 0; // the screen cleared at its new size: the console from the top, as after CLS (it was
+                             // left where it was: MODE 400's bottom line half way down MODE 800's screen)
     Option.Refresh = 1;
+    if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+        BufferedPanelShow(); // (InitSSD1963 left the panel off: its first picture sent, then switched on)
+    Mode320 = want320;
+    if (want320)
+        SSDBuff320(1); // (MODE 320 from MODE 800: the buffered panel first, then its 320)
 }
 #endif
 /*  @endcond */

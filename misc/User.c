@@ -16,6 +16,8 @@ are called on MMBasic's stack, as a CSUB's are.
     USER anything else      the module's command, given the rest of the statement
     USER(anything)          the module's function, given the text inside the brackets: an integer, a float or a string
 
+GIT (below, in the builds with Wi-Fi) is a module of the same kind, A:/git/git.mod, in a slot of its own.
+
 With no module, USER and USER( give the error "USER LOAD first". LOAD and CLOSE are the firmware's words, so a module's
 own command cannot be called either of them.
 
@@ -199,15 +201,15 @@ static const struct cmm2_basic userbasic = {
 // name loaded afresh: its table, or an error (one that is not a USER module unloaded)
 static const cmm2user_head *userload(char *name)
 {
-    const cmm2user_head *t = LoaderModuleLoad(name, &userbasic);
+    const cmm2user_head *t = LoaderModuleLoad(LOADER_MOD_USER, name, &userbasic);
     if (t->magic != CMM2USER_MAGIC)
     {
-        LoaderModuleDrop();
+        LoaderModuleDrop(LOADER_MOD_USER);
         error("$ is not a USER module", name);
     }
     if (t->head.version > CMM2USER_VERSION)
     {
-        LoaderModuleDrop();
+        LoaderModuleDrop(LOADER_MOD_USER);
         error("$ needs a newer firmware", name);
     }
     return t;
@@ -216,7 +218,7 @@ static const cmm2user_head *userload(char *name)
 // the module: loaded again if the heap has gone since USER LOAD, an error if there is none
 static const cmm2user_head *usernow(void)
 {
-    const cmm2user_head *t = LoaderModuleTable();
+    const cmm2user_head *t = LoaderModuleTable(LOADER_MOD_USER);
     if (t)
         return t;
     if (!username[0])
@@ -224,18 +226,21 @@ static const cmm2user_head *usernow(void)
     return userload(username);
 }
 
-// the module's command (v NULL) or function called, counted in userdepth while it runs. An error inside it (to the
-// prompt, or to a program's ON ERROR SKIP or IGNORE), Ctrl-C or an END in a FUNCTION its arguments call comes through
-// here first, to be counted out, then goes on where it was going
-static void usercall(const cmm2user_head *t, char *text, cmm2_value *v)
+// the module's command (v NULL) or function called, counted in userdepth while it runs, its services' state the
+// loader's (LoaderModuleEnter: slot's). An error inside it (to the prompt, or to a program's ON ERROR SKIP or IGNORE),
+// Ctrl-C or an END in a FUNCTION its arguments call comes through here first, to be counted out and the state put back,
+// then goes on where it was going
+static void usercall(int slot, const cmm2user_head *t, char *text, cmm2_value *v)
 {
     jmp_buf savemark, savenext;
     volatile int depth = userdepth;
+    void *volatile was = LoaderModuleEnter(slot);
     memcpy(savemark, mark, sizeof(jmp_buf));
     memcpy(savenext, ErrNext, sizeof(jmp_buf));
     if (setjmp(mark))
     {
         userdepth = depth;
+        LoaderModuleLeave(was);
         memcpy(ErrNext, savenext, sizeof(jmp_buf));
         memcpy(mark, savemark, sizeof(jmp_buf));
         longjmp(mark, 1);
@@ -243,6 +248,7 @@ static void usercall(const cmm2user_head *t, char *text, cmm2_value *v)
     if (setjmp(ErrNext))
     {
         userdepth = depth;
+        LoaderModuleLeave(was);
         memcpy(mark, savemark, sizeof(jmp_buf));
         memcpy(ErrNext, savenext, sizeof(jmp_buf));
         longjmp(ErrNext, 1);
@@ -255,6 +261,7 @@ static void usercall(const cmm2user_head *t, char *text, cmm2_value *v)
         t->command(text);
     THREAD_HOLD_END();
     userdepth = depth;
+    LoaderModuleLeave(was);
     memcpy(ErrNext, savenext, sizeof(jmp_buf));
     memcpy(mark, savemark, sizeof(jmp_buf));
 }
@@ -265,7 +272,11 @@ void cmd_user(void)
     const cmm2user_head *t;
     if ((p = (char *)checkstring(cmdline, (unsigned char *)"LOAD")))
     {
-        char name[FF_MAX_LFN + 8], q[FF_MAX_LFN], *s = (char *)getCstring((unsigned char *)p), *dot, *slash;
+        /* (q cleared: getfullfilename leaves it alone when the name has no folder in it, and then reads it as the
+           folder. It was whatever the stack held, so USER LOAD "name" from the module's folder could fail with "Could
+           not find the file", and go on failing until a command such as CHDIR left a zero there: the conformance
+           tests, 10 December 2026. Every other caller clears it) */
+        char name[FF_MAX_LFN + 8], q[FF_MAX_LFN] = {0}, *s = (char *)getCstring((unsigned char *)p), *dot, *slash;
         int fs = FatFSFileSystem;
         if (userdepth)
             error("USER LOAD inside a USER command or function");
@@ -288,13 +299,13 @@ void cmd_user(void)
         if (userdepth)
             error("USER CLOSE inside a USER command or function");
         username[0] = 0;
-        LoaderModuleDrop();
+        LoaderModuleDrop(LOADER_MOD_USER);
         return;
     }
     t = usernow();
     if (t->command == NULL)
         error("The USER module has no command");
-    usercall(t, (char *)cmdline, NULL);
+    usercall(LOADER_MOD_USER, t, (char *)cmdline, NULL);
 }
 
 void fun_user(void)
@@ -305,7 +316,7 @@ void fun_user(void)
         error("The USER module has no function");
     memset(&v, 0, sizeof(v));
     v.s = GetTempMemory(STRINGSIZE);                                // (the string's room: the module may point s elsewhere)
-    usercall(t, (char *)ep, &v);
+    usercall(LOADER_MOD_USER, t, (char *)ep, &v);
     if (v.type == T_STR)
     {
         sret = (unsigned char *)v.s;
@@ -324,4 +335,82 @@ void fun_user(void)
     else
         error("The USER function gave no value");
 }
+
+#ifdef PICOMITEWEB
+/* ---- GIT (14 Dec 2026: the Colour Maximite 2's, its docs/Git_Plan.md) ----
+   GIT CLONE|STATUS|PULL|PUSH|LOG: the GIT module's, A:/git/git.mod (else B:/git/git.mod, as SQL looks for sql.mod),
+   loaded at the first GIT into a slot of its own (LOADER_MOD_GIT, so that a program's USER module stays) and kept until
+   GIT CLOSE or the heap goes (RUN, NEW). It reads its statement itself, as a USER module does, and reaches GitHub
+   through the network services with TLS (loader/pmimg.h's tls_ca and sock_tls: misc/LoaderNet.c). MM.INFO(GIT ...) is
+   its function (GitInfo). The builds with the loader and Wi-Fi. */
+static const char *const gitmodfiles[] = {"A:/git/git.mod", "B:/git/git.mod"};
+
+static const cmm2user_head *gitmod(void)
+{
+    const cmm2user_head *t = LoaderModuleTable(LOADER_MOD_GIT);
+    char *f = NULL;
+    unsigned i;
+    if (t)
+        return t;
+    if (userdepth)
+        error("GIT inside a USER command or function");
+    for (i = 0; i < sizeof(gitmodfiles) / sizeof(gitmodfiles[0]) && f == NULL; i++)
+        if (ExistsFile((char *)gitmodfiles[i]) == 1)
+            f = (char *)gitmodfiles[i];
+    if (f == NULL)
+        error("GIT needs git.mod in A:/git or B:/git");
+    t = LoaderModuleLoad(LOADER_MOD_GIT, f, &userbasic);
+    if (t->magic != CMM2USER_MAGIC || t->head.version > CMM2USER_VERSION || t->command == NULL)
+    {
+        LoaderModuleDrop(LOADER_MOD_GIT);
+        error("$ is not the GIT module", f);
+    }
+    return t;
+}
+
+void cmd_git(void)
+{
+    if (checkstring(cmdline, (unsigned char *)"CLOSE"))
+    {
+        if (userdepth)
+            error("GIT CLOSE inside a USER command or function");
+        LoaderModuleDrop(LOADER_MOD_GIT);
+        return;
+    }
+    usercall(LOADER_MOD_GIT, gitmod(), (char *)cmdline, NULL);
+}
+
+// MM.INFO(GIT STATUS | BRANCH | REPO | COMMIT), from fun_info: 1 if it was GIT's, the value in sret or iret and targ set
+int GitInfo(unsigned char *p)
+{
+    const cmm2user_head *t;
+    cmm2_value v;
+    if ((p = checkstring(p, (unsigned char *)"GIT")) == NULL)
+        return 0;
+    t = gitmod();
+    if (t->function == NULL)
+        error("The GIT module has no function");
+    memset(&v, 0, sizeof(v));
+    v.s = GetTempMemory(STRINGSIZE);
+    usercall(LOADER_MOD_GIT, t, (char *)p, &v);
+    if (v.type == T_STR)
+    {
+        sret = (unsigned char *)v.s;
+        targ = T_STR;
+    }
+    else if (v.type == T_INT)
+    {
+        iret = v.i;
+        targ = T_INT;
+    }
+    else if (v.type == T_NBR)
+    {
+        fret = v.f;
+        targ = T_NBR;
+    }
+    else
+        error("GIT gave no value");
+    return 1;
+}
+#endif
 #endif

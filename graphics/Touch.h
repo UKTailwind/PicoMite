@@ -372,8 +372,14 @@ extern int TOUCH_Click_PIN;
 extern void ConfigTouch(unsigned char *p);
 extern void InitTouch(void);
 extern void GetCalibration(int x, int y, int *xval, int *yval);
+#ifndef PICOMITEVGA
+extern bool TouchNotCalibrated(void);    // an LCD panel's touch, set up and not calibrated (and no USB touch screen)
+extern void TouchCheckCalibrated(void);  // error "Touch not calibrated" if so (Touch.c)
+#endif
 extern int GetTouchValue(int cmd);
 extern int GetTouch(int x);
+extern void Touch320Map(int y, int *off, int *mul); // where OPTION LCD320's or MODE 320's picture is on the panel (Touch.c)
+extern int TouchOnScreen(int i, int y);             // a scaled reading on the screen in use, or TOUCH_ERROR (Touch.c)
 extern int GetTouchN(int point, int axis);
 extern int GetTouchCount(void);
 extern int GetTouchAxis(int axis);

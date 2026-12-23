@@ -38,13 +38,14 @@ ROOT = os.path.dirname(HERE)
 MANUAL = os.path.join(ROOT, "docs", "PicoMite_User_Manual.docx")
 
 # docx table index -> section label.  Same tables docs/add_manual_bookmarks.py
-# uses; skip is the number of header rows.
+# uses; skip is the number of header rows.  (14 to 18 until the Time and Date
+# chapter, 10 December 2026, put five tables ahead of them.)
 SECTIONS = [
-    (14, "VARIABLE", 0),
-    (15, "OPTION", 1),
-    (16, "COMMAND", 0),
-    (17, "FUNCTION", 0),
-    (18, "OBSOLETE", 0),
+    (19, "VARIABLE", 0),
+    (20, "OPTION", 1),
+    (21, "COMMAND", 0),
+    (22, "FUNCTION", 0),
+    (23, "OBSOLETE", 0),
 ]
 
 WRAP = 78          # body text wrap column
@@ -484,6 +485,10 @@ NOT_A_MANUAL = (
     # the programs that come with the firmware (PicoMite_App_User_Guide.md),
     # not MMBasic: Hexen's "As Heretic's, with these:" became the topic ~AS
     "app_user_guide",
+    # studies and measurements of an app (Internet_Radio_Study.md): its
+    # "Step 1: the decoders timed" became the topic ~STEP, its Bluetooth
+    # review ~BLUETOOTH
+    "study",
 )
 EXTRA_SOURCES = ["generate_stepper_pdf.py", "Advanced Graphics Functions.docx"]
 

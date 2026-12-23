@@ -1,0 +1,18 @@
+diff --git a/src/MemESP.cpp b/src/MemESP.cpp
+index 7b3bf55..9cf0ee6 100644
+--- a/src/MemESP.cpp
++++ b/src/MemESP.cpp
+@@ -669,7 +669,13 @@ mem_desc_t MemESP::rom[64];
+ // every line). Pages 0/4/6 are conditionally heap-allocated in setup() —
+ // 264 KB total SRAM is too tight to spend 96 KB on static Z80 RAM, and
+ // 16col mode is disabled, so pages 4/6 don't need predictable backing.
++#ifdef CMM2_APP
++// A loadable program: in .bss, which the loader zeroes (the PicoMite's link script places .bss past the image, so a
++// section of its own after .data overlapped it; the RP2350's banks 0-1 are not the program's to pin)
++#define Z80_RAM_PAGE_ATTR __attribute__((aligned(4)))
++#else
+ #define Z80_RAM_PAGE_ATTR __attribute__((section(".ram_128k"), aligned(4)))
++#endif
+ Z80_RAM_PAGE_ATTR static uint8_t pages57[MEM_PG_SZ * 2];
+ #if !PICO_RP2040
+ Z80_RAM_PAGE_ATTR static uint8_t pages0123[MEM_PG_SZ * 4];

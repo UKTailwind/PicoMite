@@ -4033,7 +4033,7 @@ static int RBRAM(RBTail)(unsigned char *here)
     }
     if (g_TempMemoryIsChanged)
         ClearTempMemory();
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
     if (core1stack[0] != 0x12345678)
         error("CPU2 Stack overflow");
 #endif
@@ -5548,7 +5548,7 @@ jumped: // t is the next record.  nextstmt may not be its text (L_END, a GOTO): 
     if ((t[0] & 0xFF) != RB_OP_END && (t[3] & 0xFF) != RB_OP_NOP && (t[0] & RB_COMPILED) &&
         (!(co & 2) || (OptionErrorSkip == 0 && !g_TempMemoryIsChanged && !TraceOn)) &&
         (--RBHouseN > 0 || (RBHouseN = RB_HOUSE_N,
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
                             core1stack[0] == 0x12345678 &&
 #endif
                             (OptionNoCheck || (!MMAbort && !IntReady.any && time_us_32() - RBHouseAt < RB_HOUSE_US)))))

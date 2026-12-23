@@ -3632,6 +3632,47 @@ static int fm_move_selected(fm_panel_t *src, fm_panel_t *dst, char *status, int 
     return 1;
 }
 
+/* M with entries marked: all of them, as Y and DEL do.  The panel's cache is
+   as it was read until the caller drops it, so the indices hold while the
+   entries go.  A marked directory cannot go to another drive
+   (fm_move_selected): nothing is moved then, rather than some of them. */
+static int fm_move_marked(fm_panel_t *src, fm_panel_t *dst, char *status, int statuslen)
+{
+    int i, moved = 0, above = 0;
+    int old_selected = src->selected;
+
+    if (!fm_build_panel_cache(src, status, statuslen))
+        return 0;
+    if (src->marked_count <= 0)
+        return fm_move_selected(src, dst, status, statuslen);
+
+    if (src->filesystem != dst->filesystem)
+        for (i = 1; i < src->entry_count; i++)
+            if (src->marks[i] && src->entries[i].is_dir)
+            {
+                snprintf(status, statuslen, "Cross-drive move for directories not supported");
+                return 0;
+            }
+
+    for (i = 1; i < src->entry_count; i++)
+    {
+        if (!src->marks[i] || !fm_entry_is_markable(&src->entries[i]))
+            continue;
+        src->selected = i;
+        if (!fm_move_selected(src, dst, status, statuslen))
+            break; // the status says why
+        moved++;
+        if (i <= old_selected)
+            above++;
+    }
+
+    src->selected = old_selected - above; // the entry the cursor was on, or the one before it
+    if (i < src->entry_count)
+        return 0;
+    snprintf(status, statuslen, "Moved %d marked item%s", moved, moved == 1 ? "" : "s");
+    return moved > 0;
+}
+
 static void fm_draw_ui(fm_panel_t *panels, int active, const char *status)
 {
     char line[STRINGSIZE * 2];
@@ -5572,7 +5613,7 @@ void cmd_fm(void)
             need_full_redraw = 1;
             break;
         case 'M':
-            fm_move_selected(&panels[active], &panels[active ^ 1], status, sizeof(status));
+            fm_move_marked(&panels[active], &panels[active ^ 1], status, sizeof(status));
             panels[active].count = 0;
             panels[active ^ 1].count = 0;
             panels[active].cache_valid = 0;
@@ -5947,7 +5988,7 @@ int find_longest_line_length(const char *text, int *linein)
 /* HDMIWEB has a local display + USB mouse, so it needs the editor mouse-state
    globals the same as the other VGA/HDMI builds (it defines PICOMITEWEB only
    for its WiFi stack). */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 static short lastx1 = 9999, lasty1 = 9999;
 static uint16_t lastfc, lastbc;
 static bool leftpushed = false, rightpushed = false, middlepushed = false;
@@ -6757,7 +6798,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
 /* HDMIWEB defines PICOMITEWEB but, unlike the mouseless SPI-LCD WebMite, it
    has a local HDMI display + USB mouse — so include the editor mouse-cursor
    handling for it, the same as HDMIUSB/HDMIBTH. */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
             c = -1;
 #ifdef USBKEYBOARD
             if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
@@ -7959,7 +8000,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
 #ifndef PICOMITE
 /* HDMIWEB: local HDMI display + USB mouse, so include mouse handling (see
    FullScreenEditor for the rationale). */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #ifdef USBKEYBOARD
         if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
         {
@@ -8415,7 +8456,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
                 cury = ln - edy;
                 PositionCursor(txtp);
 #ifndef PICOMITE
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #ifdef USBKEYBOARD
                 if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
                 {
@@ -8470,7 +8511,7 @@ void MarkMode(unsigned char *cb, unsigned char *buf)
             }
             PositionCursor(txtp);
 #ifndef PICOMITE
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #ifdef USBKEYBOARD
             if (HID[1].Device_type == 2 && DISPLAY_TYPE == SCREENMODE1)
             {

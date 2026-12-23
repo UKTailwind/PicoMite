@@ -75,8 +75,9 @@ void tcp_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
     else
         tcp_dns_result = -1;
 }
-// The address of the TCP or TLS server called name, into *addr, waiting up to timeout ms for the DNS (tcp_dns_found)
-static void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfound)
+/* The address of the TCP or TLS server called name, into *addr, waiting up to timeout ms for the DNS (tcp_dns_found).
+   what names it in the status line ("tcp address ..."); WEB TFTP's lookup is this one too (MMtftpclient.c). */
+void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfound, const char *what)
 {
     static uint32_t count = 0;
     ip_addr_t found;
@@ -103,14 +104,14 @@ static void tcp_dns_lookup(char *name, ip_addr_t *addr, int timeout, char *notfo
     tcp_dns_wait = 0; // from here on an answer is late
     web_async_check_error();
     if (tcp_dns_result < 0)
-        error("tcp dns request failed");
+        error("$ dns request failed", what);
     if (tcp_dns_result == 0)
         error("Failed to convert web address");
     *addr = tcp_dns_addr;
     if (!optionsuppressstatus)
     {
         char buff[STRINGSIZE] = {0};
-        sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(addr));
+        sprintf(buff, "%s address %s\r\n", what, ip4addr_ntoa(addr));
         MMPrintString(buff);
     }
 }
@@ -173,6 +174,64 @@ static void tcp_client_err(void *arg, err_t err)
         web_async_set_error(buf);
     }
 }
+/* p's data added to the array of the command that is reading, whose length word is the element before it */
+static void tcp_client_store(TCP_CLIENT_T *state, struct pbuf *p)
+{
+    /* int, not uint16_t: an array of 8192 elements or more has 64 KB or
+       more of room, which wrapped to 0 (nothing copied: "No response
+       from server") or to less than the packet (the rest acknowledged
+       and lost). The length passed below is still at most p->tot_len,
+       so it fits pbuf_copy_partial's u16. Issue #160. */
+    const int buffer_left = state->BUF_SIZE - state->buffer_len;
+    state->buffer_len += pbuf_copy_partial(p, (void *)state->buffer + state->buffer_len,
+                                           p->tot_len > buffer_left ? buffer_left : p->tot_len, 0);
+    cyw43_arch_lwip_begin();
+    uint64_t *x = (uint64_t *)state->buffer;
+    x--;
+    *x = state->buffer_len;
+    cyw43_arch_lwip_end();
+}
+/* What arrives while no command is reading is kept for the next WEB TCP CLIENT READ, in lwIP's own buffers: a
+   server's greeting, or an answer to a WEB TCP CLIENT WRITE, that came before the READ was called. It was dropped,
+   and the READ gave "No response from server" (the conformance tests, 11 December 2026). None is added once
+   TCP_CLIENT_KEEP buffers are held, so that a program that never reads cannot use up the pool that the whole network
+   shares: 10 KB at least is kept, as short packets, each of which has a buffer, are joined up. (The last one added can
+   be a chain, lwIP's out-of-order packets joined to the one that was missing: up to the receive window's worth more.)
+   What comes after is dropped, as all of it was, so a READ called while more is still coming has a gap after what was
+   kept. It is acknowledged as it comes, kept or not: if the window were left closed, a program that only writes, and
+   whose server answers each write, would stop the server in the end. False if p is not kept. */
+#define TCP_CLIENT_KEEP 8
+static bool tcp_client_keep(TCP_CLIENT_T *state, struct pbuf *p)
+{
+    if (state->kept == NULL)
+    {
+        state->kept = p;
+        return true;
+    }
+    if (pbuf_clen(state->kept) >= TCP_CLIENT_KEEP)
+    {
+        if (state->kept->tot_len > (TCP_CLIENT_KEEP - 1) * TCP_MSS)
+            return false;
+        struct pbuf *joined = pbuf_clone(PBUF_RAW, PBUF_POOL, state->kept);
+        if (joined == NULL)
+            return false;
+        pbuf_free(state->kept);
+        state->kept = joined;
+    }
+    pbuf_cat(state->kept, p);
+    return true;
+}
+// what was kept goes into the array of the command that is reading (store), or is dropped
+static void tcp_client_kept(TCP_CLIENT_T *state, bool store)
+{
+    struct pbuf *p = state->kept;
+    if (p == NULL)
+        return;
+    state->kept = NULL;
+    if (store)
+        tcp_client_store(state, p);
+    pbuf_free(p);
+}
 err_t tcp_client_recv(void *arg, struct altcp_pcb *tpcb, struct pbuf *p, err_t err)
 {
     TCP_CLIENT_T *state = (TCP_CLIENT_T *)arg;
@@ -203,27 +262,17 @@ err_t tcp_client_recv(void *arg, struct altcp_pcb *tpcb, struct pbuf *p, err_t e
             WebInCallback++;
             routinechecks(); // don't know why I'm doing this but it solves a race condition for the RP2350
             WebInCallback--;
-            /* int, not uint16_t: an array of 8192 elements or more has 64 KB or
-               more of room, which wrapped to 0 (nothing copied: "No response
-               from server") or to less than the packet (the rest acknowledged
-               and lost). The length passed below is still at most p->tot_len,
-               so it fits pbuf_copy_partial's u16. Issue #160. */
-            const int buffer_left = state->BUF_SIZE - state->buffer_len;
-            state->buffer_len += pbuf_copy_partial(p, (void *)state->buffer + state->buffer_len,
-                                                   p->tot_len > buffer_left ? buffer_left : p->tot_len, 0);
-            cyw43_arch_lwip_begin();
-            uint64_t *x = (uint64_t *)state->buffer;
-            x--;
-            *x = state->buffer_len;
-            cyw43_arch_lwip_end();
+            tcp_client_store(state, p);
         }
         /* Consume from lwIP even when no receive buffer is armed. A server that
            speaks first — notably SMTP-over-TLS, which sends its 220 greeting the
            instant the handshake completes, before any WEB TCP CLIENT READ/REQUEST
            has set state->buffer — would otherwise make us write through a NULL
-           state->buffer (precise BusFault at OPEN time). Drop the unsolicited
-           data instead; the following READ/REQUEST reads the next response. */
+           state->buffer (precise BusFault at OPEN time). The data is kept for the
+           next READ instead (tcp_client_keep). */
         altcp_recved(tpcb, p->tot_len);
+        if (state->buffer == NULL && tcp_client_keep(state, p))
+            return ERR_OK; // (p is kept, not freed)
     }
     pbuf_free(p);
     return ERR_OK;
@@ -354,11 +403,10 @@ static bool tcp_client_open(void *arg, const char *hostname_for_sni)
  * it were overwritten.  Reported as "my program exits with an error, then a
  * few seconds later the CPU restarts".
  *
- * Both recv callbacks already handle a NULL buffer: they consume from lwIP
- * and drop the data, which is what the existing comments there describe for
- * a server that speaks first.  So a late reply is discarded rather than
- * delivered - the program has already been told the request timed out, and a
- * following READ or REQUEST arms a buffer again.
+ * Both recv callbacks already handle a NULL buffer: they consume from lwIP,
+ * and tcp_client_recv keeps the data for a READ (tcp_client_keep) where the
+ * stream's drops it.  So a late reply is read by a following READ, or dropped
+ * by a following REQUEST, each of which arms a buffer again.
  *
  * Not a close: the connection may still be wanted.  close_tcpclient() is the
  * stronger form, used where the pcb itself is no use any more. */
@@ -378,6 +426,7 @@ void close_tcpclient(void)
     if (!state)
         return;
     tcp_client_close(state);
+    tcp_client_kept(state, false);
     free(state);
     TCP_CLIENT = NULL;
 }
@@ -394,31 +443,31 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = NULL;
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         if (dots == 3 && ip4addr_aton(IP, &remote_addr))
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address", "tcp");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = NULL;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, NULL))
         {
+            close_tcpclient();
             error("Failed to open client");
         }
 
@@ -426,6 +475,8 @@ int cmd_tcpclient(void)
         while (!state->connected && Timer4)
             if (startupcomplete)
                 { cyw43_arch_poll(); NetYield(); }
+        if (!state->connected)
+            close_tcpclient(); // (before an error, as below: a refused connection as a timeout)
         web_async_check_error();
         if (!Timer4)
         {
@@ -446,31 +497,31 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = &streampointer;
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         if (dots == 3 && ip4addr_aton(IP, &remote_addr))
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TCP address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TCP address", "tcp");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = &streampointer;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, NULL))
         {
+            close_tcpclient();
             error("Failed to open client");
         }
 
@@ -508,33 +559,34 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = NULL;
-        state->tls = true;
+        picomite_tls_get_client_config(); // (its error, "Run WEB TLS CA again", here: tcp_client_open takes it again)
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         bool is_ip = (dots == 3 && ip4addr_aton(IP, &remote_addr));
         if (is_ip)
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address", "tcp");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = NULL;
+        state->tls = true;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
+            close_tcpclient();
             error("Failed to open TLS client");
         }
 
@@ -569,33 +621,34 @@ int cmd_tcpclient(void)
             SyntaxError();
         ;
         ip4_addr_t remote_addr;
-        char *IP = GetTempStrMemory();
-        if (TCP_CLIENT)
-            close_tcpclient();
-        TCP_CLIENT_T *state = tcp_client_init();
-        IP = (char *)getCstring(argv[0]);
+        ip_addr_t addr;
+        /* (the arguments, the TLS config and the address first: an error in any leaves no half-made client, which
+           WEB TLS CA would refuse on, "Close the TLS client connection first", until the next wipe. 15 Dec 2026) */
+        char *IP = (char *)getCstring(argv[0]);
         int port = getint(argv[2], 1, 65535);
         if (argc == 5)
             timeout = getint(argv[4], 1, 100000);
-        TCP_CLIENT = state;
-        state->TCP_PORT = port;
-        state->buffer_write = &streampointer;
-        state->tls = true;
+        picomite_tls_get_client_config(); // (its error, "Run WEB TLS CA again", here: tcp_client_open takes it again)
         int dots = 0;
         for (const char *p = IP; *p; p++)
             if (*p == '.')
                 dots++;
         bool is_ip = (dots == 3 && ip4addr_aton(IP, &remote_addr));
         if (is_ip)
-        {
-            state->remote_addr = remote_addr;
-        }
+            addr = remote_addr;
         else
-        {
-            tcp_dns_lookup(IP, &state->remote_addr, timeout, "Failed to find TLS address");
-        }
+            tcp_dns_lookup(IP, &addr, timeout, "Failed to find TLS address", "tcp");
+        if (TCP_CLIENT)
+            close_tcpclient();
+        TCP_CLIENT_T *state = tcp_client_init();
+        TCP_CLIENT = state;
+        state->TCP_PORT = port;
+        state->buffer_write = &streampointer;
+        state->tls = true;
+        state->remote_addr = addr;
         if (!tcp_client_open(state, is_ip ? NULL : IP))
         {
+            close_tcpclient();
             error("Failed to open TLS client");
         }
 
@@ -647,6 +700,7 @@ int cmd_tcpclient(void)
             timeout = getint(argv[4], 1, 100000);
         state->BUF_SIZE = size;
         state->buffer = q;
+        tcp_client_kept(state, false); // (from before the request, so no answer to it)
         state->buffer_len = 0;
         err_t err = altcp_write((struct altcp_pcb *)state->tcp_pcb, &request[1], (uint32_t)request[0], 0);
         if (err)
@@ -667,9 +721,10 @@ int cmd_tcpclient(void)
         return 1;
     }
     /* WEB TCP CLIENT READ array%() [, timeout]
-       Wait for and read the next data the server sends, WITHOUT transmitting
-       anything first. Use this to consume an unsolicited greeting (e.g. the
-       SMTP 220 banner) before issuing EHLO, so we are not flagged as an
+       Read what the server has sent since the last command, or wait for the
+       next data it sends, WITHOUT transmitting anything first. Use this to
+       consume an unsolicited greeting (e.g. the SMTP 220 banner) before
+       issuing EHLO, so we are not flagged as an
        "early talker" by anti-spam MTAs that delay/withhold the banner and
        tarpit clients that speak first. Same buffer semantics as REQUEST. */
     tp = checkstring(cmdline, (unsigned char *)"TCP CLIENT READ");
@@ -682,7 +737,7 @@ int cmd_tcpclient(void)
         getcsargs(&tp, 3);
         if (!state)
             error("No connection");
-        if (!state->connected)
+        if (!state->connected && !state->kept) // (what a server sent before it closed can still be read)
             error("No connection");
         if (argc < 1)
             SyntaxError();
@@ -701,6 +756,7 @@ int cmd_tcpclient(void)
         state->BUF_SIZE = size;
         state->buffer = q;
         state->buffer_len = 0;
+        tcp_client_kept(state, true); // what came before this command (tcp_client_keep)
         Timer4 = timeout;
         while (!state->buffer_len && Timer4)
             { ProcessWeb(0); NetYield(); }

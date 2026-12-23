@@ -28,6 +28,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "core/pm_pio_shared.h"
 #include "core/elf/elf_picomite.h"
 #include "core/tcc/tcc_picomite.h"
+#include "SDIO.h"
 #ifdef PICOMITEWEB
 #include "WiFi.h" // setwifi() — defined in net/WiFi.c
 #endif
@@ -599,14 +600,17 @@ void set_time_epoch_us(int64_t epoch_us)
     TimeOffsetToUptime = epoch_us / 1000000 - (int64_t)((now - TimeSubSecondUs) / 1000000);
 }
 
-uint64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second)
+/* The date and time. The clock holds UTC (core/Zone.c): gettimefromepoch gives local time, OPTION TIMEZONE's offset
+   added, which is what every reader of the date and time wants (TIME$, DATE$, the files' dates...); gettimeutc gives
+   UTC itself, for EPOCH(UTC) and DATETIME$(UTC). With no zone given the two are the same. */
+static uint64_t clockfields(bool local, int *year, int *month, int *day, int *hour, int *minute, int *second)
 {
-    struct tm *tm;
-    struct tm tma;
-    tm = &tma;
+    struct tm tma, *tm = &tma;
     uint64_t fulltime = time_us_64() - TimeSubSecondUs;
     time_t epochnow = fulltime / 1000000 + TimeOffsetToUptime;
-    tm = gmtime(&epochnow);
+    if (local)
+        epochnow += ZoneOffset(epochnow);
+    gmtime_r(&epochnow, tm); // (not gmtime, whose one result a thread reading the time would share)
     *year = tm->tm_year + 1900;
     *month = tm->tm_mon + 1;
     *day = tm->tm_mday;
@@ -615,13 +619,57 @@ uint64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minut
     *second = tm->tm_sec;
     return fulltime;
 }
+uint64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second)
+{
+    return clockfields(true, year, month, day, hour, minute, second);
+}
+uint64_t gettimeutc(int *year, int *month, int *day, int *hour, int *minute, int *second)
+{
+    return clockfields(false, year, month, day, hour, minute, second);
+}
+/* True if the program has a number that the bare word name (in capitals) refers to: a variable of that name that
+   can be seen from here (a local of this level, or a global), is a number and not an array, and needs no suffix
+   (it is of the default type, or was declared with its type: DIM INTEGER utc). Looked for in the table itself:
+   findvar(name, V_NOFIND_NULL) does not give NULL for a name that exists with another type, it raises "Different
+   type already declared" (and "Array dimensions" for an array), so that utc$ = DATETIME$(UTC), the most natural line
+   there could be, stopped: the assignment makes utc$ first (found on the Colour Maximite 2, 10 December 2026). */
+static bool VarBareNumber(const char *name)
+{
+    int nl = strlen(name);
+    for (int i = 0; i < MAXVARS; i++)
+    {
+        struct s_vartbl *v = VREC(i);
+        if (!(v->type & (T_NBR | T_INT)) || !(v->type & (DefaultType | T_IMPLIED)))
+            continue;
+        if (v->level != 0 && v->level != g_LocalIndex)
+            continue;
+        if (!DimIsScalar(RAW_DIM((*v), 0)))
+            continue;
+        if (strncasecmp((char *)v->name, name, nl) == 0 && (nl == MAXVARLEN || v->name[nl] == 0))
+            return true;
+    }
+    return false;
+}
+/* DATETIME$(UTC): the word UTC, alone in the brackets, unless the program has a number of that name: DATETIME$
+   takes a number of seconds, and a variable called utc holding one is likely in just the programs that want this.
+   With utc$, utc% (where the default is a float) or an array utc() it is the word, and gives the clock. (NOW, older,
+   still shadows a variable called now.) */
+static bool WordUTC(unsigned char *p)
+{
+    unsigned char *e = checkstring(p, (unsigned char *)"UTC");
+    return e != NULL && *e == 0 && !VarBareNumber("UTC");
+}
 void fun_datetime(void)
 {
     sret = GetTempStrMemory(); // this will last for the life of the command
-    if (checkstring(ep, (unsigned char *)"NOW"))
+    bool utc = false;
+    if (checkstring(ep, (unsigned char *)"NOW") || (utc = WordUTC(ep)))
     {
         int year, month, day, hour, minute, second;
-        gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
+        if (utc)
+            gettimeutc(&year, &month, &day, &hour, &minute, &second);
+        else
+            gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
         IntToStrPad((char *)sret, day, '0', 2, 10);
         sret[2] = '-';
         IntToStrPad((char *)sret + 3, month, '0', 2, 10);
@@ -677,7 +725,10 @@ void fun_epoch(void)
     struct tm tma;
     tm = &tma;
     int d, m, y, h, min, s;
-    if (!checkstring(ep, (unsigned char *)"NOW"))
+    unsigned char *utc = checkstring(ep, (unsigned char *)"UTC"); // EPOCH(UTC): Unix time (EPOCH(NOW) is local)
+    if (utc && *utc)
+        utc = NULL;
+    if (!checkstring(ep, (unsigned char *)"NOW") && !utc)
     {
         arg = getCstring(ep);
         getargs(&arg, 11, (unsigned char *)"-/ :"); // this is a macro and must be the first executable stmt in a block
@@ -715,7 +766,10 @@ void fun_epoch(void)
     else
     {
         int year, month, day, hour, minute, second;
-        gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
+        if (utc)
+            gettimeutc(&year, &month, &day, &hour, &minute, &second);
+        else
+            gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
         tm->tm_year = year - 1900;
         tm->tm_mon = month - 1;
         tm->tm_mday = day;
@@ -1790,7 +1844,7 @@ void cmd_date(void)
         day_of_week = tm->tm_wday;
         if (day_of_week == 0)
             day_of_week = 7;
-        set_time_epoch(get_epoch(year, month, day, hour, minute, second), false);
+        ClockSetLocal(get_epoch(year, month, day, hour, minute, second), false); // (local time in: core/Zone.c)
         //		update_clock();
         //		mT4IntEnable(1);       										// enable interrupt
     }
@@ -1925,28 +1979,15 @@ void cmd_time(void)
     }
     else
     {
-        struct tm *tm;
-        struct tm tma;
-        tm = &tma;
+        /* TIME$ = n: the clock moved by n seconds, the date with it (Peter, 10 December 2026: "yes, fix it"). It
+           took the new time of day and kept the date, so TIME$ = -3 at 00:00:01 put the clock a day on, less the
+           3 seconds. Moved as it is kept, in UTC (ClockMove, core/Clock.c), not by way of local time. */
         offset = getinteger(cmdline);
-        tm->tm_year = year - 1900;
-        tm->tm_mon = month - 1;
-        tm->tm_mday = day;
-        tm->tm_hour = hour;
-        tm->tm_min = minute;
-        tm->tm_sec = second;
-        time_t timestamp = timegm(tm); /* See README.md if your system lacks timegm(). */
-        timestamp += offset;
-        tm = gmtime(&timestamp);
-        //		mT4IntEnable(0);       										// disable the timer interrupt to prevent any conflicts while updating
-        hour = tm->tm_hour;
-        minute = tm->tm_min;
-        second = tm->tm_sec;
         SecondsTimer = 0;
-        //		update_clock();
-        //    	mT4IntEnable(1);       										// enable interrupt
+        ClockMove(offset);
+        return;
     }
-    set_time_epoch(get_epoch(year, month, day, hour, minute, second), true);
+    ClockSetLocal(get_epoch(year, month, day, hour, minute, second), true); // (local time in: core/Zone.c)
 }
 
 // this is invoked as a function
@@ -2633,8 +2674,8 @@ void MIPS16 cmd_library(void)
 
     if ((tp = checkstring(cmdline, (unsigned char *)"LIST ALL")))
     {
-        if (ProgramRunning())
-            StandardError(10);
+        // (in a program too, as LIST ALL and FLASH LIST n, ALL: only the paged listing is the prompt's. It was
+        // refused here, though the manual said otherwise and #n is for a program; Peter, 10 December 2026)
         tp = OutputRedirect(tp); // LIBRARY LIST ALL #n
         checkend(tp);
         if (LibPresent())
@@ -3090,7 +3131,7 @@ void MIPS16 printoptions(void)
         PO2Str("KEYBOARD", "PICOCALC");
 #endif
 #ifdef rp2350
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
     /* CYW43 builds: heartbeat LED is on the wireless chip, present on
        both A and B packages, so don't gate the listing on rp2350a. */
     if (Option.NoHeartbeat)
@@ -3140,7 +3181,11 @@ void MIPS16 printoptions(void)
         PO2StrInt("RESOLUTION", "800x480", Option.CPU_Speed);
     if (Option.Resolution == R720x576)
         PO2StrInt("RESOLUTION", "720x576", Option.CPU_Speed);
-    if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378)
+    if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378
+#ifdef RES640_HIGH
+        || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
+#endif
+    )
         PO2StrInt("RESOLUTION", "640x480", Option.CPU_Speed);
 #endif
     if (Option.DISPLAY_TYPE != SCREENMODE1)
@@ -3446,18 +3491,13 @@ void MIPS16 printoptions(void)
         PO2Str("TELNET", "CONSOLE ONLY");
     if (Option.disabletftp == 1)
         PO2Str("TFTP", "OFF");
-    if (Option.TimeZone) /* UTC is the default and is not listed */
+#endif
+    if (OptionTimeZone() != 0 || ZoneGiven()) /* 0 never given is the default and is not listed; 0 given is, and OFF */
     {
-        static const char *const quarter[4] = {"", ".25", ".5", ".75"};
-        char tz[16];
-        int q = Option.TimeZone < 0 ? -Option.TimeZone : Option.TimeZone;
-        if (Option.TimeZone == TIMEZONE_OFF)
-            strcpy(tz, "OFF");
-        else
-            sprintf(tz, "%s%d%s", Option.TimeZone < 0 ? "-" : "", q / 4, quarter[q % 4]);
+        char tz[48];
+        ZoneOptionText(tz);
         PO2Str("TIMEZONE", tz);
     }
-#endif
 #ifdef GUICONTROLS
     /* Report GUI CONTROLS count on every build that compiles the
        feature in — including PICOMITEVGA (VGA/HDMI RP2350), which
@@ -3466,8 +3506,20 @@ void MIPS16 printoptions(void)
     if (Option.MaxCtrls)
         PO2Int("GUI CONTROLS", Option.MaxCtrls - 1);
 #endif
+#ifdef SDIOCARD
+    if (Option.SD_CS && Option.SDIO)
+    { /* CLK, CMD, D0: D1 to D3 follow D0 */
+        PO("SDCARD SDIO");
+        MMPrintString((char *)PinDef[Option.SD_CLK_PIN].pinname);
+        MMPrintString(", ");
+        MMPrintString((char *)PinDef[Option.SD_MOSI_PIN].pinname);
+        MMPrintString(", ");
+        MMPrintString((char *)PinDef[Option.SD_MISO_PIN].pinname);
+        MMPrintString("\r\n");
+    }
+#endif
 #ifndef PICOMITEVGA
-    if (Option.SD_CS)
+    if (Option.SD_CS && !SDIO_SELECTED)
     {
         PO("SDCARD");
         MMPrintString((char *)PinDef[Option.SD_CS].pinname);
@@ -3483,7 +3535,7 @@ void MIPS16 printoptions(void)
         MMPrintString("\r\n");
     }
 #else
-    if (Option.SD_CS)
+    if (Option.SD_CS && !SDIO_SELECTED)
     {
         PO("SDCARD");
         MMPrintString((char *)PinDef[Option.SD_CS].pinname);
@@ -3671,7 +3723,7 @@ void MIPS16 printoptions(void)
         PRet();
     }
 #endif
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
     /* CYW43 builds have no GPIO heartbeat (LED is on the wireless chip)
        so never report a HEARTBEAT PIN, even for legacy saved options
        that still hold the old GP25 default. */
@@ -3839,6 +3891,19 @@ void MIPS16 disable_systemi2c(void)
 }
 void MIPS16 disable_sd(void)
 {
+#ifdef SDIOCARD
+    if (Option.SDIO && !IsInvalidPin(Option.SD_MISO_PIN))
+    { /* OPTION SDCARD SDIO: D1 and D2 too; D0 is SD_MISO_PIN and D3 is SD_CS, freed below */
+        for (int i = 1; i < 3; i++)
+        {
+            int pin = PINMAP[PinDef[Option.SD_MISO_PIN].GPno + i];
+            ExtCurrentConfig[pin] = EXT_DIG_IN;
+            ExtCfg(pin, EXT_NOT_CONFIG, 0);
+        }
+        piomap[1] = 0; /* PIO1 was the card's alone */
+    }
+    Option.SDIO = 0;
+#endif
     if (!IsInvalidPin(Option.SD_CS))
         ExtCurrentConfig[Option.SD_CS] = EXT_DIG_IN;
     if (!IsInvalidPin(Option.SD_CS))
@@ -3930,10 +3995,12 @@ void MIPS16 disable_audio(void)
     if (!IsInvalidPin(Option.audio_i2s_bclk))
         ExtCfg(Option.audio_i2s_bclk, EXT_NOT_CONFIG, 0);
 
-    if (!IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
+    /* LRCK, the pin after BCLK: only with I2S set, as an unset BCLK has no GP number to look up in PINMAP */
+    if (!IsInvalidPin(Option.audio_i2s_bclk) && !IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
+    {
         ExtCurrentConfig[PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]] = EXT_DIG_IN;
-    if (!IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
         ExtCfg(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1], EXT_NOT_CONFIG, 0);
+    }
 
     if (!IsInvalidPin(Option.audio_i2s_data))
         ExtCurrentConfig[Option.audio_i2s_data] = EXT_DIG_IN;
@@ -3992,13 +4059,29 @@ void MIPS16 ConfigDisplayUser(unsigned char *tp)
         return;
     }
 }
+/* OPTION LCD320 on an unbuffered panel, as it is switched on or off: the whole panel cleared (the 320's picture was
+   left on the full screen, and the full screen's either side of the 320), the panel's scroll put back at the top, and
+   the console at the top with its width worked out again (SetFont). It kept the other size's width and wrapped its
+   lines in the wrong place (a user's report, 10 December 2026). Called with the full screen's drawing bound. */
+static void LCD320Console(void)
+{
+    if (ScrollLCD == ScrollSSD1963)
+    {
+        ScrollStart = 0;
+        WriteComand(CMD_SET_SCROLL_START);
+        WriteData(0);
+        WriteData(0);
+    }
+    ClearScreen(gui_bcolour);
+    SetFont(gui_font);
+    CurrentX = CurrentY = 0;
+}
 void MIPS16 clear320(void)
 {
 #if PICOMITERP2350
     if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
     {
-        screen320 = 0;
-        HRes = 400;
+        SSDBuff320(Mode320); // (SSD1963.c) back to what MODE left: the 400, or MODE 320's 320
         return;
     }
 #endif
@@ -4016,6 +4099,7 @@ void MIPS16 clear320(void)
         }
         return;
     }
+    int was320 = screen320;
     screen320 = 0;
     DrawRectangle = DrawRectangleSSD1963;
     DrawBitmap = DrawBitmapSSD1963;
@@ -4058,6 +4142,8 @@ void MIPS16 clear320(void)
         }
     }
     FreeMemorySafe((void **)&buff320);
+    if (was320)
+        LCD320Console(); // the 320's picture and its console's width are not the full screen's
     return;
 }
 
@@ -4218,10 +4304,42 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.audio_i2s_bclk = PINMAP[10];
             Option.audio_i2s_data = PINMAP[22];
             Option.AUDIO_SLICE = 11;
-            Option.SD_CS = PINMAP[33];
-            Option.SD_CLK_PIN = PINMAP[30];
-            Option.SD_MOSI_PIN = PINMAP[31];
-            Option.SD_MISO_PIN = PINMAP[28];
+            /* From version 3.4 (PC3Version34, PicoMite.c) the card is wired for its 4-bit mode, with D0 to D3 on GP30
+               to GP33, and the radio's clock is GP26. Given at the prompt on a board that was set up as something else,
+               the version is not known yet, so the board is looked at now: the restart below follows. */
+            extern int PC3Version34;
+            extern int PC3Is34(void);
+            if (PC3Version34 < 0)
+                PC3Version34 = PC3Is34();
+            if (PC3Version34 == 1)
+            {
+#ifdef SDIOCARD
+                Option.SD_CLK_PIN = PINMAP[28]; /* as OPTION SDCARD SDIO GP28, GP29, GP30 sets it */
+                Option.SD_MOSI_PIN = PINMAP[29];
+                Option.SD_MISO_PIN = PINMAP[30];
+                Option.SD_CS = PINMAP[33];
+                Option.SDspeed = 12;
+                Option.SDIO = 1;
+#else
+                Option.SD_CS = PINMAP[33]; /* SPI mode on the same wiring: CS is D3, MOSI is CMD and MISO is D0 */
+                Option.SD_CLK_PIN = PINMAP[28];
+                Option.SD_MOSI_PIN = PINMAP[29];
+                Option.SD_MISO_PIN = PINMAP[30];
+#endif
+#if CYW43_PIN_WL_DYNAMIC
+                Option.CYW43_ON = PINMAP[23]; /* OPTION CYW43 PINS GP23, GP24, GP25, GP26 */
+                Option.CYW43_D = PINMAP[24];
+                Option.CYW43_CS = PINMAP[25];
+                Option.CYW43_CLK = PINMAP[26];
+#endif
+            }
+            else
+            {
+                Option.SD_CS = PINMAP[33];
+                Option.SD_CLK_PIN = PINMAP[30];
+                Option.SD_MOSI_PIN = PINMAP[31];
+                Option.SD_MISO_PIN = PINMAP[28];
+            }
             Option.SYSTEM_I2C_SDA = PINMAP[20];
             Option.SYSTEM_I2C_SCL = PINMAP[21];
             Option.RTC = true;
@@ -4449,7 +4567,7 @@ void MIPS16 configure(unsigned char *p, bool noask)
         */
         if (checkstring(p, (unsigned char *)"HDMIUSB") || checkstring(p, (unsigned char *)"PICO COMPUTER"))
         {
-            format = testMODBUFF(true, 192, false);
+            format = testMODBUFF(true, 192, noask); /* noask: applied at boot by TestPicoComputer3 (HDMIUSBWIFI build) */
             if (checkstring(p, (unsigned char *)"HDMIUSB"))
                 strcpy((char *)Option.platform, "HDMIUSB");
             else
@@ -4470,7 +4588,8 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.SerialRX = PINMAP[9];
             Option.SerialConsole = 2;
             SaveOptions();
-            printoptions();
+            if (!noask)
+                printoptions();
             uSec(100000);
             doreset(format);
         }
@@ -4481,10 +4600,16 @@ void MIPS16 configure(unsigned char *p, bool noask)
             format = testMODBUFF(true, 512, noask); /* noask: applied at boot by TestPicoComputer3 (PC3 build) */
             strcpy((char *)Option.platform, "HDMIUSBI2S");
 #ifdef PICOMITEPC3
-            Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF; /* the Pico Computer 2 has no radio: the heartbeat is GP25 */
+            Option.Radio = 0; /* no radio chip (PC3_HAS_CHIP): the WiFi is a USB Wi-Fi adapter and Bluetooth a USB dongle, as
+                                 on a PC3 with both on; the chip's pins are free and the heartbeat is GP25 */
             Option.PSRAM_CS_PIN = PINMAP[47];             /* this firmware runs only with its PSRAM */
 #else
             Option.heartbeatpin = PINMAP[25];
+#ifdef PICOMITEUSBWIFI
+            extern bool psram_probe(uint gp); // (io/psram.c)
+            if (psram_probe(47))
+                Option.PSRAM_CS_PIN = PINMAP[47]; /* a Pico Computer 2 with its PSRAM fitted */
+#endif
 #endif
             Option.NoHeartbeat = false;
             Option.ColourCode = 1;
@@ -4529,7 +4654,8 @@ void MIPS16 configure(unsigned char *p, bool noask)
                 error("RP2350B chips only");
             format = testMODBUFF(true, 512, noask);
             strcpy((char *)Option.platform, "RP2350PC");
-            Option.Radio = RADIO_WIFI_OFF | RADIO_BT_OFF; /* no radio: the heartbeat is GP25 */
+            Option.Radio = 0; /* no radio chip (PC3_HAS_CHIP): the WiFi is a USB Wi-Fi adapter and Bluetooth a USB dongle,
+                                 as on a PC3 with both on; the heartbeat is GP25 */
             Option.NoHeartbeat = false;
             Option.ColourCode = 1;
             Option.PSRAM_CS_PIN = PINMAP[8];
@@ -5246,8 +5372,14 @@ static const struct optmap_s OptionMap[] = {
     OPT(Multi, OPT_U8),
     OPT(Compile, OPT_U8),
     OPT(PrintScreenFormat, OPT_U8),
-#ifdef PICOMITEHDMIWEB
-    OPT(mousespeed, OPT_FLT), // HDMIWEB (and the PC3) keep it here, not in the network overlay
+#ifdef SDIOCARD
+    OPT(SDIO, OPT_U8), // (OPTION SDCARD SDIO: left out, so a backup put the card back in SPI mode)
+#endif
+    OPT(TimeZone, OPT_I8), // (OPTION TIMEZONE: left out, so a backup lost the zone)
+    OPT(DST, OPT_U32),      // (its daylight saving rule, 4 bytes at a 4-aligned offset: FileIO.h)
+    OPT(ClockFlags, OPT_U8),
+#if defined(PICOMITEHDMIWEB) || defined(PICOMITEWEBUSB)
+    OPT(mousespeed, OPT_FLT), // HDMIWEB (and the PC3) and the WebMite USB keep it here, not in the network overlay
 #endif
 #ifdef PICOMITEPC3
     OPT(Radio, OPT_U8),
@@ -5513,6 +5645,13 @@ static void OptionLoadText(char *buf)
         MMPrintString("Warning: some saved options are not used by this firmware and were ignored\r\n");
         OptionConsole = state;
     }
+#ifndef CLOCK_DST
+    /* A daylight saving rule in the file, on a build that has none (the clock in UTC plan, D8a): refused, as OPTION
+       TIMEZONE refuses one, and for the same reason: the clock would be an hour out all summer with nothing said.
+       Nothing has been written yet, and error() puts the options back as they were (ReloadOptionsKeepLive). */
+    if (DstStart() || DstEnd())
+        error("No daylight saving rule in this firmware");
+#endif
 }
 #endif
 /* The ", SAMPLE [, entries]" tail of OPTION PROFILING ON: start the PC
@@ -5737,9 +5876,13 @@ void MIPS16 cmd_option(void)
             if (checkstring(tp, (unsigned char *)"OFF"))
             {
                 clear320();
+                return; // (it went on to the end of OPTION and "Invalid Option", which stopped a program)
             }
             else if (checkstring(tp, (unsigned char *)"ON"))
             {
+                if (screen320)
+                    return; // (on already: its buffer was allocated again)
+                LCD320Console(); // (the full screen cleared before the 320 is drawn in its middle)
                 screen320 = 1;
                 DrawRectangle = DrawRectangle320;
                 DrawBitmap = DrawBitmap320;
@@ -5750,6 +5893,7 @@ void MIPS16 cmd_option(void)
                 HRes = 320;
                 VRes = 240;
                 buff320 = GetMemory(320 * 6);
+                SetFont(gui_font); // the console's width and height
                 return;
             }
             else
@@ -5758,16 +5902,13 @@ void MIPS16 cmd_option(void)
         }
 #if PICOMITERP2350
         else if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
-        {
-            ClearScreen(gui_bcolour);
-            multicore_fifo_push_blocking(6);
-            multicore_fifo_push_blocking((uint32_t)low_x | (high_x << 16));
-            multicore_fifo_push_blocking((uint32_t)low_y | (high_y << 16));
-            multicore_fifo_push_blocking((uint32_t)ScrollStart);
-            low_x = low_y = silly_low;
-            high_x = high_y = silly_high;
-            HRes = 320;
-            screen320 = 40;
+        { // (it took neither ON nor OFF: either switched the 320 on. SSD1963.c, SSDBuff320)
+            if (checkstring(tp, (unsigned char *)"OFF"))
+                SSDBuff320(0);
+            else if (checkstring(tp, (unsigned char *)"ON"))
+                SSDBuff320(1);
+            else
+                SyntaxError();
             return;
         }
 #endif
@@ -5927,7 +6068,7 @@ void MIPS16 cmd_option(void)
     {
         if (checkstring(tp, (unsigned char *)"OFF"))
         {
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
             /* CYW43 builds keep their heartbeat: the LED on the radio is
                there on every W board, not just the Pico Plus 2 W. */
             Option.NoHeartbeat = true;
@@ -5941,14 +6082,14 @@ void MIPS16 cmd_option(void)
                 error("Invalid for RP2350A");
             if (ExtCurrentConfig[58] != EXT_NOT_CONFIG)
                 error("Pin | is in use", 58);
-#if !(defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH))
+#if !defined(CYW43_ON_BOARD)
             if (ExtCurrentConfig[43] != EXT_NOT_CONFIG)
                 error("Pin | is in use", PINMAP[25]);
 #endif
             if (ExtCurrentConfig[PINMAP[47]] != EXT_NOT_CONFIG)
                 error("Pin | is in use", PINMAP[47]);
             Option.NoHeartbeat = false;
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             /* Pico Plus 2 W: GP25 is the CYW43 chip select and the LED is
                the radio's WL_GPIO 0, which the CYW43 heartbeat blinks while
                NoHeartbeat is clear. No GPIO heartbeat, so no pin. */
@@ -6506,7 +6647,7 @@ void MIPS16 cmd_option(void)
         SaveOptions();
         return;
     }
-#ifndef PICOMITEWEB
+#if !defined(PICOMITEWEB) || defined(USBWIFI) // (USBWIFI: a Pico 2's own GP23-25 and GP29, as on the HDMIUSB build)
     tp = checkstring(cmdline, (unsigned char *)"PICO");
     if (tp)
     {
@@ -6721,7 +6862,7 @@ void MIPS16 cmd_option(void)
         if (checkstring(tp, (unsigned char *)"OFF") || checkstring(tp, (unsigned char *)"DISABLE"))
         {
             Option.NoHeartbeat = 1;
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             /* CYW43 builds skip the pin-reconfigure path below (which is
                where the non-CYW43 OFF path saves), so save here or the
                option is lost on reboot. No GPIO heartbeat on these
@@ -6737,7 +6878,7 @@ void MIPS16 cmd_option(void)
         }
         else
         {
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             /* CYW43-bearing builds — the heartbeat LED is on the
                wireless chip, not a GPIO, so OPTION HEARTBEAT ON/OFF
                only toggles Option.NoHeartbeat. The polling functions
@@ -7007,30 +7148,12 @@ void MIPS16 cmd_option(void)
     } // *EB*
 #endif // *EB*
 
-#ifdef PICOMITEWEB
-    /* OPTION TIMEZONE hours | OFF (the WEB builds; Peter, 3 December 2026): the offset from UTC, -12 to 14 hours as
-       WEB NTP's, in whole quarters of an hour (Nepal's 5.75), or OFF. Saved. The PicoMitePicoCalc sets its clock by
-       NTP at boot in it, once the WiFi has joined, unless an RTC is configured or it is OFF (BootNTP, net/MMntp.c);
-       the other WEB builds keep it for now. */
-    tp = checkstring(cmdline, (unsigned char *)"TIMEZONE");
-    if (tp)
-    {
-        if (CurrentLinePtr)
-            StandardError(10);
-        if (checkstring(tp, (unsigned char *)"OFF"))
-            Option.TimeZone = TIMEZONE_OFF;
-        else
-        {
-            MMFLOAT h = getnumber(tp);
-            if (h < -12.0 || h > 14.0)
-                error("Invalid Time Offset");
-            if (h * 4 != floor(h * 4))
-                error("Time offset must be in quarter hours");
-            Option.TimeZone = (int8_t)(h * 4);
-        }
-        SaveOptions();
+    /* OPTION TIMEZONE hours [, rule] | OFF, on every build and in a program (core/Zone.c): the clock holds UTC and
+       this is the one offset, added when the time is read. It was the WEB builds' alone, at the prompt alone, and
+       WEB NTP's offset when that was given none (3 and 8 December 2026). */
+    if (ZoneOption(cmdline))
         return;
-    }
+#ifdef PICOMITEWEB
     tp = checkstring(cmdline, (unsigned char *)"WEB MESSAGES");
     if (tp)
     {
@@ -7068,7 +7191,7 @@ void MIPS16 cmd_option(void)
             radio = RADIO_WIFI_OFF | RADIO_BT_OFF;
         else
             error("Syntax: OPTION RADIO BOTH @ WEB @ BLUETOOTH @ NONE", '|', '|', '|'); // error()'s codes as text go in as @ arguments (issue #111)
-        if ((radio & RADIO_BT_OFF) && AUDIO_BLUETOOTH)
+        if ((radio & RADIO_BT_OFF) && AUDIO_BLUETOOTH && BTController != BTC_DONGLE)
             error("Audio is on Bluetooth (OPTION AUDIO)");
         Option.Radio = radio;
         SaveOptions();
@@ -7287,9 +7410,20 @@ void MIPS16 cmd_option(void)
         {
             if (argc == 3)
             {
+#ifdef RES640_HIGH /* 472000 and 496000 too */
+                int i = getint(argv[2], Freq252P, Freq496P);
+                if (!(i == Freq252P || i == Freq480P || i == Freq378P || i == Freq472P || i == Freq496P))
+                    error("Invalid speed");
+                if (i == Freq472P)
+                    Option.Resolution = R640x480f472;
+                else if (i == Freq496P)
+                    Option.Resolution = R640x480f496;
+                else
+#else
                 int i = getint(argv[2], Freq252P, Freq378P);
                 if (!(i == Freq252P || i == Freq480P || i == Freq378P))
                     error("Invalid speed");
+#endif
                 if (i == Freq252P)
                     Option.Resolution = R640x480f252;
                 else if (i == Freq480P)
@@ -7773,7 +7907,7 @@ void MIPS16 cmd_option(void)
 #if CYW43_PIN_WL_DYNAMIC
         if (!CheckPin(41, CP_NOABORT | CP_IGNORE_INUSE | CP_IGNORE_RESERVED)) // GP23: the radio's WL_ON on a Pico 2 W
             error("Pin %/| is reserved", 41, 41);
-#elif defined(PICOMITEWEB)
+#elif defined(PICOMITEWEB) && !defined(USBWIFI)
         /* RP2040 WebMite: GP23 is the radio's WL_ON, always (no PinDef entry
            to check); the Pico W's SMPS mode pin is on the radio, not GP23. */
         error("GP23 is the wireless chip's power-on pin");
@@ -7977,7 +8111,7 @@ void MIPS16 cmd_option(void)
             if (*p)
                 idle = getint(p, 0, 250);
 #ifdef PICOMITEPC3
-            if (!PC3_BT_ON)
+            if (!btc_available())
                 error("Bluetooth is off (OPTION RADIO)");
 #endif
             if (AUDIO_BLUETOOTH)
@@ -8503,6 +8637,68 @@ void MIPS16 cmd_option(void)
             return;
         }
 #endif
+#ifdef SDIOCARD
+        {
+            unsigned char *sp = checkstring(tp, (unsigned char *)"SDIO");
+            if (sp)
+            {
+                /* OPTION SDCARD SDIO CLKpin, CMDpin, D0pin: the card in 4-bit SD mode on PIO1 (misc/SDIO.c).
+                   D1, D2 and D3 are the three GPIOs after D0, which is the only run the PIO needs; CLK and CMD
+                   can be anywhere, as long as all six are inside one of PIO1's windows (GP0-31 or GP16-47). */
+                int pin[6];
+                /* Only these six pins decide the range. piomap[1] is not consulted: with this option PIO1 is the
+                   card's alone, and what is in it now is this session's (the pins of a previous OPTION SDCARD SDIO
+                   until the restart that follows, since OPTION SDCARD DISABLE does not restart). */
+                uint64_t map = 0;
+#ifdef SDIO_DEBUG
+                unsigned char *dp = checkstring(sp, (unsigned char *)"TEST");
+                if (dp)
+                {
+                    sdio_debug(dp);
+                    return;
+                }
+#endif
+                getcsargs(&sp, 5);
+                if (argc != 5)
+                    SyntaxError();
+                if (Option.SD_CS || Option.CombinedCS)
+                    error("SDcard already configured");
+#if defined(VGA222) && defined(NEXTGEN)
+                if (Option.DISPLAY_TYPE >= VGA222 && Option.DISPLAY_TYPE < NEXTGEN)
+                    error("PIO1 is in use by the display");
+#endif
+                pin[0] = getpinarg(argv[0]);
+                pin[1] = getpinarg(argv[2]);
+                pin[2] = getpinarg(argv[4]);
+                if (PinDef[pin[2]].GPno + 3 > 47)
+                    StandardError(9);
+                for (int i = 0; i < 6; i++)
+                {
+                    if (i > 2)
+                        pin[i] = PINMAP[PinDef[pin[2]].GPno + i - 2];
+                    if (IsInvalidPin(pin[i]))
+                        StandardError(9);
+                    if (ExtCurrentConfig[pin[i]] != EXT_NOT_CONFIG)
+                        StandardErrorParam2(27, pin[i], pin[i]);
+                    for (int j = 0; j < i; j++)
+                        if (pin[j] == pin[i])
+                            StandardErrorParam2(27, pin[i], pin[i]);
+                    map |= (uint64_t)1 << PinDef[pin[i]].GPno;
+                }
+                if ((map & (uint64_t)0xFFFF) && (map & (uint64_t)0xFFFF00000000))
+                    error("Attempt to define incompatible PIO pins");
+                Option.SD_CLK_PIN = pin[0];
+                Option.SD_MOSI_PIN = pin[1];
+                Option.SD_MISO_PIN = pin[2];
+                Option.SD_CS = pin[5];
+                Option.SDspeed = 12;
+                Option.SDIO = 1;
+                SaveOptions();
+                SoftReset(SOFT_RESET);
+                return;
+            }
+        }
+#endif
         getcsargs(&tp, 7);
 #ifdef PICOMITEVGA
         if (!(argc == 7))
@@ -8639,7 +8835,10 @@ void MIPS16 cmd_option(void)
         disable_interrupts_pico();
         safe_flash_range_erase(FLASH_TARGET_OFFSET, FLASH_ERASE_SIZE);
         enable_interrupts_pico();
-        uSec(10000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left the options sector erased: every option lost at the next start
+        // (issue #172). Interrupts are still taken in the wait.
+        busy_wait_us(10000);
         disable_interrupts_pico();
         safe_flash_range_program(FLASH_TARGET_OFFSET, (const uint8_t *)&Option, sizeof(struct option_s));
         enable_interrupts_pico();
@@ -8675,6 +8874,8 @@ void MIPS16 fun_device(void)
     strcpy((char *)sret, "PicoMitePC3");
 #elif defined(PICOMITEHDMIBTH)
     strcpy((char *)sret, "PicoMiteHDMIBTH");
+#elif defined(USBWIFI)
+    strcpy((char *)sret, "PicoMiteHDMIUSBWEB"); /* (Peter, 18 December 2026: as the HDMIUSB and HDMIWEB builds' names) */
 #elif defined(PICOMITEHDMIWEB)
     strcpy((char *)sret, "PicoMiteHDMIWEB");
 #else
@@ -8692,7 +8893,9 @@ void MIPS16 fun_device(void)
 #endif
 #endif
 #ifdef PICOMITE
-#ifdef USBKEYBOARD
+#if defined(PICOMITEWEBUSB) && !defined(USBWIFI) // (USBWIFI: the PicoMite USB RP2350, below)
+    strcpy((char *)sret, "WebMite USB"); // (then " RP2350B", below)
+#elif defined(USBKEYBOARD)
     strcpy((char *)sret, "PicoMiteUSB");
 #elif defined(PICOMITEBT)
     strcpy((char *)sret, "PicoMiteBT");
@@ -8705,7 +8908,7 @@ void MIPS16 fun_device(void)
 #endif
 #endif
 #ifdef PICOMITEWEB
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
     /* HDMIWEB also defines PICOMITEWEB but is an HDMI build, and the HDMI
        block above has already set "PicoMiteHDMIWEB".  Without this guard
        that gets overwritten here and MM.DEVICE$ answers "WebMite".  Same
@@ -8853,7 +9056,7 @@ void PinStatusText(int pin, char *s)
         return;
     }
 #endif
-#if (defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)) && !CYW43_PIN_WL_DYNAMIC
+#if defined(CYW43_ON_BOARD) && !CYW43_PIN_WL_DYNAMIC
     /* Same widening as MM.INFO(PINNO) — CYW43 pins are reserved on every cyw43-bearing variant. */
     if (pin >= 41 && pin <= 44)
     {
@@ -8884,6 +9087,13 @@ void MIPS16 fun_info(void)
 {
     unsigned char *tp;
     sret = GetTempStrMemory(); // this will last for the life of the command
+#if defined(LOADER) && defined(PICOMITEWEB)
+    {
+        extern int GitInfo(unsigned char *p); // MM.INFO(GIT STATUS | BRANCH | REPO | COMMIT): the GIT module's (User.c)
+        if (GitInfo(ep))
+            return;
+    }
+#endif
 #if PICOCALC
     if (strcmp((char *)Option.platform, "PicoCalc") == 0)
     {
@@ -9363,7 +9573,11 @@ void MIPS16 fun_info(void)
 #ifndef PICOMITEVGA
     else if (checkstring(ep, (unsigned char *)"LCD320"))
     {
+#if PICOMITERP2350
+        iret = (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16 || Option.DISPLAY_TYPE >= SSD1963_5_12BUFF);
+#else
         iret = (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16);
+#endif
         targ = T_INT;
         return;
     }
@@ -9471,9 +9685,22 @@ void MIPS16 fun_info(void)
         fun_mmOW();
         return;
     }
+    else if (checkstring(ep, (unsigned char *)"TIMEZONE"))
+    { // the hours from UTC in force now, daylight saving included
+        fret = ZoneHours();
+        targ = T_NBR;
+        return;
+    }
     else if ((tp = checkstring(ep, (unsigned char *)"OPTION")))
     {
-        if (checkstring(tp, (unsigned char *)"AUTORUN"))
+        if (checkstring(tp, (unsigned char *)"TIMEZONE"))
+        { // the option as it is typed: "1", "9.5", "1, EU" or "OFF"
+            ZoneOptionText((char *)sret);
+            CtoM(sret);
+            targ = T_STR;
+            return;
+        }
+        else if (checkstring(tp, (unsigned char *)"AUTORUN"))
         {
             if (Option.Autorun == false)
                 strcpy((char *)sret, "Off");
@@ -9635,7 +9862,7 @@ void MIPS16 fun_info(void)
             char code, *ptr;
             char *string = GetTempStrMemory();
             skipspace(tp);
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             iret = 0;
             if ((tp[0] == 'G' || tp[0] == 'g') && (tp[1] == 'P' || tp[1] == 'p') && tp[2] == '2' && tp[3] == '3')
                 iret = 41;
@@ -9686,7 +9913,7 @@ void MIPS16 fun_info(void)
             {
                 strcpy(string, (char *)tp);
             }
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
             iret = 0;
             if ((string[0] == 'G' || string[0] == 'g') && (string[1] == 'P' || string[1] == 'p') && string[2] == '2' && string[3] == '3')
                 iret = 41;
@@ -9734,7 +9961,7 @@ void MIPS16 fun_info(void)
             pin = getinteger((unsigned char *)string);
             if (!code)
                 pin = codemap(pin);
-#if (defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)) && !CYW43_PIN_WL_DYNAMIC
+#if defined(CYW43_ON_BOARD) && !CYW43_PIN_WL_DYNAMIC
             /* GP23/24/25/29 are CYW43-wireless on every cyw43-bearing
                variant (Pico W / Pico 2 W / Pimoroni Pico Plus 2W). Not in
                the RP2350 builds, where OPTION CYW43 PINS can move the radio:
@@ -10034,7 +10261,7 @@ void MIPS16 fun_info(void)
     {
         if (Option.TOUCH_CS == false)
             strcpy((char *)sret, "Disabled");
-        else if (Option.TOUCH_XZERO == TOUCH_NOT_CALIBRATED)
+        else if (Option.TOUCH_XZERO == 0 && Option.TOUCH_YZERO == 0) // (what OPTION TOUCH leaves: TOUCH_NOT_CALIBRATED is never stored, so this never said it)
             strcpy((char *)sret, "Not calibrated");
         else
             strcpy((char *)sret, "Ready");
@@ -11485,40 +11712,40 @@ int checkdetailinterrupts(void)
     }
 
     // interrupt routines for the serial ports
-    if (com1_interrupt != NULL && SerialRxStatus(1) >= com1_ilevel && INTMAY(com1_interrupt))
+    if (com1_interrupt != NULL && SerialIntDue(1) && INTMAY(com1_interrupt))
     {                             // do we need to interrupt?
         intaddr = com1_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com2_interrupt != NULL && SerialRxStatus(2) >= com2_ilevel && INTMAY(com2_interrupt))
+    if (com2_interrupt != NULL && SerialIntDue(2) && INTMAY(com2_interrupt))
     {                             // do we need to interrupt?
         intaddr = com2_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #ifdef USBKEYBOARD
-    if (com3_interrupt != NULL && SerialRxStatus(3) >= com3_ilevel && INTMAY(com3_interrupt))
+    if (com3_interrupt != NULL && SerialIntDue(3) && INTMAY(com3_interrupt))
     {                             // do we need to interrupt?
         intaddr = com3_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com4_interrupt != NULL && SerialRxStatus(4) >= com4_ilevel && INTMAY(com4_interrupt))
+    if (com4_interrupt != NULL && SerialIntDue(4) && INTMAY(com4_interrupt))
     {                             // do we need to interrupt?
         intaddr = com4_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com5_interrupt != NULL && SerialRxStatus(5) >= com5_ilevel && INTMAY(com5_interrupt))
+    if (com5_interrupt != NULL && SerialIntDue(5) && INTMAY(com5_interrupt))
     {                             // do we need to interrupt?
         intaddr = com5_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
-    if (com6_interrupt != NULL && SerialRxStatus(6) >= com6_ilevel && INTMAY(com6_interrupt))
+    if (com6_interrupt != NULL && SerialIntDue(6) && INTMAY(com6_interrupt))
     {                             // do we need to interrupt?
         intaddr = com6_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
 #endif
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
-    if (com7_interrupt != NULL && SerialRxStatus(7) >= com7_ilevel && INTMAY(com7_interrupt))
+    if (com7_interrupt != NULL && SerialIntDue(7) && INTMAY(com7_interrupt))
     {                             // do we need to interrupt? (the Bluetooth serial device)
         intaddr = com7_interrupt; // set the next stmt to the interrupt location
         goto GotAnInterrupt;

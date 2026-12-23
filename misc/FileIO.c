@@ -57,7 +57,6 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #endif
 #ifdef PICOMITE
 #include "pico/multicore.h"
-extern mutex_t frameBufferMutex;
 #endif
 #ifdef rp2350
 #include "hardware/structs/qmi.h"
@@ -453,7 +452,8 @@ static inline void m2_flash_lockout_end(bool locked)
 
    While direct mode is on the QMI serves no memory-mapped access, the PSRAM's included: everything these use then is
    in the SRAM (the code, the stack, the page buffer), as before. Interrupts are off around them (the callers'
-   disable_interrupts_pico) and core 1 runs from the SRAM, as it did for the ROM's. */
+   disable_interrupts_pico) and core 1 runs from the SRAM: the VGA and HDMI builds' always does, and the PICOMITE
+   builds' is made to (Core1Hold, PicoMite.c). */
 #define FLASH_CMD_HZ 50000000u                       // the commands' SCK at most: any flash takes every command at this
 #define FLASH_CMD_RXDELAY 1u                         // half system clock cycles of sample delay
 #define QSPI_PAGE 256u
@@ -638,19 +638,21 @@ static void cmd3(uint32_t tx, uint32_t rx, uint32_t count) { qspi_do_cmd((const 
 #endif
 void safe_flash_range_erase(uint32_t flash_offs, size_t count)
 {
+    Core1Hold();
 #ifdef USE_THREADS
-    if (ThreadOnMainStack3(erase3, flash_offs, count, 0))
-        return;
+    if (!ThreadOnMainStack3(erase3, flash_offs, count, 0))
 #endif
-    qspi_range_erase(flash_offs, count);
+        qspi_range_erase(flash_offs, count);
+    Core1Release();
 }
 void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
+    Core1Hold();
 #ifdef USE_THREADS
-    if (ThreadOnMainStack3(program3, flash_offs, (uint32_t)data, count))
-        return;
+    if (!ThreadOnMainStack3(program3, flash_offs, (uint32_t)data, count))
 #endif
-    qspi_range_program(flash_offs, data, count);
+        qspi_range_program(flash_offs, data, count);
+    Core1Release();
 }
 void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
 {
@@ -663,12 +665,36 @@ void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
         if (count > sizeof(tx))
             error("Internal error");
         memcpy(tx, txbuf, count);
+        Core1Hold();
         ThreadOnMainStack3(cmd3, (uint32_t)tx, (uint32_t)rx, count);
+        Core1Release();
         memcpy(rxbuf, rx, count);
         return;
     }
 #endif
+    Core1Hold();
     qspi_do_cmd(txbuf, rxbuf, count);
+    Core1Release();
+}
+#elif defined(PICOMITE)
+/* The RP2040's: the SDK's, with core 1 kept out of the flash (PicoMite.c) */
+void safe_flash_range_erase(uint32_t flash_offs, size_t count)
+{
+    Core1Hold();
+    flash_range_erase(flash_offs, count);
+    Core1Release();
+}
+void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count)
+{
+    Core1Hold();
+    flash_range_program(flash_offs, data, count);
+    Core1Release();
+}
+void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
+{
+    Core1Hold();
+    flash_do_cmd(txbuf, rxbuf, count);
+    Core1Release();
 }
 #endif
 
@@ -853,18 +879,11 @@ int __not_in_flash_func(fs_flash_prog)(const struct lfs_config *cfg, lfs_block_t
         return LFS_ERR_INVAL;
 
     uint32_t addr = FlashStoreStart + block * 4096 + off;
-#if PICOMITERP2350
-    bool lockfb = (Option.DISPLAY_TYPE >= NEXTGEN);
-    if (lockfb)
-        mutex_enter_blocking(&frameBufferMutex);
-#endif
+    Core1Hold(); // (here as well as in safe_flash_range_program: the wait for core 1 is made with interrupts on)
     disable_interrupts_pico();
     safe_flash_range_program(addr, buffer, size);
     enable_interrupts_pico();
-#if PICOMITERP2350
-    if (lockfb)
-        mutex_exit(&frameBufferMutex);
-#endif
+    Core1Release();
     return 0;
 }
 int __not_in_flash_func(fs_flash_erase)(const struct lfs_config *cfg, lfs_block_t block)
@@ -874,18 +893,11 @@ int __not_in_flash_func(fs_flash_erase)(const struct lfs_config *cfg, lfs_block_
         return LFS_ERR_INVAL;
 
     uint32_t block_addr = FlashStoreStart + block * 4096;
-#if PICOMITERP2350
-    bool lockfb = (Option.DISPLAY_TYPE >= NEXTGEN);
-    if (lockfb)
-        mutex_enter_blocking(&frameBufferMutex);
-#endif
+    Core1Hold(); // (as fs_flash_prog)
     disable_interrupts_pico();
     safe_flash_range_erase(block_addr, BLOCK_SIZE);
     enable_interrupts_pico();
-#if PICOMITERP2350
-    if (lockfb)
-        mutex_exit(&frameBufferMutex);
-#endif
+    Core1Release();
     return 0;
 }
 int __not_in_flash_func(fs_flash_sync)(const struct lfs_config *c)
@@ -1234,7 +1246,9 @@ void MIPS16 cmd_psram(void)
         safe_flash_range_erase(PROGSTART, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)flash_progmemory;
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -1620,7 +1634,9 @@ void MIPS16 cmd_flash(void)
         safe_flash_range_erase(j, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -1840,7 +1856,9 @@ void MIPS16 cmd_flash(void)
         safe_flash_range_erase(j, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -1872,7 +1890,9 @@ void MIPS16 cmd_flash(void)
         safe_flash_range_erase(PROGSTART, MAX_PROG_SIZE);
         enable_interrupts_pico();
         j = (MAX_PROG_SIZE >> 2);
-        uSec(250000);
+        // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+        // between the erase and the program, left it erased (as the options sector, issue #172).
+        busy_wait_us(250000);
         int *pp = (int *)flash_progmemory;
         while (j--)
             if (*pp++ != 0xFFFFFFFF)
@@ -5984,10 +6004,16 @@ char __not_in_flash_func(FileGetChar)(int fnbr)
     else
     {
         char *buff = SDbuffer[fnbr];
-        if (!InitSDCard())
-            return 0;
+        /* InitSDCard is called only where the card is about to be used: here for a file open for writing, which
+           has no read buffer, and below when the buffer needs filling. It used to be called for every character,
+           and most of a character's cost was that call (it resets MM.ERRNO, checks the SD pins and does an
+           f_chdrive): reading a 1.48 MB file with INPUT$(255) took 6.1 s on a card that delivers it in 0.1 s.
+           A character that is already in the buffer needs nothing from the card. If the card has gone, that is
+           found at the next fill, at most 511 characters later, exactly as before. */
         if (fmode[fnbr] & FA_WRITE)
         {
+            if (!InitSDCard())
+                return 0;
             FSerror = f_read(FileTable[fnbr].fptr, &ch, 1, &bw[fnbr]);
             ErrorCheck(fnbr);
         }
@@ -5995,6 +6021,8 @@ char __not_in_flash_func(FileGetChar)(int fnbr)
         {
             if (!BUFFERLIVE(fnbr))
             {
+                if (!InitSDCard())
+                    return 0;
                 FSerror = f_read(FileTable[fnbr].fptr, buff, SDbufferSize, &bw[fnbr]);
                 ErrorCheck(fnbr);
                 buffpointer[fnbr] = 0;
@@ -6006,6 +6034,23 @@ char __not_in_flash_func(FileGetChar)(int fnbr)
         diskchecktimer = DISKCHECKRATE;
         return ch;
     }
+}
+/* As many of the next count characters as are waiting in the read buffer, copied in one go; 0 if none are (the
+   buffer is not live, or is used up, or the file is not one that has a buffer: LittleFS, or open for writing).
+   INPUT$ takes what it can this way and goes to FileGetChar only to have the buffer filled, which leaves it the
+   same characters in the same order as asking for them one at a time, at about a twentieth of the cost each. */
+static int FileGetBuffered(int fnbr, char *dest, int count)
+{
+    int n;
+    if (!BUFFERLIVE(fnbr) || (unsigned int)buffpointer[fnbr] >= bw[fnbr])
+        return 0;
+    n = (int)bw[fnbr] - buffpointer[fnbr];
+    if (n > count)
+        n = count;
+    memcpy(dest, SDbuffer[fnbr] + buffpointer[fnbr], n);
+    buffpointer[fnbr] += n;
+    diskchecktimer = DISKCHECKRATE;
+    return n;
 }
 /* Bring FatFS's own offset up to the logical position before a bulk read.
    f_read knows nothing about the 512-byte buffer, so a read through it after a
@@ -6101,17 +6146,16 @@ int FileEOF(int fnbr)
     int i = 1;
     if (filesource[fnbr] == FATFSFILE)
     {
-        if (!InitSDCard())
-            return 0;
         /* bw is unsigned, so the old "buffpointer <= bw - 1" said there was
            data whenever a fill had returned nothing - a seek to or past the
            end - and FileGetChar then handed back whatever was in the buffer. */
+        /* Characters waiting in the read buffer answer the question without the card, so InitSDCard is left
+           until they have run out (see FileGetChar): it was being called here for every character too. */
         if (BUFFERLIVE(fnbr) && (unsigned int)buffpointer[fnbr] < bw[fnbr])
-            i = 0;
-        else
-        {
-            i = f_eof(FileTable[fnbr].fptr);
-        }
+            return 0;
+        if (!InitSDCard())
+            return 0;
+        i = f_eof(FileTable[fnbr].fptr);
     }
     else
     {
@@ -6225,7 +6269,7 @@ void MIPS16 CloseAllFiles(void)
     closeallsprites();
     closeallstobjects();
     tilemap_closeall(); /* (the PicoMiteRP2040MIN has TILEMAP too: skipping this left its maps pointing into the old heap) */
-#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEHDMIWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
     closeall3d();
 #ifdef RAYCASTER
     ray_close();
@@ -6367,6 +6411,23 @@ void getfullfilename(char *fname, char *q)
         strcat(q, "/");
     strcat(q, pp);
     //       	MMPrintString("Full: ");MMPrintString(q);PRet();
+}
+/* True when the memory BasicFileOpen() will ask for, on drive (0 A:, 1 B:, 2 C:), is there: asked for here first
+   with GetMemoryNull() and given back. GetMemory() and GetMemoryNull() search the heap the same way (TopDownFind,
+   then the PSRAM), and nothing else allocates in between, so what fits here fits there. On A: the most held at once
+   is fullpath()'s two scratch strings (the file's descriptor then goes where one of them was); on B: and C: it is
+   the file's descriptor and its buffer, more than the two strings. For the TFTP server (net/MMtftp.c), which runs
+   from the network poll: there GetMemory()'s "Not enough memory", an error(), would longjmp out of lwIP's callback
+   (issue #171). Keep it in step with BasicFileOpen() and fullpath(). */
+_Static_assert(sizeof(lfs_file_t) <= STRINGSIZE, "FileOpenMemoryFits: A:'s descriptor is bigger than a scratch string");
+bool FileOpenMemoryFits(int drive)
+{
+    void *a = GetMemoryNull(drive ? sizeof(FIL) : STRINGSIZE), *b = a ? GetMemoryNull(drive ? SDbufferSize : STRINGSIZE) : NULL;
+    if (b)
+        FreeMemory(b);
+    if (a)
+        FreeMemory(a);
+    return b != NULL;
 }
 // this performs the basic duties of opening a file, all file opens in MMBasic should use this
 // it will open the file, set the FileTable[] entry and populate the file descriptor
@@ -6645,6 +6706,17 @@ void A2B(unsigned char *fromfile, unsigned char *tofile, int dstfs)
 void B2B(unsigned char *fromfile, unsigned char *tofile, int srcfs, int dstfs)
 {
     char buff[1024]; // see B2A: small chunk to bound FM-copy stack depth
+    /* A 32 KB block from the heap when there is one to spare, the stack buffer when there is not. A card moves
+       many sectors in one command far faster than two at a time: measured card to card with the card in SD
+       mode (OPTION SDCARD SDIO), 32 MB took 65 s through the 1 KB buffer. GetMemoryNull returns NULL and
+       does not throw, so the handles below are still closed on a short heap. */
+#ifdef SDIOCARD
+    char *big = GetMemoryNull(32768);
+#else
+    char *big = NULL; /* the RP2040 builds have no SD-mode driver, and no flash to spare for this */
+#endif
+    char *cb = big ? big : buff;
+    unsigned int csize = big ? 32768 : sizeof(buff);
     unsigned int nbr = 0, bw;
     int fnbr1, fnbr2;
     int oldabort = OptionFileErrorAbort; // see B2A: keep handles closable on error
@@ -6661,17 +6733,19 @@ void B2B(unsigned char *fromfile, unsigned char *tofile, int srcfs, int dstfs)
         {
             while (!MMerrno && !f_eof(FileTable[fnbr1].fptr))
             {
-                FSerror = f_read(FileTable[fnbr1].fptr, buff, sizeof(buff), &nbr);
+                FSerror = f_read(FileTable[fnbr1].fptr, cb, csize, &nbr);
                 ErrorCheck(fnbr1);
                 if (MMerrno)
                     break;
-                FSerror = f_write(FileTable[fnbr2].fptr, buff, nbr, &bw);
+                FSerror = f_write(FileTable[fnbr2].fptr, cb, nbr, &bw);
                 ErrorCheck(fnbr2);
             }
             FileClose(fnbr2);
         }
         FileClose(fnbr1);
     }
+    if (big)
+        FreeMemory((unsigned char *)big);
     OptionFileErrorAbort = oldabort;
     FatFSFileSystem = FatFSFileSystemSave;
     if (MMerrno && oldabort)
@@ -8031,15 +8105,14 @@ void cmd_open(void)
         unsigned char *gp = checkstring(argv[2], (unsigned char *)"GPS");
         if (gp != NULL && *gp == 0) // the word GPS, not any name that starts with G (issue #107)
         {
-            MMFLOAT timeadjust = 0.0;
-            if (argc >= 5)
-                timeadjust = getnumber(argv[4]);
-            if (timeadjust < -12.0 || timeadjust > 14.0)
-                error("Invalid Time Offset");
+            /* OPEN comspec AS GPS [, , monitor]: the time offset that came after GPS is removed (Peter, 10 December
+               2026: "the offset parameter for the gps is removed and replaced by option timezone"). Its place is
+               kept, so the monitor is where it was; a value there is an error that says what to use. */
+            if (argc >= 5 && *argv[4])
+                error("Time offset not allowed: use OPTION TIMEZONE");
             gpsmonitor = 0;
             if (argc == 7)
                 gpsmonitor = getint(argv[6], 0, 1);
-            GPSadjust = (int)(timeadjust * 3600.0);
             // check that it is a serial port that we are opening
             SerialOpen((unsigned char *)fname);
             fnbr = FindFreeFileNbr();
@@ -8077,6 +8150,7 @@ void fun_inputstr(void)
     if (*argv[2] == '#')
         argv[2]++;
     fnbr = getinteger(argv[2]);
+    targ = T_STR; // (after the arguments: a function in them, LEN in INPUT$(2 - LEN(a$), #0), sets its own type)
     if (fnbr == 0)
     { // accessing the console
         for (i = 1; i <= nbr && kbhitConsole(); i++)
@@ -8088,13 +8162,23 @@ void fun_inputstr(void)
             StandardError(18);
         if (FileTable[fnbr].com == 0)
             StandardError(19);
-        targ = T_STR;
         if (FileTable[fnbr].com > MAXCOMPORTS)
         {
-            for (i = 1; i <= nbr && !MMfeof(fnbr); i++)
-                sret[i] = FileGetChar(fnbr); // get the char from the SD card and save in our returned string
-            *sret = i - 1;                   // update the length of the string
-            return;                          // all done so skip the rest
+            /* Whatever is waiting in the file's read buffer is copied in one piece; FileGetChar is called only
+               when there is nothing there, which fills the buffer (and is all there is for a file on A: or one
+               open for writing). */
+            for (i = 1; i <= nbr;)
+            {
+                int n = FileGetBuffered(fnbr, (char *)&sret[i], nbr - i + 1);
+                if (n)
+                    i += n;
+                else if (MMfeof(fnbr))
+                    break;
+                else
+                    sret[i++] = FileGetChar(fnbr); // get the char from the SD card and save in our returned string
+            }
+            *sret = i - 1; // update the length of the string
+            return;        // all done so skip the rest
         }
         for (i = 1; i <= nbr && SerialRxStatus(FileTable[fnbr].com); i++)
             sret[i] = SerialGetchar(FileTable[fnbr].com); // get the char from the serial input buffer and save in our returned string
@@ -8282,7 +8366,6 @@ void cmd_close(void)
             GPSsatellites = 0;
             GPSaltitude = 0;
             GPSfix = 0;
-            GPSadjust = 0;
             gpsmonitor = 0;
         }
         else
@@ -8423,7 +8506,35 @@ void ReloadOptionsKeepLive(void)
     int liveHeight = Option.Height;
     int liveWidth = Option.Width;
 #endif
+#if PICOMITERP2350
+    /* MODE 800 (SSD1963.c, cmd_mode) runs a buffered SSD1963 panel as its direct 800x480 type, with the touch
+       calibration doubled, and saves neither. Loaded back, the firmware took the direct panel for the buffered one
+       after any error: the buffered paths drawing on an 800x480 screen, MODE 400 refused as already in force. Kept
+       while the saved type is still a buffered one (what MODE 800 was switched from). */
+    int liveDisplay = Option.DISPLAY_TYPE;
+    __typeof__(Option.TOUCH_XZERO) liveXZero = Option.TOUCH_XZERO;
+    __typeof__(Option.TOUCH_YZERO) liveYZero = Option.TOUCH_YZERO;
+    __typeof__(Option.TOUCH_XSCALE) liveXScale = Option.TOUCH_XSCALE;
+    __typeof__(Option.TOUCH_YSCALE) liveYScale = Option.TOUCH_YSCALE;
+#endif
+    Core1Hold(); // (as in SaveOptions: core 1 must not draw by the saved DISPLAY_TYPE)
     LoadOptions();
+#if PICOMITERP2350
+    if (LiveDisplayType)
+    {
+        if (LiveDisplayType == liveDisplay && Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+        {
+            Option.DISPLAY_TYPE = liveDisplay;
+            Option.TOUCH_XZERO = liveXZero;
+            Option.TOUCH_YZERO = liveYZero;
+            Option.TOUCH_XSCALE = liveXScale;
+            Option.TOUCH_YSCALE = liveYScale;
+        }
+        else
+            LiveDisplayType = 0; // (the saved display has changed since)
+    }
+#endif
+    Core1Release();
 #ifdef HDMI
     if (liveres >= 0 && Option.Resolution != liveres)
     {
@@ -8605,7 +8716,7 @@ void ResetOptions(bool startup)
     Option.repeat = 0b101100;
     Option.VGA_HSYNC = 21;
     Option.VGA_BLUE = 24;
-#if defined(PICOMITEWEB) || defined(PICOMITEBT) || defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
+#if defined(CYW43_ON_BOARD)
     /* CYW43 builds: the heartbeat LED is on the wireless chip, there is
        no GPIO heartbeat, so don't default to GP25 — a non-zero pin here
        makes OPTION LIST report a phantom HEARTBEAT PIN. The boot-time
@@ -9130,14 +9241,84 @@ unsigned short hashversion(void)
 void SaveOptions(void)
 {
     Option.version = hashversion();
-    uSec(100000);
+#if PICOMITERP2350
+    /* MODE 800 (SSD1963.c, cmd_mode) is not a saved setting. While it is in force the display type saved stays the
+       buffered one it was switched from, and the touch calibration is saved at that one's scale (MODE 800 doubles
+       it). Saved as they stood, an OPTION typed in MODE 800 left the board starting on the direct driver with touch
+       out by two and MODE 400 refused ("Default display type must be buffered"), and a GUI CALIBRATE there was saved
+       at the 800x480 scale. The saved type is read before the erase. */
+    int mode800 = 0, liveType = Option.DISPLAY_TYPE;
+    int savedType = ((const struct option_s *)flash_option_contents)->DISPLAY_TYPE;
+    __typeof__(Option.TOUCH_XSCALE) liveXScale = Option.TOUCH_XSCALE;
+    __typeof__(Option.TOUCH_YSCALE) liveYScale = Option.TOUCH_YSCALE;
+    if (LiveDisplayType)
+    {
+        if (liveType == LiveDisplayType && savedType >= SSD1963_5_12BUFF)
+            mode800 = 1;
+        else
+            LiveDisplayType = 0; // (a display set up since MODE 800: saved as it is)
+    }
+#endif
+    /* The flash is written only when the record differs from what is saved (the clock in UTC plan, D8: OPTION
+       TIMEZONE is allowed in a program, and one that gives the same zone at every start then costs nothing: no erase,
+       no 160 ms with the board stopped). What is compared is the record as it would be written: with the version's
+       hash, above, and MODE 800's substitution. */
+    {
+        Core1Hold(); // (core 1's drawing reads Option.DISPLAY_TYPE: a merge in MODE 800 took the panel for the
+                     // buffered one while the substitution was in Option, and the board hung, its options lost)
+        disable_interrupts_pico();
+#if PICOMITERP2350
+        if (mode800)
+        {
+            Option.DISPLAY_TYPE = savedType;
+            Option.TOUCH_XSCALE = liveXScale / 2;
+            Option.TOUCH_YSCALE = liveYScale / 2;
+        }
+#endif
+        int same = memcmp(&Option, flash_option_contents, sizeof(struct option_s)) == 0;
+#if PICOMITERP2350
+        if (mode800)
+        {
+            Option.DISPLAY_TYPE = liveType;
+            Option.TOUCH_XSCALE = liveXScale;
+            Option.TOUCH_YSCALE = liveYScale;
+        }
+#endif
+        enable_interrupts_pico();
+        Core1Release();
+        if (same)
+            return;
+    }
+    busy_wait_us(100000); // (not uSec, which polls the network on the WiFi builds: SaveOptions runs from the fault
+                          // handler too, and a fault raised in lwIP went back into it from here)
     disable_interrupts_pico();
     safe_flash_range_erase(FLASH_TARGET_OFFSET, FLASH_ERASE_SIZE);
     enable_interrupts_pico();
-    uSec(10000);
+    // busy_wait_us, not uSec: on the WiFi and Bluetooth builds uSec polls the network, and an error raised there,
+    // between the erase and the program, left the options sector erased: every option lost at the next start
+    // (issue #172). Interrupts are still taken in the wait.
+    busy_wait_us(10000);
+    Core1Hold();
     disable_interrupts_pico();
+#if PICOMITERP2350
+    if (mode800) // (the saved form put in Option only while nothing else runs to read it as the live one: above)
+    {
+        Option.DISPLAY_TYPE = savedType;
+        Option.TOUCH_XSCALE = liveXScale / 2;
+        Option.TOUCH_YSCALE = liveYScale / 2;
+    }
+#endif
     safe_flash_range_program(FLASH_TARGET_OFFSET, (const uint8_t *)&Option, sizeof(struct option_s));
+#if PICOMITERP2350
+    if (mode800)
+    {
+        Option.DISPLAY_TYPE = liveType;
+        Option.TOUCH_XSCALE = liveXScale;
+        Option.TOUCH_YSCALE = liveYScale;
+    }
+#endif
     enable_interrupts_pico();
+    Core1Release();
 }
 
 /* Run fn(arg) with a file error left in MM.ERRNO and MM.ERRMSG$ rather than

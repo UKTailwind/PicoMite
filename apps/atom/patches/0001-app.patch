@@ -1,0 +1,1062 @@
+diff --git a/src/6502.c b/src/6502.c
+index 448c950..d3cac48 100644
+--- a/src/6502.c
++++ b/src/6502.c
+@@ -1,7 +1,6 @@
+ 
+ /*Atomulator v1.0 by Tom Walker
+    6502 emulation*/
+-#include <allegro.h>
+ #include <string.h>
+ #include <stdio.h>
+ #include "atom.h"
+@@ -12,7 +11,7 @@
+ #include "sid_atom.h"
+ 
+ int tapeon;
+-int totcyc = 0;
++uint32_t totcyc = 0;
+ int tapecyc = 635;
+ void dumpregs();
+ 
+@@ -177,10 +176,13 @@ void set_rr_ptrs()
+ }
+ 
+ // Re-written for 1.20 to reflect latest RAMROM ROM Layout - see roms.h
++static void pages_make(void);
++
+ void reset_rom()
+ {
+     debuglog("reset_rom(), ramrom=%d, bbcmode=%d\n",ramrom_enable, RR_bit_set(RAMROM_FLAG_BBCMODE));
+     set_rr_ptrs();
++    pages_make();
+     debuglog("reset_rom():done\n");
+ }
+ 
+@@ -309,16 +311,6 @@ uint8_t readmeml(uint16_t addr)
+ 
+ 	ram_enabled = RamEnabled(addr);
+ 
+-    if (debugon) {
+-        debugread(addr);
+-    }
+-
+-    if (pc == addr) {
+-        fetchc[addr] = 31;
+-    } else {
+-        readc[addr] = 31;
+-    }
+-
+     int i = (addr & 0xFC00);
+ 
+     if (i == 0x0800)
+@@ -347,9 +339,6 @@ uint8_t readmeml(uint16_t addr)
+ 
+     if (i <= 0x9C00) /* Video RAM */
+     {
+-        if (snow && cycles >= 0 && cycles < 32)
+-            fetcheddat[31 - cycles] = ram[addr];
+-
+ 		if (addr < vid_top)
+ 			return ram[addr];
+ 		else
+@@ -517,12 +506,6 @@ void writememl(uint16_t addr, uint8_t val)
+ 
+ 	ram_enabled = RamEnabled(addr);
+ 
+-    if (debugon) {
+-        debugwrite(addr, val);
+-    }
+-
+-    writec[addr] = 31;
+-
+     int i = (addr & 0xFC00);
+ 
+     if (i == 0x0800)
+@@ -560,9 +543,6 @@ void writememl(uint16_t addr, uint8_t val)
+ 
+     if (i <= 0x9C00) /* Video RAM */
+     {
+-    	if (snow && cycles >= 0 && cycles < 32)
+-    	    fetcheddat[31 - cycles] = val;
+-
+ 		if (addr < vid_top)
+ 			ram[addr] = val;
+ 
+@@ -605,12 +585,14 @@ void writememl(uint16_t addr, uint8_t val)
+             {
+                 RR_bankreg = val & 0x0F;
+                 set_rr_ptrs();
++                pages_make();
+             }
+ 
+             if (addr == 0xBFFE)
+             {
+     			RR_enables = val & 0x0F;
+     			set_rr_ptrs();
++    			pages_make();
+             }
+         }
+         return;
+@@ -629,8 +611,108 @@ void writememl(uint16_t addr, uint8_t val)
+     return;
+ }
+ 
+-#define readmem(a) readmeml(a)
+-#define writemem(a, v) writememl(a, v)
++/* Each 256-byte page's memory for reading and for writing, or NULL where readmeml or writememl must see to it: the I/O, the
++   8271's page, and where nothing is fitted. A page that is read only writes to rom_bin. Made again by everything that moves the
++   memory (reset_rom, the RAM/ROM board's registers); it says what readmeml and writememl say (pages_check, for a test) */
++static uint8_t *rdpage[0x100], *wrpage[0x100];
++static uint8_t rom_bin[0x100];
++
++static void pages_make(void)
++{
++	int page;
++
++	for (page = 0; page < 0x100; page++)
++	{
++		uint16_t addr = page << 8;
++		int i = addr & 0xFC00;
++		int ram_enabled = RamEnabled(addr);
++		uint8_t *rd = NULL, *wr = rom_bin;
++
++		if (page == 0x0A)				/* the 8271, or RAM in its place */
++		{
++			if ((ramrom_enable && RR_BLKA_enabled()) || (!ramrom_enable && ram_enabled))
++			{
++				rd = &ram[addr];
++				wr = ram_enabled ? &ram[addr] : rom_bin;
++			}
++			else
++				wr = NULL;
++		}
++		else if (i <= 0x6C00)
++		{
++			rd = ram_enabled ? &ram[addr] : NULL;
++			wr = ram_enabled ? &ram[addr] : rom_bin;
++		}
++		else if (i <= 0x7C00)
++		{
++			int plain = !ramrom_enable || (RR_enables & RAMROM_FLAG_EXTRAM) == 0;
++
++			rd = (plain || ram_enabled) ? &ram[addr] : NULL;
++			wr = plain ? &ram[addr] : rom_bin;
++		}
++		else if (i <= 0x9C00)
++		{
++			rd = addr < vid_top ? &ram[addr] : NULL;
++			wr = addr < vid_top ? &ram[addr] : rom_bin;
++		}
++		else if (i <= 0xAC00)
++		{
++			rd = &utility_ptr[addr & 0x0FFF];
++			if (ramrom_enable && (RR_enables & RAMROM_FLAG_EXTRAM) && RR_bankreg == 0)
++				wr = rd;
++		}
++		else if (i <= 0xBC00)
++			wr = NULL;				/* the 8255, AtoMMC, the 6522, the SID and the boards' registers */
++		else if (i <= 0xCC00)
++			rd = &abasic_ptr[addr & 0x0FFF];
++		else if (i <= 0xDC00)
++			rd = &afloat_ptr[addr & 0x0FFF];
++		else if (i <= 0xEC00)
++			rd = &dosrom_ptr[addr & 0x0FFF];
++		else
++			rd = &akernel_ptr[addr & 0x0FFF];
++		rdpage[page] = rd;
++		wrpage[page] = wr;
++	}
++}
++
++/* a test: the addresses whose page reads other than readmeml does (the I/O is not read) */
++int pages_check(void)
++{
++	int addr, bad = 0;
++
++	for (addr = 0; addr < 0x10000; addr++)
++		if (rdpage[addr >> 8] && rdpage[addr >> 8][addr & 0xFF] != readmeml(addr))
++			bad++;
++	return bad;
++}
++
++#ifdef ATOM_CPUTEST
++void pages_flat(void)
++{
++	int page;
++
++	for (page = 0; page < 0x100; page++)
++		rdpage[page] = wrpage[page] = &ram[page << 8];
++}
++#endif
++
++static inline uint8_t readmem(uint16_t addr)
++{
++	const uint8_t *m = rdpage[addr >> 8];
++
++	return m ? m[addr & 0xFF] : readmeml(addr);
++}
++
++static inline void writemem(uint16_t addr, uint8_t val)
++{
++	uint8_t *m = wrpage[addr >> 8];
++
++	if (m)
++		m[addr & 0xFF] = val;
++	else
++		writememl(addr, val);
++}
+ //#define readmem(a) ((memstat[(a)>>8]==2)?readmeml(a):mem[(a)>>8][(a)&0xFF])
+ //#define writemem(a,b) if (memstat[(a)>>8]==0) mem[(a)>>8][(a)&0xFF]=b; else if (memstat[(a)>>8]==2) writememl(a,b,lines);
+ 
+@@ -667,7 +749,9 @@ void dumpregs()
+ #define push(v) ram[0x100 + (s--)] = v
+ #define pull()  ram[0x100 + (++s)]
+ 
+-#define polltime(c) { cycles -= c; tapecyc -= (c << 2); if (tapecyc < 0) polltape(); totcyc += c; via.t1c -= c; if (!(via.acr & 0x20)) via.t2c -= c; if (via.t1c < -1 || via.t2c < -1) updatetimers(); }
++/* an instruction's cycles are added up in clk, and passed on once, at its end */
++#define polltime(c) clk += (c)
++#define passtime(c) { cycles -= c; tapecyc -= (c << 2); if (tapecyc < 0) polltape(); totcyc += c; via.t1c -= c; if (!(via.acr & 0x20)) via.t2c -= c; if (via.t1c < -1 || via.t2c < -1) updatetimers(); }
+ 
+ /*ADC/SBC temp variables*/
+ uint16_t tempw;
+@@ -758,6 +842,7 @@ void exec6502(int linenum, int cpl)
+ 	int lines;
+ 	int oldcyc;
+ 	int halfline;
++	int clk;
+ 
+ 	for (lines = 0; lines < linenum; lines++)
+ 	{
+@@ -775,8 +860,7 @@ void exec6502(int linenum, int cpl)
+ 				oldcyc = cycles;
+ 				if (skipint == 1)
+ 					skipint = 0;
+-				if (debugon)
+-					dodebugger(linenum);
++				clk = 0;
+ 				opcode = readmem(pc); pc++;
+ 				switch (opcode)
+ 				{
+@@ -2189,6 +2273,7 @@ void exec6502(int linenum, int cpl)
+ 						break;
+ 					}
+ 				}
++				passtime(clk);
+ 				oldcyc -= cycles;
+ 	/*                        if (!pc)
+ 	                        {
+@@ -2243,7 +2328,7 @@ void exec6502(int linenum, int cpl)
+ 					push(temp);
+ 					pc = readmem(0xFFFA) | (readmem(0xFFFB) << 8);
+ 					p.i = 1;
+-					polltime(7);
++					passtime(7);
+ 					nmi = 0;
+ 					nmilock = 1;
+ 	//                                rpclog("NMI %04X\n",pc);
+@@ -2287,7 +2372,7 @@ void exec6502(int linenum, int cpl)
+ 					push(temp);
+ 					pc = readmem(0xFFFE) | (readmem(0xFFFF) << 8);
+ 					p.i = 1;
+-					polltime(7);
++					passtime(7);
+ 	//                                if (pc<0x100)
+ 	//                                {
+ 	//                                        printf("Interrupt line %i %04X %04X %02X %02X %02X %02X %i %i %i\n",lines,cia2.t1c,cia2.t2c,cia1.ifr,vic.ifr,cia2.ifr,cia2.ier,nmi,oldnmi,nmilock);
+diff --git a/src/8255.c b/src/8255.c
+index f5db46f..2f2c4ac 100644
+--- a/src/8255.c
++++ b/src/8255.c
+@@ -1,12 +1,8 @@
+ /*Atomulator v1.0 by Tom Walker
+    8255 PIA + keyboard + sound emulation*/
+ #include <string.h>
+-#include <allegro.h>
+ #include "atom.h"
+-#include "sid_atom.h"
+-
+-int16_t sndbuffer[SNDBUFFER_SIZE];
+-int sndpos = 0;
++#include "atom_app.h"
+ 
+ /*SWARM - CTRL=LEFT, ADJ=RIGHT, REPT=FIRE*/
+ /*PINBALL - SHIFT,REPT*/
+@@ -23,50 +19,16 @@ int css;
+ uint8_t lastdat;
+ static int speaker;
+ 
+-int keyl[128];
+-int keys[16][6] =
+-{
+-	{ 0,		  KEY_3,	 KEY_MINUS,	KEY_G,	    KEY_Q, KEY_ESC },
+-	{ 0,		  KEY_2,	 KEY_COMMA,	KEY_F,	    KEY_P, KEY_Z   },
+-	{ KEY_UP,	  KEY_1,	 KEY_SEMICOLON, KEY_E,	    KEY_O, KEY_Y   },
+-	{ KEY_RIGHT,	  KEY_0,	 KEY_QUOTE,	KEY_D,	    KEY_N, KEY_X   },
+-	{ KEY_CAPSLOCK,	  KEY_BACKSPACE, KEY_9,		KEY_C,	    KEY_M, KEY_W   },
+-	{ KEY_TAB,	  KEY_END,	 KEY_8,		KEY_B,	    KEY_L, KEY_V   },
+-	{ KEY_CLOSEBRACE, KEY_ENTER,	 KEY_7,		KEY_A,	    KEY_K, KEY_U   },
+-	{ KEY_BACKSLASH,  0,		 KEY_6,		KEY_EQUALS, KEY_J, KEY_T   },
+-	{ KEY_OPENBRACE,  0,		 KEY_5,		KEY_SLASH,  KEY_I, KEY_S   },
+-	{ KEY_SPACE,	  0,		 KEY_4,		KEY_STOP,   KEY_H, KEY_R   }
+-};
++/* the keyboard, the app's: each row's keys held, a bit for each of port B's, and CTRL, SHIFT and REPT */
++uint8_t atom_keys[16];
++int atom_ctrl, atom_shift, atom_rept;
+ 
+ void init8255()
+ {
+-	int c, d;
+-
+-	memset(keyl, 0, sizeof(keyl));
+-	for (c = 0; c < 16; c++)
+-	{
+-		for (d = 0; d < 6; d++)
+-		{
+-			keyl[keys[c][d]] = c | (d << 4) | 0x80;
+-		}
+-	}
++	memset(atom_keys, 0, sizeof(atom_keys));
++	atom_ctrl = atom_shift = atom_rept = 0;
+ }
+ 
+-/*int keys2[16][6]=
+-   {
+-        {0,KEY_3,KEY_MINUS,KEY_G,KEY_Q,KEY_ESC},
+-        {0,KEY_2,KEY_COMMA,KEY_F,KEY_P,KEY_Z},
+-        {KEY_DEL,KEY_1,KEY_COLON,KEY_E,KEY_O,KEY_Y},
+-        {KEY_RIGHT,KEY_0,KEY_QUOTE,KEY_D,KEY_N,KEY_X},
+-        {KEY_CAPSLOCK,KEY_BACKSPACE,KEY_9,KEY_C,KEY_M,KEY_W},
+-        {KEY_TAB,KEY_END,KEY_8,KEY_B,KEY_L,KEY_V},
+-        {KEY_CLOSEBRACE,KEY_ENTER,KEY_7,KEY_A,KEY_K,KEY_U},
+-        {KEY_BACKSLASH,0,KEY_6,KEY_EQUALS,KEY_J,KEY_T},
+-        {KEY_OPENBRACE,0,KEY_5,KEY_SLASH,KEY_I,KEY_S},
+-        {KEY_SPACE,0,KEY_4,KEY_STOP,KEY_H,KEY_R}
+-   };*/
+-
+-
+ int keyrow;
+ void write8255(uint16_t addr, uint8_t val)
+ {
+@@ -86,6 +48,7 @@ void write8255(uint16_t addr, uint8_t val)
+ 	case 2:
+ 		css = (val & 8) >> 2;
+ 		speaker = val & 4;
++		atom_speaker(speaker != 0);
+ //		rpclog("Speaker %i\n", (val & 4) >> 2);
+ 		break;
+ 	case 3:
+@@ -93,6 +56,7 @@ void write8255(uint16_t addr, uint8_t val)
+ 		{
+ 		case 0x4:
+ 			speaker = val & 1;
++			atom_speaker(speaker != 0);
+ 			//rpclog("Speaker %i\n", (val & 4) >> 2);
+ 			break;
+ 
+@@ -109,7 +73,6 @@ void write8255(uint16_t addr, uint8_t val)
+ uint8_t read8255(uint16_t addr)
+ {
+ 	uint8_t temp = 0xFF;
+-	int c;
+ 
+ //        printf("Read 8255 %04X %04X\n",addr,pc);
+ 	switch (addr & 3)
+@@ -117,47 +80,16 @@ uint8_t read8255(uint16_t addr)
+ 	case 0:
+ 		return (keyrow & 0x0F) | ((gfxmode << 4) & 0xF0);
+ 	case 1:
+-		for (c = 0; c < 128; c++)
+-		{
+-			if (key[c] && keyl[keylookup[c]] & 0x80 && keyrow == (keyl[keylookup[c]] & 0xF))
+-				temp &= ~(1 << ((keyl[keylookup[c]] & 0x70) >> 4));
+-			if (key[c] && keylookup[c] == KEY_LCONTROL)
+-				temp &= ~0x40;
+-			if (key[c] && (keylookup[c] == KEY_LSHIFT || keylookup[c] == KEY_RSHIFT))
+-				temp &= ~0x80;
+-		}
+-/*                if (key[keys[keyrow][0]]) temp&=~1;
+-                if (key[keys[keyrow][1]]) temp&=~2;
+-                if (key[keys[keyrow][2]]) temp&=~4;
+-                if (key[keys[keyrow][3]]) temp&=~8;
+-                if (key[keys[keyrow][4]]) temp&=~0x10;
+-                if (key[keys[keyrow][5]]) temp&=~0x20;
+-                if (key[keys2[keyrow][0]]) temp&=~1;
+-                if (key[keys2[keyrow][1]]) temp&=~2;
+-                if (key[keys2[keyrow][2]]) temp&=~4;
+-                if (key[keys2[keyrow][3]]) temp&=~8;
+-                if (key[keys2[keyrow][4]]) temp&=~0x10;
+-                if (key[keys2[keyrow][5]]) temp&=~0x20;
+-   //                rpclog("temp=%02X\n",temp);*/
+-//                if (key[keylookup[KEY_LCONTROL]] || key[keylookup[KEY_RCONTROL]]) temp&=~0x40;
+-//                if (key[keylookup[KEY_LSHIFT]] || key[keylookup[KEY_RSHIFT]]) temp&=~0x80;
+-
+-// SP10 KEYBOARD JOYSTICK
+-                if (keyjoyst && (keyrow ==0))
+-                {
+-                  if (joy_left)  temp&=~2;     // 3-key pressed
+-                  if (joy_right) temp&=~8;     // G-key pressed
+-                  if (joy_up)    temp&=~0x10;  // Q-key pressed
+-                  if (joy_down)  temp&=~4;     // --key pressed
+-                  if (joy[0].button[0].b) temp&=~1;  // fire pressed
+-                }
+-// SP10 END
+-
++		temp &= ~atom_keys[keyrow & 0xF];
++		if (atom_ctrl)
++			temp &= ~0x40;
++		if (atom_shift)
++			temp &= ~0x80;
+ 		return temp;
+ 	case 2:
+ 		if (vbl)
+ 			temp &= ~0x80;
+-		if (key[KEY_ALT] || key[KEY_ALTGR])
++		if (atom_rept)
+ 			temp &= ~0x40;
+ 		if (!css)
+ 			temp &= ~8;
+@@ -246,31 +178,3 @@ void receive(uint8_t dat)
+ //        rpclog("Recieved byte %02X - first bit %i\n",dat,databyte&1);
+ 	lastdat = dat;
+ }
+-
+-void pollsound()
+-{
+-	int16_t temp = 0;
+-
+-	if (sndatomsid)
+-	{
+-//		sid_fillbuf(&sndbuffer[sndpos << 1],2);
+-		sid_fillbuf(&temp, 1);
+-	}
+-
+-	if (spon)
+-		temp += (speaker) ? 4095 : -4096;
+-
+-	if (tpon)
+-		temp += (tapedat) ? 2047 : -2048;
+-
+-	if (0!=temp)
+-	{
+-		sndbuffer[sndpos++] = temp;
+-	}
+-
+-	if (sndpos >= SNDBUFFER_SIZE)
+-	{
+-		sndpos = 0;
+-		givealbuffer(sndbuffer);
+-	}
+-}
+diff --git a/src/atommc/ff_emu.c b/src/atommc/ff_emu.c
+index d0380e7..57a20b0 100644
+--- a/src/atommc/ff_emu.c
++++ b/src/atommc/ff_emu.c
+@@ -135,7 +135,7 @@ static FRESULT build_absolute_path(const XCHAR *xpath, char *newpath, int valida
+ 	// Make the path absolute
+ 	if (*path == '/') {
+ 		// absolute: append the path to the root directory path
+-		snprintf(newpath, PATHSIZE, "%s/%s", BaseMMCPath, path);
++		snprintf(newpath, PATHSIZE, "%s%s", BaseMMCPath, path);
+ 	} else {
+ 		// relative: append the path to current directory path
+ 		snprintf(newpath, PATHSIZE, "%s/%s", MMCPath, path);
+@@ -523,6 +523,7 @@ FRESULT f_sync (
+ {
+    // There is no need to call fflush here because f_write uses write()
+    // which is unbuffered.
++   return FR_OK;
+ }
+ 
+ FRESULT f_rename (
+diff --git a/src/atommc/ff_emudir.c b/src/atommc/ff_emudir.c
+index b0c0da6..63407fc 100644
+--- a/src/atommc/ff_emudir.c
++++ b/src/atommc/ff_emudir.c
+@@ -14,6 +14,7 @@
+ #include <stdio.h>
+ #include "ff_emudir.h"
+ #include "../atom.h"
++#include "../atommc.h"
+ 
+ static DIR *dirptr;
+ static struct dirent *entry;
+@@ -79,7 +80,8 @@ int findnext(EMUDIR	*dir)
+ 	do
+ 	{
+ 		entry=readdir(dirptr);
+-	} while ((entry!=NULL) && (!validSFN(entry->d_name)));
++	} while ((entry!=NULL) && ((!validSFN(entry->d_name) ||
++		(entry->d_name[0]=='.' && 0==strcmp(dir->path,BaseMMCPath)))));
+ 
+ 	if(entry!=NULL)
+ 	{
+diff --git a/src/csw.c b/src/csw.c
+index 1a076d9..ca26d8e 100644
+--- a/src/csw.c
++++ b/src/csw.c
+@@ -3,10 +3,12 @@
+ 
+ #include <stdlib.h>
+ #include <stdio.h>
+-#include <zlib.h>
++#include <string.h>
+ #include "atom.h"
++#include "atom_app.h"
+ 
+ void findfilenamescsw();
++void closecsw();
+ int cswena = 0;
+ int cintone = 1, cindat = 0, datbits = 0, enddat = 0;
+ FILE *cswf;
+@@ -15,8 +17,8 @@ FILE *cswlog;
+ int cswrate;
+ uint8_t *cswdat;
+ int cswpoint;
++int cswsize;				/* cswdat's bytes */
+ uint8_t cswhead[0x34];
+-static int tapelcount, tapellatch, pps; /* static because uef.c has the exact same definitions */
+ int cswskip = 0;
+ int tapespeed;
+ float cswmul;
+@@ -24,53 +26,51 @@ float cswmul;
+ void opencsw(char *fn)
+ {
+ 	int end, c;
+-	uint32_t destlen = 8 * 1024 * 1024;
+ 	uint8_t *tempin;
+ 
+-	if (cswf)
+-		fclose(cswf);
+-	if (cswdat)
+-		free(cswdat);
+-	cswena = 1;
+-	/*Allocate buffer*/
+-	cswdat = malloc(8 * 1024 * 1024);
+-	/*Open file and get size*/
++	closecsw();
+ 	cswf = fopen(fn, "rb");
+-	fseek(cswf, -1, SEEK_END);
++	if (!cswf)
++		return;
++	fseek(cswf, 0, SEEK_END);
+ 	end = ftell(cswf);
+ 	fseek(cswf, 0, SEEK_SET);
+-	/*Read header*/
+-	if (fread(cswhead, 0x34, 1, cswf) != 1) {
+-		rpclog("Failed to fread() %s (header) in opencsw\n", fn);
++	/*Read header: version 2 alone*/
++	if (fread(cswhead, 0x34, 1, cswf) != 1 || memcmp(cswhead, "Compressed Square Wave\x1A\x02", 24) != 0)
++	{
++		fclose(cswf);
++		cswf = NULL;
++		return;
+ 	}
+ 	for (c = 0; c < cswhead[0x23]; c++)
+ 		getc(cswf);
+ 	cswrate = cswhead[0x19] | (cswhead[0x1A] << 8) | (cswhead[0x1B] << 16) | (cswhead[0x1C] << 24);
+-//        rpclog("CSWRATE %i\n",cswrate);
+ 	cswmul = 4000000.0f / (float)cswrate;
+-//        cswmul*=4;
+-	/*Allocate temporary memory and read file into memory*/
+ 	end -= ftell(cswf);
+ 	tempin = malloc(end);
+-	if (fread(tempin, end, 1, cswf) != 1) {
+-		rpclog("Failed to fread() %s (body) in opencsw\n", fn);
++	if (tempin && fread(tempin, end, 1, cswf) == 1)
++	{
++		if (cswhead[0x21] == 2)		/*Z-RLE*/
++		{
++			cswdat = atom_inflate(tempin, end, 1, &cswsize);
++			free(tempin);
++		}
++		else						/*RLE*/
++		{
++			cswdat = tempin;
++			cswsize = end;
++		}
+ 	}
++	else
++		free(tempin);
+ 	fclose(cswf);
+-	/*Decompress*/
+-	uncompress(cswdat, (uLongf*)&destlen, tempin, end);
+-	free(tempin);
++	cswf = NULL;
++	if (!cswdat)
++		return;
++	cswena = 1;
+ 	/*Reset data pointer*/
+ 	cswpoint = 0;
+-	// DMB: dcd() is not needed for csw handling (look at 8255.c)
+-	// dcd();
+-	tapellatch = (1000000 / (1200 / 10)) / 64;
+-	tapelcount = 0;
+-	pps = 120;
+-//        clearcatwindow();
+ 	findfilenamescsw();
+-//        cataddname("No catalogue for CSW files yet, sorry!");
+-//        getcswfnames();
+-
+ }
+ 
+ void closecsw()
+@@ -86,10 +86,12 @@ void closecsw()
+ 
+ int getcsw()
+ {
++	if (cswpoint >= cswsize)		/*the end of the tape: round again, as a UEF is*/
++		cswpoint = 0;
+ 	while (!cswdat[cswpoint])
+ 	{
+ 		cswpoint++;
+-		if (cswpoint >= (8 * 1024 * 1024))
++		if (cswpoint >= cswsize)
+ 		{
+ 			cswpoint = 0;
+ 			break;
+@@ -112,7 +114,7 @@ uint8_t findcswbyte()
+ 	int bitsleft = 0;
+ 
+ //        rpclog("Getting fnames\n");
+-	while (fpoint < (8 * 1024 * 1024))
++	while (fpoint < cswsize)
+ 	{
+ 		d = (int)((float)cswdat[fpoint++] * cswmul);
+ //                if (output) rpclog("%i - %i %02X  %i %i %i\n",fpoint,d,byte,c,bitsleft,count);
+diff --git a/src/disc.c b/src/disc.c
+index 7e79c15..df175d7 100644
+--- a/src/disc.c
++++ b/src/disc.c
+@@ -31,7 +31,6 @@ loaders[] =
+ 	{ "DSK", ssd_load, ssd_close, 40 * 10 * 256	},
+ 	{ "SSD", ssd_load, ssd_close, 80 * 10 * 256	},
+ 	{ "DSD", dsd_load, ssd_close, 2 * 80 * 10 * 256 },
+-	{ "FDI", fdi_load, fdi_close, -1		},
+ 	{ 0,	 0,	   0 }
+ };
+ 
+diff --git a/src/ssd.c b/src/ssd.c
+index 93e15aa..3087a21 100644
+--- a/src/ssd.c
++++ b/src/ssd.c
+@@ -7,6 +7,7 @@ FILE *ssdf[2];
+ uint8_t trackinfo[2][2][10 * 256];
+ int dsd[2], ssdtrackc[2];
+ int writeprot[2], fwriteprot[2];
++int ssd_written[2];			/* (for the app: to be flushed) */
+ 
+ int ssdsector, ssdtrack, ssdside, ssddrive;
+ int ssdread, ssdwrite, ssdreadpos, ssdreadaddr;
+@@ -104,6 +105,7 @@ void ssd_writeback(int drive, int track)
+ {
+ 	if (!ssdf[drive])
+ 		return;
++	ssd_written[drive] = 1;
+ 	if (dsd[drive])
+ 	{
+ 		fseek(ssdf[drive], track * 20 * 256, SEEK_SET);
+diff --git a/src/video.c b/src/video.c
+index 80ea5bb..5581f9f 100644
+--- a/src/video.c
++++ b/src/video.c
+@@ -2,13 +2,8 @@
+    6847 video emulation*/
+ 
+ #include <stdio.h>
+-#include <allegro.h>
+-#include <zlib.h>
+ #include "atom.h"
+-#include "avi.h"
+-
+-int fullscreen = 0;
+-int winsizex = 512, winsizey = 384;
++#include "atom_app.h"
+ 
+ uint8_t fontdata[] =
+ {
+@@ -78,96 +73,11 @@ uint8_t fontdata[] =
+ 	0x00, 0x00, 0x00, 0x18, 0x24, 0x04, 0x08, 0x08, 0x00, 0x08, 0x00, 0x00,
+ };
+ 
+-PALETTE atompal =
+-{
+-	{ 0,  0,  0  }, /*Black*/
+-	{ 0,  63, 0  }, /*Green*/
+-	{ 63, 63, 0  }, /*Yellow*/
+-	{ 0,  0,  63 }, /*Blue*/
+-	{ 63, 0,  0  }, /*Red*/
+-	{ 63, 63, 63 }, /*Buff*/
+-	{ 0,  63, 63 }, /*Cyan*/
+-	{ 63, 0,  63 }, /*Magenta*/
+-
+-/* CHANGED FOR SP4 */
+-
+-	{ 63, 32,  0  }, /*Orange - actually red on the Atom*/
+-
+-/* END SP4 */
+-
+-};
+-
+-PALETTE monopal =
+-{
+-	{ 8,  8,  8  }, /*Black*/
+-	{ 55, 55, 55 }, /*Green*/
+-	{ 63, 63, 63 }, /*Yellow*/
+-	{ 32, 32, 32 }, /*Blue*/
+-	{ 32, 32, 32 }, /*Red*/
+-	{ 63, 63, 63 }, /*Buff*/
+-	{ 55, 55, 55 }, /*Cyan*/
+-	{ 55, 55, 55 }, /*Magenta*/
+-	{ 55, 55, 55 }, /*Orange - actually red on the Atom*/
+-};
+-
+-
+-PALETTE *currentpal = &atompal;
+-
+-BITMAP *b, *b2;
+-int depth;
+-void initvideo()
+-{
+-	depth = desktop_color_depth();
+-	set_color_depth(depth);
+-
+-	#ifdef WIN32
+-	set_gfx_mode(GFX_AUTODETECT_WINDOWED, 2048, 2048, 0, 0);
+-	#else
+-	set_gfx_mode(GFX_AUTODETECT_WINDOWED, 512, 384, 0, 0);
+-	#endif
+-
+-	#ifdef WIN32
+-	b2 = create_video_bitmap(256, 192);
+-	#else
+-	b2 = create_bitmap(256, 192);
+-	#endif
+-
+-	set_color_depth(8);
+-	b = create_bitmap(256, 192);
+-
+-	updatepal();
+-	set_color_depth(depth);
+-}
+-
+-void updatepal()
+-{
+-   if (colourboard) {
+-      currentpal = &atompal;
+-   } else {
+-      currentpal = &monopal;
+-   }
+-   set_palette(*currentpal);
+-}
+-
+ extern uint8_t *ram; /* definition in 6502.c */
+ int cy = 0, sy = 0;
+ int textcol[4] = { 0, 1, 0, 8 };
+ int semigrcol[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+ int grcol[4] = { 0, 1, 0, 5 };
+-extern int tapeon; /* defined in 6502.c */
+-int frmcount;
+-int fskipcount = 0;
+-
+-char scrshotname[260];
+-int savescrshot = 0;
+-
+-char moviename[260];
+-int wantmovieframe=0;
+-
+-struct avi_handle *avifile;
+-
+-BITMAP *moviebitmap;
+-
+ // Table of when to increment the address (every N lines)
+ static int lines_per_row[16] = {
+ 	12,
+@@ -232,6 +142,7 @@ void drawline(int line)
+ 	int chr, col;
+ 	int x, xx;
+ 	uint8_t temp;
++	uint8_t *out = line < 192 ? atom_line(line) : NULL;
+ 	static int addr = 0x8000;
+ 
+ 	// At the start of frame, initialize the address pointer to 0x8000 unconditionally
+@@ -240,7 +151,7 @@ void drawline(int line)
+ 	   vbl = cy = sy = 0;
+ 	}
+ 
+-	if (line < 192)
++	if (line < 192 && atom_drawing)
+ 	{
+ 		// For repeated lines, decrement the address pointer
+ 		if ((line % lines_per_row[gfxmode]) != 0) {
+@@ -266,12 +177,12 @@ void drawline(int line)
+ 						col = semigrcol[(temp >> 6) | (css << 1)];
+ 					else
+ 						col = 0;
+-					b->line[line][x] = b->line[line][x + 1] = b->line[line][x + 2] = b->line[line][x + 3] = col;
++					out[x] = out[x + 1] = out[x + 2] = out[x + 3] = col;
+ 					if (chr & 1)
+ 						col = semigrcol[(temp >> 6) | (css << 1)];
+ 					else
+ 						col = 0;
+-					b->line[line][x + 4] = b->line[line][x + 5] = b->line[line][x + 6] = b->line[line][x + 7] = col;
++					out[x + 4] = out[x + 5] = out[x + 6] = out[x + 7] = col;
+ 				}
+ 				else
+ 				{
+@@ -280,14 +191,14 @@ void drawline(int line)
+ 					{
+ 						for (xx = 0; xx < 8; xx++)
+ 						{
+-							b->line[line][x + xx] = textcol[(((fontdata[chr] >> (xx ^ 7)) & 1) ^ 1) | css];
++							out[x + xx] = textcol[(((fontdata[chr] >> (xx ^ 7)) & 1) ^ 1) | css];
+ 						}
+ 					}
+ 					else
+ 					{
+ 						for (xx = 0; xx < 8; xx++)
+ 						{
+-							b->line[line][x + xx] = textcol[((fontdata[chr] >> (xx ^ 7)) & 1) | css];
++							out[x + xx] = textcol[((fontdata[chr] >> (xx ^ 7)) & 1) | css];
+ 						}
+ 					}
+ 				}
+@@ -307,7 +218,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 4)];
+ 				for (xx = 0; xx < 16; xx += 4)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = b->line[line][x + xx + 2] = b->line[line][x + xx + 3] = semigrcol[(temp >> 6) | (css << 1)];
++					out[x + xx] = out[x + xx + 1] = out[x + xx + 2] = out[x + xx + 3] = semigrcol[(temp >> 6) | (css << 1)];
+ 					temp <<= 2;
+ 				}
+ 			}
+@@ -319,7 +230,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 4)];
+ 				for (xx = 0; xx < 16; xx += 2)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
++					out[x + xx] = out[x + xx + 1] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
+ 					temp <<= 1;
+ 				}
+ 			}
+@@ -333,7 +244,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 3)];
+ 				for (xx = 0; xx < 8; xx += 2)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = semigrcol[(temp >> 6) |(css << 1)];
++					out[x + xx] = out[x + xx + 1] = semigrcol[(temp >> 6) |(css << 1)];
+ 					temp <<= 2;
+ 				}
+ 			}
+@@ -347,7 +258,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 4)];
+ 				for (xx = 0; xx < 16; xx += 2)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
++					out[x + xx] = out[x + xx + 1] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
+ 					temp <<= 1;
+ 				}
+ 			}
+@@ -359,7 +270,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 3)];
+ 				for (xx = 0; xx < 8; xx += 2)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = semigrcol[(temp >> 6) | (css << 1)];
++					out[x + xx] = out[x + xx + 1] = semigrcol[(temp >> 6) | (css << 1)];
+ 					temp <<= 2;
+ 				}
+ 			}
+@@ -371,7 +282,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 4)];
+ 				for (xx = 0; xx < 16; xx += 2)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
++					out[x + xx] = out[x + xx + 1] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
+ 					temp <<= 1;
+ 				}
+ 			}
+@@ -383,7 +294,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 3)];
+ 				for (xx = 0; xx < 8; xx += 2)
+ 				{
+-					b->line[line][x + xx] = b->line[line][x + xx + 1] = semigrcol[(temp >> 6) | (css << 1)];
++					out[x + xx] = out[x + xx + 1] = semigrcol[(temp >> 6) | (css << 1)];
+ 					temp <<= 2;
+ 				}
+ 			}
+@@ -395,7 +306,7 @@ void drawline(int line)
+ 				temp = ram[addr + (x >> 3)];
+ 				for (xx = 0; xx < 8; xx++)
+ 				{
+-					b->line[line][x + xx] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
++					out[x + xx] = (temp & 0x80) ? grcol[css | 1] : grcol[css];
+ 					temp <<= 1;
+ 				}
+ 			}
+@@ -406,166 +317,9 @@ void drawline(int line)
+ 		addr += bytes_per_row[gfxmode];
+ 	}
+ 
+-	if (line == 192)
+-	{
+-		startblit();
+-		frmcount++;
+-		fskipcount++;
+-
+-		if (savescrshot)
+-		{
+-			savescrshot = 0;
+-            save_bmp(scrshotname, b, *currentpal);
+-		}
+-
+-		if ((!(tapeon && fasttape) && fskipcount >= fskipmax) || frmcount == 60)
+-		{
+-			fskipcount = 0;
+-			blit(b, b2, 0, 0, 0, 0, 256, 192);
+-			if (fullscreen)
+-			{
+-				stretch_blit(b2, screen, 0, 0, 256, 192, 0, 0, 1024, 768);
+-				if (tapeon)
+-					rectfill(screen, 1000, 0, 1023, 8, makecol(255, 0, 0));
+-			}
+-			else
+-			{
+-				stretch_blit(b2, screen, 0, 0, 256, 192, 0, 0, winsizex, winsizey-1);
+-				if (tapeon)
+-					rectfill(screen, winsizex - 12, 0, winsizex, 4, makecol(255, 0, 0));
+-			}
+-
+-			frmcount = 0;
+-		}
+-		if (wantmovieframe) {
+-			saveframe();
+-		}
+-		endblit();
+-	}
+-
+ 	if (line == 192)
+ 		vbl = 1;
+ 
+ 	if (line == 224)
+ 		vbl = 0;
+ }
+-
+-/*void mixaudio(uint8_t *p)
+-   {
+-        memcpy(p,sndbuffer,262);
+-   }*/
+-
+-void enterfullscreen()
+-{
+-/*	if (opengl)
+-        {
+-                rpclog("Enter fullscreen start\n");
+-                openglreinit();
+-                rpclog("Enter fullscreen end\n");
+-                return;
+-        }*/
+-	#ifdef WIN32
+-	destroy_bitmap(b2);
+-	#endif
+-
+-	set_color_depth(depth);
+-	set_gfx_mode(GFX_AUTODETECT_FULLSCREEN, 1024, 768, 0, 0);
+-
+-	#ifdef WIN32
+-	b2 = create_video_bitmap(256, 192);
+-	#endif
+-
+-	set_color_depth(8);
+-	updatepal();
+-}
+-
+-void leavefullscreen()
+-{
+-/*	if (opengl)
+-        {
+-                openglreinit();
+-                return;
+-        }*/
+-	#ifdef WIN32
+-	destroy_bitmap(b2);
+-	#endif
+-
+-	set_color_depth(depth);
+-
+-#ifdef WIN32
+-	set_gfx_mode(GFX_AUTODETECT_WINDOWED, 2048, 2048, 0, 0);
+-#else
+-	set_gfx_mode(GFX_AUTODETECT_WINDOWED, 512, 384, 0, 0);
+-#endif
+-
+-	#ifdef WIN32
+-	b2 = create_video_bitmap(256, 192);
+-	#endif
+-
+-	set_color_depth(8);
+-	updatepal();
+-	updatewindowsize(512, 384);
+-}
+-
+-void startmovie()
+-{
+-   int i;
+-   uint8_t palette[8 * 3];
+-   for (i = 0; i < 8; i++) {
+-      palette[i * 3 + 0] = (*currentpal)[i].r << 2;
+-      palette[i * 3 + 1] = (*currentpal)[i].g << 2;
+-      palette[i * 3 + 2] = (*currentpal)[i].b << 2;
+-   }
+-   stopmovie();
+-   wantmovieframe = 1;
+-   avifile = avi_open(moviename, palette, true, palnotntsc);
+-   if (avifile == NULL) {
+-      return;
+-   }
+-   moviebitmap = create_bitmap_ex(8, AVI_X_SIZE, AVI_Y_SIZE);
+-}
+-
+-void stopmovie()
+-{
+-    wantmovieframe = 0;
+-    if (avifile != NULL) {
+-        avi_close(&avifile);
+-        destroy_bitmap(moviebitmap);
+-    }
+-}
+-
+-void saveframe()
+-{
+-   if (avifile == NULL) {
+-      return;
+-   }
+-
+-   int scale_x = AVI_X_SIZE / 256;
+-   int scale_y = AVI_Y_SIZE / 192;
+-   int scale = scale_x < scale_y ? scale_x : scale_y;
+-   int offset_x = (AVI_X_SIZE - 256 * scale) >> 1;
+-   int offset_y = (AVI_Y_SIZE - 192 * scale) >> 1;
+-
+-   stretch_blit(b, moviebitmap, 0, 0, 256, 192, offset_x, offset_y, 256 * scale, 192 * scale);
+-
+-   avi_addframe(&avifile, moviebitmap->dat);
+-
+-   // Two samples per line
+-   int samples = (palnotntsc ? 312 : 262) * 2;
+-
+-   if (sndpos >= samples) {
+-      avi_addaudio(&avifile, sndbuffer + sndpos - samples, samples);
+-   } else {
+-      avi_addaudio(&avifile, sndbuffer + SNDBUFFER_SIZE - samples + sndpos, samples - sndpos);
+-      if (sndpos) {
+-         avi_addaudio(&avifile, sndbuffer, sndpos);
+-      }
+-   }
+-}
+-
+-void clearscreen()
+-{
+-	clear(screen);
+-//        clear(b);
+-	clear(b2);
+-}

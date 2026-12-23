@@ -1,0 +1,133 @@
+diff --git a/components/msx/msx_internal.h b/components/msx/msx_internal.h
+index 3b77d03..50aaa4c 100644
+--- a/components/msx/msx_internal.h
++++ b/components/msx/msx_internal.h
+@@ -73,6 +73,22 @@ uint8_t vdp_status_reg(int s);
+ void msx_host_hook(void);           /* before every instruction (host build tracing) */
+ #endif
+ 
++#ifdef PICOMITE
++/* The PicoMite's (its apps/msx): a line is drawn in msx_pico.c's colour
++ * numbers in place of RGB565, into the one line that msx.cfg.frame is, and
++ * handed over at once. msx_colour() gives palette register i's number for
++ * the colour it is given after line msx_row of the frame, msx_g7_colour()
++ * that of SCREEN 8's byte c, and msx_frame_colours() all the registers'
++ * numbers as a frame begins.
++ */
++extern int msx_row;
++uint16_t msx_colour(int i, int r, int g, int b);
++uint16_t msx_g7_colour(int c);
++void msx_frame_colours(uint16_t *numbers);
++void msx_line_out(int row, const uint16_t *line, int mode);
++void vdp_recolour(void);            /* the numbers asked for again, and all drawn */
++#endif
++
+ /* psg.c: the AY-3-8910, the SCC, the key click and the sound output */
+ void psg_reset(void);
+ void psg_address(uint8_t v);
+diff --git a/components/msx/vdp.c b/components/msx/vdp.c
+index 694a0c3..c2c465a 100644
+--- a/components/msx/vdp.c
++++ b/components/msx/vdp.c
+@@ -88,6 +88,14 @@ static struct {
+     } cmd;
+ } vdp;
+ 
++#ifdef PICOMITE
++#define COLOUR(i, r, g, b)  msx_colour(i, r, g, b)
++#define G7_COLOUR(c, r, g, b)   ((void)(r), (void)(g), (void)(b), msx_g7_colour(c))
++#else
++#define COLOUR(i, r, g, b)  rgb565(r, g, b)
++#define G7_COLOUR(c, r, g, b)   rgb565(r, g, b)
++#endif
++
+ static inline uint16_t rgb565(int r, int g, int b)
+ {
+     return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+@@ -118,7 +126,7 @@ static inline uint8_t vram_rd(uint32_t a)
+ 
+ static void set_palette(int i, int r, int g, int b)
+ {
+-    vdp.palette[i] = rgb565(r * 255 / 7, g * 255 / 7, b * 255 / 7);
++    vdp.palette[i] = COLOUR(i, r * 255 / 7, g * 255 / 7, b * 255 / 7);
+     vdp.palette9[i] = (r << 6) | (g << 3) | b;
+ }
+ 
+@@ -130,7 +138,7 @@ void vdp_init(bool v9938, bool pal)
+     vdp.vram_mask = v9938 ? VRAM_SIZE - 1 : 0x3FFF;
+     for (int c = 0; c < 256; c++) {
+         int g = (c >> 5) & 7, r = (c >> 2) & 7, b = c & 3;
+-        vdp.rgb332[c] = rgb565(r * 255 / 7, g * 255 / 7, b * 255 / 3);
++        vdp.rgb332[c] = G7_COLOUR(c, r * 255 / 7, g * 255 / 7, b * 255 / 3);
+     }
+     vdp_reset();
+ }
+@@ -150,13 +158,31 @@ void vdp_reset(void)
+         if (vdp.v9938) {
+             set_palette(i, v9938_palette[i][0], v9938_palette[i][1], v9938_palette[i][2]);
+         } else {
+-            vdp.palette[i] = rgb565(tms_rgb[i][0], tms_rgb[i][1], tms_rgb[i][2]);
++            vdp.palette[i] = COLOUR(i, tms_rgb[i][0], tms_rgb[i][1], tms_rgb[i][2]);
+         }
+     }
+     memset(vdp.vram, 0, vdp.vram_mask + 1);
+     vdp.dirty = true;
+ }
+ 
++#ifdef PICOMITE
++void vdp_recolour(void)
++{
++    for (int c = 0; c < 256; c++) {
++        vdp.rgb332[c] = msx_g7_colour(c);
++    }
++    for (int i = 0; i < 16; i++) {
++        if (vdp.v9938) {
++            unsigned c = vdp.palette9[i];
++            set_palette(i, c >> 6, (c >> 3) & 7, c & 7);
++        } else {
++            vdp.palette[i] = COLOUR(i, tms_rgb[i][0], tms_rgb[i][1], tms_rgb[i][2]);
++        }
++    }
++    vdp.dirty = vdp.draw_next = true;
++}
++#endif
++
+ int vdp_lines(void)
+ {
+     bool pal = vdp.v9938 ? (vdp.reg[9] & 0x02) != 0 : vdp.pal50;
+@@ -971,7 +997,11 @@ static void draw_sprites(uint16_t *dst, int y, int m)
+ 
+ static void draw_line(int row, int dl)
+ {
++#ifdef PICOMITE
++    uint16_t *dst = msx.cfg.frame;
++#else
+     uint16_t *dst = msx.cfg.frame + row * MSX_SCREEN_WIDTH;
++#endif
+     int m = mode();
+     if (!vdp.v9938) {
+         m &= 0x07;
+@@ -1001,6 +1031,13 @@ void vdp_line(int line)
+     int top = (MSX_SCREEN_HEIGHT - active) / 2;
+     int dl = line - top;
+ 
++#ifdef PICOMITE
++    msx_row = line;
++    if (line == 0) {
++        msx_frame_colours(vdp.palette);
++    }
++#endif
++
+     if (line == 0) {
+         if (vdp.v9938 && (vdp.reg[13] & 0xF0)) {
+             if (--vdp.blink_count <= 0) {
+@@ -1025,6 +1062,9 @@ void vdp_line(int line)
+     }
+     if (line < MSX_SCREEN_HEIGHT && vdp.draw) {
+         draw_line(line, dl);
++#ifdef PICOMITE
++        msx_line_out(line, msx.cfg.frame, mode());
++#endif
+     }
+     if (dl == active - 1) {
+         /* The display ended: the frame's interrupt, VR. Sprite status as

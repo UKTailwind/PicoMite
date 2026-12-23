@@ -128,10 +128,11 @@ Next
 busy = 1 : spins = 0 : setter = 0
 Thread Start 5, Spin
 Flag(3) = 0
+t0 = Timer                         ' (before the setter starts: a time slice between its THREAD START and the HOLD
+                                   ' starts its PAUSE first, and a t0 taken after it made the wait look 2 ms short)
 Thread Start 1, SetLater, 3, 100
 Thread Hold
 s0 = spins
-t0 = Timer
 Thread Wait Flag 3
 t1 = Timer - t0
 s1 = spins

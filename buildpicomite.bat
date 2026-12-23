@@ -12,6 +12,7 @@ set "generator=NMake Makefiles"
 set "artifact=PicoMite.uf2"
 set "mapfile=PicoMite.elf.map"
 set "hexfile=PicoMite.hex"
+set "binfile=PicoMite.bin"
 set "failed_target="
 set "active_build_dir="
 set "exit_code=0"
@@ -34,7 +35,7 @@ if errorlevel 1 (
 
 :: Target lists: space separated "COMPILE:outputfilename" entries
 set "targets_rp2040=PICO:PicoMiteRP2040 PICOMIN:PicoMiteRP2040MIN PICOUSB:PicoMiteRP2040USB VGA:PicoMiteRP2040VGA M2P1VGA:PicoMiteM2P1VGA M1P1VGA:PicoMiteM1P1VGA M1P1HDMI:PicoMiteM1P1HDMI Z0P1HDMI:PicoMiteZ0P1HDMI VGAUSB:PicoMiteRP2040VGAUSB WEB:WebMiteRP2040"
-set "targets_rp2350=WEBRP2350:WebMiteRP2350 VGARP2350:PicoMiteRP2350VGA VGAUSBRP2350:PicoMiteRP2350VGAUSB PICORP2350:PicoMiteRP2350 PICOUSBRP2350:PicoMiteRP2350USB PICOBTRP2350:PicoMiteRP2350BT PICOBTHRP2350:PicoMiteRP2350BTH HDMI:PicoMiteHDMI M2P2HDMI:PicoMiteM2P2HDMI M2P2HDMIUSB:PicoMiteM2P2HDMIUSB M2P2VGA:PicoMiteM2P2VGA M2P2VGA4:PicoMiteM2P2VGA4 M1P2VGA:PicoMiteM1P2VGA M1P2HDMI:PicoMiteM1P2HDMI Z0P2HDMI:PicoMiteZ0P2HDMI HDMIUSB:PicoMiteHDMIUSB HDMIWEB:PicoMiteHDMIWEB HDMIBTH:PicoMiteHDMIBTH PC3:PicoMitePC3 PICOCALC:PicoMitePicoCalc"
+set "targets_rp2350=WEBRP2350:WebMiteRP2350 VGARP2350:PicoMiteRP2350VGA VGAUSBRP2350:PicoMiteRP2350VGAUSB PICORP2350:PicoMiteRP2350 PICOUSBRP2350:PicoMiteRP2350USB PICOBTRP2350:PicoMiteRP2350BT PICOBTHRP2350:PicoMiteRP2350BTH HDMI:PicoMiteHDMI M2P2HDMI:PicoMiteM2P2HDMI M2P2HDMIUSB:PicoMiteM2P2HDMIUSB M2P2VGA:PicoMiteM2P2VGA M2P2VGA4:PicoMiteM2P2VGA4 M1P2VGA:PicoMiteM1P2VGA M1P2HDMI:PicoMiteM1P2HDMI Z0P2HDMI:PicoMiteZ0P2HDMI HDMIUSB:PicoMiteHDMIUSB HDMIWEB:PicoMiteHDMIWEB HDMIUSBWIFI:PicoMiteHDMIUSBWEB HDMIBTH:PicoMiteHDMIBTH PC3:PicoMitePC3 PICOCALC:PicoMitePicoCalc WEBUSBRP2350:WebMiteRP2350USB"
 
 :: Parse the optional build target argument
 ::   (none)   -> build everything
@@ -89,7 +90,7 @@ if "%valid%"=="0" (
     echo.
     echo Valid variants:
     echo   RP2040: PICO PICOMIN PICOUSB VGA M2P1VGA M1P1VGA M1P1HDMI Z0P1HDMI VGAUSB WEB
-    echo   RP2350: WEBRP2350 VGARP2350 VGAUSBRP2350 PICORP2350 PICOUSBRP2350 PICOBTRP2350 PICOBTHRP2350 HDMI M2P2HDMI M2P2HDMIUSB M2P2VGA M2P2VGA4 M1P2VGA M1P2HDMI Z0P2HDMI HDMIUSB HDMIWEB HDMIBTH PC3 PICOCALC
+    echo   RP2350: WEBRP2350 VGARP2350 VGAUSBRP2350 PICORP2350 PICOUSBRP2350 PICOBTRP2350 PICOBTHRP2350 HDMI M2P2HDMI M2P2HDMIUSB M2P2VGA M2P2VGA4 M1P2VGA M1P2HDMI Z0P2HDMI HDMIUSB HDMIWEB HDMIUSBWIFI HDMIBTH PC3 PICOCALC WEBUSBRP2350
     endlocal
     exit /b 1
 )
@@ -278,6 +279,12 @@ if not exist "..\uf2\" mkdir "..\uf2"
 if exist "%directory%%filename%%fixed_string%%extension%" del "%directory%%filename%%fixed_string%%extension%"
 copy "%artifact%" "%directory%%filename%%fixed_string%%extension%" >nul || exit /b 1
 echo "%directory%%filename%%fixed_string%%extension%"
+rem The raw image goes out beside the .uf2 under the same name. It is what a
+rem debug probe needs: OpenOCD cannot read a .uf2, and programs this file at
+rem 0x10000000. Both come from the same link, so they hold the same firmware.
+if exist "%directory%%filename%%fixed_string%.bin" del "%directory%%filename%%fixed_string%.bin"
+copy "%binfile%" "%directory%%filename%%fixed_string%.bin" >nul || exit /b 1
+echo "%directory%%filename%%fixed_string%.bin"
 echo.
 exit /b 0
 

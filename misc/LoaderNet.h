@@ -17,5 +17,7 @@ int LoaderSockSend(int h, const uint8_t *buf, int n, const uint8_t *ip, int port
 int LoaderSockRecv(int h, uint8_t *buf, int n, uint8_t *ip, int *port);
 int LoaderSockState(int h);
 int LoaderSockClose(int h);
-void LoaderNetClose(void);  /* a program's end: its handles closed */
+int LoaderTlsCa(const char *pem, int len);   /* TLS (tls_ca, sock_tls: the GIT command's module) */
+int LoaderSockTls(int h, const char *host);
+void LoaderNetClose(void);  /* a program's end, or the modules': its handles closed, its CA bundle freed */
 #endif

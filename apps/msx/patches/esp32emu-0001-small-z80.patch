@@ -1,0 +1,18 @@
+diff --git a/components/z80/z80.c b/components/z80/z80.c
+index b638a77..2c6a298 100644
+--- a/components/z80/z80.c
++++ b/components/z80/z80.c
+@@ -7,6 +7,13 @@
+ #include "z80.h"
+ #include "emudbg.h"
+ 
++#ifdef PICOMITE
++/* The PicoMite's (its apps/msx): for size, as this runs from SRAM, which is
++ * short: 9 KB of code in place of 21, for a twentieth more time a frame
++ */
++#pragma GCC optimize ("Os")
++#endif
++
+ z80_t z80;
+ const uint8_t *volatile z80_dbg_map;
+ uint8_t *z80_rd[Z80_BANKS];

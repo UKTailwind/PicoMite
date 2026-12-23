@@ -582,6 +582,12 @@ void OSystem_RP2350::displayMessageOnOSD(const char *msg) {
 	printf("OSD: %s\n", msg);
 }
 
+bool cabal_say_on_screen(const char *text);              // frank_quest_new.cpp
+
+// PicoMite: an engine's error(), which ends the program, on the screen too: it was only on the serial console, and the
+// game seemed to stop for no reason (22 December 2026)
 void OSystem_RP2350::logMessage(LogMessageType::Type type, const char *message) {
+	if (type == LogMessageType::kError && cabal_say_on_screen(message))
+		return;
 	printf("%s\n", message);
 }

@@ -17,7 +17,7 @@ Both STAR and ASTRO share the same syntax for specifying the target object and o
 
 ### 2.1 The STAR Command
 
-Uses live GPS data. Requires a valid GPS fix. The time used is the GPS's UTC time: a time offset given to `OPEN ... AS GPS` is not applied.
+Uses live GPS data. Requires a valid GPS fix. The time used is the GPS's UTC time: the time zone set with `OPTION TIMEZONE` is not applied.
 
 **Syntax 1: Named Object**
 

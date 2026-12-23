@@ -217,10 +217,14 @@ err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
         //        cyw43_arch_lwip_check();
         if (p->tot_len > 0)
         {
-                if (!CurrentLinePtr)
-                { // deal with requests when we don't want them
-                        TCPreceived = 1;
-                        if (TCPreceiveInterrupt != NULL) IntSignal();
+                if (!CurrentLinePtr || LoaderActive)
+                { // deal with requests when we don't want them: at the prompt, or while a loadable program runs (the
+                  // BASIC program that ran it cannot answer, and is not told of it)
+                        if (!LoaderActive)
+                        {
+                                TCPreceived = 1;
+                                if (TCPreceiveInterrupt != NULL) IntSignal();
+                        }
                         tcp_recved(tpcb, p->tot_len);
                         // DEBUG_printf("Sending 404 on pcb %d, rbuff address is %x ",pcb, (uint32_t)state->buffer_recv[pcb]);
                         state->sent_len[pcb] = 0;

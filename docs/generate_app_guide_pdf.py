@@ -17,20 +17,26 @@ SRC = os.path.join(HERE, 'PicoMite_App_User_Guide.md')
 OUT = os.path.join(HERE, '..', 'PDF', 'PicoMite_App_User_Guide.pdf')
 
 NAME = 'PicoMite App User Guide'
-SUBTITLE = 'The programs that come with the PicoMitePC3, PicoMiteHDMIUSB and PicoMitePicoCalc firmware'
+SUBTITLE = ('The programs that come with the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and '
+            'WebMiteRP2350USB firmware')
 FIRMWARE = 'For firmware V8.00.00b5 and later'
-DATE = '3 December 2026'
+DATE = '23 December 2026'
 AUTHOR = 'Peter Mather'
 URL = 'https://github.com/UKTailwind/PicoMite'
 
 FRONT = [
     ('About This Guide',
-     'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB and '
-     'PicoMitePicoCalc firmware: '
-     'MicroPython, Doom, Heretic, Hexen, the NES and BBC Micro emulators, ScummVM, curl, zip, unzip, gzip, tar, and the '
+     'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB, '
+     'PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB firmware: '
+     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum, Commodore 64, Apple //e, TRS-80, Jupiter Ace, Dragon, MSX, Acorn Atom and Acorn Electron emulators, CP/M, '
+     'ScummVM, curl, '
+     'the internet radio, The Maximite Orchestra, '
+     'zip, unzip, '
+     'gzip, tar, '
+     'and the '
      'SQLite engine of '
      'MMBasic\'s SQL '
-     'command. '
+     'command, the neural networks, and the module of the GIT command for GitHub. '
      'It covers installing each one, starting it, its keys and leaving it. It assumes you can use the MMBasic '
      'command prompt and copy files to the SD card. The firmware, the programs and this guide are at ' + URL + '.'),
     ('Support',

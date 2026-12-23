@@ -948,6 +948,9 @@ void touch_gesture_pinch_end(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
 void fun_touch(void)
 {
     unsigned char *tp;
+#ifndef PICOMITEVGA
+    TouchCheckCalibrated(); // (an LCD panel set up and not calibrated: said, not a touch that never comes; Touch.c)
+#endif
     int btn = (nunstruct[2].L || gui_click_synthetic_down || click_pin_pressed()) ? 1 : 0;
     if (TOUCH_GETIRQTRIS && TOUCH_DOWN)
         btn = 1;

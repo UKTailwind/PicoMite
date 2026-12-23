@@ -489,6 +489,26 @@ extern uint32_t restart_reason;
    still at boot speed. The error-path reload (ReloadOptionsKeepLive)
    re-asserts it into Option.CPU_Speed. */
 extern volatile uint32_t LiveCPUSpeed;
+/* The clock in UTC and OPTION TIMEZONE (docs/Time_UTC_Plan.md). core/Zone.c and Zone.h are the same files as the
+   Colour Maximite 2's (the zone's arithmetic, the option's parser and text); what they ask of the platform is
+   defined here and in core/Clock.c, the PicoMite's own half. */
+#define ZONE_QUARTERS() OptionTimeZone() /* (FileIO.h: a saved value out of range reads as 0) */
+#define ZONE_TEXT unsigned char
+#include "Zone.h"
+extern bool ClockIsUTC;                            /* the clock is known to hold UTC */
+long long ClockUTC(void);                          /* the clock, in seconds since 1970, UTC */
+bool ZoneGiven(void);                              /* OPTION TIMEZONE has been given, and is not OFF */
+void ClockSetLocal(long long local, bool zero_ms); /* the clock set to a local time (TIME$ =, the clock chip) */
+void ClockMove(long long secs);                    /* TIME$ = n: the clock moved by n seconds, in UTC */
+extern uint64_t ClockNtpAt;                        /* time_us_64() when NTP last set the clock (0: it has not) */
+void ClockGPS(long long utc, int ms, uint32_t age); /* a GPS's time, from a valid RMC sentence, for the clock */
+#if PICOMITERP2350
+/* The display type MODE 800 has put in force (SSD1963.c, cmd_mode), 0 = none (ReloadOptionsKeepLive). */
+extern volatile int LiveDisplayType;
+/* The buffered SSD1963 panels' 320x240 (SSD1963.c): entered and left, and whether MODE 320 is in force. */
+void SSDBuff320(int on);
+extern uint8_t Mode320;
+#endif
 extern int calibrate;
 
 /* ============================================================================
@@ -552,6 +572,18 @@ extern int FatFSFileSystem;
  * ============================================================================ */
 extern uint32_t core1stack[];
 extern volatile bool mergedone;
+/* Core 1 kept out of the flash while core 0 writes it (PicoMite.c, above UpdateCore, and graphics/HDMI.c). The PICOMITE
+   builds' core 1 runs from the flash to draw; the HDMI builds' scans out from the SRAM but rebuilds the scan-out from the
+   flash (HDMICore); the VGA builds' is all in the SRAM, and the others have none. */
+#if defined(PICOMITE) || defined(HDMI)
+extern volatile uint32_t Core1Busy, FlashHold;
+extern void Core1Enter(void);   // core 1, before it runs from the flash: waits while core 0 writes it
+extern void Core1Hold(void);    // core 0, before it writes the flash: returns once core 1 is out of it
+extern void Core1Release(void); // core 0, when the flash can be read again
+#else
+#define Core1Hold()
+#define Core1Release()
+#endif
 
 /* ============================================================================
  * External variables - Random number generation
@@ -685,7 +717,12 @@ extern int radioready;
 #define RADIO_BT_OFF 2
 #define PC3_WIFI_ON (!(Option.Radio & RADIO_WIFI_OFF))
 #define PC3_BT_ON (!(Option.Radio & RADIO_BT_OFF))
-#define PC3_RADIO_USED (PC3_WIFI_ON || PC3_BT_ON)
+/* The board has the radio chip: every board this firmware runs on but the two without one, the Pico Computer 2
+   (HDMIUSBI2S) and the Olimex RP2350pc (RP2350PC), whose platforms say which they are. On those the WiFi half of
+   OPTION RADIO is a USB Wi-Fi adapter (net/USBWiFi.c), and Bluetooth is a USB dongle's; the chip's four pins are
+   never touched and the heartbeat is GP25. */
+#define PC3_HAS_CHIP (strcmp((char *)Option.platform, "HDMIUSBI2S") && strcmp((char *)Option.platform, "RP2350PC"))
+#define PC3_RADIO_USED ((PC3_WIFI_ON || PC3_BT_ON) && PC3_HAS_CHIP) /* the chip is started */
 #define PC3_HEARTBEAT_GP 25 /* OPTION RADIO NONE: the LED on GP25 instead of the chip's GPIO0 */
 #endif
 #ifdef PICOMITEPICOCALC
@@ -698,7 +735,12 @@ extern int radioready;
 #define PC3_HEARTBEAT_GP 25
 #endif
 extern int WebScanActive; // WEB SCAN is waiting for results: ProcessWeb polls with no connection
-extern volatile int WebInCallback; // inside an lwIP callback: WebHeartbeat leaves the chip alone
+#ifdef LOADER
+extern volatile int LoaderActive; // (misc/Loader.c) a loadable program is running
+#else
+#define LoaderActive 0
+#endif
+extern volatile int WebInCallback; // inside the radio's poll, where lwIP's callbacks run: WebHeartbeat and ProcessWeb leave the chip alone
 void WebHeartbeat(uint64_t timenow);
 #endif
 
@@ -750,6 +792,7 @@ void routinechecks(void);
  * Function declarations - File I/O
  * ============================================================================ */
 int BasicFileOpen(char *fname, int fnbr, int mode);
+bool FileOpenMemoryFits(int drive); /* (FileIO.c) the memory BasicFileOpen will ask for is there: TFTP's open */
 void FileClose(int fnbr);
 int InitSDCard(void);
 int SDCardConfigured(void);
@@ -889,6 +932,9 @@ void clearrepeat(void);
 #if defined(PICOMITEBTH) || defined(PICOMITEHDMIBTH)
 void bt_keyboard_poll(void);
 #define ProcessBT() bt_keyboard_poll()
+#ifdef USBBLUETOOTH
+#include "bluetooth/BTController.h"
+#endif
 #elif defined(PICOMITEBT)
 void bt_console_process(void);
 #define ProcessBT() bt_console_process()
@@ -931,6 +977,7 @@ struct altcp_tls_config *picomite_tls_get_client_config(void);
 int picomite_tls_set_ca(const unsigned char *ca_buf, size_t ca_len);
 void picomite_tls_clear_ca(void);
 bool picomite_tls_verify_is_required(void);
+void picomite_tls_heap_wipe(void); /* InitHeap: TLS's state goes before the heap it is in */
 #endif
 #endif
 

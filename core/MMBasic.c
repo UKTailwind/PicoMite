@@ -43,7 +43,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Hardware_Includes.h"
 #include "Turtle.h"
 #include "hardware/flash.h"
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
 #include "pico/multicore.h"
 #endif
 
@@ -2916,7 +2916,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
                 }
                 if (g_TempMemoryIsChanged)
                     ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
                 if (core1stack[0] != 0x12345678)
                     error("CPU2 Stack overflow");
 #endif
@@ -7215,10 +7215,16 @@ void MIPS16 error(char *msg, ...)
     // say) would print with the interrupts off: USB stops and core 0 hangs
     if (irqs_off_pico)
         enable_interrupts_pico();
+#if defined(PICOMITE) || defined(HDMI)
+    FlashHold = 0; // (and core 1 let back into the flash: no write is under way now, and core 1 would wait for ever)
+#endif
     SymPreparing = 0; // (see PrepareProgram)
     ScrewUpTimer = 0;
 #ifdef USE_THREADS
     ThreadErrorRelease(); // (the network or Bluetooth, if this thread's command had it: Thread.c)
+#endif
+#ifdef PICOMITEWEB
+    WebInCallback = 0; // (an error raised in a callback leaves the radio's poll by longjmp: net/WiFi.c)
 #endif
 #ifdef PICOMITEVGA
     // SAVE IMAGE reads the layer with the frame while it writes the rows (FileIO.c): a write error part way
@@ -8259,7 +8265,7 @@ void MIPS16 ClearRuntime(bool all)
         spi_write_data(0);
         spi_write_data(0);
     }
-    if (ScrollLCD == ScrollLCDSPISCR)
+    if (ScrollLCD == ScrollSSD1963) // (was a second ScrollLCDSPISCR, so a parallel SSD1963's scroll was never reset)
     {
         ScrollStart = 0;
         WriteComand(CMD_SET_SCROLL_START);
@@ -8274,8 +8280,12 @@ void MIPS16 ClearRuntime(bool all)
         multicore_fifo_push_blocking((uint32_t)0);
     }
 #endif
+#if PICOMITERP2350
+    if (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16 || SPI480 || Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
+#else
     if (SSD16TYPE || Option.DISPLAY_TYPE == IPS_4_16 || SPI480)
-        clear320();
+#endif
+        clear320(); // (the buffered SSD1963s too: nothing ended their OPTION LCD320)
 #endif
     MMerrno = 0; // clear the error flags
     MMerrline = 0;
@@ -8291,7 +8301,7 @@ void MIPS16 ClearRuntime(bool all)
         ChainedProgram = false; // a new program, not a chained one (see Commands.c)
     }
     ClearVars(0, true);
-#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN)) || defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc has Turtle)
+#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN)) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) // (the PicoMitePicoCalc and WebMite USB have Turtle)
     turtle_free(); // Free turtle state before heap is wiped
 #endif
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)

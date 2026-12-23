@@ -379,9 +379,9 @@ extern "C"
                    (RADIO_BT_OFF) leaves the Bluetooth host out, so every saved
                    option set from before reads as BOTH and the MagicKey stands. */
                 uint8_t Radio;
-                unsigned char extensions[55]; // (56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
+                unsigned char extensions[49]; // (54 before DST and ClockFlags, 55 before SDIO, 56 before TimeZone, 57 before PrintScreenFormat, 58 before Radio)
 #else
-                unsigned char extensions[56]; // (57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
+                unsigned char extensions[50]; // (55 before DST and ClockFlags, 56 before SDIO, 57 before TimeZone, 58 before PrintScreenFormat, 63 before Compile, 62 before CYW43_ON..CYW43_CLK)
 #endif
 #elif defined(PICOMITEPICOCALC)
                 /* The PicoMitePicoCalc defines both PICOMITE and PICOMITEWEB, so two slots at 60 that overlay each
@@ -390,15 +390,39 @@ extern "C"
                 /* OPTION RADIO WEB | NONE, in the PC3's encoding (0 WEB, RADIO_WIFI_OFF | RADIO_BT_OFF NONE): NONE
                    is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
                 uint8_t Radio;
-        unsigned char extensions[59]; // (60 before TimeZone)
+        unsigned char extensions[53]; // (58 before DST and ClockFlags, 59 before SDIO, 60 before TimeZone)
+#elif defined(PICOMITEWEBUSB)
+                /* The WebMite USB RP2350 defines PICOMITE and PICOMITEWEB, so the two slots at 60 coexist as on the
+                   PicoMitePicoCalc (4 bytes), and it has a USB mouse, so mousespeed, which the plain WebMite keeps in
+                   the network overlay, is here as on HDMIWEB (4 bytes): both taken from extensions[] so the struct
+                   stays 896 bytes. */
+                float mousespeed;
+        unsigned char extensions[50]; // (55 before DST and ClockFlags)
 #else
-        unsigned char extensions[64]; // 896 bytes == 7 XMODEM blocks (65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
+        unsigned char extensions[58]; // 896 bytes == 7 XMODEM blocks (63 before DST and ClockFlags, 64 before SDIO, 65 before TimeZone, 66 before PrintScreenFormat, 71 before Compile, 70 before CYW43_ON..CYW43_CLK)
 #endif
+                /* The clock in UTC (core/Zone.c, docs/Time_UTC_Plan.md; Peter, 10 December 2026): OPTION TIMEZONE's
+                   daylight saving rule, its two halves 16 bits each as Zone.c packs them (all 0: no rule), and the
+                   clock's saved flags. Taken from the end of extensions[] in each arm above, so nothing that already
+                   exists moves, and every option set saved before reads no rule and no flag. DST is at offset 880,
+                   4-aligned (asserted below): OPTION DISK SAVE reads it as one word. */
+                uint8_t DST[4];
+                uint8_t ClockFlags;
+#define CLOCK_ZONE_GIVEN 1 /* OPTION TIMEZONE has been given since the options were last reset (ZoneGiven) */
+#define CLOCK_CHIP_UTC 2   /* the clock chip holds UTC */
+                /* OPTION SDCARD SDIO (RP2350): 1 = the SD card is in 4-bit SD mode on PIO1, and then SD_CLK_PIN is
+                   CLK, SD_MOSI_PIN is CMD, SD_MISO_PIN is D0 and SD_CS is D3 - the same wires as in SPI mode. Taken
+                   from the end of extensions[] in each arm above, so nothing that already exists moves, and every
+                   option set saved before reads 0 (SPI). */
+                uint8_t SDIO;
                 /* OPTION TIMEZONE (the WEB builds; Peter, 3 December 2026): hours from UTC as quarters, 6:2 fixed
                    point (Nepal's 5.75 is 23), TIMEZONE_OFF for none. In every build's options, taken from the end
                    of extensions[] in each arm above, so nothing that already exists moves, and every option set
-                   saved before reads 0 (UTC). The PicoMitePicoCalc sets its clock by NTP at boot in it (BootNTP);
-                   the other WEB builds keep it for now. */
+                   saved before reads 0 (UTC), the default: as RC1 and RC2 keep it. (For some hours of 8 December
+                   2026 the default was OFF and the zone was kept with its top bit flipped; Peter put it back the
+                   same day, a board with no RTC and no zone having started in 2024 and failed every certificate:
+                   OptionTimeZone below.) The PicoMitePicoCalc and the WebMiteRP2350USB set their clock by NTP at
+                   boot in it (BootNTP), the loader's clock_ntp in every WEB build, and WEB NTP with no offset. */
                 int8_t TimeZone;
 #define TIMEZONE_OFF (-128)
                 /* OPTION PRINTSCREEN FORMAT (RP2350): 1 = Print Screen and Ctrl-\ save a PNG, anything else
@@ -457,6 +481,7 @@ extern "C"
 _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay 896 bytes plus bt_tlv");
 #endif
         _Static_assert(offsetof(struct option_s, LIBRARY_HASH) == 892, "LIBRARY_HASH must be the last 4 bytes of the 896");
+        _Static_assert(offsetof(struct option_s, DST) == 880, "DST must stay at 880 (4-aligned), with ClockFlags after it");
 
         /* ============================================================================
          * WiFi regulatory domain (PICOMITEWEB) — index stored in Option.wifi_country_code
@@ -529,6 +554,16 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
          * ============================================================================ */
         extern union uFileTable FileTable[MAXOPENFILES + 1];
         extern struct option_s Option;
+        /* OPTION TIMEZONE: quarters of an hour from UTC (-48 to 56), or TIMEZONE_OFF; Option.TimeZone holds them as
+           they are, so a fresh or reset record's 0 is UTC, the default, and RC1's and RC2's records read as they were
+           saved. Anything else out of range reads as UTC: it can only be a zone saved by a build of 8 December 2026,
+           when the top bit was flipped (such a build's "0" reads as OFF here, its OFF as 0: set it again). */
+        static inline int OptionTimeZone(void)
+        {
+            int q = Option.TimeZone;
+            return q == TIMEZONE_OFF ? TIMEZONE_OFF : (q < -48 || q > 56) ? 0 : q;
+        }
+        static inline void SetOptionTimeZone(int q) { Option.TimeZone = (int8_t)q; }
         extern bool SuppressOptionFlash;
         void BuildDefaultOptions(struct option_s *dst);
         extern unsigned char filesource[MAXOPENFILES + 1];
@@ -643,7 +678,7 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
 /* ============================================================================
  * Function declarations - Flash operation safety wrappers
  * ============================================================================ */
-#ifdef rp2350
+#if defined(rp2350) || defined(PICOMITE) /* (PICOMITE: core 1 is kept out of the flash meanwhile, Core1Hold) */
         void safe_flash_range_erase(uint32_t flash_offs, size_t count);
         void safe_flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count);
         void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count);
