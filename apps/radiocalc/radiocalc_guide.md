@@ -15,17 +15,22 @@ Copy the `radiocalc` folder of the programs zip to the root of the card. It hold
 
 ```
 RUN "B:/radiocalc/radiocalc.app"                                    the lists
-RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4 -vol 30"       that station playing, the player on the screen
+RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4"               that station playing, the player on the screen
 ```
 
-To bring the favourites and podcasts you have in `radio.app`, copy its lists across before the first run:
+**The volume** starts at 100% and is best left there: use the PicoCalc's wheel. The wheel is after the PWM and its
+filter, so turning it down loses nothing, where F4 takes steps from the 12 bits the sound has. The radio remembers the
+volume you leave it at. MMBasic's `PLAY VOLUME` applies to a program's sound as well: it is 100 after a restart.
+
+To bring the favourites and podcasts you have in `radio.app`, copy its lists across before the first run. `radio.app`'s
+volume comes with them, so put it back to 100% with F5:
 
 ```
 COPY "B:/radio/stations.txt" TO "B:/radiocalc/stations.txt"
 COPY "B:/radio/podcasts.txt" TO "B:/radiocalc/podcasts.txt"
 ```
 
-The second can be the program that `OPTION AUTORUN` starts, to make the PicoCalc a radio that plays when it is switched
+The second `RUN` can be the program that `OPTION AUTORUN` starts, to make the PicoCalc a radio that plays when it is switched
 on. It waits for the Wi-Fi by itself. `-play` takes a favourite of that name first, and then asks the directory.
 
 ## The soft keys
@@ -68,6 +73,7 @@ in the options.
 
 ## What differs from radio.app
 
+- The volume is 100% the first time, not 50%, as the PicoCalc has a wheel for it.
 - Accented letters are shown. `radio.app` has question marks in their place.
 - Dropping a favourite is asked about, and Del does not do it: it is beside Backspace here.
 - Space stops a station and starts it again, where it only paused an episode.

@@ -97,7 +97,9 @@ static unsigned stack_used(void) {
     return (unsigned)(stack_top - (uintptr_t)p);
 }
 
-#define VOLUME_FIRST 50                         /* the volume before any is kept in stations.txt */
+#ifndef VOLUME_FIRST                            /* the volume before any is kept in stations.txt (radiocalc's: its make.py) */
+#define VOLUME_FIRST 50
+#endif
 static int volume = -1, muted, verbose, limit, out = OUT_SOUND, ended_program, text_only;
 int ui_keys_only;                               /* -keys: the screens as a keyboard's, though there is a touch screen */
 const char *ui_play;                            /* -play */

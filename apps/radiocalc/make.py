@@ -44,4 +44,5 @@ def fonts(work):
 if __name__ == '__main__':
     if any(a in ('cmm2', 'host') for a in sys.argv[1:]):
         sys.exit(__doc__)
-    radio.main(home=HERE, ui=('ui.c', 'screen.c'), name='radiocalc', fonts=fonts)
+    # VOLUME_FIRST: full, as the PicoCalc has a volume wheel, after the PWM and its filter: less here only loses bits
+    radio.main(home=HERE, ui=('ui.c', 'screen.c'), name='radiocalc', fonts=fonts, defines=['-DVOLUME_FIRST=100'])

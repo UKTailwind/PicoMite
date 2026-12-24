@@ -54,9 +54,9 @@ def font(work):
         open(p, 'w').write(text)
 
 
-def main(home=HERE, ui=('ui.c', 'screen.c', 'osk.c'), name='radio', fonts=font):
+def main(home=HERE, ui=('ui.c', 'screen.c', 'osk.c'), name='radio', fonts=font, defines=()):
     """home, ui, name and fonts: another program of the same parts with screens of its own (apps/radiocalc): the folder its
-    screens' files are in and its out/ goes, those files, its name, and what makes the font they draw with"""
+    screens' files are in and its out/ goes, those files, its name, what makes the font they draw with, and -D options"""
     cb = load('codecbench_make', os.path.join(CB, 'make.py'))
     target, opt, flags = 'pico', {}, []
     for a in sys.argv[1:]:
@@ -78,7 +78,7 @@ def main(home=HERE, ui=('ui.c', 'screen.c', 'osk.c'), name='radio', fonts=font):
     shutil.copyfile(os.path.join(tree, 'Inc' if target == 'cmm2' else 'third_party_mod', 'dr_mp3.h'), os.path.join(work, 'dr_mp3.h'))
 
     mine = [os.path.join(HERE, f) for f in ('radio.c', 'player.c', 'source.c', 'episode.c', 'library.c')] + [os.path.join(CB, 'dec_mp3.c')]
-    theirs, incs, defs = [], [work] + ([home] if home != HERE else []) + [HERE, CB], ['-DWITH_MP3', '-DTARGET_' + target.upper()]
+    theirs, incs, defs = [], [work] + ([home] if home != HERE else []) + [HERE, CB], ['-DWITH_MP3', '-DTARGET_' + target.upper()] + list(defines)
     if aac == 'helix':
         cb.fetch(cb.HELIX, cb.HELIX_AT, cb.HELIX_FILES, cb.HELIX_SHA256)
         mine.append(os.path.join(CB, 'dec_helix.c'))

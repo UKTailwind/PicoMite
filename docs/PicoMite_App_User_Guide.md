@@ -2423,7 +2423,7 @@ It runs only on the PicoMitePicoCalc firmware, with `OPTION WIFI` set so that th
 
 Copy the radiocalc folder from the programs zip to the root of the SD card (B:/radiocalc). It holds radiocalc.app and cacert.pem. The radio keeps its lists in this folder, and the episodes it downloads in a folder pod inside it, apart from radio.app's in B:/radio.
 
-To start with the favourites and podcasts you have in radio.app, copy its lists across before you run it for the first time. The volume comes with them:
+To start with the favourites and podcasts you have in radio.app, copy its lists across before you run it for the first time. radio.app's volume comes with them, so put it back to 100% with F5 afterwards (see *The Volume* below):
 
 ```
 COPY "B:/radio/stations.txt" TO "B:/radiocalc/stations.txt"
@@ -2439,7 +2439,7 @@ RUN "B:/radiocalc/radiocalc.app"
 shows the lists. With `-play` and a station's name, that station plays and the player is on the screen:
 
 ```
-RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4 -vol 30"
+RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4"
 ```
 
 The name is looked for as radio.app does it, among your favourites first and then in the directory, and the radio waits for the Wi-Fi if it has not joined your network yet. So this is the way to make the PicoCalc play a station when it is switched on (see *Starting a Program at Switch-On* in the Introduction).
@@ -2485,6 +2485,12 @@ The other keys depend on the screen:
 | Esc, Backspace | Back from a search's results, or from a podcast's episodes | Back to the lists |
 
 On both, Space pauses an episode, and stops a station or starts it again; M mutes; the comma and full stop go back and on 30 seconds, and [ and ] five minutes; Ctrl-P saves the screen as a picture, shotNN.bmp in the radio's folder; and Q or Ctrl-C leaves the radio. The letters of radio.app (S, A, F, D, X, B, L, + and -) work here too, and P is the player.
+
+### The Volume
+
+Use the PicoCalc's volume wheel, and leave the radio's own volume at 100%, which it is the first time you run it. The wheel comes after the sound is made, so turning it down loses nothing; F4 makes the sound itself smaller, with fewer steps to it, and so rougher. The radio remembers the volume from one run to the next.
+
+MMBasic's `PLAY VOLUME` applies to the radio's sound too. It is 100 when the PicoCalc starts: if you have changed it, type `PLAY VOLUME 100,100` before you run the radio.
 
 ### The Screen and the Battery
 
