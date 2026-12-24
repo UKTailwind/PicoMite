@@ -1765,7 +1765,7 @@ void MIPS16 ListProgram(unsigned char *p, int all)
 {
 	if (!all && CurrentLinePtr)
 		StandardError(10); // (paged: the prompt's, as LIST's; LIBRARY LIST ALL in a program)
-	char b[STRINGSIZE];
+	char b[STRINGSIZE * 2]; // (a line, and what format_string() adds to wrap it)
 	char *pp;
 	int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
 	while (!(*p == 0 || *p == 0xff))
@@ -1817,7 +1817,7 @@ void ListProgramPaged(unsigned char *prog)
 {
 	if (CurrentLinePtr)
 		StandardError(10); // a paged listing is the prompt's: LIST ALL in a program (Peter)
-	char b[STRINGSIZE];
+	char b[STRINGSIZE * 2]; // (a line, and what format_string() adds to wrap it)
 	char *pp;
 	unsigned char *page_starts[LIST_MAX_PAGES];
 	int nstarts = 1, cur_page = 0;
@@ -10643,37 +10643,6 @@ void strCopyWithCase(char *d, char *s)
 	*d = 0;
 }
 
-void replaceAlpha(char *str, const char *replacements[MMEND])
-{
-	char buffer[STRINGSIZE]; // Buffer to store the modified string
-	int bufferIndex = 0;
-	int len = strlen(str);
-	int i = 0;
-
-	while (i < len)
-	{
-		// Check for the pattern "~(X)" where X is an uppercase letter
-		if (i < len - 3 && str[i] == '~' && str[i + 1] == '(' && isupper((int)str[i + 2]) && str[i + 3] == ')')
-		{
-			char alpha = str[i + 2];							 // Extract the letter 'alpha'
-			const char *replacement = replacements[alpha - 'A']; // Get the replacement string
-
-			// Copy the replacement string into the buffer
-			strcpy(&buffer[bufferIndex], replacement);
-			bufferIndex += strlen(replacement);
-
-			i += 4; // Move past "~(X)"
-		}
-		else
-		{
-			// Copy the current character to the buffer
-			buffer[bufferIndex++] = str[i++];
-		}
-	}
-
-	buffer[bufferIndex] = '\0'; // Null-terminate the buffer
-	strcpy(str, buffer);		// Copy the buffer back into the original string
-}
 int format_string(char *c, int n)
 {
 	int count = 0;
@@ -10724,13 +10693,59 @@ int format_string(char *c, int n)
 	FreeMemory((void *)result);
 	return count;
 }
-// list a line into a buffer (b) given a pointer to the beginning of the line (p).
-// the returned string is a C style string (terminated with a zero)
-// this is used by cmd_list(), cmd_edit() and cmd_xmodem()
-unsigned char *llist(unsigned char *b, unsigned char *p)
+/* the MM. names back in place of the ~(A) codes tokenise() made of them: false, and the line as it was, if it would not fit */
+static bool MIPS16 replaceAlpha(char *str, const char *replacements[MMEND])
 {
-	int i, firstnonwhite = true;
-	unsigned char *b_start = b;
+	char buffer[STRINGSIZE]; // Buffer to store the modified string
+	int bufferIndex = 0;
+
+	for (int i = 0; str[i];)
+	{
+		const char *from = &str[i];
+		int n = 1;
+		// Check for the pattern "~(X)" where X is an uppercase letter
+		if (str[i] == '~' && str[i + 1] == '(' && isupper((int)str[i + 2]) && str[i + 3] == ')' && str[i + 2] - 'A' < MMEND)
+		{
+			from = replacements[str[i + 2] - 'A'];
+			n = strlen(from);
+			i += 4; // Move past "~(X)"
+		}
+		else
+			i++;
+		if (bufferIndex + n > MAXSTRLEN)
+			return false;
+		memcpy(&buffer[bufferIndex], from, n);
+		bufferIndex += n;
+	}
+	buffer[bufferIndex] = '\0'; // Null-terminate the buffer
+	strcpy(str, buffer);		// Copy the buffer back into the original string
+	return true;
+}
+
+/* A line being listed.  It has a buffer of STRINGSIZE: what does not fit is left out, with everything after it. */
+typedef struct
+{
+	unsigned char *b, *start, *end; // where the next character goes, and the buffer
+	bool full;
+} listline_t;
+
+static void MIPS16 __attribute__((noinline)) ListPut(listline_t *l, const void *s, int n)
+{
+	if (l->full || n > l->end - l->b)
+	{
+		if (*(const char *)s != ' ') // (spaces on the end of the line are not listed, so they need no room)
+			l->full = true;
+		return;
+	}
+	memcpy(l->b, s, n);
+	l->b += n;
+}
+
+/* the line at p, as text, to l; returns the start of the next line.  tight: the short form, see llist() */
+static unsigned char *MIPS16 ListExpand(listline_t *l, unsigned char *p, bool tight)
+{
+	int n, firstnonwhite = true;
+	char s[MAXKEYLEN];
 
 	while (1)
 	{
@@ -10743,21 +10758,21 @@ unsigned char *llist(unsigned char *b, unsigned char *p)
 
 		if (*p == T_LINENBR)
 		{
-			i = (((p[1]) << 8) | (p[2])); // get the line number
-			p += 3;						  // and step over the number
-			IntToStr((char *)b, i, 10);
-			b += strlen((char *)b);
-			if (*p != ' ')
-				*b++ = ' ';
+			IntToStr(s, ((p[1]) << 8) | (p[2]), 10); // get the line number
+			p += 3;									 // and step over the number
+			ListPut(l, s, strlen(s));
+			if (*p != ' ' && !tight)
+				ListPut(l, " ", 1);
 		}
 
 		if (*p == T_LABEL)
 		{ // got a label
-			for (i = p[1], p += 2; i > 0; i--)
-				*b++ = *p++; // copy to the buffer
-			*b++ = ':';		 // terminate with a colon
-			if (*p && *p != ' ')
-				*b++ = ' '; // and a space if necessary
+			n = p[1];
+			ListPut(l, p + 2, n); // copy to the buffer
+			p += n + 2;
+			ListPut(l, ":", 1); // terminate with a colon
+			if (*p && *p != ' ' && !tight)
+				ListPut(l, " ", 1); // and a space if necessary
 			firstnonwhite = true;
 		} // this deliberately drops through in case the label is the only thing on the line
 
@@ -10766,38 +10781,41 @@ unsigned char *llist(unsigned char *b, unsigned char *p)
 			if (firstnonwhite)
 			{
 				CommandToken tkn = commandtbl_decode(p);
-				if (tkn == GetCommandValue((unsigned char *)"Let"))
-					*b = 0; // use nothing if it LET
-				else
-				{
-					strCopyWithCase((char *)b, (char *)commandname(tkn)); // expand the command (if it is not LET)
-					if (*b == '_')
-					{
-						if (!strncasecmp((char *)&b[1], "SIDE SET", 8) ||
-							!strncasecmp((char *)&b[1], "END PROGRAM", 11) ||
-							!strncasecmp((char *)&b[1], "WRAP", 4) ||
-							!strncasecmp((char *)&b[1], "LINE", 4) ||
-							!strncasecmp((char *)&b[1], "PROGRAM", 7) ||
-							!strncasecmp((char *)&b[1], "LABEL", 5))
-							*b = '.';
-						else if (b[1] == '(')
-							*b = '&';
-					}
-					b += strlen((char *)b); // update pointer to the end of the buffer
-					if (isalpha(*(b - 1)))
-						*b++ = ' '; // add a space to the end of the command name
-				}
-				firstnonwhite = false;
 				p += sizeof(CommandToken);
+				firstnonwhite = false;
+				if (tkn == GetCommandValue((unsigned char *)"Let"))
+					continue; // use nothing if it LET
+				if (tight && tkn == GetCommandValue((unsigned char *)"Print"))
+				{
+					ListPut(l, "? ", *p == ' ' ? 2 : 1); // (tokenise() takes one space after the ?)
+					continue;
+				}
+				strCopyWithCase(s, (char *)commandname(tkn)); // expand the command (if it is not LET)
+				if (*s == '_')
+				{
+					if (!strncasecmp(&s[1], "SIDE SET", 8) ||
+						!strncasecmp(&s[1], "END PROGRAM", 11) ||
+						!strncasecmp(&s[1], "WRAP", 4) ||
+						!strncasecmp(&s[1], "LINE", 4) ||
+						!strncasecmp(&s[1], "PROGRAM", 7) ||
+						!strncasecmp(&s[1], "LABEL", 5))
+						*s = '.';
+					else if (s[1] == '(')
+						*s = '&';
+				}
+				ListPut(l, s, strlen(s));
+				// add a space to the end of the command name
+				int c = *p >= C_BASETOKEN ? *tokenname(*p) : *p; // what follows
+				// (in the short form only one that is needed: not to join a name, its type or an MM. function (~), and
+				// .PROGRAM and the like are not recognised without it)
+				if (l->b > l->start && isalpha(l->b[-1]) && (!tight || c == ' ' || c == '~' || isnameend(c) || issymbol(c) || *s == '.'))
+					ListPut(l, " ", 1);
 			}
 			else
-			{													   // not a command so must be a token
-				strCopyWithCase((char *)b, (char *)tokenname(*p)); // expand the token
-				b += strlen((char *)b);							   // update pointer to the end of the buffer
-				if (*p == tokenTHEN || *p == tokenELSE)
-					firstnonwhite = true;
-				else
-					firstnonwhite = false;
+			{												  // not a command so must be a token
+				strCopyWithCase(s, (char *)tokenname(*p)); // expand the token
+				ListPut(l, s, strlen(s));
+				firstnonwhite = (*p == tokenTHEN || *p == tokenELSE);
 				p++;
 			}
 			continue;
@@ -10806,7 +10824,11 @@ unsigned char *llist(unsigned char *b, unsigned char *p)
 		// a symbol: its spelling (see Symbols.h)
 		if (issymbol(*p))
 		{
-			b += SymExpand(b, p, symbolsize(*p), SYM_MAXLEN);
+			n = l->full ? -1 : SymExpand(l->b, p, symbolsize(*p), l->end - l->b);
+			if (n < 0)
+				l->full = true;
+			else
+				l->b += n;
 			p += symbolsize(*p);
 			firstnonwhite = false;
 			continue;
@@ -10815,47 +10837,80 @@ unsigned char *llist(unsigned char *b, unsigned char *p)
 		// hey, an ordinary char, just copy it to the output
 		if (*p)
 		{
-			*b = *p; // place the char in the buffer
 			if (*p != ' ')
 				firstnonwhite = false;
+			if (!(tight && *p == ' ' && p[-1] == 0 && p[1] == 0)) // (the space tokenise() puts between two colons)
+				ListPut(l, p, 1);
 			p++;
-			b++; // move the pointers
 			continue;
 		}
 
 		// at this point the char must be a zero
 		// zero char can mean both a separator or end of line
-		if (!(p[1] == T_NEWLINE || p[1] == 0))
-		{
-			*b++ = ':'; // just a separator
-			firstnonwhite = true;
-			p++;
-			continue;
-		}
+		if (p[1] == T_NEWLINE || p[1] == 0)
+			return ++p; // must be the end of a line - so return to the caller
+		ListPut(l, ":", 1); // just a separator
+		firstnonwhite = true;
+		p++;
+	}
+}
 
-		// must be the end of a line - so return to the caller
-		while (*(b - 1) == ' ' && b > b_start)
-			--b; // eat any spaces on the end of the line
-		*b = 0;
-		replaceAlpha((char *)b_start, overlaid_functions); // replace the user version of all the MM. functions
-		STR_REPLACE((char *)b_start, "PEEK(INT8", "PEEK(BYTE", 0);
-		STR_REPLACE((char *)b_start, "BASE$(2,", "BIN$(", 2);
-		STR_REPLACE((char *)b_start, "BASE$(8,", "OCT$(", 2);
-		STR_REPLACE((char *)b_start, "BASE$(16,", "HEX$(", 2);
-		STR_REPLACE((char *)b_start, "SCHANGE$(L,", "LCASE$(", 2);
-		STR_REPLACE((char *)b_start, "SCHANGE$(U,", "UCASE$(", 2);
-		STR_REPLACE((char *)b_start, "TOPBOTTOM(I,", "MIN(", 2);
-		STR_REPLACE((char *)b_start, "TOPBOTTOM(A,", "MAX(", 2);
-		STR_REPLACE((char *)b_start, "SCHANGE$(E,", "LEFT$(", 2);
-		STR_REPLACE((char *)b_start, "SCHANGE$(R,", "RIGHT$(", 2);
-		STR_REPLACE((char *)b_start, "EOFLOCLOF(1,", "EOF(", 2);
-		STR_REPLACE((char *)b_start, "EOFLOCLOF(2,", "LOC(", 2);
-		STR_REPLACE((char *)b_start, "EOFLOCLOF(3,", "LOF(", 2);
+// functions that tokenise() stores as another one with a selector, and how they list
+static const char *const listas[][2] = {
+	{"PEEK(INT8", "PEEK(BYTE"}, // (the first: a whole word)
+	{"BASE$(2,", "BIN$("},
+	{"BASE$(8,", "OCT$("},
+	{"BASE$(16,", "HEX$("},
+	{"SCHANGE$(L,", "LCASE$("},
+	{"SCHANGE$(U,", "UCASE$("},
+	{"TOPBOTTOM(I,", "MIN("},
+	{"TOPBOTTOM(A,", "MAX("},
+	{"SCHANGE$(E,", "LEFT$("},
+	{"SCHANGE$(R,", "RIGHT$("},
+	{"EOFLOCLOF(1,", "EOF("},
+	{"EOFLOCLOF(2,", "LOC("},
+	{"EOFLOCLOF(3,", "LOF("},
 #ifdef RAYCASTER
-		STR_REPLACE((char *)b_start, "SPRITE(RAY,", "RAY(", 2);
+	{"SPRITE(RAY,", "RAY("},
 #endif
-		return ++p;
-	} // end while
+};
+
+/* Expand the line at p into b, a buffer of STRINGSIZE; returns the start of the next line.
+
+   A line can list as more characters than were typed: ? is stored as PRINT, and a space is added after a command and a
+   label.  The longest that can be typed (MAXSTRLEN) would then not fit b, nor could it be read back from a file it was
+   saved to.  So a line that would be longer than that is listed in its short form: ? for PRINT, and no space that is
+   not needed.  That is never longer than what was typed, and it is stored again as the same line. */
+unsigned char *MIPS16 llist(unsigned char *b, unsigned char *p)
+{
+	unsigned char *next;
+	listline_t l;
+	bool tight = false;
+
+	while (1)
+	{
+		l.b = l.start = b;
+		l.end = b + STRINGSIZE;
+		l.full = false;
+		next = ListExpand(&l, p, tight);
+		while (l.b > b && l.b[-1] == ' ')
+			--l.b; // eat any spaces on the end of the line
+		if (l.b == l.end)
+		{ // no room for the terminating zero
+			l.full = true;
+			--l.b;
+		}
+		*l.b = 0;
+		if (!l.full || tight)
+		{
+			// (these make the line shorter, so they come before the MM. functions, which make it longer)
+			for (unsigned int i = 0; i < sizeof(listas) / sizeof(listas[0]); i++)
+				STR_REPLACE((char *)b, listas[i][0], listas[i][1], i ? 2 : 0);
+			if (replaceAlpha((char *)b, overlaid_functions) || tight) // replace the user version of all the MM. functions
+				return next;
+		}
+		tight = true;
+	}
 }
 
 void execute_one_command(unsigned char *p)

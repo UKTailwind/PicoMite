@@ -2105,7 +2105,7 @@ int MIPS16 tokenise(int console)
     {
         unsigned char *q = &tp[5];
         skipspace(q);
-        if (*q != '"')
+        if (*q != '"' && strlen((char *)inpbuf) < MAXSTRLEN) // (there must be room for the quote)
         {
             int end = strlen((char *)q);
             memmove(&q[1], q, strlen((char *)q));
