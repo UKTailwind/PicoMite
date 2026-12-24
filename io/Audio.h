@@ -182,6 +182,12 @@ extern void (*AudioOutput)(uint16_t left, uint16_t right);
    is down, 0 for no fade (AudioStopInterrupt, Audio.c; on_pwm_wrap, SDCard.c) */
 #define AUDIO_FADE_US 5000
 extern volatile int AudioFade;
+#ifdef PICOMITEPICOCALC
+/* The filter after the PicoCalc's PWM takes only 6 dB off a 44.1 kHz carrier, so there the PWM runs at twice the sample
+   rate, 88.2 kHz, and a sample is two cycles of it: AudioTwice is then true (apply_audio_rate, Audio.c), and
+   on_pwm_wrap (SDCard.c) has nothing to do in the second */
+extern volatile bool AudioTwice;
+#endif
 
 /* ============================================================================
  * External variables - Sound synthesis (per-sound channel)

@@ -95,6 +95,9 @@ extern volatile BYTE SDCardStat;
 volatile int diskcheckrate = 0;
 uint16_t left = 0, right = 0;
 volatile int AudioFade; // StopAudio's fade (Audio.h)
+#ifdef PICOMITEPICOCALC
+volatile bool AudioTwice; // two PWM cycles a sample (Audio.h)
+#endif
 const uint8_t high[512] = {[0 ... 511] = 0xFF};
 int CurrentSPISpeed = NONE_SPI_SPEED;
 #define slow_clock 200000
@@ -416,6 +419,12 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 	__dsb();
 #endif
 	pwm_clear_irq(AUDIO_SLICE);
+#ifdef PICOMITEPICOCALC
+	static bool second = false;
+	second = AudioTwice && !second;
+	if (second) // the sample's second cycle, at the level it has (Audio.h)
+		return;
+#endif
 	if (Option.audio_i2s_bclk)
 	{
 		if ((pioi2s->flevel & (0xf << (i2ssm * 8))) > (0x6 << (i2ssm * 8)))
@@ -3199,6 +3208,13 @@ void InitReservedIO(void)
 		{ // PWM or DAC audio
 			AUDIO_SLICE = Option.AUDIO_SLICE;
 			AUDIO_WRAP = (Option.CPU_Speed * 10) / 441 - 1;
+#ifdef PICOMITEPICOCALC
+			if (AUDIO_PWM)
+			{ // 88.2 kHz (Audio.h), as apply_audio_rate has it for 44100
+				AudioTwice = true;
+				AUDIO_WRAP = (Option.CPU_Speed * 5) / 441 - 1;
+			}
+#endif
 			pwm_set_wrap(AUDIO_SLICE, AUDIO_WRAP);
 			if (Option.AUDIO_L)
 			{

@@ -773,6 +773,10 @@ int AppSoundStart(void (*fill)(int16_t *buf, uint32_t frames))
 	pwm_set_enabled(AUDIO_SLICE, true);
 	if (AUDIO_SIGNED16)
 		return 44100; // (I2S: the PIO's clock divider makes it)
+#ifdef PICOMITEPICOCALC
+	if (AudioTwice)
+		return (int)((Option.CPU_Speed * 1000u) / (2u * (AUDIO_WRAP + 1u))); // (a sample every second wrap)
+#endif
 	return (int)((Option.CPU_Speed * 1000u) / (AUDIO_WRAP + 1u)); // (PWM: a sample each wrap)
 }
 void AppSoundStop(void)
@@ -937,6 +941,11 @@ int AudioCurrentRate = 0; // active PWM/I2S audio rate in Hz (-1 = idle); kept
 						  // re-derived after a runtime CPU clock change.
 static void apply_audio_rate(int rate)
 {
+#ifdef PICOMITEPICOCALC
+	AudioTwice = AUDIO_PWM && rate <= 48000; // (Audio.h; above that the PWM would have fewer steps than a sample's 4096)
+	if (AudioTwice)
+		rate *= 2;
+#endif
 	AUDIO_WRAP = (Option.CPU_Speed * 1000) / rate - 1;
 	pwm_set_wrap(AUDIO_SLICE, AUDIO_WRAP);
 	if (AUDIO_PWM)
