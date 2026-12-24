@@ -824,7 +824,7 @@ The other keys give what is printed on them, following `OPTION KEYBOARD`. The //
 
 Ctrl-C is an Apple key here, so it does not end the program: in Applesoft it stops a program.
 
-On the PicoCalc, F11 (the disks) is Ctrl+Shift+F1, F12 is Ctrl+Shift+F2, F9 and F10 are Shift with F4 and F5, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. Its CapsLk is the //e's Caps Lock the other way up: with CapsLk off you type capitals, and with it on, lower case, with Shift for a capital. It has no Pause key: Ctrl+Reset is Ctrl-F then r on the serial console.
+On the PicoCalc, F11 (the disks) is Ctrl+Shift+F1, F12 is Ctrl+Shift+F2, F9 and F10 are Shift with F4 and F5, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. Its CapsLk is the //e's Caps Lock: press it for lower case, with Shift for a capital, and again to go back to capitals. After CapsLk, type a letter without Shift first: the PicoCalc's keyboard forgets CapsLk if Shift comes straight after it. The Apple always starts in capitals, whether CapsLk was on or off. It has no Pause key: Ctrl+Reset is Ctrl-F then r on the serial console.
 
 ### Joysticks
 

@@ -481,13 +481,32 @@ static uint8_t apple_key(int c, int mods) {
     return (uint8_t)c;
 }
 
-/* The PicoCalc's CapsLk is not in the report: its keyboard keeps it, and sends the letters as capitals while it is on. So there (the one 320 x 320
-   screen) a letter without Shift tells it: a capital, CapsLk is on, which lets the Apple's Caps Lock up; a small letter, off, and the Apple's is down.
-   Not with Alt, which has it send capitals too, nor with Ctrl */
+/* The PicoCalc's CapsLk is not in the report: its keyboard keeps it, and sends the letters as capitals while it is on, until CapsLk is pressed again or
+   Shift is, which lets it go too. So there (the one 320 x 320 screen) a letter without Shift tells it: when its case is not what the last letters and
+   Shift leave, CapsLk has been pressed, and the Apple's Caps Lock goes up or down. Not with Alt, which has it send capitals too, nor with Ctrl. (CapsLk
+   and then Shift with nothing typed between them cannot be seen.) Each frame, with c the key that has just gone down, or 0 */
+static bool picocalc_capslk;                    /* the keyboard's CapsLk */
+static bool on_picocalc(void) { return !mode3 && video.width == 320 && video.height == 320; }
 static void picocalc_caps(int c, int mods) {
-    if(mode3 || video.width != 320 || video.height != 320 || (mods & (M_SHIFT | M_CTRL | M_LALT | M_RALT))) return;
-    if(c >= 'a' && c <= 'z') caps = true;
-    else if(c >= 'A' && c <= 'Z') caps = false;
+    if(!on_picocalc()) return;
+    if(mods & M_SHIFT) picocalc_capslk = false;
+    if((mods & (M_SHIFT | M_CTRL | M_LALT | M_RALT)) || !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) || (c <= 'Z') == picocalc_capslk) return;
+    picocalc_capslk = !picocalc_capslk;
+    caps = !caps;
+}
+
+/* What its CapsLk is as the Apple starts, so that the Apple starts in capitals with it on or off: bit 5 of register 4 of the keyboard's chip (I2C2, 0x1F).
+   The firmware asks that chip for the keys in poll(), and takes each answer in a poll() 2 ms on, so it is read when no answer is awaited: 25 ms without a
+   poll() has the next one ask, or take what it had asked for; six, 3 ms apart, see its pass over (4 keys at most), and it does not ask again for 20 ms */
+static void picocalc_caps_start(void) {
+    static const uint8_t reg = 4;
+    uint8_t r[2] = { 0, 0 };
+    if(!on_picocalc()) return;
+    cmm2->delay_us(25000);
+    for(int i = 0; i < 6; i++) { cmm2->poll(); cmm2->delay_us(3000); }
+    if(cmm2->i2c_xfer(1, 0x1F, &reg, 1, NULL, 0, 1) != 0) return;
+    cmm2->delay_us(2500);                       /* (its answer is 2 ms coming) */
+    if(cmm2->i2c_xfer(1, 0x1F, NULL, 0, r, 2, 1) == 0) picocalc_capslk = (r[0] & 0x20) != 0;
 }
 
 /* a key going down: frank-apple's F-keys, the disk menu's keys while it is up, else the Apple's (main.c's process_keyboard) */
@@ -609,11 +628,11 @@ static void keyboard_frame(void) {
         keypad = raw[i] >= H_KP1 && raw[i] <= H_KP0;   /* (the keypad's joystick keys are not keys) */
         break;
     }
+    picocalc_caps(c != last ? c : 0, mods);
     if(c != last) {
         last = c;
         clear_held_key();
         if(c && !keypad) {
-            picocalc_caps(c, mods);
             uint8_t k = apple_key(c, mods);
             if(c == 10 && !in_raw(raw, 0x28) && !in_raw(raw, 0x58)) k = 0x0A;   /* (10 is Enter's, and Ctrl+J's: the Apple's down arrow) */
             if(k) key_down(k);
@@ -799,6 +818,7 @@ int main(int argc, char **argv) {
     }
     mii_reset(&g_mii, true);
     mii_ready = true;
+    picocalc_caps_start();
     sound_start();
     /* the pace: by the display's frames when they come at 60 a second (640x480), an Apple frame each, drawn as the display's frame starts and so ahead of
        its scan; else by the clock */
