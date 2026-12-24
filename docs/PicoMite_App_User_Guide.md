@@ -30,6 +30,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | ScummVM | The LucasArts adventures, from Monkey Island to Full Throttle (bring your own games) | B:/quest |
 | curl | Fetches files and pages from the internet, and sends forms and data, over HTTP and HTTPS | B:/curl |
 | Internet Radio | Plays internet radio stations and podcasts through the board's own sound | B:/radio |
+| Internet Radio for the PicoCalc | The same stations and podcasts, with screens made for the PicoCalc's panel and keyboard | B:/radiocalc |
 | The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style | B:/orchestra |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
@@ -43,11 +44,11 @@ The programs run on five builds of the firmware, each with PSRAM:
 <!-- widths: 27,34,39 -->
 | Firmware | Boards | What runs |
 |---|---|---|
-| PicoMitePC3 | The PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc | All of them. The Wi-Fi is the PicoComputer 3's module, or a USB Wi-Fi adapter on the PicoComputer 2 and the RP2350pc, which have no module |
+| PicoMitePC3 | The PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc | All of them but radiocalc.app, which is for the PicoCalc only. The Wi-Fi is the PicoComputer 3's module, or a USB Wi-Fi adapter on the PicoComputer 2 and the RP2350pc, which have no module |
 | PicoMiteHDMIUSB | A board with HDMI and PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN` | All but those that need Wi-Fi: curl, the internet radio, roms.bas and GIT |
-| PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them: it is the PicoMiteHDMIUSB with Wi-Fi, from V8.00.00RC7 |
+| PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them but radiocalc.app: it is the PicoMiteHDMIUSB with Wi-Fi, from V8.00.00RC7 |
 | PicoMitePicoCalc | The PicoCalc | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra (see *The PicoCalc*) |
-| WebMiteRP2350USB | An RP2350B board with Wi-Fi and PSRAM, an LCD panel and a USB keyboard | As the PicoCalc, with a buffered panel (see below) |
+| WebMiteRP2350USB | An RP2350B board with Wi-Fi and PSRAM, an LCD panel and a USB keyboard | As the PicoCalc, but not radiocalc.app, with a buffered panel (see below) |
 
 The programs that need Wi-Fi, curl, the internet radio, roms.bas and GIT, need `OPTION WIFI` set too. A USB Wi-Fi adapter is a Raspberry Pi Pico W or Pico 2 W running the adapter's firmware, which comes with the PicoMite's, plugged into the board's USB host port: the PicoMite User Manual's *The USB Wi-Fi Adapter* says how to make one. To a program it is the same as the module. curl and the internet radio have been run through one on a PicoComputer 2, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3. The PicoMiteHDMIUSBWEB finds a PicoComputer 2's PSRAM at its first start and enables it; on the original PicoComputer, which has none, it has Wi-Fi but cannot run the programs.
 
@@ -66,6 +67,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
+| Internet Radio for the PicoCalc | V8.00.00RC8, PicoMitePicoCalc. It has not been tried with earlier firmware |
 | The Maximite Orchestra | V8.00.00RC6 or later, PicoMitePC3 (PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB not tried) |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
@@ -182,7 +184,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | CP/M | EXIT at its A0> prompt, or F12 then Q. Ctrl-C is CP/M's |
 | ScummVM | Ctrl-C. In a game, Ctrl+Alt+Del goes back to the list of games |
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
-| Internet Radio | Q, or Ctrl-C |
+| Internet Radio, and its version for the PicoCalc | Q, or Ctrl-C |
 | The Maximite Orchestra | Its Quit button, which asks first if anything is not saved, or Ctrl-C, which does not |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
@@ -276,6 +278,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | ScummVM | Yes, its 320x240 picture in the middle of the screen. The arrow keys move the pointer, and Ctrl and Alt are the buttons (see *ScummVM*) |
 | curl | Yes, with Wi-Fi. The clock is set as the PicoCalc starts (see *The Clock*) |
 | Internet Radio | Yes, with Wi-Fi. Its screen fills the 320x320 panel, with a longer list (see *Internet Radio*) |
+| Internet Radio for the PicoCalc | Yes, with Wi-Fi: it is made for it, with larger text and the F keys' uses shown above them (see *Internet Radio for the PicoCalc*) |
 | The Maximite Orchestra | No: it needs a screen 640 pixels across, and a touch screen or a mouse |
 | SQL | Yes |
 | zip, unzip, gzip, tar | Yes |
@@ -2215,6 +2218,8 @@ It runs on the PicoMitePC3, the PicoMitePicoCalc and the WebMiteRP2350USB, with 
 
 With firmware newer than V8.00.00RC2 it can be worked from a touch screen, with no keyboard: see *With a Touch Screen* below.
 
+The PicoCalc has a version of its own too, radiocalc.app: see *Internet Radio for the PicoCalc*, the next chapter.
+
 ### Installing It
 
 Copy the radio folder from the programs zip to the root of the SD card (B:/radio). It holds radio.app and cacert.pem, the list of the certificate authorities that HTTPS stations are checked against. The radio keeps its lists in the same folder, and the episodes it downloads in a folder pod inside it, so the SD card is the place for it.
@@ -2407,6 +2412,83 @@ RUN "B:/radio/radio.app", "-play BBC Radio 4 -vol 30"
 ### Speed
 
 On a PicoComputer 3 at 315 MHz an MP3 station takes about 15% of the processor, AAC about 20%, and HE-AAC about 40%. BBC Radio 3 at 320 kbit/s takes 24%.
+
+## Internet Radio for the PicoCalc
+
+radiocalc.app is the internet radio with screens made for the PicoCalc: larger text on its 320x320 panel, the F keys' uses shown just above them, a battery gauge, and a player that fills the screen, with a clock. It plays the same stations and podcasts as radio.app, in the same way, so *Stations*, *Podcasts*, *What It Plays*, *Going Back* and *If It Will Not Play* in the chapter before this one hold for it too. This chapter has what is different.
+
+It runs only on the PicoMitePicoCalc firmware, with `OPTION WIFI` set so that the PicoCalc has joined your network. It was made and tested with V8.00.00RC8. radio.app runs on the PicoCalc as well: use whichever you like better.
+
+### Installing It
+
+Copy the radiocalc folder from the programs zip to the root of the SD card (B:/radiocalc). It holds radiocalc.app and cacert.pem. The radio keeps its lists in this folder, and the episodes it downloads in a folder pod inside it, apart from radio.app's in B:/radio.
+
+To start with the favourites and podcasts you have in radio.app, copy its lists across before you run it for the first time. The volume comes with them:
+
+```
+COPY "B:/radio/stations.txt" TO "B:/radiocalc/stations.txt"
+COPY "B:/radio/podcasts.txt" TO "B:/radiocalc/podcasts.txt"
+```
+
+### Starting It
+
+```
+RUN "B:/radiocalc/radiocalc.app"
+```
+
+shows the lists. With `-play` and a station's name, that station plays and the player is on the screen:
+
+```
+RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4 -vol 30"
+```
+
+The name is looked for as radio.app does it, among your favourites first and then in the directory, and the radio waits for the Wi-Fi if it has not joined your network yet. So this is the way to make the PicoCalc play a station when it is switched on (see *Starting a Program at Switch-On* in the Introduction).
+
+### The Lists
+
+The top line has Stations and Podcasts, the battery and the time of day. Below it is the list, nine lines at a time, and then what is playing: its name, the title the station sends or how far through an episode you are, its format, and two bars, for the sound in hand and the volume. The last line of the screen is the F keys.
+
+Accented letters in the names of stations are shown. A small triangle marks the one that is playing.
+
+### The Player
+
+F3 gives the whole screen to what is playing, with a large clock over it. Up and Down change the station: they go through your favourites, or through the stations a search found if you opened the player from those. F3 again, Enter or Esc goes back to the lists.
+
+### The Keys
+
+The last line of the screen says what F1 to F5 do at the moment. While Shift is held it says what F6 to F10 do, which on the PicoCalc are Shift with F1 to F5. One drawn dim would do nothing now.
+
+<!-- widths: 20,80 -->
+| Key | What it does |
+|---|---|
+| F1 | Search, for a station or a podcast |
+| F2 | Keep the station as a favourite, or Follow the podcast; Pause or Resume an episode |
+| F3 | Player, and back to the List |
+| F4, F5 | The volume, down and up |
+| F6 | Address: plays a station's address that you type |
+| F7 | Drop the favourite, or the podcast, on the bar. It asks first: Y drops it |
+| F8 | Rewind: goes back in a station that keeps what it has sent, by minutes or to a time of day |
+| F9 | Live: the live broadcast again |
+| F10 | Stop, and Start again |
+
+The other keys depend on the screen:
+
+<!-- widths: 30,35,35 -->
+| Key | In the lists | In the player |
+|---|---|---|
+| Up, Down | Move the bar | The station before or after |
+| Shift+Up, Shift+Down | A page up or down | Nothing |
+| Shift+Tab, Shift+Del | The top or the end of the list | Nothing |
+| Left, Right | Stations or Podcasts | Back or on 30 seconds |
+| Tab | Stations or Podcasts | Back to the lists |
+| Enter | Plays the line, or opens the podcast | Back to the lists |
+| Esc, Backspace | Back from a search's results, or from a podcast's episodes | Back to the lists |
+
+On both, Space pauses an episode, and stops a station or starts it again; M mutes; the comma and full stop go back and on 30 seconds, and [ and ] five minutes; Ctrl-P saves the screen as a picture, shotNN.bmp in the radio's folder; and Q or Ctrl-C leaves the radio. The letters of radio.app (S, A, F, D, X, B, L, + and -) work here too, and P is the player.
+
+### The Screen and the Battery
+
+The screen goes dim when no key has been pressed for a minute: the same picture in darker colours, with the sound as it was. The next key brings the colours back, and does what it always does. The panel's light itself stays as you have set it with `OPTION BACKLIGHT LCD` or from the keyboard. To save the battery, turn it down yourself.
 
 ## The Maximite Orchestra
 
@@ -2943,7 +3025,7 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 
 ### Internet Radio
 
-`radio.app`: the radio itself, under the MIT licence, with its source in `apps/radio` and `apps/codecbench` of the firmware's repository. Its MP3 decoder is dr_mp3 by David Reid, public domain or MIT No Attribution. Its AAC decoder is RealNetworks' Helix through Earle F. Philhower's BackgroundAudio, under the RealNetworks Public Source License (the licence whose text is `Helix-MP3-RPSL.txt`), fetched at the commit named in `apps/codecbench/make.py`. It has curl, Mbed TLS and zlib in it, under their licences as for curl above, and its characters are the Spleen font by Frederic Cambus, the BSD 2-Clause licence (`spleen-LICENSE.txt`). `cacert.pem` is curl's.
+`radio.app`: the radio itself, under the MIT licence, with its source in `apps/radio` and `apps/codecbench` of the firmware's repository. Its MP3 decoder is dr_mp3 by David Reid, public domain or MIT No Attribution. Its AAC decoder is RealNetworks' Helix through Earle F. Philhower's BackgroundAudio, under the RealNetworks Public Source License (the licence whose text is `Helix-MP3-RPSL.txt`), fetched at the commit named in `apps/codecbench/make.py`. It has curl, Mbed TLS and zlib in it, under their licences as for curl above, and its characters are the Spleen font by Frederic Cambus, the BSD 2-Clause licence (`spleen-LICENSE.txt`). `cacert.pem` is curl's. `radiocalc.app` is the same program, and has the same parts under the same licences; its screens are in `apps/radiocalc`.
 
 ### The Maximite Orchestra
 

@@ -27,7 +27,6 @@ import importlib.util, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(HERE, 'out')
 CB = os.path.join(REPO, 'apps', 'codecbench')
 
 
@@ -55,7 +54,9 @@ def font(work):
         open(p, 'w').write(text)
 
 
-def main():
+def main(home=HERE, ui=('ui.c', 'screen.c', 'osk.c'), name='radio', fonts=font):
+    """home, ui, name and fonts: another program of the same parts with screens of its own (apps/radiocalc): the folder its
+    screens' files are in and its out/ goes, those files, its name, and what makes the font they draw with"""
     cb = load('codecbench_make', os.path.join(CB, 'make.py'))
     target, opt, flags = 'pico', {}, []
     for a in sys.argv[1:]:
@@ -67,8 +68,8 @@ def main():
             opt[a.split('=', 1)[0]] = a.split('=', 1)[1]
         else:
             sys.exit(__doc__)
-    name, aac = opt.get('name', 'radio'), opt.get('aac', 'helix')
-    out = OUT if target == 'pico' else os.path.join(OUT, target)
+    name, aac = opt.get('name', name), opt.get('aac', 'helix')
+    out = os.path.join(home, 'out') if target == 'pico' else os.path.join(home, 'out', target)
     work = os.path.join(out, name + '.inc')                         # the shims and dr_mp3.h, for this build
     cb.shims(work)
     tree = REPO
@@ -77,7 +78,7 @@ def main():
     shutil.copyfile(os.path.join(tree, 'Inc' if target == 'cmm2' else 'third_party_mod', 'dr_mp3.h'), os.path.join(work, 'dr_mp3.h'))
 
     mine = [os.path.join(HERE, f) for f in ('radio.c', 'player.c', 'source.c', 'episode.c', 'library.c')] + [os.path.join(CB, 'dec_mp3.c')]
-    theirs, incs, defs = [], [work, HERE, CB], ['-DWITH_MP3', '-DTARGET_' + target.upper()]
+    theirs, incs, defs = [], [work] + ([home] if home != HERE else []) + [HERE, CB], ['-DWITH_MP3', '-DTARGET_' + target.upper()]
     if aac == 'helix':
         cb.fetch(cb.HELIX, cb.HELIX_AT, cb.HELIX_FILES, cb.HELIX_SHA256)
         mine.append(os.path.join(CB, 'dec_helix.c'))
@@ -101,8 +102,8 @@ def main():
             hot.append(os.path.join(cb.HELIX, 'sbrqmf.c'))
     os.makedirs(out, exist_ok=True)
     if target != 'host':                                            # the screens: ui.c, screen.c, osk.c and the font they draw with
-        mine += [os.path.join(HERE, f) for f in ('ui.c', 'screen.c', 'osk.c')]
-        font(work)
+        mine += [os.path.join(home, f) for f in ui]
+        fonts(work)
 
     if target == 'host':
         cc = shutil.which('cc') or shutil.which('gcc') or sys.exit('host: no cc on the PATH (run it under Linux or WSL)')
