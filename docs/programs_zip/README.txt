@@ -1,4 +1,4 @@
-Loadable programs for the PicoMite, firmware 8.00.00RC7
+Loadable programs for the PicoMite, firmware 8.00.00RC8
 =====================================================
 
 These programs are written in C and C++ and run with MMBasic's RUN command
@@ -74,6 +74,17 @@ or later (nn_digits.bas any 8.00.00 with PSRAM); GIT needs 8.00.00RC6 or
 later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
 with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
 on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026.
+
+Changed since 8.00.00RC7's zip of 20 December 2026:
+  radio     starts with a station playing when it is given -play and the
+            station's name, joins a station again by itself when it drops,
+            and dims the screen when nobody has touched it or pressed a key
+            for a minute
+  apple2    on a PicoCalc, CapsLk changes between capitals and lower case
+  quest     Full Throttle no longer stops at its motorcycle race, and later
+            fixes of ScummVM's own (in 8.00.00RC7's zip from 22 December)
+No other program has changed.
+
 PicoMite_App_User_Guide.pdf, in the supplementary manuals, describes every
 program.
 
@@ -322,7 +333,8 @@ them with F11.
 
 Ctrl-C is an Apple key here, so it does not end the program. The first USB
 gamepad is the Apple's joystick. On the PicoCalc, F11 is Ctrl+Shift+F1 and
-Ctrl+Alt+End is Ctrl+Alt+Shift+Del. On a Pico Computer 3 at 315 MHz it has
+Ctrl+Alt+End is Ctrl+Alt+Shift+Del, and the Apple starts in capitals: CapsLk
+gives lower case, and capitals again. On a Pico Computer 3 at 315 MHz it has
 37% of its time to spare, and on the PicoCalc at 436 MHz 56%. Its chapter of
 PicoMite_App_User_Guide.pdf has the disk menu and the rest of the keys.
 
@@ -426,7 +438,7 @@ an empty disk to copy: put it in a drive, and DSKINIT formats it.
 
 On a Pico Computer 3 it needs the CPU at 378 MHz or more to draw every frame:
 OPTION RESOLUTION 640,378000 (or 640,472000 from 8.00.00RC6, with 23% to
-spare, or 640,496000 after 8.00.00RC7, for monitors that do not accept 75 Hz).
+spare, or 640,496000 from 8.00.00RC8, for monitors that do not accept 75 Hz).
 At 315 MHz it keeps the Dragon's speed but draws about two frames in three. On
 firmware 8.00.00RC5 do not use 640,504000: there it stopped with a fault. The
 PicoCalc draws every frame. Its chapter of PicoMite_App_User_Guide.pdf has the
@@ -647,6 +659,7 @@ Internet radio
 --------------
   RUN "B:/radio/radio.app"
   RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
+  RUN "B:/radio/radio.app", "-play BBC Radio 4"
 
 Internet radio stations and podcasts through the PicoMite's own sound, on
 the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware with OPTION
@@ -659,7 +672,9 @@ sent, as the BBC's do for about six hours, the B key goes back by minutes or
 to a time of day, so a concert can be heard from its start. Its screen is
 320 pixels wide on every board, worked from the keyboard or from a terminal
 on the console; an address after the comma plays that station at once,
-without the screen. On the WebMiteRP2350USB firmware (an RP2350B module with
+without the screen, and -play and a station's name opens the screen with
+that station playing: a favourite of that name first, then the directory's.
+On the WebMiteRP2350USB firmware (an RP2350B module with
 WiFi and PSRAM, an LCD panel and a USB keyboard) the screen needs a buffered
 panel: an OPTION LCDPANEL type whose name ends in BUFF.
 
