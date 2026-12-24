@@ -50,7 +50,6 @@ write stops the console from receiving.
 
 uint32_t lfs_crc(uint32_t crc, const void *buffer, size_t size); // littlefs: reflected CRC-32, the one ZMODEM uses
 char *ProgramReceiveBuffer(int *size);                          // XModem.c: program memory, as XMODEM does it
-char *ProgramToText(char *name);
 
 #define ZPAD '*'
 #define ZDLE 0x18
@@ -155,9 +154,10 @@ typedef struct
     const char *target;   // receiving: the file to write
     bool batch;           // receiving: "*" or "dir/*", every file under the sender's name
     int dirlen;           // receiving a batch: the length of the directory in name, before the sender's name
-    unsigned char *prog;  // the program: received into (RECEIVE, CRUNCH with no file name) or sent from (SEND)
+    unsigned char *prog;  // receiving: the program's buffer (RECEIVE, CRUNCH with no file name)
     unsigned char *progp; // receiving: where the program's next byte goes
-    int progmax;          // receiving: the size of the program buffer; sending: the length of the program
+    int progmax;          // receiving: the size of the program buffer; sending: the length of the program's text
+    progtext_t *text;     // sending: the program (SEND with no file name)
     bool crunch;          // receiving: ZMODEM CRUNCH
     char name[FF_MAX_LFN];
     bool gothdr;      // sending: a header from the receiver is in RxType/RxHdr
@@ -977,7 +977,7 @@ static bool zsendinit(zrx_t *z)
 // send the program or the open file z->fnbr, under the name z->name: false if the session has ended
 static bool zsendfile(zrx_t *z)
 {
-    uint32_t size = z->prog                                 ? (uint32_t)z->progmax
+    uint32_t size = z->text                                 ? (uint32_t)z->progmax
                     : filesource[z->fnbr] == FLASHFILE ? (uint32_t)lfs_file_size(&lfs, FileTable[z->fnbr].lfsptr)
                                                        : (uint32_t)f_size(FileTable[z->fnbr].fptr);
     uint8_t info[FF_MAX_LFN + 32];
@@ -1016,7 +1016,9 @@ static bool zsendfile(zrx_t *z)
             if (pos > size)
                 pos = size;
             start = pos;
-            if (!z->prog)
+            if (z->text)
+                ProgTextSeek(z->text, pos);
+            else
             {
                 positionfile(z->fnbr, pos, true);
                 if (filesource[z->fnbr] == NONEFILE) // a failed seek closes the file (on A: FSerror is the new position)
@@ -1029,13 +1031,12 @@ static bool zsendfile(zrx_t *z)
             ZSbHdr(z, ZDATA);
             frame = true;
         }
-        const uint8_t *data = z->stage;
         unsigned int n = 0;
         if (pos < size)
         {
             n = size - pos < ZMAXDATA ? size - pos : ZMAXDATA;
-            if (z->prog)
-                data = z->prog + pos;
+            if (z->text)
+                n = ProgTextRead(z->text, (char *)z->stage, n);
             else
             {
                 FSerror = 0;
@@ -1049,7 +1050,7 @@ static bool zsendfile(zrx_t *z)
         }
         pos += n;
         uint8_t term = pos >= size ? ZCRCE : pos - start >= z->window ? ZCRCW : ZCRCG;
-        ZSdata(z, data, n, term);
+        ZSdata(z, z->stage, n, term);
         if (term == ZCRCE)
         {
             ZStoHdr(z, pos);
@@ -1137,6 +1138,7 @@ void cmd_zmodem(void)
     THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
     bool send = false, crunch = false;
     char *fname = NULL, *prog = NULL;
+    progtext_t *text = NULL;
     int progsize = 0;
     switch (mytoupper(*cmdline))
     {
@@ -1169,16 +1171,19 @@ void cmd_zmodem(void)
             StandardError(10);
         if (send)
         {
-            prog = ProgramToText(progname);
-            progsize = strlen(prog);
+            text = ProgTextOpen(progname);
+            progsize = ProgTextSize(text);
         }
         else
             prog = ProgramReceiveBuffer(&progsize);
     }
     zrx_t *z = GetTempMemory(sizeof(zrx_t));
-    if (prog)
+    if (prog || text)
     {
         z->prog = z->progp = (unsigned char *)prog;
+        z->text = text;
+        if (text)
+            z->stage = GetTempMemory(ZMAXDATA);
         z->progmax = progsize;
         z->crunch = crunch;
         if (crunch)
@@ -1246,7 +1251,7 @@ void cmd_zmodem(void)
             error("$ (files received: %)", z->err, z->files); // the ones before it are complete
         error("$", z->err);
     }
-    if (prog && !send)
+    if (prog)
     {
         // into program memory, as XMODEM
         if (!z->files)
@@ -1276,7 +1281,7 @@ void cmd_zmodem(void)
         }
         MMPrintString("\r\n");
     }
-    if (prog)
+    if (prog || text)
     {
         cmdline = NULL;
         do_end(false);

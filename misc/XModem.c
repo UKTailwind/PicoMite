@@ -88,7 +88,7 @@ static const unsigned short crc16_ccitt_table[256] = {
     0xef1f, 0xff3e, 0xcf5d, 0xdf7c, 0xaf9b, 0xbfba, 0x8fd9, 0x9ff8,
     0x6e17, 0x7e36, 0x4e55, 0x5e74, 0x2e93, 0x3eb2, 0x0ed1, 0x1ef0};
 
-void xmodemTransmit(char *p, int fnbr, long data_size);
+void xmodemTransmit(progtext_t *text, int fnbr);
 void xmodemReceive(char *sp, int maxbytes, int fnbr, int crunch);
 int FindFreeFileNbr(void);
 bool rcvnoint = false;
@@ -105,55 +105,88 @@ char *ProgramReceiveBuffer(int *size)
     return GetTempMemory(XMODEMBUFFERSIZE);
 }
 
-// the program in memory as text, each line ending in CR LF, for XMODEM and ZMODEM SEND with no file name.
-// A first line of "'#" (the file LOAD read the program from) is left out, and copied to name if name is not NULL.
-char *ProgramToText(char *name)
+/* The program in memory as text, each line ending in CR LF, for XMODEM and ZMODEM SEND with no file name.  It is
+   expanded a line at a time as it is sent.  (It used to be expanded whole, into a buffer of nearly all the heap whatever
+   the program's size, and one multi-line IF was enough for "Not enough memory": the prompt keeps a table of them in the
+   heap.)  A first line of "'#" (the file LOAD read the program from) is left out. */
+
+// the next line of the program into t->line: false at the end of the program
+static bool ProgTextLine(progtext_t *t)
 {
-    char *buf, *p, *fromp;
-    int nbrlines = 0;
+    t->at = t->len = 0;
+    if (*t->next != T_NEWLINE)
+        return false;
+    t->next = llist((unsigned char *)t->line, t->next);
+    t->len = strlen(t->line);
+    t->line[t->len++] = '\r';
+    t->line[t->len++] = '\n';
+    return true;
+}
+
+// back to the first line; the name in a "'#" line goes to name (FF_MAX_LFN bytes) if that is not NULL
+static void ProgTextStart(progtext_t *t, char *name)
+{
+    t->next = ProgMemory;
+    t->pos = 0;
+    if (ProgTextLine(t) && t->line[0] == '\'' && t->line[1] == '#')
+    {
+        if (name != NULL)
+            snprintf(name, FF_MAX_LFN, "%.*s", t->len - 4, &t->line[2]);
+        t->len = 0;
+    }
+}
+
+progtext_t *ProgTextOpen(char *name)
+{
+    progtext_t *t;
     closeframebuffer('A');
     CloseAudio(1);
-    ClearVars(0, true);
-#ifdef STRUCTENABLED
-    // Clear structure type definitions to free heap memory
-    for (int i = 0; i < MAX_STRUCT_TYPES; i++)
+    ClearVars(0, true); // (a program's arrays may have left no room even for this)
+    t = GetTempMemory(sizeof(progtext_t));
+    ProgTextStart(t, name);
+    return t;
+}
+
+// the next n bytes of the text, or as many as there are
+int ProgTextRead(progtext_t *t, char *to, int n)
+{
+    int done = 0;
+    while (done < n)
     {
-        if (g_structtbl[i] != NULL)
+        int k = t->len - t->at;
+        if (k == 0)
         {
-            FreeMemorySafe((void **)&g_structtbl[i]);
+            if (!ProgTextLine(t))
+                break;
+            continue;
         }
+        if (k > n - done)
+            k = n - done;
+        if (to != NULL)
+            memcpy(to + done, &t->line[t->at], k);
+        t->at += k;
+        done += k;
     }
-    g_structcnt = 0;
-#endif
-    HeapReleaseForBuffer(); // (the variables are cleared and ClearExternalIO has stopped the interrupts)
-    buf = GetTempMemory(XMODEMBUFFERSIZE);
-    // we must copy program memory into RAM expanding tokens as we go
-    fromp = (char *)ProgMemory;
-    p = buf; // the RAM buffer
-    while (1)
-    {
-        if (*fromp == T_NEWLINE)
-        {
-            fromp = (char *)llist((unsigned char *)p, (unsigned char *)fromp); // expand the line into the buffer
-            nbrlines++;
-            if (!(nbrlines == 1 && p[0] == '\'' && p[1] == '#'))
-            {
-                p += strlen(p);
-                if ((p - buf) > (XMODEMBUFFERSIZE - STRINGSIZE))
-                    StandardError(29);
-                *p++ = '\r';
-                *p++ = '\n';
-                *p = 0; // terminate that line
-            }
-            else if (name != NULL)
-                strcpy(name, &p[2]);
-        }
-        if (fromp[0] == 0 || fromp[0] == 0xff)
-            break; // finally, is it the end of the program?
-    }
-    --p;
-    *p = 0; // erase the last line terminator
-    return buf;
+    t->pos += done;
+    return done;
+}
+
+// to pos bytes from the start of the text: from the first line again if that is behind us
+void ProgTextSeek(progtext_t *t, int pos)
+{
+    if (pos < t->pos)
+        ProgTextStart(t, NULL);
+    ProgTextRead(t, NULL, pos - t->pos);
+}
+
+// the length of the text, which is left at its start
+int ProgTextSize(progtext_t *t)
+{
+    int size;
+    ProgTextSeek(t, 0);
+    size = ProgTextRead(t, NULL, 0x7fffffff);
+    ProgTextSeek(t, 0);
+    return size;
 }
 
 #if defined(rp2350) && !defined(USBKEYBOARD)
@@ -204,8 +237,7 @@ void MIPS16 cmd_xmodem(void)
         }
         else
         {
-            buf = ProgramToText(NULL);
-            xmodemTransmit(buf, 0, 0); // send it off
+            xmodemTransmit(ProgTextOpen(NULL), 0); // send it off
         }
     }
     else
@@ -235,10 +267,9 @@ void MIPS16 cmd_xmodem(void)
         }
         else
         {
-            int fsize = FileSize(fname);
             if (!BasicFileOpen(fname, fnbr, FA_READ))
                 return;
-            xmodemTransmit(NULL, fnbr, fsize);
+            xmodemTransmit(NULL, fnbr);
         }
         FileClose(fnbr);
     }
@@ -506,22 +537,15 @@ void xmodemReceive(char *sp, int maxbytes, int fnbr, int crunch)
 }
 
 // XMODEM transmit function
-// p: pointer to data in memory (NULL if sending from file)
+// text: the program in memory (NULL if sending from file)
 // fnbr: file number if sending from file
-// data_size: size of data to send (0 to auto-calculate from string or read until EOF)
-void xmodemTransmit(char *p, int fnbr, long data_size)
+void xmodemTransmit(progtext_t *text, int fnbr)
 {
     unsigned char buf[XPACKET_SIZE];
     int packet_num = 1; // XMODEM starts at packet 1
     int c;
     int use_crc = 0;
-    long bytes_sent = 0;
     int retry;
-    // Calculate data size if not provided
-    if (data_size == 0 && p != NULL)
-    {
-        data_size = strlen(p);
-    }
 
     // Wait for receiver to request start (NAK)
     for (retry = 0; retry < 60; retry++)
@@ -555,23 +579,13 @@ void xmodemTransmit(char *p, int fnbr, long data_size)
     {
         int data_len = 0;
 
-        // Check if we're done
-        if (p != NULL && bytes_sent >= data_size)
-            break;
-        if (p == NULL && FileEOF(fnbr))
-            break;
-
         // Read data for this packet
         memset(buf, 0, XPACKET_SIZE); // Fill with NULL (padding)
 
-        if (p != NULL)
+        if (text != NULL)
         {
             // From memory
-            while (data_len < XPACKET_SIZE && bytes_sent + data_len < data_size)
-            {
-                buf[data_len] = *p++;
-                data_len++;
-            }
+            data_len = ProgTextRead(text, (char *)buf, XPACKET_SIZE);
         }
         else
         {
@@ -645,7 +659,6 @@ void xmodemTransmit(char *p, int fnbr, long data_size)
         }
 
         packet_num = (packet_num + 1) & 0xFF;
-        bytes_sent += data_len;
     }
 
     // Send EOT

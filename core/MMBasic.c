@@ -1285,15 +1285,18 @@ void VarChunksForget(void)
 // A command about to take nearly the whole heap as one buffer (EDIT, LIBRARY
 // SAVE, LOAD, AUTOSAVE APPEND, XMODEM) gives back first what is made again
 // before it is next needed: the index of names and the symbol bindings with
-// the parameter layouts (PrepareProgram makes them, RestoreContext too), and
-// the chunks of variables' records (RUN seeds them; until then a variable
-// takes a chunk as it needs one).  Every variable must have been cleared and
-// the user's interrupts stopped, so that nothing is left to write to a record.
+// the parameter layouts (PrepareProgram makes them, RestoreContext too), the
+// table of multi-line IFs (PrepareProgram's too: the prompt has made it again
+// even when no program has run), and the chunks of variables' records (RUN
+// seeds them; until then a variable takes a chunk as it needs one).  Every
+// variable must have been cleared and the user's interrupts stopped, so that
+// nothing is left to write to a record.
 void MIPS16 HeapReleaseForBuffer(void)
 {
     int c;
     NameIndexFree();
     SymBindFree();
+    IfTableFree();
     for (c = 0; c < g_varmem.chunks; c++)
         FreeMemorySafe((void **)&g_varmem.chunk[c]);
     for (c = 0; c < (int)(sizeof(g_varmem.lchunk) / sizeof(g_varmem.lchunk[0])); c++)
