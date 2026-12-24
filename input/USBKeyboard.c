@@ -475,7 +475,7 @@ static int mouse_field_value(const uint8_t *p, const mouse_field_t *f)
  *         depends on it — MOUSE_TYPE_UNKNOWN with layout_valid set still
  *         decodes correctly via the field table)
  */
-mouse_report_type_t analyze_mouse_descriptor(const uint8_t *desc_report, uint16_t desc_len, mouse_info_t *info)
+mouse_report_type_t MIPS16 analyze_mouse_descriptor(const uint8_t *desc_report, uint16_t desc_len, mouse_info_t *info)
 {
 	if (!info)
 		return MOUSE_TYPE_UNKNOWN;
@@ -770,7 +770,7 @@ static uint32_t touch_read_bits(const uint8_t *bytes, uint16_t bit_offset, uint8
  * screen with at least one Finger collection; otherwise returns false
  * and leaves *info zeroed.
  */
-bool analyze_touch_descriptor(const uint8_t *desc_report, uint16_t desc_len, touch_info_t *info)
+bool MIPS16 analyze_touch_descriptor(const uint8_t *desc_report, uint16_t desc_len, touch_info_t *info)
 {
 	if (!desc_report || !info || desc_len == 0)
 		return false;
@@ -2687,7 +2687,9 @@ int FindFreeSlot(uint8_t itf_protocol)
 //   tuh_hid_report_info_t report_info[MAX_REPORT];
 // }hid_info[CFG_TUH_HID];
 
-void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_report, uint16_t desc_len)
+// MIPS16 (-Os) on this, tuh_hid_umount_cb and the two analyze_..._descriptor functions (2026-12-24): they run once, as a
+// device is plugged in or taken out. 1.2 KB of flash; PicoMiteRP2040VGAUSB had gone 216 bytes over.
+void MIPS16 tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_report, uint16_t desc_len)
 {
 	__dsb();
 	uint16_t pid, vid;
@@ -3201,7 +3203,7 @@ buttons:
 	}
 	nunstruct[n].x0 = b;
 }
-void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance)
+void MIPS16 tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance)
 {
 	__dsb();
 	int i;
