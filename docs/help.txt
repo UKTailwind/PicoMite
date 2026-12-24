@@ -384,9 +384,9 @@ MAP RESET                  XMODEM
 MAP SET                    XMODEM SEND
 MATH                       XOR
 MATH ADD                   YMODEM
-MATH AES128                YMODEM SEND
-MATH CLAMP                 ZMODEM
-MATH CONV2D                ZMODEM SEND
+MATH AES128                ZMODEM
+MATH CLAMP                 ZMODEM SEND
+MATH CONV2D
 
 ~FUNCTIONS
 MMBasic functions
@@ -1994,16 +1994,14 @@ this the build enforces a CPU-speed range:
 
   - MIN_CPU = 200 MHz - the safe floor for BLE on RP2350. Below
   this the BLE stack can't reliably keep up with AutoSave paste-ins
-  or XMODEM/YMODEM transfers.
-  - MAX_CPU = 396 MHz - comfortable overclock headroom for
-  RP2350-A on Pico 2 W. Lower than the standard PicoMite ceiling so
-  the cyw43 SPI link stays well within its 50 MHz rating even when
-  the PIO divider scaling rounds up.
+  or XMODEM transfers.
+  - MAX_CPU = 472 MHz - the same limit as the other RP2350
+  PicoMite versions. Not every board runs at the highest speeds.
 
 ResetOptions (triggered on first boot after flashing, or after any
 MagicKey change) sets Option.CPU_Speed to 200 MHz. You can
 adjust within bounds via OPTION CPU but the firmware rejects values
-outside [200000, 396000].
+outside [200000, 472000].
 
 When pasting very large programs over BT, prefer AUTOSAVE N
 (no-echo). The echo path roughly doubles BLE traffic; suppressing it
@@ -6686,6 +6684,11 @@ program use LIST ALL.
 LIST ALL will list the program without pauses.  This is useful if you wish to
 transfer the program to a terminal emulator on a PC that has the ability to
 capture its input stream to a file.
+A listing writes ? as Print and adds spaces, so a line can be longer in a
+listing than it was when it was typed.  A line that would be more than 255
+characters is listed in a short form, with ? for Print and without the spaces
+that are not needed.  It is the same line: EDIT and SAVE show it in the same
+way.
 If the optional 'fname$' is specified then that file on the Flash Filesystem
 or SD Card will be listed.
 NOT PICOMITEMIN LIST ALL #nbr sends the listing to a serial communications
@@ -9054,6 +9057,9 @@ Valid returns are:
         -1   Connection failed
         -2   No matching SSID found (could be out of range, or down)
         -3   Authentication failure
+In a program both of these, and MM.INFO$(IP ADDRESS), wait for a network that
+is still being joined in the first 30 seconds after a start (see Connecting to
+a WiFi Network).
 
 ~MM.INFO(TELNET)
 MM.INFO(TELNET)
@@ -11102,6 +11108,8 @@ Supported country codes:
   KE KR LI LT LU LV MT MX MY NG NL NO NZ PE PH PL PT SE SG  SI SK TH TR TW US
   ZA XX or
 WW (worldwide, default)
+The network is joined in the background, for as long as it takes: see
+Connecting to a WiFi Network in the chapter WiFi and Internet Functions.
 
 eg. OPTION WIFI "mysid","mypassword","myPico","DE"
 
@@ -16316,6 +16324,9 @@ WEB
 
 WIFI VERSIONS ONLY
 The WEB commands are used to manage the Internet capability of the WebMite.
+If the network is still being joined in the first 30 seconds after a start, a
+WEB command that needs it waits for it.  After that the error is "WIFI not
+connected".
 
 ~WEB CLOSE TCP CLIENT
 WEB CLOSE TCP CLIENT
@@ -16333,7 +16344,9 @@ WEB CONNECT [ssid$, passwd$, [name$] [,ipaddress$, mask$, gateway$]
 This command, with no optional parameters, will connect to the default network
 if possible (as previously set with OPTION WIFI) or with the optional
 parameters will connect to the network specified and also set up the OPTION
-WIFI for future use.
+WIFI for future use.  It waits up to 30 seconds for the connection and prints
+the result.  If there is no connection by then it goes on trying in the
+background, unless the password was refused.
 An optional two letter ISO country code can be given as the last parameter to
 set the WiFi regulatory domain - see OPTION WIFI for the details.
 
@@ -16453,11 +16466,13 @@ WEB SCAN [array%()]
 Scans for all available wifi connections. If 'array%()' is specified the
 output will be stored in a Longstring, otherwise output will be to the
 console. The command can be used whether or not a network connection is
-already active.  On the PicoMitePC3 with Bluetooth on (OPTION RADIO BOTH) the
-radio is given to the WiFi for the few seconds the scan takes, as otherwise
-Bluetooth's share of it makes the scan miss networks and report wrong signal
-strengths: meanwhile a Bluetooth speaker's sound stops and other Bluetooth
-links wait.
+already active.  Each access point is listed separately, with its signal
+strength, channel and MAC address, so a network that has a repeater is listed
+more than once (up to 100 access points are listed).  On the PicoMitePC3 with
+Bluetooth on (OPTION RADIO BOTH) the radio is given to the WiFi for the few
+seconds the scan takes, as otherwise Bluetooth's share of it makes the scan
+miss networks and report wrong signal strengths: meanwhile a Bluetooth
+speaker's sound stops and other Bluetooth links wait.
 
 ~WEB TCP CLIENT READ
 WEB TCP CLIENT READ buff%() [,timeout]
@@ -16821,9 +16836,9 @@ there.
 In both cases you can also specify 'file$' which will transfer the data
 to/from a file on the Flash Filesystem or SD Card.  If the file already exists
 it will be overwritten when receiving a file.
-Note that the data is buffered in RAM which limits the maximum transfer size.
-This command also creates a backup of the program in flash memory which will
-be automatically retrieved if the CPU is reset of the power is lost.
+Note that a program being received is buffered in RAM which limits its maximum
+size.  This command also creates a backup of the program in flash memory which
+will be automatically retrieved if the CPU is reset of the power is lost.
 The CRUNCH option works like RECEIVE but will remove all comments, blank lines
 and unnecessary spaces from the program before saving. This can be used on
 large programs to allow them to fit into limited memory.
@@ -16843,43 +16858,12 @@ XOR
 Described with the rest of its family:  HELP OPERATORS
 
 ~YMODEM
-YMODEM is the first word of several entries:
-
-YMODEM SEND
-
-List them all with:  HELP YMODEM*
-
-~YMODEM SEND
-YMODEM SEND
-or
-YMODEM SEND file$
-or
-YMODEM RECEIVE
-or
-YMODEM RECEIVE file$
-or
-YMODEM CRUNCH
+YMODEM
 
 RP2350 NON-USB VERSIONS ONLY
-This command mimics XMODEM but transfers files much faster (>10x) over a CDC
-serial link YMODEM is different from XMODEM in that the message carries the
-filename. This means that when you send a file from the Pico to a computer the
-receiving program will use automatically use the same name as you send.  In
-case the file already exists the receiver will automatically increment a
-version number on the name of the file received. fred1.bas, fred2.bas etc.
-When sending from memory with YMODEM S there are two possibilities.  In the
-case that the file was loaded from the A: or B: drives it will contain a
-hidden filename and this will be used. In the case of a file created through
-the editor or autosaved the receiving file will automatically have the name
-FILEn.DAT It is the responsibility of the receiving program to specify where
-the file will be saved.  In the case of teraterm this is an option you set on
-the general setting screen "File transfer folder" When receiving a file on the
-Pico, you have complete freedom to specify the name and directory in the
-normal way  NB: YMODEM is very sensitive to the quality of the connection and
-the USB implementation on the host. If it doesn't work for you continue to use
-XMODEM
-The ZMODEM command does the same job and also recovers from transmission
-errors.
+This command has been removed.  It now stops with the error "YMODEM has been
+removed: use ZMODEM".  The ZMODEM command does the same job faster and also
+recovers from transmission errors.
 
 ~ZMODEM
 ZMODEM is the first word of several entries:

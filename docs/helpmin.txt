@@ -384,9 +384,9 @@ MAP RESET                  XMODEM
 MAP SET                    XMODEM SEND
 MATH                       XOR
 MATH ADD                   YMODEM
-MATH AES128                YMODEM SEND
-MATH CLAMP                 ZMODEM
-MATH CONV2D                ZMODEM SEND
+MATH AES128                ZMODEM
+MATH CLAMP                 ZMODEM SEND
+MATH CONV2D
 
 ~FUNCTIONS
 MMBasic functions
@@ -9209,7 +9209,8 @@ that halts a running program).
 WEB
 
 WIFI VERSIONS ONLY The WEB commands are used to manage the Internet capability
-of the WebMite.
+of the WebMite. If the network is still being joined in the first 30 seconds
+after a start, a WEB command that needs it waits for it.
 
 ~WEB CLOSE TCP CLIENT
 WEB CLOSE TCP CLIENT
@@ -9225,9 +9226,8 @@ WEB CONNECT [ssid$, passwd$, [name$] [,ipaddress$, mask$, gateway$]
 This command, with no optional parameters, will connect to the default network
 if possible (as previously set with OPTION WIFI) or with the optional
 parameters will connect to the network specified and also set up the OPTION
-WIFI for future use. An optional two letter ISO country code can be given as
-the last parameter to set the WiFi regulatory domain - see OPTION WIFI for the
-details.
+WIFI for future use. It waits up to 30 seconds for the connection and prints
+the result.
 
 ~WEB MQTT CLOSE
 WEB MQTT CLOSE
@@ -9501,28 +9501,10 @@ XOR
 Described with the rest of its family:  HELP OPERATORS
 
 ~YMODEM
-YMODEM is the first word of several entries:
+YMODEM
 
-YMODEM SEND
-
-List them all with:  HELP YMODEM*
-
-~YMODEM SEND
-YMODEM SEND
-or
-YMODEM SEND file$
-or
-YMODEM RECEIVE
-or
-YMODEM RECEIVE file$
-or
-YMODEM CRUNCH
-
-RP2350 NON-USB VERSIONS ONLY This command mimics XMODEM but transfers files
-much faster (>10x) over a CDC serial link YMODEM is different from XMODEM in
-that the message carries the filename. This means that when you send a file
-from the Pico to a computer the receiving program will use automatically use
-the same name as you send.
+RP2350 NON-USB VERSIONS ONLY This command has been removed. It now stops with
+the error "YMODEM has been removed: use ZMODEM".
 
 ~ZMODEM
 ZMODEM is the first word of several entries:

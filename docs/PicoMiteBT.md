@@ -210,7 +210,7 @@ If you prefer using your existing terminal (Tera Term on Windows,
 PuTTY on Linux, `telnet` on macOS) instead of ble_term, `ble_bridge.py`
 forwards BLE NUS over TCP and you connect a Telnet client to
 `127.0.0.1:5555`. The bridge speaks full Telnet NVT (IAC doubling,
-CR-NUL stuffing) so XMODEM and YMODEM work the same as in WEB build.
+CR-NUL stuffing) so XMODEM works the same as in WEB build.
 
 The detailed per-OS setup follows. **If you're new here, use `ble_term`
 above — it's simpler and covers all three OSes from one script.**
@@ -518,9 +518,7 @@ not a real limitation — mentioned only because it's a common question.
 RFCOMM-class throughput is not the goal — this is a console link.
 Typical sustained throughput is ~5-20 KB/s depending on the host's BLE
 stack and connection parameters. Fast enough for typing, listing
-programs, and **both `XMODEM` and `YMODEM`** transfers (YMODEM in
-particular is a strict 8-bit-clean test of the whole pipeline and
-runs through cleanly at 200 MHz CPU). Not suited for moving large
+programs, and `XMODEM` transfers. Not suited for moving large
 binary files end-to-end.
 
 ### CPU speed bounds
@@ -532,16 +530,14 @@ this the build enforces a CPU-speed range:
 
 - **`MIN_CPU = 200 MHz`** — the safe floor for BLE on RP2350. Below
   this the BLE stack can't reliably keep up with `AutoSave` paste-ins
-  or `XMODEM`/`YMODEM` transfers.
-- **`MAX_CPU = 396 MHz`** — comfortable overclock headroom for
-  RP2350-A on Pico 2 W. Lower than the standard PicoMite ceiling so
-  the cyw43 SPI link stays well within its 50 MHz rating even when
-  the PIO divider scaling rounds up.
+  or `XMODEM` transfers.
+- **`MAX_CPU = 472 MHz`** — the same limit as the other RP2350
+  PicoMite versions. Not every board runs at the highest speeds.
 
 `ResetOptions` (triggered on first boot after flashing, or after any
 `MagicKey` change) sets `Option.CPU_Speed` to **200 MHz**. You can
 adjust within bounds via `OPTION CPU` but the firmware rejects values
-outside `[200000, 396000]`.
+outside `[200000, 472000]`.
 
 When pasting very large programs over BT, prefer **`AUTOSAVE N`**
 (no-echo). The echo path roughly doubles BLE traffic; suppressing it
@@ -672,7 +668,7 @@ Everything below applies to both, unless it says otherwise.
 | Mice | Bluetooth LE, a Classic keyboard's touchpad, and PS/2 | Bluetooth LE, a Classic keyboard's touchpad, and USB |
 | Audio | a Bluetooth speaker or an I2S DAC | a Bluetooth speaker or an I2S DAC |
 | Serial ports | COM1, COM2, and a Bluetooth serial device as COM7 | COM1, COM2, USB serial devices as COM3 to COM6, and a Bluetooth serial device as COM7 |
-| CPU speed | 200 to 396 MHz, set with `OPTION CPUSPEED` | set by the HDMI resolution |
+| CPU speed | 200 to 472 MHz, set with `OPTION CPUSPEED` | set by the HDMI resolution |
 | Largest program | 208 KB | 180 KB |
 | MMBasic heap | 320 KB | 220 KB |
 
@@ -940,7 +936,7 @@ link"), which are useful when reporting a problem.
   that need it, such as `PLAY MIDI` and `PLAY STREAM`). The audio outputs
   are Bluetooth and an I2S DAC.
 - PicoMiteRP2350BTH: a PS/2 keyboard (a PS/2 mouse still works).
-- PicoMiteHDMIBTH: PS/2 devices, the `CAMERA` commands and `YMODEM`, and
+- PicoMiteHDMIBTH: PS/2 devices, the `CAMERA` commands, and
   the full set of HDMI resolutions (it has the same reduced set as the
   PicoMiteHDMIWEB).
 - WiFi, on both.

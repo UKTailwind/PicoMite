@@ -495,7 +495,7 @@ pdf.chapter_body(
 )
 
 pdf.section_title('Transparency')
-pdf.code_block("SPRITE TRANSPARENT colour_index")
+pdf.code_block("SPRITE SET TRANSPARENT colour_index")
 pdf.chapter_body(
     "Default is 0 (BLACK). Any sprite pixel matching this index is not drawn, allowing "
     "the wall/floor behind to show through."

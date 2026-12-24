@@ -382,9 +382,9 @@ MAP RESET                  XMODEM
 MAP SET                    XMODEM SEND
 MATH                       XOR
 MATH ADD                   YMODEM
-MATH AES128                YMODEM SEND
-MATH CLAMP                 ZMODEM
-MATH CONV2D                ZMODEM SEND
+MATH AES128                ZMODEM
+MATH CLAMP                 ZMODEM SEND
+MATH CONV2D
 
 ~FUNCTIONS
 MMBasic functions
@@ -5419,22 +5419,7 @@ XOR
 Described with the rest of its family:  HELP OPERATORS
 
 ~YMODEM
-YMODEM is the first word of several entries:
-
-YMODEM SEND
-
-List them all with:  HELP YMODEM*
-
-~YMODEM SEND
-YMODEM SEND
-or
-YMODEM SEND file$
-or
-YMODEM RECEIVE
-or
-YMODEM RECEIVE file$
-or
-YMODEM CRUNCH
+YMODEM
 
 ~ZMODEM
 ZMODEM is the first word of several entries:

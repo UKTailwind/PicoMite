@@ -150,7 +150,7 @@ CPU RESTART
 
 The board restarts and starts the program. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
 
-**With Wi-Fi.** If `OPTION WIFI` is set, the board joins your network as it starts. With firmware newer than V8.00.00RC7 it does not wait for that: the program starts at once, and the board goes on trying to join in the background for as long as it takes. A program that needs the network waits for it where it first asks, for up to half a minute from the start, so the programs in this guide need nothing added. With V8.00.00RC7 and older the board joins first, which takes a few seconds, or up to half a minute if the network cannot be found, and then starts the program.
+**With Wi-Fi.** If `OPTION WIFI` is set, the board joins your network as it starts. From V8.00.00RC8 it does not wait for that: the program starts at once, and the board goes on trying to join in the background for as long as it takes. A program that needs the network waits for it where it first asks, for up to half a minute from the start, so the programs in this guide need nothing added. The PicoMitePicoCalc and the WebMiteRP2350USB are different: they set their clock from the network as they start, and the program waits for that, for up to half a minute, unless `OPTION TIMEZONE` is OFF or `OPTION RTC AUTO ENABLE` is set. With V8.00.00RC7 and older every board joins first, which takes a few seconds, or up to half a minute if the network cannot be found, and then starts the program.
 
 - **To turn it off**, type `OPTION AUTORUN OFF`.
 - **To start a different program**, do the same again with `FLASH OVERWRITE 1` in place of `FLASH SAVE 1`.
@@ -1166,12 +1166,12 @@ XRoar follows every cycle of the Dragon's processor and every line of its video 
 <!-- widths: 40,60 -->
 | CPU speed | On a PicoComputer 3 |
 |---|---|
-| 496 MHz: `OPTION RESOLUTION 640,496000` | The Dragon's full speed, every frame drawn, with 29% to 31% of the time to spare. For monitors that do not accept 75 Hz; it leaves the board very little margin. Firmware later than V8.00.00RC7 |
+| 496 MHz: `OPTION RESOLUTION 640,496000` | The Dragon's full speed, every frame drawn, with 29% to 31% of the time to spare. For monitors that do not accept 75 Hz; it leaves the board very little margin. Firmware V8.00.00RC8 or later |
 | 472 MHz: `OPTION RESOLUTION 640,472000` | The Dragon's full speed, every frame drawn, with 23% of the time to spare. Firmware V8.00.00RC6 or later |
 | 378 MHz: `OPTION RESOLUTION 640,378000` | The Dragon's full speed, every frame drawn, with 4% to 9% to spare |
 | 315 MHz, the usual 640x480 | The Dragon's full speed, but only about two frames in three are drawn, so movement is less smooth |
 
-When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place, and firmware later than V8.00.00RC7 has 496 MHz as well.
+When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place, and V8.00.00RC8 has 496 MHz as well.
 
 ### What You Need
 
@@ -2233,7 +2233,7 @@ A station's address in a string after a comma plays that station at once, withou
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 ```
 
-From the release after V8.00.00RC7, `-play` and a station's name opens the screen with that station playing:
+From V8.00.00RC8, `-play` and a station's name opens the screen with that station playing:
 
 ```
 RUN "B:/radio/radio.app", "-play BBC Radio 4"
@@ -2253,7 +2253,7 @@ The screen is the same on every board, 53 characters across where it is 320 pixe
 
 What is playing goes on playing while you look through the lists, search, or read a podcast's episodes.
 
-From the release after V8.00.00RC7, the screen goes dim when nobody has touched it or pressed a key for a minute, to spare it: the same picture in darker colours, with the sound as it was. The next key or touch brings the colours back. A key also does what it always does. A touch only brings the colours back, so that a finger put anywhere to wake the screen does not stop the radio.
+From V8.00.00RC8, the screen goes dim when nobody has touched it or pressed a key for a minute, to spare it: the same picture in darker colours, with the sound as it was. The next key or touch brings the colours back. A key also does what it always does. A touch only brings the colours back, so that a finger put anywhere to wake the screen does not stop the radio.
 
 ### Stations
 
