@@ -1,0 +1,206 @@
+diff --git a/src/amiga/amiga.c b/src/amiga/amiga.c
+index d3a7f54..9938329 100644
+--- a/src/amiga/amiga.c
++++ b/src/amiga/amiga.c
+@@ -11,6 +11,9 @@
+ #include <string.h>
+ #include "amiga_int.h"
+ #include "m68k.h"
++#ifdef AMIGA_SKIP_WAITS
++#include "m68kcpu.h"                       // (REG_PC, REG_DA)
++#endif
+ 
+ #ifndef SLICE_CC
+ #define SLICE_CC 16
+@@ -33,7 +36,7 @@ AMIGA_HOT uint16_t amiga_hpos(void) {
+     return (uint16_t)(h >= AMIGA_CC_PER_LINE ? AMIGA_CC_PER_LINE - 1 : h);
+ }
+ 
+-AMIGA_HOT static void cpu_until(uint64_t target) {
++AMIGA_HOT static void cpu_run(uint64_t target) {
+     while (A.cpu_cyc < target) {
+         A.in_cpu = true;
+         int used = m68k_execute((int)(target - A.cpu_cyc));
+@@ -43,6 +46,107 @@ AMIGA_HOT static void cpu_until(uint64_t target) {
+     }
+ }
+ 
++#ifdef AMIGA_SKIP_WAITS
++// PC3: wait loops skipped.  A game that has done its frame's work waits for the
++// next in a loop of an instruction or three that reads memory and branches back
++// (Lemmings: tst.b $20(a5) / beq, 69% of its instructions).  Each pass leaves
++// the 68000 as it found it, so nothing changes until an interrupt is taken or
++// DMA writes to memory: until then the passes are counted, not run.  cpu_cyc
++// goes on exactly as it would have, to the instruction, and the 68000 is put
++// where it would have been before the interrupt is looked at.
++//
++// Found by trying: when the 68000 has been in the same few bytes for a line,
++// one pass is run an instruction at a time.  Every instruction must be one that
++// writes no memory, none may touch the hardware (amiga_io_count), and the
++// registers must be the same after it.
++uint32_t amiga_io_count;
++uint32_t amiga_skipped;                    // cycles, for the platform's figures
++static int      w_ipl;                     // the interrupt level given to the 68000
++static bool     w_on;
++static uint64_t w_base, w_target;          // the pass begun; the slice last asked for
++static uint32_t w_off[9], w_n, w_mask;     // each instruction's end, from the pass's start
++static uint32_t w_pc, w_same, w_back = 8;
++static bool     w_due;
++
++void amiga_ipl(int level) { w_ipl = level; m68k_set_irq((unsigned)level); }
++
++static bool harmless(unsigned op) {        // writes no memory (what it does to a register is seen after)
++    switch (op >> 12) {
++    case 0x0: return (op & 0xFFC0) == 0x0800 || (op & 0xF1C0) == 0x0100 && (op & 0x38) != 0x08 ||   // BTST
++                     (op & 0xFF00) == 0x0C00 || (op & 0xFF38) == 0x0200;                            // CMPI, ANDI to Dn
++    case 0x1: case 0x2: case 0x3: return (op & 0x1C0) == 0;                                         // MOVE to Dn
++    case 0x4: return ((op & 0xFF00) == 0x4A00 && (op & 0xC0) != 0xC0) || op == 0x4E71;              // TST, NOP
++    case 0x6: return (op & 0x0F00) != 0x0100;                                                       // Bcc, BRA
++    case 0x7: return true;                                                                          // MOVEQ
++    case 0x8: case 0xC: return (op & 0x100) == 0 && (op & 0xC0) != 0xC0;                            // OR, AND to Dn
++    case 0xB: return (op & 0x100) == 0;                                                             // CMP
++    default:  return false;
++    }
++}
++
++// Where the loop has got to, cycle for cycle, run from its pass's start
++static void wait_end(void) {
++    if (!w_on) return;
++    w_on = false;
++    A.cpu_cyc = w_base;
++    if (w_base < w_target) {
++        m68k_set_irq(0);                   // (what woke it comes after this)
++        cpu_run(w_target);
++        m68k_set_irq((unsigned)w_ipl);
++    }
++}
++
++// (within the slice that ends at target: the 68000 never runs ahead of the chips)
++static bool wait_try(uint64_t target) {
++    uint r[16], sr = m68ki_get_sr();
++    const uint pc = REG_PC;
++    const uint32_t io = amiga_io_count;
++    const uint64_t from = A.cpu_cyc;
++    if (w_ipl > (int)((sr >> 8) & 7)) return false;
++    memcpy(r, REG_DA, sizeof r);
++    for (w_n = 0; w_n < 8; ) {
++        if (A.cpu_cyc >= target || !harmless(m68k_read_disassembler_16(REG_PC))) return false;
++        cpu_run(A.cpu_cyc + 1);            // one instruction
++        w_off[w_n++] = (uint32_t)(A.cpu_cyc - from);
++        if (REG_PC == pc) break;
++    }
++    if (REG_PC != pc || amiga_io_count != io || memcmp(r, REG_DA, sizeof r) || sr != m68ki_get_sr()) return false;
++    w_mask = (sr >> 8) & 7;
++    w_base = A.cpu_cyc;
++    return true;
++}
++
++AMIGA_HOT static void cpu_until(uint64_t target) {
++    if (w_due) {
++        w_due = false;
++        if (!blitter_busy() && !floppy_dma_on()) {
++            if (wait_try(target)) { w_on = true; w_target = A.cpu_cyc; w_back = 8; }
++            else if (w_back < 1024) w_back *= 2;
++        }
++    }
++    if (w_on) {
++        if (w_ipl > (int)w_mask || blitter_busy() || floppy_dma_on()) wait_end();
++        else {
++            const uint32_t pass = w_off[w_n - 1];
++            w_target = target;
++            if (A.cpu_cyc >= target) return;
++            while (w_base + pass <= target) { w_base += pass; amiga_skipped += pass; }
++            A.cpu_cyc = w_base;
++            for (uint32_t i = 0; A.cpu_cyc < target; i++) A.cpu_cyc = w_base + w_off[i];
++            return;
++        }
++    }
++    cpu_run(target);
++    const uint32_t pc = REG_PC;
++    if (pc - w_pc + 16 > 32) { w_pc = pc; w_same = 0; w_back = 8; }
++    else if (++w_same >= w_back) { w_same = 0; w_due = true; }
++}
++#else
++void amiga_ipl(int level) { m68k_set_irq((unsigned)level); }
++static inline void wait_end(void) {}
++AMIGA_HOT static void cpu_until(uint64_t target) { cpu_run(target); }
++#endif
++
+ // The 68000 RESET instruction asserts the reset line for the peripherals.
+ void amiga_cpu_reset_instr(void) {
+     cia_reset();
+@@ -186,6 +290,7 @@ void amiga_run_frame(void) {
+     // the buckets up to date at the end (the wait for the next frame is nobody's).
+     if (A.cfg.prof_clock) { prof_t = A.cfg.prof_clock(); prof_cur = AMIGA_PROF_OTHER; }
+     for (A.vpos = 0; A.vpos < A.lines; A.vpos++) run_line();
++    wait_end();                      // (the 68000 where it is, for whoever looks at it between frames)
+     denise_sync();                   // the frame is complete before anyone looks at it
+     prof_switch(AMIGA_PROF_OTHER);
+     A.vpos = 0;
+diff --git a/src/amiga/amiga_int.h b/src/amiga/amiga_int.h
+index bb78389..c91b76e 100644
+--- a/src/amiga/amiga_int.h
++++ b/src/amiga/amiga_int.h
+@@ -202,6 +202,9 @@ void     copper_dma_changed(void);
+ void     blitter_reset(void);
+ void     blitter_write(uint32_t reg, uint16_t v);
+ bool     blitter_busy(void);
++bool     floppy_dma_on(void);
++void     amiga_ipl(int level);              // (amiga.c: the 68000's interrupt level)
++extern uint32_t amiga_io_count, amiga_skipped;   // AMIGA_SKIP_WAITS: hardware reads; cycles skipped
+ bool     blitter_zero(void);
+ uint64_t blitter_done_cyc(void);                    // when the current blit ends
+ void     blitter_poll(void);                        // finish a blit whose time is up
+diff --git a/src/amiga/custom.c b/src/amiga/custom.c
+index 44043a4..811353c 100644
+--- a/src/amiga/custom.c
++++ b/src/amiga/custom.c
+@@ -139,7 +139,7 @@ AMIGA_HOT void amiga_update_ipl(void) {
+         else if (act & 0x0008) level = 2;
+         else                   level = 1;
+     }
+-    m68k_set_irq((unsigned)level);
++    amiga_ipl(level);
+     // Interrupts are only sampled when m68k_execute() is entered: cut the slice
+     // short so a newly raised level is taken after the current instruction.
+     if (A.in_cpu && level) m68k_end_timeslice();
+diff --git a/src/amiga/floppy.c b/src/amiga/floppy.c
+index 8b66a5e..a04abb2 100644
+--- a/src/amiga/floppy.c
++++ b/src/amiga/floppy.c
+@@ -461,6 +461,8 @@ void floppy_cia_prb(uint8_t prb) {
+     prb_last = prb;
+ }
+ 
++bool floppy_dma_on(void) { return dma_on; }
++
+ void floppy_status(amiga_floppy_t *st) {
+     const int d = sel >= 0 ? sel : last_drive;
+     st->drive = (int8_t)d;
+diff --git a/src/amiga/mem.c b/src/amiga/mem.c
+index cfa85c9..599cb45 100644
+--- a/src/amiga/mem.c
++++ b/src/amiga/mem.c
+@@ -225,6 +225,11 @@ static void io_write16(uint32_t a, uint16_t v, int io) {
+     }
+ }
+ 
++#ifdef AMIGA_SKIP_WAITS
++#define IO_COUNT amiga_io_count++
++#else
++#define IO_COUNT (void)0
++#endif
+ #ifdef AMIGA_FAST_MEM
+ #ifdef AMIGA_REV16
+ #define ld16(p) amiga_be16(p)
+@@ -237,8 +242,8 @@ static inline uint32_t ld16(const uint8_t *p) {
+ static inline void st16(uint8_t *p, uint32_t v) {
+     const uint16_t t = __builtin_bswap16((uint16_t)v); memcpy(p, &t, 2);
+ }
+-__attribute__((noinline)) static unsigned io_rd8(unsigned a)  { return io_read8(a, iobank[a >> 16]); }
+-__attribute__((noinline)) static unsigned io_rd16(unsigned a) { return io_read16(a, iobank[a >> 16]); }
++__attribute__((noinline)) static unsigned io_rd8(unsigned a)  { IO_COUNT; return io_read8(a, iobank[a >> 16]); }
++__attribute__((noinline)) static unsigned io_rd16(unsigned a) { IO_COUNT; return io_read16(a, iobank[a >> 16]); }
+ __attribute__((noinline)) static void io_wr8(unsigned a, unsigned v)  { io_write8(a, (uint8_t)v, iobank[a >> 16]); }
+ __attribute__((noinline)) static void io_wr16(unsigned a, unsigned v) { io_write16(a, (uint16_t)v, iobank[a >> 16]); }
+ 

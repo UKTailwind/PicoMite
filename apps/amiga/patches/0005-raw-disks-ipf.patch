@@ -1,0 +1,432 @@
+diff --git a/host/main.c b/host/main.c
+index af95648..1dda159 100644
+--- a/host/main.c
++++ b/host/main.c
+@@ -25,6 +25,9 @@
+ #include <time.h>
+ #include "amiga.h"
+ #include "dms.h"
++#ifdef HOST_IPF
++#include "ipf.h"
++#endif
+ #include "m68k.h"
+ 
+ static amiga_row_t fb[AMIGA_FB_H];
+@@ -166,7 +169,15 @@ static void drain_audio(void) {
+ }
+ 
+ // ---- disk ----------------------------------------------------------------------
+-typedef struct { uint8_t *data; uint32_t size; bool dirty; } mem_disk_t;
++typedef struct {
++    uint8_t *data; uint32_t size; bool dirty;
++#ifdef HOST_IPF
++    ipf_t ipf;                          // CMM2: an .ipf (compiled with -DHOST_IPF and the CMM2 port's ipf.c)
++#endif
++} mem_disk_t;
++#ifdef HOST_IPF
++static int disk_raw(void *ctx, int cyl, int side, amiga_raw_track_t *t) { return ipf_track(&((mem_disk_t *)ctx)->ipf, cyl, side, t); }
++#endif
+ static int disk_read(void *ctx, uint32_t off, void *dst, uint32_t len) {
+     mem_disk_t *d = ctx;
+     if (off + len > d->size) return -1;
+@@ -181,6 +192,18 @@ static int disk_write(void *ctx, uint32_t off, const void *src, uint32_t len) {
+     return 0;
+ }
+ 
++static amiga_disk_t disk_of(mem_disk_t *d) {
++    amiga_disk_t a = { disk_read, disk_write, d, d->size, NULL };
++#ifdef HOST_IPF
++    if (ipf_is(d->data, d->size)) {
++        const char *err = ipf_open(&d->ipf, d->data, d->size);
++        if (err) { fprintf(stderr, "an IPF %s\n", err); exit(1); }
++        a.raw = disk_raw; a.write = NULL;
++    }
++#endif
++    return a;
++}
++
+ // --render-thread: Denise on a second thread, as the firmware runs it on core 1.
+ static void *render_thread(void *arg) {
+     (void)arg;
+@@ -237,6 +260,7 @@ int main(int argc, char **argv) {
+         else if (!strcmp(a, "--status") && v) { status_every = atoi(v); i++; }
+         else if (!strcmp(a, "--scale") && v) { scale = atoi(v); i++; }
+         else if (!strcmp(a, "--slow")) slow = true;
++        else if (!strcmp(a, "--raw-speed") && v) { amiga_set_raw_speed(atoi(v)); i++; }   // (CMM2) an IPF's, 1 to 4
+         else if (!strcmp(a, "--a500plus")) plus = true;
+         else if (!strcmp(a, "--write-back")) write_back = true;
+         else if (!strcmp(a, "--drives") && v) { drives_opt = atoi(v); i++; }
+@@ -290,6 +314,8 @@ int main(int argc, char **argv) {
+     cfg.audio_ring = audio; cfg.audio_frames = AUDIO_FRAMES;
+     static uint16_t track[AMIGA_TRACK_WORDS];
+     cfg.track = track;
++    static uint8_t raw_bits[AMIGA_RAW_BITS / 8];
++    cfg.raw_bits = raw_bits;
+     cfg.serial_out = serial_out;
+     cfg.prof_clock = prof_clock;            // --status: the core's buckets, ns
+     amiga_init(&cfg);
+@@ -306,7 +332,7 @@ int main(int argc, char **argv) {
+     for (int k = 0; k < nadf; k++) {
+         md[k].data = load_disk(adf_path[k], &md[k].size);
+         if (k >= ndrv) continue;
+-        amiga_disk_t d = { disk_read, disk_write, &md[k], md[k].size };
++        amiga_disk_t d = disk_of(&md[k]);
+         amiga_insert_disk(k, &d);
+     }
+     if (ndrv > 1) { amiga_set_drives(ndrv); amiga_reset(true); }   // Kickstart finds DF1+ at reset
+@@ -327,7 +353,7 @@ int main(int argc, char **argv) {
+             if (swaps[k].frame == f) {
+                 if (swaps[k].b < 0 || swaps[k].b >= nadf) amiga_eject_disk(swaps[k].a);   // -1: eject
+                 else {
+-                    amiga_disk_t d = { disk_read, disk_write, &md[swaps[k].b], md[swaps[k].b].size };
++                    amiga_disk_t d = disk_of(&md[swaps[k].b]);
+                     amiga_insert_disk(swaps[k].a, &d);
+                 }
+             }
+diff --git a/src/amiga/amiga.c b/src/amiga/amiga.c
+index 4bb35cc..d3a7f54 100644
+--- a/src/amiga/amiga.c
++++ b/src/amiga/amiga.c
+@@ -94,6 +94,7 @@ void amiga_joystick(int port, uint8_t dirs, bool fire) {
+ 
+ void amiga_insert_disk(int drive, const amiga_disk_t *disk) { floppy_insert(drive, disk); }
+ void amiga_eject_disk(int drive) { floppy_eject(drive); }
++void amiga_set_raw_speed(int times) { floppy_set_raw_speed(times); }
+ void amiga_set_drives(int n) { floppy_set_drives(n); }
+ void amiga_floppy_status(amiga_floppy_t *st) { floppy_status(st); }
+ // Read from the output IRQs (audio_out.c, hdmi_audio.c), hence AMIGA_HOT.
+diff --git a/src/amiga/amiga.h b/src/amiga/amiga.h
+index 86322eb..00b6959 100644
+--- a/src/amiga/amiga.h
++++ b/src/amiga/amiga.h
+@@ -119,6 +119,9 @@ typedef struct {
+     // The floppy's MFM track: AMIGA_TRACK_WORDS words the CPU alone touches, at
+     // a disk DMA (the firmware's sits in PSRAM, next to chip RAM).
+     uint16_t *track;
++    // CMM2: a raw drive's track (amiga_disk_t.raw): AMIGA_RAW_BITS / 8 bytes, or NULL
++    // (raw disks are then unreadable).
++    uint8_t  *raw_bits;
+ 
+     // Optional hooks (may be NULL).
+     void (*serial_out)(void *ctx, uint8_t byte);   // SERDAT, for DiagROM / debug
+@@ -141,11 +144,27 @@ typedef struct {
+ 
+ // Floppy image: 880 KB ADF, accessed through callbacks so the platform can
+ // stream tracks from SD instead of holding the image in RAM.
++//
++// CMM2: or a raw disk (an IPF): raw gives a cylinder's side as the bit cells on it,
++// the first of a byte in its bit 7, and read, write and size are not used.  Track
++// lengths, sync words, weak bits and cells of other speeds are then the disk's own.
++#define AMIGA_RAW_BITS  131072  // the longest track taken (a drive's own is about 100,000)
++#define AMIGA_RAW_ZONES 34
++typedef struct {
++    uint8_t *bits;           // the platform's buffer (amiga_config_t.raw_bits), filled by raw
++    uint32_t nbits;          // the track's length: one revolution, 200 ms, whatever it is
++    uint32_t index;          // the cell at the index hole
++    uint32_t nweak, nspeed;
++    struct { uint32_t start, end; } weak[AMIGA_RAW_ZONES];                       // read differently at each turn
++    struct { uint32_t start, end; uint16_t permille; } speed[AMIGA_RAW_ZONES];   // cells of another length
++} amiga_raw_track_t;
++
+ typedef struct {
+     int  (*read)(void *ctx, uint32_t offset, void *dst, uint32_t len);       // 0 = ok
+     int  (*write)(void *ctx, uint32_t offset, const void *src, uint32_t len); // NULL = write-protected
+     void *ctx;
+     uint32_t size;           // bytes (901120 for a DD ADF)
++    int  (*raw)(void *ctx, int cyl, int side, amiga_raw_track_t *t);          // CMM2: not NULL = a raw disk
+ } amiga_disk_t;
+ 
+ void amiga_init(const amiga_config_t *cfg);
+@@ -160,6 +179,8 @@ void amiga_run_frame(void);              // one PAL frame (312 or 313 lines)
+ 
+ void amiga_insert_disk(int drive, const amiga_disk_t *disk);  // drive 0..3
+ void amiga_eject_disk(int drive);
++// CMM2: how many times a real drive's speed raw disks are read at (1..4, default 4).
++void amiga_set_raw_speed(int times);
+ // How many drives are connected (1..4, DF0 first; default 1). Kickstart looks for
+ // them at reset, so a change wants one.
+ void amiga_set_drives(int n);
+diff --git a/src/amiga/amiga_int.h b/src/amiga/amiga_int.h
+index 0e35311..bb78389 100644
+--- a/src/amiga/amiga_int.h
++++ b/src/amiga/amiga_int.h
+@@ -230,12 +230,14 @@ uint32_t paula_audio_pos(void);
+ void     floppy_reset(void);
+ void     floppy_write(uint32_t reg, uint16_t v);
+ uint16_t floppy_read(uint32_t reg);
++void     floppy_sync(void);                         // CMM2: a raw disk turned to now, before a register is looked at or changed
+ void     floppy_cia_prb(uint8_t prb);               // CIA-B port B: step/dir/side/select/motor
+ uint8_t  floppy_cia_pra(void);                      // CIA-A port A bits 5..2 (active low)
+ void     floppy_line(void);                         // per-line: DMA completion, index pulse
+ void     floppy_insert(int drive, const amiga_disk_t *d);
+ void     floppy_eject(int drive);
+ void     floppy_set_drives(int n);
++void     floppy_set_raw_speed(int times);
+ void     floppy_status(amiga_floppy_t *st);
+ 
+ // ---- battery clock (rtc.c) ---------------------------------------------------
+diff --git a/src/amiga/custom.c b/src/amiga/custom.c
+index cfa0825..44043a4 100644
+--- a/src/amiga/custom.c
++++ b/src/amiga/custom.c
+@@ -46,7 +46,7 @@ AMIGA_HOT uint16_t custom_read(uint32_t reg) {
+     case R_SERDATR: return 0x3800;                       // TBE | TSRE | RXD idle
+     case R_DSKBYTR: return floppy_read(reg);
+     case R_INTENAR: return A.intena;
+-    case R_INTREQR: return A.intreq;
++    case R_INTREQR: floppy_sync(); return A.intreq;     // (DSKSYN and DSKBLK polled: a raw disk to now)
+     case R_DENISEID: return A.ecs ? 0xFFFC : 0xFFFF;     // ECS 8373: $FC; OCS has no ID register
+     // A read strobes too: Zynaps starts its copper list with move.w $dff088,d0,
+     // and the OS list's last MOVE (BPLCON0 = 0 planes) must not run after it.
+@@ -62,6 +62,7 @@ AMIGA_HOT void custom_write(uint32_t reg, uint16_t v, int hpos, bool from_copper
+     if (reg >= R_AUD0LCH && reg < R_AUD0LCH + 0x40) { paula_write(reg, v); return; }
+     switch (reg) {
+     case R_DMACON: {
++        floppy_sync();
+         uint16_t old = A.dmacon;
+         if (v & 0x8000) A.dmacon |= v & 0x07FF; else A.dmacon &= ~(v & 0x07FF);
+         if (old != A.dmacon) {
+@@ -80,6 +81,7 @@ AMIGA_HOT void custom_write(uint32_t reg, uint16_t v, int hpos, bool from_copper
+         amiga_update_ipl();
+         break;
+     case R_ADKCON:
++        floppy_sync();
+         if (v & 0x8000) A.adkcon |= v & 0x7FFF; else A.adkcon &= ~(v & 0x7FFF);
+         break;
+     case R_COPCON: A.copcon = v; break;
+diff --git a/src/amiga/floppy.c b/src/amiga/floppy.c
+index 5e57701..8b66a5e 100644
+--- a/src/amiga/floppy.c
++++ b/src/amiga/floppy.c
+@@ -83,6 +83,115 @@ static int      last_drive = -1;
+ static uint8_t  last_sector = 11;        // where the last DMA started (amiga_floppy_status)
+ static uint32_t index_lines;
+ 
++// ---- CMM2: raw disks (amiga_disk_t.raw: an IPF) ----------------------------------
++// The track is bit cells, read as Paula reads them: shifted in one at a time, a
++// match with DSKSYNC at any bit raising DSKSYN (and with WORDSYNC on, a word
++// starting there), DSKBYTR a byte each eight, a DMA's words to chip RAM as they
++// fill.  The disk turns with the 68000's clock (raw_run, at each line's end and
++// before a register that shows or changes any of it), not by lines, for loaders
++// that watch DSKBYTR.  While a DMA reads it turns raw_speed times as fast, its
++// index with it, but a track with cells of other lengths is a protection that
++// times them (Copylock): that one always turns at a real drive's speed.
++#define RAW_REV (AMIGA_CPU_HZ / 5)       // CPU cycles a revolution (300 rpm)
++static amiga_raw_track_t rt;             // the track in rt.bits
++static int      rt_drive = -1, rt_num = -1;
++static uint32_t raw_pos;                 // the cell coming under the head
++static uint64_t raw_t;                   // the CPU cycle it has turned to
++static uint32_t raw_frac;                // a cell's part, in 1 / RAW_REV
++static uint32_t raw_sh, raw_bc;          // the shift register, and the bits in its word
++static uint32_t raw_since;               // cells since the last sync match
++static uint16_t raw_byte;                // DSKBYTR's DSKBYT and data
++static bool     dma_raw, raw_synced;     // a read DMA by raw_run; its words are being taken
++static uint32_t raw_left;                // its words to come
++static uint32_t raw_seed = 0x2545F491u;
++static int      raw_speed = FLOPPY_TURBO;
++
++void floppy_set_raw_speed(int times) {
++    raw_speed = times < 1 ? 1 : times > FLOPPY_TURBO ? FLOPPY_TURBO : times;
++}
++
++static void raw_weak(void) {             // the weak cells, new ones each time round
++    for (uint32_t i = 0; i < rt.nweak; i++) {
++        uint32_t p = rt.weak[i].start;
++        const uint32_t end = rt.weak[i].end;
++        while (p < end) {
++            raw_seed ^= raw_seed << 13; raw_seed ^= raw_seed >> 17; raw_seed ^= raw_seed << 5;
++            if (!(p & 7) && end - p >= 8) { rt.bits[p >> 3] = (uint8_t)(raw_seed >> 11); p += 8; continue; }
++            const uint8_t m = (uint8_t)(0x80 >> (p & 7));
++            if (raw_seed & 0x10000) rt.bits[p >> 3] |= m; else rt.bits[p >> 3] &= (uint8_t)~m;
++            p++;
++        }
++    }
++}
++
++static bool raw_track(void) {            // the selected drive's track in rt, the head at the same angle
++    const int tnum = drv[sel].cyl * 2 + side;
++    if (rt_drive == sel && rt_num == tnum) return true;
++    if (!A.cfg.raw_bits) return false;
++    const uint32_t was = rt.nbits ? rt.nbits : 1;
++    const uint32_t from = (raw_pos % was + was - rt.index) % was;
++    rt.bits = A.cfg.raw_bits;
++    drv[sel].disk.raw(drv[sel].disk.ctx, drv[sel].cyl, side, &rt);
++    raw_weak();
++    raw_pos = (uint32_t)((uint64_t)from * rt.nbits / was + rt.index) % rt.nbits;
++    rt_drive = sel; rt_num = tnum;
++    return true;
++}
++
++static void raw_cells(uint32_t n) {      // n cells past the head
++    const uint8_t *bits = rt.bits;
++    const uint32_t sync = dsksync;
++    const bool resync = (A.adkcon & 0x0400) != 0;
++    bool take = dma_raw && dma_on && (A.dmacon & (DMAF_MASTER | DMAF_DISK)) == (DMAF_MASTER | DMAF_DISK);
++    uint32_t pos = raw_pos, sh = raw_sh, bc = raw_bc, since = raw_since;
++    while (n--) {
++        if (pos == rt.index) cia_flag(1);
++        sh = (sh << 1 | (bits[pos >> 3] >> (7 - (pos & 7)) & 1)) & 0xFFFF;
++        if (++pos == rt.nbits) { pos = 0; raw_weak(); }
++        since++;
++        if ((bc & 7) == 7) {
++            raw_byte = (uint16_t)(0x8000 | (sh & 0xFF));
++            if (bc == 15 && take && raw_synced) {
++                chip_ww(dskpt, (uint16_t)sh);
++                dskpt += 2;
++                if (--raw_left == 0) {
++                    take = dma_on = dma_raw = false;
++                    dma_end_frame = A.frame;
++                    amiga_set_intreq(INTF_DSKBLK);
++                }
++            }
++        }
++        if (sh == sync) {
++            since = 0;
++            raw_synced = true;
++            if (resync) bc = 15;
++            amiga_set_intreq(INTF_DSKSYNC);
++        }
++        bc = (bc + 1) & 15;
++    }
++    raw_pos = pos; raw_sh = sh; raw_bc = bc; raw_since = since;
++}
++
++static void raw_run(void) {              // the disk turned to now
++    const uint64_t now = amiga_now();
++    uint32_t dt = now > raw_t ? (uint32_t)(now - raw_t) : 0;
++    raw_t = now;
++    if (sel < 0 || !drv[sel].disk.raw || !drv[sel].inserted || !drv[sel].motor || !raw_track()) return;
++    if (dt > 1024) dt = 1024;            // (nothing was turning)
++    uint32_t cells = rt.nbits;
++    if (rt.nspeed) {
++        for (uint32_t i = 0; i < rt.nspeed; i++)
++            if (raw_pos >= rt.speed[i].start && raw_pos < rt.speed[i].end) { cells = cells * 1000 / rt.speed[i].permille; break; }
++    } else if (dma_on) cells *= (uint32_t)raw_speed;
++    const uint32_t f = raw_frac + dt * cells;
++    raw_frac = f % RAW_REV;
++    if (f >= RAW_REV) raw_cells(f / RAW_REV);
++}
++
++void floppy_sync(void) {
++    if (sel >= 0 && drv[sel].disk.raw) raw_run();
++}
++
+ // ---- MFM --------------------------------------------------------------------
+ // Data bits sit in the 0x5555 positions; a clock bit is 1 between two zeros.
+ static int mfm_prev;   // last data bit emitted
+@@ -213,7 +322,26 @@ static void abort_read(void) {
+     rd_active = false;
+ }
+ 
++static bool raw_sel(void) { return sel >= 0 && drv[sel].inserted && drv[sel].disk.raw; }
++
+ static void dma_start_(void) {
++    if (raw_sel() && !(dsklen & 0x4000)) {   // CMM2: a raw disk's read: raw_run does it
++        if (dma_on) abort_read();
++        dma_drive = last_drive = sel;
++        dma_write = false;
++        dma_on = dma_raw = true;
++        dma_lines_left = 0;
++        raw_left = dsklen & 0x3FFF;
++        raw_synced = !(A.adkcon & 0x0400);
++        last_sector = (uint8_t)((raw_pos + rt.nbits - rt.index) % (rt.nbits ? rt.nbits : 1) / (SECTOR_WORDS * 16));
++        if (last_sector > 11) last_sector = 11;
++        if (!raw_left) {
++            dma_on = dma_raw = false;
++            amiga_set_intreq(INTF_DSKBLK);
++        }
++        return;
++    }
++    dma_raw = false;
+     uint32_t words = dsklen & 0x3FFF;
+     if (dma_on) abort_read();
+     dma_drive = sel;
+@@ -254,6 +382,7 @@ static void dma_finish(void) {
+ }
+ 
+ void floppy_write(uint32_t reg, uint16_t v) {
++    floppy_sync();
+     switch (reg) {
+     case R_DSKPTH: dskpt = (dskpt & 0x0000FFFF) | ((uint32_t)(v & 0x1F) << 16); break;
+     case R_DSKPTL: dskpt = (dskpt & 0xFFFF0000) | (v & 0xFFFE); break;
+@@ -263,7 +392,7 @@ void floppy_write(uint32_t reg, uint16_t v) {
+         dsklen = v;
+         if (!(v & 0x8000)) {
+             if (dma_on) { abort_read(); dma_end_frame = A.frame; }
+-            dma_on = false;
++            dma_on = dma_raw = false;
+             break;
+         }
+         if ((dsklen_prev & 0x8000) && (A.dmacon & (DMAF_MASTER | DMAF_DISK)) == (DMAF_MASTER | DMAF_DISK))
+@@ -274,6 +403,12 @@ void floppy_write(uint32_t reg, uint16_t v) {
+ }
+ 
+ uint16_t floppy_read(uint32_t reg) {
++    if (reg == R_DSKBYTR && raw_sel()) {
++        raw_run();
++        const uint16_t v = (uint16_t)(raw_byte | (dma_on ? 0x4000 : 0) | (dma_write ? 0x2000 : 0) | (raw_since < 2 ? 0x1000 : 0));
++        raw_byte &= 0x7FFF;
++        return v;
++    }
+     if (reg == R_DSKBYTR)
+         return (uint16_t)((dma_on ? 0x4000 : 0) | (dma_write ? 0x2000 : 0));
+     return 0;
+@@ -285,6 +420,7 @@ void floppy_line(void) {
+         if (dv->inserted || dv->empty_lines >= SWAP_LINES) continue;
+         if (++dv->empty_lines == SWAP_LINES && dv->pending) put_in(d, &dv->next);
+     }
++    raw_run();
+     // 32 us per word, 64 us per line.  Not while a read DMA is running: rd_copy
+     // puts the head after the words handed over so far.  Turning on meanwhile (the wait is
+     // FLOPPY_TURBO-scaled, the turning was not) carried the head past the gap:
+@@ -298,7 +434,7 @@ void floppy_line(void) {
+     }
+     // One index pulse per revolution on CIA-B /FLAG while a selected drive spins
+     // (FLOPPY_TURBO times as often during a transfer, as the transfer itself).
+-    if (sel >= 0 && drv[sel].motor && drv[sel].inserted) {
++    if (sel >= 0 && drv[sel].motor && drv[sel].inserted && !drv[sel].disk.raw) {
+         index_lines += dma_on ? 2 * FLOPPY_TURBO : 2;
+         if (index_lines >= TRACK_WORDS) { index_lines -= TRACK_WORDS; cia_flag(1); }
+     }
+@@ -306,6 +442,7 @@ void floppy_line(void) {
+ 
+ // ---- drive mechanics (CIA-B port B) --------------------------------------------
+ void floppy_cia_prb(uint8_t prb) {
++    raw_run();
+     uint8_t fall = prb_last & ~prb;
+     for (int d = 0; d < NDRIVES; d++) {
+         uint8_t sbit = (uint8_t)(0x08 << d);
+@@ -357,6 +494,7 @@ static void put_in(int d, const amiga_disk_t *disk) {
+     drv[d].changed = true;
+     drv[d].pending = false;
+     if (trk_drive == d) trk_drive = -1;
++    if (rt_drive == d) rt_drive = -1;
+ }
+ 
+ void floppy_eject(int d) {
+@@ -366,6 +504,7 @@ void floppy_eject(int d) {
+     drv[d].pending = false;
+     drv[d].changed = true;
+     if (trk_drive == d) trk_drive = -1;
++    if (rt_drive == d) rt_drive = -1;
+ }
+ 
+ void floppy_insert(int d, const amiga_disk_t *disk) {
+@@ -414,6 +553,8 @@ void floppy_state(st_t *s) {
+     st_int(s, &last_drive); st_u8(s, &last_sector);
+     st_u32(s, &index_lines);
+     if (s->mode == ST_LOAD) {
++        // (a raw disk's read is not in a snapshot: it is started as one that never ends)
++        dma_raw = false; rt_drive = -1; raw_t = 0; raw_byte = 0;
+         trk_drive = -1;                                   // encoded again from the image
+         if (ndrives < 1 || ndrives > NDRIVES) ndrives = 1;
+         if (sel < -1 || sel >= NDRIVES) sel = -1;
+@@ -435,7 +576,7 @@ void floppy_reset(void) {
+         if (!drv[d].inserted) drv[d].empty_lines = SWAP_LINES;
+     }
+     prb_last = 0xFF; sel = -1; side = 0;
+-    dma_on = false; rd_active = false; dsklen = dsklen_prev = 0; dsksync = 0x4489;
++    dma_on = dma_raw = false; raw_byte = 0; rd_active = false; dsklen = dsklen_prev = 0; dsksync = 0x4489;
+     dma_end_frame = A.frame - 1000;             // no recent activity
+     trk_drive = -1;
+ }

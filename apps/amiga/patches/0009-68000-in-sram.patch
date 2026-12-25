@@ -1,0 +1,142 @@
+diff --git a/external/musashi/gen/m68kops.c b/external/musashi/gen/m68kops.c
+index 68a84ba..8577ecf 100644
+--- a/external/musashi/gen/m68kops.c
++++ b/external/musashi/gen/m68kops.c
+@@ -1,5 +1,11 @@
+ #include <stdio.h>
+ #include "m68kcpu.h"
++
++#ifdef AMIGA_OWN_HOT_LIST
++/* PC3: not tools/musashi_hot.txt's: those of the platform's own list, declared in the SRAM before this file */
++#undef M68KI_HOT
++#define M68KI_HOT
++#endif
+ extern void m68040_fpu_op0(void);
+ extern void m68040_fpu_op1(void);
+ extern void m68881_mmu_ops(void);
+diff --git a/external/musashi/m68kconf.h b/external/musashi/m68kconf.h
+index 254f912..3dce0df 100644
+--- a/external/musashi/m68kconf.h
++++ b/external/musashi/m68kconf.h
+@@ -291,6 +291,11 @@ void amiga_cpu_reset_instr(void);
+ #else
+ #define M68KI_HOT
+ #endif
++#ifdef AMIGA_FASTBSS
++#define M68KI_FASTBSS AMIGA_FASTBSS
++#else
++#define M68KI_FASTBSS
++#endif
+ 
+ #endif /* M68K_COMPILE_FOR_MAME */
+ 
+diff --git a/external/musashi/m68kcpu.c b/external/musashi/m68kcpu.c
+index 76a1de2..326fd43 100644
+--- a/external/musashi/m68kcpu.c
++++ b/external/musashi/m68kcpu.c
+@@ -73,8 +73,8 @@ extern void m68ki_build_opcode_table(void);
+ /* ================================= DATA ================================= */
+ /* ======================================================================== */
+ 
+-int  m68ki_initial_cycles;
+-int  m68ki_remaining_cycles = 0;                     /* Number of clocks remaining */
++M68KI_FASTBSS int  m68ki_initial_cycles;
++M68KI_FASTBSS int  m68ki_remaining_cycles;                     /* Number of clocks remaining */
+ uint m68ki_tracing = 0;
+ uint m68ki_address_space;
+ 
+@@ -96,7 +96,7 @@ const char *const m68ki_cpu_names[] =
+ #endif /* M68K_LOG_ENABLE */
+ 
+ /* The CPU core */
+-m68ki_cpu_core m68ki_cpu = {0};
++M68KI_FASTBSS m68ki_cpu_core m68ki_cpu;
+ 
+ #if M68K_EMULATE_ADDRESS_ERROR
+ #ifdef _BSD_SETJMP_H
+@@ -1052,6 +1052,21 @@ __attribute__((noinline, cold)) void m68ki_run_prefetched(void)
+ #endif
+ }
+ 
++#ifdef AMIGA_OP_CACHE
++/* PC3: the opcodes run lately with their handlers and cycles, in the SRAM. The
++ * tables they come from (128 KB of index, 10 KB of handlers and cycles) are in
++ * the PSRAM, behind a cache of 16 KB that the Amiga's own memory needs. */
++static M68KI_FASTBSS struct { void (*run)(void); unsigned short op, cycles; } op_cache[1024];
++#define OP_SLOT(op) (((op) ^ ((op) >> 6)) & 1023)
++static __attribute__((noinline)) void op_fill(unsigned op)
++{
++	const unsigned h = m68ki_handler_index[op], i = OP_SLOT(op);
++	op_cache[i].run = m68ki_handlers[h];
++	op_cache[i].cycles = h ? m68ki_handler_cycles[h] : CYC_INSTRUCTION[op];
++	op_cache[i].op = op;
++}
++#endif
++
+ /* Execute some instructions until we use up num_cycles clock cycles */
+ /* ASG: removed per-instruction interrupt checks */
+ M68KI_HOT int m68k_execute(int num_cycles)
+@@ -1109,7 +1124,17 @@ M68KI_HOT int m68k_execute(int num_cycles)
+ 
+ 			/* Read an instruction and call its handler */
+ 			REG_IR = m68ki_read_imm_16();
+-#if M68K_CONST_TABLES
++#ifdef AMIGA_OP_CACHE
++			{
++				const unsigned op = REG_IR, s = OP_SLOT(op);
++				unsigned cycles;
++				if(__builtin_expect(op_cache[s].op != op || !op_cache[s].run, 0))
++					op_fill(op);
++				cycles = op_cache[s].cycles;
++				op_cache[s].run();
++				USE_CYCLES(cycles);
++			}
++#elif M68K_CONST_TABLES
+ 			/* PICO-AMIGA PATCH: the cycles of the handler (index 0, illegal,
+ 			 * varies by opcode: the opcode table). */
+ 			{
+diff --git a/src/amiga/amiga.c b/src/amiga/amiga.c
+index 9938329..09debde 100644
+--- a/src/amiga/amiga.c
++++ b/src/amiga/amiga.c
+@@ -19,7 +19,7 @@
+ #define SLICE_CC 16
+ #endif
+ 
+-amiga_t A;
++AMIGA_FASTBSS amiga_t A;
+ uint8_t  prof_cur;
+ uint32_t prof_t, prof_acc[AMIGA_PROF_COUNT];
+ static uint32_t prof_frames;
+diff --git a/src/amiga/amiga_int.h b/src/amiga/amiga_int.h
+index c91b76e..8e60684 100644
+--- a/src/amiga/amiga_int.h
++++ b/src/amiga/amiga_int.h
+@@ -7,6 +7,10 @@
+ // Placement hook for the hottest functions (the firmware maps it to SRAM).
+ #define AMIGA_HOT
+ #endif
++#ifndef AMIGA_FASTBSS
++// PC3: and of the data each instruction or line touches
++#define AMIGA_FASTBSS
++#endif
+ 
+ #define U16BE(p)  ((uint16_t)(((p)[0] << 8) | (p)[1]))
+ 
+diff --git a/src/amiga/mem.c b/src/amiga/mem.c
+index 599cb45..7fa918c 100644
+--- a/src/amiga/mem.c
++++ b/src/amiga/mem.c
+@@ -31,9 +31,9 @@ enum { B_NONE = 0, B_CIA, B_CUSTOM, B_RTC };
+ // paths out of line with full-width types (a uint16_t return kept the callers
+ // from a tail call, and they pushed four and six registers for the plain path);
+ // a 32-bit write in one bank by two halfword stores, not two calls.
+-amiga_bank_t amiga_banks[256];
+-static struct { uint8_t *wr; uint32_t wmask; } wbanks[256];
+-static uint8_t iobank[256];
++AMIGA_FASTBSS amiga_bank_t amiga_banks[256];
++AMIGA_FASTBSS static struct { uint8_t *wr; uint32_t wmask; } wbanks[256];
++AMIGA_FASTBSS static uint8_t iobank[256];
+ static bool   overlay;
+ 
+ static void map(int first, int count, const uint8_t *rd, uint8_t *wr, uint32_t mask, int io) {

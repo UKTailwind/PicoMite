@@ -1,0 +1,133 @@
+diff --git a/external/musashi/m68kcpu.c b/external/musashi/m68kcpu.c
+index ba86215..0bd7979 100644
+--- a/external/musashi/m68kcpu.c
++++ b/external/musashi/m68kcpu.c
+@@ -977,14 +977,47 @@ void m68k_set_cpu_type(unsigned int cpu_type)
+  * instruction's opcode, the PC 2 past the instruction's start).  Copy
+  * protections use it (Super Cars' trace decoder branches to an odd address
+  * and finds its way on from the stacked PC); without it the 68000 ran on at
+- * the odd address into garbage (a Line-F guru).  Odd data accesses are still
+- * not checked (M68K_EMULATE_ADDRESS_ERROR's setjmp at each entry is too dear).
++ * the odd address into garbage (a Line-F guru).
+  * Out of line and cold: m68k_execute, in the CMM2's ITCM, only tests the PC */
++/* A word or long read or written at an odd address is one too (Arkanoid's
++ * decoder eors through an odd A5, and goes on at the handler).  The memory
++ * callbacks see it, do nothing, and call m68ki_odd_data, which makes the PC
++ * odd: the test after each instruction finds it, with no setjmp at each entry
++ * (M68K_EMULATE_ADDRESS_ERROR's) and no test of its own.  The rest of the
++ * instruction still runs, its registers changed as if the read had given 0. */
++static uint m68ki_odd_addr, m68ki_odd_at = ~0u, m68ki_odd_pc, m68ki_odd_write;
++__attribute__((noinline, cold)) void m68ki_odd_data(uint address, int write)
++{
++	if(m68ki_odd_at == REG_PPC)
++		return;				/* its first one is what counts (its write back, its next words) */
++	m68ki_odd_at = REG_PPC;
++	m68ki_odd_addr = address;
++	m68ki_odd_write = write;
++	m68ki_odd_pc = REG_PC;
++	REG_PC |= 1;
++}
++
+ __attribute__((noinline, cold)) void m68ki_exception_odd_pc(void)
+ {
+ 	uint fault = REG_PC;
++	const uint data = m68ki_odd_at == REG_PPC;
++	m68ki_odd_at = ~0u;
+ 	uint sr = m68ki_init_exception();
+ 
++	if(data)
++	{
++		m68ki_push_32(m68ki_odd_pc);
++		m68ki_push_16(sr);
++		m68ki_push_16(REG_IR);
++		m68ki_push_32(m68ki_odd_addr);
++		m68ki_push_16((m68ki_odd_write ? MODE_WRITE : MODE_READ) | INSTRUCTION_YES |
++			((sr & 0x2000) ? FUNCTION_CODE_SUPERVISOR_DATA : FUNCTION_CODE_USER_DATA));
++		m68ki_odd_at = ~0u;		/* (an odd stack: no fault in the fault) */
++		m68ki_jump_vector(EXCEPTION_ADDRESS_ERROR);
++		USE_CYCLES(CYC_EXCEPTION[EXCEPTION_ADDRESS_ERROR]);
++		return;
++	}
++
+ 	m68ki_push_32(REG_PPC + 2);
+ 	m68ki_push_16(sr);
+ 	m68ki_push_16(REG_IR);
+diff --git a/src/amiga/mem.c b/src/amiga/mem.c
+index ab6694d..cfa85c9 100644
+--- a/src/amiga/mem.c
++++ b/src/amiga/mem.c
+@@ -16,6 +16,10 @@
+ //   $F80000-$FFFFFF  Kickstart ROM (256 KB images appear twice)
+ #include <string.h>
+ #include "amiga_int.h"
++
++// CMM2: a word or long at an odd address is an address error (m68kcpu.c).
++void m68ki_odd_data(unsigned int address, int write);
++#define ODD(a) __builtin_expect((a) & 1, 0)
+ #include "m68k.h"
+ 
+ enum { B_NONE = 0, B_CIA, B_CUSTOM, B_RTC };
+@@ -246,6 +250,7 @@ AMIGA_HOT unsigned int m68k_read_memory_8(unsigned int a) {
+ }
+ 
+ AMIGA_HOT unsigned int m68k_read_memory_16(unsigned int a) {
++    if (ODD(a)) { m68ki_odd_data(a, 0); return 0; }
+     a &= 0xFFFFFF;
+     const amiga_bank_t *b = &amiga_banks[a >> 16];
+     if (b->rd) return ld16(b->rd + (a & b->mask));
+@@ -253,6 +258,7 @@ AMIGA_HOT unsigned int m68k_read_memory_16(unsigned int a) {
+ }
+ 
+ AMIGA_HOT unsigned int m68k_read_memory_32(unsigned int a) {
++    if (ODD(a)) { m68ki_odd_data(a, 0); return 0; }
+     a &= 0xFFFFFF;
+     const amiga_bank_t *b = &amiga_banks[a >> 16];
+     if (b->rd && ((a + 2) & 0xFFFF) >= 2) {           // both halves in this bank
+@@ -272,6 +278,7 @@ AMIGA_HOT void m68k_write_memory_8(unsigned int a, unsigned int v) {
+ }
+ 
+ AMIGA_HOT void m68k_write_memory_16(unsigned int a, unsigned int v) {
++    if (ODD(a)) { m68ki_odd_data(a, 1); return; }
+     a &= 0xFFFFFF;
+     const unsigned i = a >> 16;
+     uint8_t *w = wbanks[i].wr;
+@@ -280,6 +287,7 @@ AMIGA_HOT void m68k_write_memory_16(unsigned int a, unsigned int v) {
+ }
+ 
+ AMIGA_HOT void m68k_write_memory_32(unsigned int a, unsigned int v) {
++    if (ODD(a)) { m68ki_odd_data(a, 1); return; }
+     const unsigned b = a & 0xFFFFFF, i = b >> 16;
+     uint8_t *w = wbanks[i].wr;
+     if (w && ((b + 2) & 0xFFFF) >= 2) {               // both halves in this bank, as m68k_read_memory_32
+@@ -318,6 +326,7 @@ AMIGA_HOT unsigned int m68k_read_memory_8(unsigned int a) {
+ }
+ 
+ AMIGA_HOT unsigned int m68k_read_memory_16(unsigned int a) {
++    if (ODD(a)) { m68ki_odd_data(a, 0); return 0; }
+     a &= 0xFFFFFF;
+     const bank_t *b = &banks[a >> 16];
+     if (b->rd) return ld16(b->rd + (a & b->mask));
+@@ -325,6 +334,7 @@ AMIGA_HOT unsigned int m68k_read_memory_16(unsigned int a) {
+ }
+ 
+ AMIGA_HOT unsigned int m68k_read_memory_32(unsigned int a) {
++    if (ODD(a)) { m68ki_odd_data(a, 0); return 0; }
+     a &= 0xFFFFFF;
+ #ifdef AMIGA_TRACE_VECTORS
+     // A vector fetch of exceptions 2-11 (host debugging): the faulting PC and opcode.
+@@ -358,6 +368,7 @@ AMIGA_HOT void m68k_write_memory_8(unsigned int a, unsigned int v) {
+ }
+ 
+ AMIGA_HOT void m68k_write_memory_16(unsigned int a, unsigned int v) {
++    if (ODD(a)) { m68ki_odd_data(a, 1); return; }
+     a &= 0xFFFFFF;
+     const bank_t *b = &banks[a >> 16];
+     if (b->wr) { st16(b->wr + (a & b->wmask), (uint16_t)v); return; }
+@@ -365,6 +376,7 @@ AMIGA_HOT void m68k_write_memory_16(unsigned int a, unsigned int v) {
+ }
+ 
+ AMIGA_HOT void m68k_write_memory_32(unsigned int a, unsigned int v) {
++    if (ODD(a)) { m68ki_odd_data(a, 1); return; }
+     m68k_write_memory_16(a, v >> 16);
+     m68k_write_memory_16(a + 2, v & 0xFFFF);
+ }

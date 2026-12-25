@@ -1,0 +1,15 @@
+#define denise_reset lean_denise_reset
+#define denise_write lean_denise_write
+#define denise_line_start lean_denise_line_start
+#define denise_line_end lean_denise_line_end
+#define denise_frame_start lean_denise_frame_start
+#define denise_lace lean_denise_lace
+#define denise_sync lean_denise_sync
+#define denise_core1_ticks lean_denise_core1_ticks
+#define denise_state lean_denise_state
+#define denise_q_color lean_denise_q_color
+#define amiga_render_async lean_amiga_render_async
+#define amiga_render_pump lean_amiga_render_pump
+#define amiga_set_fb_x0 lean_amiga_set_fb_x0
+#define amiga_set_overlay_rows lean_amiga_set_overlay_rows
+#define amiga_set_vcentre lean_amiga_set_vcentre

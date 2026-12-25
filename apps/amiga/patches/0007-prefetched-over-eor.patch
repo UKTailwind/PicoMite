@@ -1,0 +1,85 @@
+diff --git a/external/musashi/gen/m68kops.c b/external/musashi/gen/m68kops.c
+index 30a2102..68a84ba 100644
+--- a/external/musashi/gen/m68kops.c
++++ b/external/musashi/gen/m68kops.c
+@@ -15298,12 +15298,13 @@ static void m68k_op_eor_16_pi(void)
+ 	uint ea = EA_AY_PI_16();
+ 	uint res = MASK_OUT_ABOVE_16(DX ^ m68ki_read_16(ea));
+ 
+-	m68ki_write_16(ea, res);
+-
+ 	FLAG_N = NFLAG_16(res);
+ 	FLAG_Z = res;
+ 	FLAG_C = CFLAG_CLEAR;
+ 	FLAG_V = VFLAG_CLEAR;
++	if(__builtin_expect((uint)(ea - REG_PC) <= 2, 0))
++		m68ki_run_prefetched();	/* CMM2: over the next words, which the 68000 has already */
++	m68ki_write_16(ea, res);
+ }
+ 
+ 
+@@ -15407,12 +15408,13 @@ static void m68k_op_eor_32_pi(void)
+ 	uint ea = EA_AY_PI_32();
+ 	uint res = DX ^ m68ki_read_32(ea);
+ 
+-	m68ki_write_32(ea, res);
+-
+ 	FLAG_N = NFLAG_32(res);
+ 	FLAG_Z = res;
+ 	FLAG_C = CFLAG_CLEAR;
+ 	FLAG_V = VFLAG_CLEAR;
++	if(__builtin_expect((uint)(ea - REG_PC) <= 2, 0))
++		m68ki_run_prefetched();	/* CMM2: over the next words, which the 68000 has already */
++	m68ki_write_32(ea, res);
+ }
+ 
+ 
+diff --git a/external/musashi/m68kcpu.c b/external/musashi/m68kcpu.c
+index 0bd7979..76a1de2 100644
+--- a/external/musashi/m68kcpu.c
++++ b/external/musashi/m68kcpu.c
+@@ -1028,6 +1028,30 @@ __attribute__((noinline, cold)) void m68ki_exception_odd_pc(void)
+ 	USE_CYCLES(CYC_EXCEPTION[EXCEPTION_ADDRESS_ERROR]);
+ }
+ 
++/* CMM2: the instruction after one that writes over it.  The 68000 has the two
++ * words after a read-modify-write instruction in its prefetch queue before the
++ * write, and runs them as they were.  Test Drive's decoder has an eor.w D0,(A1)+
++ * change the displacement of the dbra after it: the old one, from the queue,
++ * goes to the code just past what the loop would decode, and the loop is there
++ * for whoever reads (or emulates) it as it is in memory.  So the eors to (An)+
++ * (gen/m68kops.c), what decoders are made of, call this before such a write, and
++ * no other instruction pays for a test. */
++__attribute__((noinline, cold)) void m68ki_run_prefetched(void)
++{
++	REG_PPC = REG_PC;
++	REG_IR = m68ki_read_imm_16();
++#if M68K_CONST_TABLES
++	{
++		const unsigned h = m68ki_handler_index[REG_IR];
++		m68ki_handlers[h]();
++		USE_CYCLES(h ? m68ki_handler_cycles[h] : CYC_INSTRUCTION[REG_IR]);
++	}
++#else
++	M68KI_DISPATCH(REG_IR);
++	USE_CYCLES(CYC_INSTRUCTION[REG_IR]);
++#endif
++}
++
+ /* Execute some instructions until we use up num_cycles clock cycles */
+ /* ASG: removed per-instruction interrupt checks */
+ M68KI_HOT int m68k_execute(int num_cycles)
+diff --git a/external/musashi/m68kcpu.h b/external/musashi/m68kcpu.h
+index 1b3399b..800f0b8 100644
+--- a/external/musashi/m68kcpu.h
++++ b/external/musashi/m68kcpu.h
+@@ -2089,6 +2089,9 @@ static inline void m68ki_exception_format_error(void)
+  * address (m68kcpu.c) */
+ void m68ki_exception_odd_pc(void);
+ 
++/* CMM2: the next instruction, as the prefetch queue has it (m68kcpu.c) */
++void m68ki_run_prefetched(void);
++
+ /* Exception for address error */
+ static inline void m68ki_exception_address_error(void)
+ {

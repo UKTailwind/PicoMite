@@ -1,0 +1,9 @@
+#define denise_reset full_denise_reset
+#define denise_write full_denise_write
+#define denise_line_start full_denise_line_start
+#define denise_line_end full_denise_line_end
+#define denise_frame_start full_denise_frame_start
+#define denise_lace full_denise_lace
+#define denise_sync full_denise_sync
+#define denise_core1_ticks full_denise_core1_ticks
+#define denise_state full_denise_state
