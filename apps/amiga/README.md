@@ -29,6 +29,7 @@ for one, stops with a striped screen if its disk goes while it is still reading,
 | Option | |
 |---|---|
 | `-df1 disk` | a second drive with that disk in it: Lemmings then never asks for its disk 2 |
+| `-joy` | without a gamepad: the arrow keys and the right Ctrl are the joystick in port 2. On the serial console the arrows push it, Tab presses fire, and ` holds fire down until it is pressed again |
 | `-kick file` | another Kickstart |
 | `-nosound` | no sound |
 | `-wp` | every disk write-protected (an `.ipf` always is) |
@@ -47,7 +48,7 @@ for one, stops with a striped screen if its disk goes while it is still reading,
 | Save the screen as `picture.bmp` | | Ctrl-P |
 
 In the list, Enter puts the disk in the drive as a disk change, `B` starts the Amiga again with it, `2` puts it in the second drive.
-A gamepad is the joystick in port 2, a second one the joystick in port 1.
+A gamepad is the joystick in port 2, a second one the joystick in port 1 (with `-joy`, the first).
 
 What a game writes to an `.adf` is written to the file.
 

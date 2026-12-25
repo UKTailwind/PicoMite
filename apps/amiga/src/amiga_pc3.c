@@ -2,7 +2,7 @@
    pico-amiga's core, as on the Colour Maximite 2 (its apps/amiga/amiga_cmm2.c, which the disks, the keyboard and the sound here come
    from), with its picture made by lean.c straight into MODE 5 and the loops a game waits in skipped (patches/0008).
 
-     RUN "amiga.app" [, "disk.ipf [disk2.ipf ...] [-df1 disk] [-kick file] [-nosound] [-wp] [-slowdisk] [-stats]"]
+     RUN "amiga.app" [, "disk.ipf [disk2.ipf ...] [-df1 disk] [-joy] [-kick file] [-nosound] [-wp] [-slowdisk] [-stats]"]
 
    With no disk it starts with the list of the disks in the folder. README.md has the keys.
 
@@ -30,7 +30,7 @@
 #define MAXDISKS 8
 
 static const char *disk[MAXDISKS], *opt_df1, *kick;
-static int ndisks, curdisk, opt_sound = 1, opt_stats, opt_wp, opt_slowdisk, quit;
+static int ndisks, curdisk, opt_sound = 1, opt_stats, opt_wp, opt_slowdisk, opt_joy, quit;
 static unsigned long frame;
 
 /* ---- the machine's memory ---- */
@@ -123,6 +123,9 @@ static const uint8_t hid2amiga[0x66] = {
 static const uint8_t mod2amiga[8] = {0x63, 0x60, 0x64, 0x66, 0x63, 0x61, 0x65, 0x67};   /* HID's modifier bits */
 static uint8_t held[0x68], mute[0x68];          /* the Amiga keys held; the keys held as the list went, not the Amiga's till let go */
 static int mute_all, f11_was, rst_was, quiet, click_l, click_r;
+/* -joy, for a board without a gamepad: the arrows and the right Ctrl are a joystick in port 2, not keys (and on the serial console an arrow
+   or Tab a push of an eighth of a second or so, ` fire held till the next `) */
+static int joy_dirs, joy_fire, joy_hold, joy_push[5];   /* (up, down, left, right, fire: frames left of each push) */
 static int mouse_here, mouse_bx, mouse_by, mouse_btn;
 static void list_open(void);
 static int  drive_in(int n, const char *path, int boot);
@@ -158,12 +161,14 @@ static void keyboard(void) {
     memset(now, 0, sizeof now);
     if (n >= 0) {
         const int ctrl = r[0] & 0x11, alt = r[0] & 0x44;
-        for (int b = 0; b < 8; b++) if (r[0] & (1 << b)) now[mod2amiga[b]] = 1;
+        joy_dirs = 0; joy_fire = opt_joy && (r[0] & 0x10);
+        for (int b = 0; b < 8; b++) if ((r[0] & (1 << b)) && !(opt_joy && b == 4)) now[mod2amiga[b]] = 1;
         for (int i = 2; i < 8; i++) {
             const uint8_t u = r[i];
             if (u == 0x44) { f11 = 1; continue; }                                   /* F11: the list of disks */
             if (u == 0x45 || (u == 0x4D && ctrl && alt)) { quit = 1; continue; }    /* F12, Ctrl+Alt+End */
             if (u == 0x4C && ctrl && alt) { rst = 1; continue; }                    /* Ctrl+Alt+Del: a reset */
+            if (opt_joy && u >= 0x4F && u <= 0x52) { joy_dirs |= 8 >> (u - 0x4F) & 12; if (u == 0x51) joy_dirs |= 2; if (u == 0x52) joy_dirs |= 1; continue; }
             if (u == 0x35) now[0x00] = 1;                                           /* (` is the Amiga's code 0) */
             else if (u < sizeof hid2amiga && hid2amiga[u]) now[hid2amiga[u]] = 1;
         }
@@ -190,6 +195,9 @@ static void keyboard(void) {
         if (k == 0x04 || k == 0x9B) { open = 1; continue; }     /* Ctrl-D, F11 */
         if (k == 0x0E) { next_disk(); continue; }               /* Ctrl-N */
         if (k == 0x10) { picture_save(); continue; }            /* Ctrl-P */
+        if (opt_joy && k >= 0x80 && k <= 0x83) { joy_push[k - 0x80] = 7; continue; }
+        if (opt_joy && k == '\t') { joy_push[4] = 7; continue; }
+        if (opt_joy && k == '`') { joy_hold = !joy_hold; continue; }
         if (k == 0x80) { mouse_by -= 8; continue; }
         if (k == 0x81) { mouse_by += 8; continue; }
         if (k == 0x82) { mouse_bx -= 8; continue; }
@@ -243,6 +251,13 @@ static void ports(void) {
         amiga_mouse(dx, dy, (mouse_btn & 1) || click_l > 0, (mouse_btn & 2) || click_r > 0);
         if (click_l > 0) click_l--;
         if (click_r > 0) click_r--;
+    }
+    if (opt_joy) {                              /* (a gamepad is then the joystick in port 1) */
+        int dirs = joy_dirs;
+        for (int i = 0; i < 4; i++) if (joy_push[i] > 0) { joy_push[i]--; dirs |= 1 << i; }
+        amiga_joystick(1, (uint8_t)dirs, joy_fire || joy_hold || joy_push[4] > 0);
+        if (joy_push[4] > 0) joy_push[4]--;
+        n = 1;
     }
     for (int slot = 1; slot <= 4 && n < 2; slot++) {
         int lx = 128, ly = 128, dirs = 0;
@@ -460,6 +475,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "-nosound")) opt_sound = 0;
         else if (!strcmp(argv[i], "-stats")) opt_stats = 1;
         else if (!strcmp(argv[i], "-wp")) opt_wp = 1;
+        else if (!strcmp(argv[i], "-joy")) opt_joy = 1;
         else if (!strcmp(argv[i], "-slowdisk")) opt_slowdisk = 1;
         else if (argv[i][0] == '-') { printf("amiga: no option %s\n", argv[i]); return 1; }
         else if (ndisks < MAXDISKS) disk[ndisks++] = argv[i];
