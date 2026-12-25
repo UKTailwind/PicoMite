@@ -40,6 +40,8 @@ folders:
   B:/atom/                    an Acorn Atom emulator (roms.bas fetches its ROMs)
   B:/electron/                an Acorn Electron emulator (roms.bas fetches its
                               ROMs)
+  B:/amigaplay/               a player for your own Amiga 500 game disks, on a
+                              Pico Computer 3 (bring a Kickstart 1.3)
   B:/cpm/                     CP/M 2.2, on an emulated Z80
   B:/quest/                   ScummVM, for the LucasArts adventures (bring
                               your own games)
@@ -49,6 +51,7 @@ folders:
   B:/git/                     the files of MMBasic's GIT command, which keeps a
                               folder in step with a repository on GitHub
   B:/radio/                   internet radio stations and podcasts
+  B:/radiocalc/               the same, with screens made for the PicoCalc
   B:/orchestra/               The Maximite Orchestra, a band that plays your
                               songs (with a USB touch screen or a mouse)
   B:/zip/                     zip, unzip, gzip and tar, for archives and
@@ -73,13 +76,18 @@ the Jupiter Ace, the Dragon, the MSX and the Acorn Electron need 8.00.00RC5
 or later (nn_digits.bas any 8.00.00 with PSRAM); GIT needs 8.00.00RC6 or
 later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
 with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
-on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026.
+on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026. The
+Amiga player needs the PicoMitePC3 firmware and has been tried on 8.00.00RC8.
 
 Changed since 8.00.00RC7's zip of 20 December 2026:
   radio     starts with a station playing when it is given -play and the
             station's name, joins a station again by itself when it drops,
             and dims the screen when nobody has touched it or pressed a key
             for a minute
+  radiocalc new: the internet radio with screens made for the PicoCalc
+            (in 8.00.00RC8's zip from the afternoon of 24 December)
+  amigaplay new: a player for your own Amiga 500 game disks (in 8.00.00RC8's
+            zip from 25 December)
   apple2    on a PicoCalc, CapsLk changes between capitals and lower case
   quest     Full Throttle no longer stops at its motorcycle race, and later
             fixes of ScummVM's own (in 8.00.00RC7's zip from 22 December)
@@ -530,6 +538,44 @@ with RETURN. It runs at 640x480 and at 720x576. On a Pico Computer 3 at 315
 MHz it has half of its time to spare, and loads tapes at 3 times their speed.
 
 
+Amiga player
+------------
+  DRIVE "B:" : CHDIR "/amigaplay"
+  RUN "amiga.app"
+  RUN "amiga.app", "lemm1.ipf -df1 lemm2.ipf"
+
+Plays your own Amiga 500 game disks on a Pico Computer 3: .ipf files, which
+hold a disk as it was sold, copy protection included, and .adf files. It is a
+PAL Amiga with 1 MB, its picture in MODE 5, with its sound, a USB mouse,
+keyboard and gamepads. It is made from pico-amiga, drewpo28's Amiga for the
+RP2350, with Karl Stenerud's Musashi 68000.
+
+It needs the CPU at 378 MHz: OPTION RESOLUTION 640,378000 once. It also needs
+a Kickstart 1.3 of your own, a file of 256 KB, in B:/amigaplay as
+amiga-os-130.rom or kick13.rom. Kickstart is still copyright, so it is not
+here, and roms.bas does not fetch it. Amiga Forever (www.amigaforever.com) is
+the legal way to get one, with games too. Put your disks in the same folder.
+
+With no disk named it lists those in the folder: the arrows and Enter choose.
+-df1 and a name put a disk in a second drive, where Lemmings and others look
+for it. -joy makes the arrow keys and the right Ctrl the joystick.
+
+  F11             the list, to change disks: Enter changes to the one chosen,
+                  B starts the Amiga again with it, 2 puts it in the second
+                  drive, Esc goes back to the game
+  Ctrl+Alt+Del    resets the Amiga
+  F12             back to MMBasic
+
+What a game saves to an .adf goes into its file. An .ipf is write-protected.
+On 8.00.00RC8 this keeps the firmware's own messages off the game's screen:
+
+  OPTION CONSOLE SERIAL : RUN "amiga.app" : OPTION CONSOLE BOTH
+
+Lemmings, Lotus Turbo Challenge 2, Turrican, Superfrog, Bubble Bobble,
+Arkanoid, Test Drive and F17 Challenge have been played on it.
+PicoMite_App_User_Guide.pdf has the rest.
+
+
 CP/M
 ----
   RUN "B:/cpm/cpm.app"
@@ -697,6 +743,37 @@ With firmware newer than 8.00.00RC2 the radio sets the clock by NTP as it
 starts, so that going back to a time of day is right. Its times are local
 time by OPTION TIMEZONE, which is 0 (UTC) until you set it. With OPTION
 TIMEZONE OFF, or an RTC configured, it leaves the clock alone.
+
+
+Internet radio for the PicoCalc
+-------------------------------
+  RUN "B:/radiocalc/radiocalc.app"
+  RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4"
+
+The internet radio with screens made for the PicoCalc: larger text on its
+320x320 panel, the F keys' uses shown just above them, a battery gauge, and
+a player that fills the screen, with a large clock (F3). It plays the same
+stations and podcasts as radio.app, in the same way. It runs only on the
+PicoMitePicoCalc firmware, with OPTION WIFI set, and was made and tested
+with 8.00.00RC8. radio.app runs on the PicoCalc as well.
+
+The last line of the screen says what F1 to F5 do, and what F6 to F10 do
+while Shift is held. In the player, Up and Down change the station. "-play"
+and a station's name start with that station playing, in the player.
+
+Use the PicoCalc's wheel for the volume. The radio's own (F4 and F5) is 100%
+the first time and best left there: less of it takes away from the sound's
+resolution, and the wheel does not.
+
+It keeps its lists and the episodes it downloads in its own folder, apart
+from radio.app's. To bring your favourites and podcasts across, before the
+first run (radio.app's volume comes with them: put it back to 100% with F5):
+
+  COPY "B:/radio/stations.txt" TO "B:/radiocalc/stations.txt"
+  COPY "B:/radio/podcasts.txt" TO "B:/radiocalc/podcasts.txt"
+
+The chapter Internet Radio for the PicoCalc of PicoMite_App_User_Guide.pdf
+has the keys.
 
 
 The Maximite Orchestra
@@ -898,6 +975,15 @@ electron.app      esp32electron and the 6502 of esp32emu, by Robert Lucencic,
                   commits named in apps/electron/make.py of the firmware's
                   repository, with the patches and the files in apps/electron.
                   No Electron ROM and no Electron software comes with it.
+amiga.app         pico-amiga by drewpo28: GNU GPL version 3
+                  (licences/GPL-3.0.txt). Musashi by Karl Stenerud: MIT
+                  licence (licences/Musashi-LICENSE.txt). Its source is
+                  github.com/drewpo28/pico-amiga at the commit named in
+                  apps/amiga/make.py of the firmware's repository, with the
+                  patches and the files in apps/amiga. Its .ipf reader
+                  follows MAME's (Olivier Galibert, BSD 3-clause) for the
+                  gaps and densities. No Kickstart, Workbench or other Amiga
+                  software comes with it.
 cpm.app           RunCPM by Mockba the Borg (Marcelo Dantas): MIT
                   (licences/RunCPM-LICENSE.txt). Its source is
                   github.com/MockbaTheBorg/RunCPM at the commit named in
@@ -964,6 +1050,9 @@ radio.app         The radio itself: MIT, with its source in apps/radio and
                   characters are the Spleen font by Frederic Cambus, BSD
                   2-Clause (licences/spleen-LICENSE.txt). radio/cacert.pem is
                   curl's.
+radiocalc.app     The same program as radio.app, with the same parts under the
+                  same licences; its screens' source is apps/radiocalc.
+                  radiocalc/cacert.pem is curl's.
 zip.app,          MIT, with miniz 3.1.2 (copyright Rich Geldreich, Tenacious
 unzip.app,        Software, RAD Game Tools and Valve Software), also MIT
 gzip.app and      (licences/miniz-LICENSE.txt). Their source is apps/zip in

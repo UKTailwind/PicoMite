@@ -28,7 +28,7 @@ FRONT = [
     ('About This Guide',
      'This guide is for anyone using the programs that come with the PicoMitePC3, PicoMiteHDMIUSB, '
      'PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB firmware: '
-     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum, Commodore 64, Apple //e, TRS-80, Jupiter Ace, Dragon, MSX, Acorn Atom and Acorn Electron emulators, CP/M, '
+     'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum, Commodore 64, Apple //e, TRS-80, Jupiter Ace, Dragon, MSX, Acorn Atom and Acorn Electron emulators, a player for Amiga 500 disks, CP/M, '
      'ScummVM, curl, '
      'the internet radio, The Maximite Orchestra, '
      'zip, unzip, '
