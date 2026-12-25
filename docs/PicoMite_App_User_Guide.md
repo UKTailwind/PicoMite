@@ -236,6 +236,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | This firmware cannot run loadable programs (.app) | This build of the firmware has no loader. Use the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB firmware. |
 | Needs a newer firmware | The program needs a later version of the firmware than you have. Update it. |
 | Not a loadable program | The file is not a program, or is not the one you meant. |
+| This program is for the CMM2, not the PicoMite | The file is the Colour Maximite 2's copy of the program, as when an SD card is moved from one to the other. Use the copy from the PicoMite's programs zip. A module, such as sql.mod, is refused in the same way. Firmware 8.00.00RC8 and earlier said "Not a loadable program". |
 | Not a program this firmware can load | The file is a program, but not one built for this firmware. Use the copy from the PicoMite's programs zip. |
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |

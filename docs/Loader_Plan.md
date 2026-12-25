@@ -151,7 +151,7 @@ The layout is the CMM2's (`cmm2img.h:69-85`, Appendix B of the CMM2 manual): a 6
 
 | Field | CMM2 | PicoMite |
 |---|---|---|
-| magic | `CMM2IMG\0` | `PICOIMG\0`. Each firmware refuses the other's files with "Not a loadable program". |
+| magic | `CMM2IMG\0` | `PICOIMG\0`. Each firmware refuses the other's files, and says which machine they are for (up to the PicoMite's 8.00.00RC8 and the CMM2's 8.00.00RC6, "Not a loadable program"). |
 | link_base | 0xD1800000 | 0x11000000 |
 | kind | 1 app, 2 module | the same |
 | flags | bit 0 G2, bit 1 VRAM | bit 0 **needs PSRAM**; bit 2 **has MOVT relocations**, so it can only be moved by a multiple of 64 KB (see below) |

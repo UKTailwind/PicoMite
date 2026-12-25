@@ -1923,6 +1923,10 @@ static void ld_movt_set(uint16_t *ins, uint16_t v)
     ins[1] = (ins[1] & ~0x70FF) | ((v & 0x700) << 4) | (v & 0xFF);
 }
 
+// how the Colour Maximite 2's programs and modules start (its cmm2img.h's CMM2IMG_MAGIC). They have the same names as
+// ours, and an SD card is easily moved from one machine to the other, so one of them is refused by name
+#define LD_CMM2_MAGIC "CMM2IMG"
+
 // the program read in, checked and put in its place: true, or false with L->msg (or MMErrMsg) saying why. Run under
 // FileTry, which closes the file if it is left open; what it borrowed is in L, given back by the caller on a failure.
 static bool ld_load(void *a)
@@ -1939,7 +1943,12 @@ static bool ld_load(void *a)
     fsize = filesource[fnbr] == FATFSFILE ? f_size(FileTable[fnbr].fptr) : lfs_file_size(&lfs, FileTable[fnbr].lfsptr);
     buf = GetTempMemory(LD_CHUNK);
     if (!ld_get(fnbr, h, sizeof(*h), buf) || memcmp(h->magic, PMIMG_MAGIC, 8))
+    {
+        if (!memcmp(h->magic, LD_CMM2_MAGIC, 8))                    // (h is all 0 if nothing was read)
+            return ld_refuse(L, L->module ? "This module is for the CMM2, not the PicoMite"
+                                          : "This program is for the CMM2, not the PicoMite");
         return ld_refuse(L, "Not a loadable program");
+    }
     memset(&L->s, 0, sizeof(L->s));
     if (h->hdr_version == PMIMG_HDR_SRAM && !ld_get(fnbr, &L->s, sizeof(L->s), buf))
         return ld_refuse(L, "Not a program this firmware can load");
