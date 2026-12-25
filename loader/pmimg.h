@@ -141,7 +141,9 @@ struct cmm2_services {
     void     (*con_puts)(const char *s);
     int      (*con_getc)(void);                /* the next key, or -1: it never waits */
     void     (*con_screen)(int on);            /* 0: con_putc and con_puts to the serial console only, not drawn on
-                                                  the screen; 1 (the start): both */
+                                                  the screen, nor are the firmware's own messages (a USB device
+                                                  connected...), which 8.00.00RC8 and before still draw; 1 (the
+                                                  start): both */
     /* time */
     uint64_t (*micros)(void);                  /* microseconds since start-up */
     void     (*delay_us)(uint32_t us);         /* waits, without polling */

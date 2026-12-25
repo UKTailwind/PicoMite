@@ -99,6 +99,7 @@ typedef struct {
     lddir_t *dir[LD_DIRS];
     char errmsg[MAXERRMSG];                                         // io_error()'s
     int screen;                                                     // the console's output drawn on the screen too
+    int console;                                                    // OptionConsole as a program was run
     int vmode, palette;                                             // it set a mode; it changed MAP's colours
     int needpanel;                                                  // video_mode refused it: no buffered panel
     int oldmode, oldfont, oldfc, oldbc;                             // the screen as BASIC had it
@@ -174,7 +175,19 @@ static void ld_putsbody(void *a)
         SSPrintString((char *)a);
 }
 static __attribute__((used, noinline)) void ld_puts(const char *s) { ld_try(ld_putsbody, (void *)s); }
-static void ld_conscreen(int on) { ld->screen = on != 0; }
+// A program's con_screen(0) keeps the firmware's own messages (a USB device connected, a TFTP transfer) off the screen
+// too, as OPTION CONSOLE SERIAL does: they would be drawn over its picture. LoaderRun puts it back at the end. A USER
+// module's is for its own output alone, as BASIC runs between its calls.
+static void ld_conscreen(int on)
+{
+    ld->screen = on != 0;
+    if (!LoaderActive)
+        return;
+    if (on)
+        OptionConsole |= ld->console & 2;
+    else
+        OptionConsole &= ~2;
+}
 // the console's queue without getConsole's CheckAbort: Ctrl-C is poll()'s to report
 static int ld_getc(void)
 {
@@ -2182,6 +2195,7 @@ void LoaderRun(char *fname, char *args)
     LoaderActive = 0;
 
     ld->screen = 1;
+    ld->console = OptionConsole;
     ld->start.svc = &ldsvc;
     ld->start.argc = argc;
     ld->start.argv = ld->argv;
@@ -2218,6 +2232,7 @@ void LoaderRun(char *fname, char *args)
     // an error of the network's held back for it (ProcessWeb) can leave this part done.
     ld_tidy();
     ld_try(ld_screenbody, NULL);                                    // (BASIC's screen, if the program changed it)
+    ld_conscreen(1);                                                // (and the console on it, if con_screen took it off)
     FreeMemory(area);
     FreeMemory(stack);
     FreeMemory(sram);

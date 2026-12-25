@@ -239,7 +239,7 @@ The rule is the CMM2's: no service raises an MMBasic error. Each returns a statu
 
 | Group | Services (CMM2 names) | PicoMite implementation | Phase |
 |---|---|---|---|
-| Console | con_putc, con_puts, con_getc, con_screen | Output as PRINT does: serial plus the screen console. `con_screen(0)` sends it to serial only. `con_getc` pops `ConsoleRxBuf` directly, not through `MMInkey`, which calls `CheckAbort` (PicoMite.c:1214). | 1 |
+| Console | con_putc, con_puts, con_getc, con_screen | Output as PRINT does: serial plus the screen console. `con_screen(0)` sends it to serial only, and the firmware's own messages with it until the program ends (`OptionConsole`). `con_getc` pops `ConsoleRxBuf` directly, not through `MMInkey`, which calls `CheckAbort` (PicoMite.c:1214). | 1 |
 | Time | micros, delay_us, datetime | `time_us_64()`. `delay_us` waits in chunks of at most 10 ms, calling the poll body between them. The RTC fields MMBasic keeps. | 1 |
 | System | poll, leave, cpu_hz, break_take, alloc, release | `poll` (4.5). `alloc` is `GetMemoryNull`, tracked (64 blocks) and freed at the end. | 1 |
 | Pure helpers | mem_copy, mem_fill, mem_move, libm | Called directly, without the veneer (they touch neither flash nor MMBasic state): `memcpy`, `memset`, `memmove`, and libm from the firmware's DCP-accelerated `__wrap_` functions. | 1 / 3 |
