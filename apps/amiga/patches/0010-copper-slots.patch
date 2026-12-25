@@ -1,0 +1,169 @@
+diff --git a/src/amiga/amiga_int.h b/src/amiga/amiga_int.h
+--- a/src/amiga/amiga_int.h
++++ b/src/amiga/amiga_int.h
+@@ -201,6 +201,7 @@
+ void     copper_write(uint32_t reg, uint16_t v);    // COPxLC / COPJMPx / COPCON
+ uint32_t copper_pc(void);
+ void     copper_dma_changed(void);
++void     copper_display(uint32_t reg, uint16_t v);  // BPLCON0, DDFSTRT/STOP, DIWSTRT/STOP: the slots bitplane DMA takes
+ 
+ // ---- blitter (blitter.c) ---------------------------------------------------
+ void     blitter_reset(void);
+diff --git a/src/amiga/copper.c b/src/amiga/copper.c
+--- a/src/amiga/copper.c
++++ b/src/amiga/copper.c
+@@ -7,8 +7,11 @@
+ // though the CPU and copper are only interleaved at slice granularity.
+ //
+ // Timing: 4 colour clocks per instruction (two word fetches on the copper's
+-// even slots), plus 2 to wake up from a WAIT.  Bitplane DMA stealing copper
+-// slots is not modelled yet.
++// even slots), plus 2 to wake up from a WAIT.  A MOVE's register is written as
++// its second word comes.  Bitplane DMA goes first: with 5 or 6 lowres planes it
++// takes one or two of the four even slots of each eight, with 3 or 4 hires ones
++// two or all of them, and the copper waits for the next free one (CMM2/PC3:
++// F17 Challenge's sky was 12 pixels to the left of its road).
+ #include <string.h>
+ #include "amiga_int.h"
+ 
+@@ -30,6 +33,36 @@
+ static int      cop_h;
+ static uint16_t ir1, ir2;
+ 
++// The slots bitplane DMA takes on this line: from steal_from to steal_to, bit n
++// of steal for the n'th colour clock of each eight.
++static uint16_t con0, ddfstrt = 0x38, ddfstop = 0xD0, diwstrt, diwstop;
++static int      steal_from, steal_to, steal_first, steal_last;
++static unsigned steal, steal_in;                          // steal_in: steal's value on the lines from first to last
++
++AMIGA_HOT static inline void steal_line(void) { steal = A.vpos >= steal_first && A.vpos < steal_last ? steal_in : 0; }
++
++static void steal_update(void) {                          // (only as one of the registers changes)
++    const int n = (con0 >> 12) & 7;
++    int a = ddfstrt & 0xFC, b = ddfstop & 0xFC;
++    if (con0 & 0x8000) steal_in = n >= 4 ? 0x55 : n == 3 ? 0x44 : 0;
++    else steal_in = n == 6 ? 0x44 : n == 5 ? 0x40 : 0;   // (7: four planes' DMA)
++    if (a < 0x18) a = 0x18;
++    if (b > 0xD8) b = 0xD8;
++    if (b < a || (A.dmacon & (DMAF_MASTER | DMAF_RASTER)) != (DMAF_MASTER | DMAF_RASTER)) steal_in = 0;
++    steal_from = a;
++    steal_to = a + 8 * (((b - a + 7) >> 3) + 1);
++    steal_first = diwstrt >> 8;
++    steal_last = (diwstop >> 8) | (diwstop & 0x8000 ? 0 : 0x100);
++    steal_line();
++}
++
++// The first slot from h on that the copper can have.
++AMIGA_HOT static inline int slot(int h) {
++    h = (h + 1) & ~1;
++    if (steal) while (h >= steal_from && h < steal_to && ((steal >> ((h - steal_from) & 7)) & 1)) h += 2;
++    return h;
++}
++
+ static inline bool copper_on(void) {
+     return (A.dmacon & (DMAF_MASTER | DMAF_COPPER)) == (DMAF_MASTER | DMAF_COPPER);
+ }
+@@ -74,10 +107,13 @@
+         if (state == COP_WAIT) {
+             int h = wait_until(cop_h, until);
+             if (h < 0) { cop_h = until; return; }
+-            cop_h = h + 2;
++            cop_h = slot(h) + 2;
+             state = COP_RUN;
+             continue;
+         }
++        cop_h = slot(cop_h);
++        if (cop_h >= until) return;
++        const int at = slot(cop_h + 2);                    // its second word
+         const uint32_t w = fetch(pc);
+         ir1 = (uint16_t)(w >> 16);
+         ir2 = (uint16_t)w;
+@@ -88,16 +124,16 @@
+             // Colours straight to Denise, and not even that when the colour is
+             // the one already queued (denise_write would drop it).
+             if (reg >= R_COLOR00 && reg < R_COLOR00 + 64) {
+-                if (denise_q_color[(reg - R_COLOR00) >> 1] != (ir2 & 0xFFF)) denise_write(reg, ir2, cop_h);
++                if (denise_q_color[(reg - R_COLOR00) >> 1] != (ir2 & 0xFFF)) denise_write(reg, ir2, at);
+             } else {
+-                custom_write(reg, ir2, cop_h, true);
++                custom_write(reg, ir2, at, true);
+             }
+-            cop_h += 4;
++            cop_h = at + 2;
+         } else if (!(ir2 & 1)) {                           // WAIT
+-            cop_h += 4;
++            cop_h = at + 2;
+             state = COP_WAIT;
+         } else {                                           // SKIP
+-            cop_h += 4;
++            cop_h = at + 2;
+             int cv = cmp_v();
+             if (cv > 0 || (cv == 0 && cmp_h(cop_h))) pc += 4;
+         }
+@@ -107,6 +143,7 @@
+ 
+ AMIGA_HOT void copper_line_start(void) {
+     cop_h = cop_h >= AMIGA_CC_PER_LINE ? cop_h - AMIGA_CC_PER_LINE : 0;
++    steal_line();
+ }
+ 
+ void copper_vblank(void) {
+@@ -115,7 +152,20 @@
+     cop_h = 0;
+ }
+ 
+-void copper_dma_changed(void) {}
++void copper_dma_changed(void) { steal_update(); }
++
++// The display registers that say which slots the bitplanes take.
++AMIGA_HOT void copper_display(uint32_t reg, uint16_t v) {
++    switch (reg) {
++    case R_BPLCON0: if (con0 == v) return; con0 = v; break;
++    case R_DDFSTRT: if (ddfstrt == v) return; ddfstrt = v; break;
++    case R_DDFSTOP: if (ddfstop == v) return; ddfstop = v; break;
++    case R_DIWSTRT: if (diwstrt == v) return; diwstrt = v; break;
++    case R_DIWSTOP: if (diwstop == v) return; diwstop = v; break;
++    default: return;
++    }
++    steal_update();
++}
+ 
+ void copper_write(uint32_t reg, uint16_t v) {
+     switch (reg) {
+@@ -138,6 +188,8 @@
+ }
+ 
+ void copper_reset(void) {
++    con0 = 0; ddfstrt = 0x38; ddfstop = 0xD0; diwstrt = 0x2C81; diwstop = 0xF4C1;
++    steal = steal_in = 0;
+     lc[0] = lc[1] = pc = 0;
+     state = COP_STOP;
+     cop_h = 0;
+diff --git a/src/amiga/custom.c b/src/amiga/custom.c
+--- a/src/amiga/custom.c
++++ b/src/amiga/custom.c
+@@ -57,7 +57,11 @@
+ 
+ AMIGA_HOT void custom_write(uint32_t reg, uint16_t v, int hpos, bool from_copper) {
+     (void)from_copper;
+-    if (display_reg(reg)) { denise_write(reg, v, hpos); return; }
++    if (display_reg(reg)) {
++        if (reg <= R_DDFSTOP || reg == R_BPLCON0) copper_display(reg, v);
++        denise_write(reg, v, hpos);
++        return;
++    }
+     if (reg >= R_BLTCON0 && reg <= R_BLTADAT) { blitter_write(reg, v); return; }
+     if (reg >= R_AUD0LCH && reg < R_AUD0LCH + 0x40) { paula_write(reg, v); return; }
+     switch (reg) {
+diff --git a/src/amiga/denise.c b/src/amiga/denise.c
+--- a/src/amiga/denise.c
++++ b/src/amiga/denise.c
+@@ -1446,6 +1446,8 @@
+     fetch_st.bplcon0 = f->bplcon0; fetch_st.bplcon1 = f->bplcon1;
+     fetch_st.diwstrt = f->diwstrt; fetch_st.diwstop = f->diwstop; fetch_st.diwhigh = f->diwhigh;
+     fetch_st.ddfstrt = f->ddfstrt; fetch_st.ddfstop = f->ddfstop;
++    copper_display(R_BPLCON0, f->bplcon0); copper_display(R_DDFSTRT, f->ddfstrt); copper_display(R_DDFSTOP, f->ddfstop);
++    copper_display(R_DIWSTRT, f->diwstrt); copper_display(R_DIWSTOP, f->diwstop);
+     for (int i = 0; i < 32; i++) { color[i] &= 0xFFF; denise_q_color[i] = color[i]; }
+     for (int i = 0; i < 8; i++) spr_decode(i);
+     lut_dirty = true;

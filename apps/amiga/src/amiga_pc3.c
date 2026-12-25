@@ -28,6 +28,7 @@
 #define FRAME_US 20032                          /* 313 lines of 454 cycles at 7.09379 MHz */
 #define LATE_US  12000                          /* so late, and the next frame is not drawn (the sound is 54 ms behind: it can wait) */
 #define MAXDISKS 8
+#define LOAD_PART 32768                         /* a file is read so many bytes at a time, the USB polled in between */
 
 static const char *disk[MAXDISKS], *opt_df1, *kick;
 static int ndisks, curdisk, opt_sound = 1, opt_stats, opt_wp, opt_slowdisk, opt_joy, quit;
@@ -236,9 +237,17 @@ static void mouse_task(void) {
     }
     mouse_btn = m[2];
 }
+static uint64_t polled_at;                      /* the longest the USB went without, for -stats */
+static uint32_t poll_gap;
+static void usb_poll(void) {
+    const uint64_t now = cmm2->micros();
+    if (polled_at && now - polled_at > poll_gap) poll_gap = (uint32_t)(now - polled_at);
+    cmm2->poll();
+    polled_at = cmm2->micros();
+}
 static void tick(void) {
     const uint32_t t = CYC;
-    cmm2->poll();
+    usb_poll();
     mouse_task();
     us_poll += CYC - t;
 }
@@ -326,7 +335,14 @@ static int drive_in(int n, const char *path, int boot) {
         if (!(d->img = malloc(need))) { cmm2->file_close(fh); snprintf(msg, sizeof msg, "No room for a disk in DF%d", n); printf("amiga: %s\n", msg); return 0; }
         d->room = need;
     }
-    if (cmm2->file_read(fh, d->img, (uint32_t)size) != size) { cmm2->file_close(fh); snprintf(msg, sizeof msg, "Cannot read %s", b); printf("amiga: %s\n", msg); return 0; }
+    int32_t got = 0;
+    while (got < size) {                        /* (a piece at a time: the USB devices are looked after in between) */
+        const int32_t part = size - got > LOAD_PART ? LOAD_PART : size - got;
+        if (cmm2->file_read(fh, d->img + got, (uint32_t)part) != part) break;
+        got += part;
+        usb_poll();
+    }
+    if (got != size) { cmm2->file_close(fh); snprintf(msg, sizeof msg, "Cannot read %s", b); printf("amiga: %s\n", msg); return 0; }
     if (ipf_is(d->img, (uint32_t)size)) {
         const char *err = ipf_open(&d->ipf, d->img, (uint32_t)size);
         if (err) { cmm2->file_close(fh); snprintf(msg, sizeof msg, "%s: an IPF, but %s", b, err); printf("amiga: %s\n", msg); return 0; }
@@ -407,7 +423,7 @@ static void list_run(void) {                    /* until it is closed */
     while (list_on && !quit) {
         uint8_t r[8];
         int down = 0, pad = 0, k;
-        cmm2->poll();
+        usb_poll();
         cmm2->break_take();
         if (cmm2->keys_raw(r) > 0) for (int i = 2; i < 8; i++) if (r[i] == 0x44) down = 1;
         for (int slot = 1; slot <= 4; slot++) {
@@ -456,7 +472,8 @@ static int load_rom(amiga_config_t *cfg) {
     for (int i = 0; i < 3; i++) {
         FILE *f = fopen(kick ? kick : tries[i], "rb");
         if (f) {
-            const size_t n = fread(rom, 1, sizeof rom, f);
+            size_t n = 0, part;
+            while (n < sizeof rom && (part = fread(rom + n, 1, sizeof rom - n > LOAD_PART ? LOAD_PART : sizeof rom - n, f)) > 0) { n += part; usb_poll(); }
             fclose(f);
             if (n != 0x40000 && n != 0x80000) { printf("%s is %u bytes, not a Kickstart's 256 or 512 KB\n", kick ? kick : tries[i], (unsigned)n); return 0; }
             cfg->rom = rom; cfg->rom_size = (uint32_t)n;
@@ -482,6 +499,7 @@ int main(int argc, char **argv) {
         else if (ndisks < MAXDISKS) disk[ndisks++] = argv[i];
     }
     memset(&cfg, 0, sizeof cfg);
+    polled_at = cmm2->micros();
     if (cmm2->dir_current(dir, sizeof dir) < 0) strcpy(dir, "B:/");
     if (!load_rom(&cfg)) return 1;
     if (cmm2->video_mode(5, 8, &v) < 0) { printf("amiga: MODE 5 is not there\n"); return 1; }
@@ -517,7 +535,7 @@ int main(int argc, char **argv) {
         frame++;
         colours();
         sync_disks();
-        cmm2->poll();
+        usb_poll();
         cmm2->break_take();                     /* (Ctrl-C is the Amiga's) */
         keyboard();
         ports();
@@ -535,12 +553,12 @@ int main(int argc, char **argv) {
             amiga_profile_t p;
             amiga_get_profile(&p, true);
             printf("amiga: frame %lu: %lu us a frame, slowest %lu; %lu of 250 not drawn, %lu late; 68000 %lu (%lu%% skipped) picture %lu copper %lu blitter %lu"
-                   " sound %lu disk %lu rest %lu; usb %lu; sound held %lu; colours short %d\n", frame, (unsigned long)(work / n), (unsigned long)most,
+                   " sound %lu disk %lu rest %lu; usb %lu, longest without %lu; sound held %lu; colours short %d\n", frame, (unsigned long)(work / n), (unsigned long)most,
                    (unsigned long)not_drawn, (unsigned long)late, (unsigned long)(p.ticks[AMIGA_PROF_CPU] / n / mhz), (unsigned long)(amiga_skipped / (n * 1421)),
                    (unsigned long)((p.ticks[AMIGA_PROF_RENDER] + p.ticks[AMIGA_PROF_BPLRD]) / n / mhz), (unsigned long)(p.ticks[AMIGA_PROF_COPPER] / n / mhz),
                    (unsigned long)(p.ticks[AMIGA_PROF_BLIT] / n / mhz), (unsigned long)(p.ticks[AMIGA_PROF_PAULA] / n / mhz), (unsigned long)(p.ticks[AMIGA_PROF_DISK] / n / mhz),
-                   (unsigned long)((p.ticks[AMIGA_PROF_OTHER] + p.ticks[AMIGA_PROF_LINE]) / n / mhz), (unsigned long)(us_poll / n / mhz), (unsigned long)a_held, lean_short);
-            n = work = most = not_drawn = late = us_poll = 0; amiga_skipped = 0; a_held = 0; lean_short = 0;
+                   (unsigned long)((p.ticks[AMIGA_PROF_OTHER] + p.ticks[AMIGA_PROF_LINE]) / n / mhz), (unsigned long)(us_poll / n / mhz), (unsigned long)poll_gap, (unsigned long)a_held, lean_short);
+            n = work = most = not_drawn = late = us_poll = poll_gap = 0; amiga_skipped = 0; a_held = 0; lean_short = 0;
         }
     }
     if (audio_rate > 0) cmm2->audio_stop();

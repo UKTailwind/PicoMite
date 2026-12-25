@@ -26,7 +26,8 @@ uint16_t        denise_q_color[32];
 /* the screen */
 static uint8_t *scr;
 static int      scr_pitch, scr_w, scr_h, scr_x0 = 0x81, y0, y0_fixed = -1;
-static int      seen_first = -1, seen_last, y_want, y_count;
+static int      seen_first = -1, seen_last, y_want, y_count, seen_l, seen_r, x_want, x_count, x_blank = 16;
+static bool     x_seen;
 
 /* the line */
 static int      vpos, ds, nunits, fk, done_h;
@@ -335,10 +336,17 @@ void denise_frame_start(void) {
         else if(want != y_want) { y_want = want; y_count = 0; }
         else if(++y_count >= 25) { y0 = want; y_count = 0; }
     }
-    seen_first = -1;
+    if(y0_fixed < 0 && x_seen) {                        /* a picture cut off at the right (Arkanoid's) or left: moved, as slowly, if it hides nothing */
+        const int std = 0x81 - (scr_w - 320) / 2, over = seen_r - std - scr_w;
+        const int want = over > 0 && over <= 16 ? std + (x_blank < over ? x_blank : over) : seen_l < std && seen_r - seen_l <= scr_w ? seen_l : std;
+        if(want == scr_x0) x_count = 0;
+        else if(want != x_want) { x_want = want; x_count = 0; }
+        else if(++x_count >= 25) { scr_x0 = want; x_count = 0; }
+    }
+    seen_first = -1; seen_l = 1000; seen_r = 0; x_blank = 16; x_seen = false;
 }
 
-void denise_line_start(void) {
+FAST void denise_line_start(void) {
     const int first = diwstrt >> 8, stop = (diwstop >> 8) | (diwstop & 0x8000 ? 0 : 0x100);
     vpos = A.vpos; fk = 0; done_h = 0; ham_run = false; stale = true;
     row = scr && lean_draw && vpos >= y0 && vpos < y0 + scr_h ? scr + (vpos - y0) * scr_pitch : NULL;
@@ -348,10 +356,22 @@ void denise_line_start(void) {
     spr_lines();
 }
 
-void denise_line_end(void) {
+FAST void denise_line_end(void) {
     const int old = prof_switch(AMIGA_PROF_BPLRD);
     fetch_to(CC);
-    if(fk > 0 && planes() > 0) { if(seen_first < 0) seen_first = vpos; seen_last = vpos; }
+    if(fk > 0 && planes() > 0) {
+        const int hs = diwstrt & 0xFF, he = (diwstop & 0xFF) | 0x100, a = 2 * ds + (hires() ? 9 : 17), b = a + 16 * nunits, l = a > hs ? a : hs;
+        if(seen_first < 0) seen_first = vpos;
+        seen_last = vpos;
+        if(l < seen_l) seen_l = l;
+        if((b < he ? b : he) > seen_r) seen_r = b < he ? b : he;
+        if(row && !stale) {                             /* the columns at the left with nothing in them */
+            const int std = 0x81 - (scr_w - 320) / 2; int i = l > std ? l - std : 0;
+            while(i < x_blank && pf[std + i] == 0) i++;
+            if(i < x_blank) x_blank = i;
+            x_seen = true;
+        }
+    }
     prof_switch(AMIGA_PROF_RENDER);
     if(done_h < CC) show_to(CC);
     if(row) { const int x = 2 * CC - scr_x0; if(x < scr_w) memset(row + x, lut[0], (size_t)(scr_w - x)); }
@@ -359,7 +379,7 @@ void denise_line_end(void) {
     if((vpos & 31) == 31 && lean_tick) lean_tick();
 }
 
-void denise_write(uint32_t reg, uint16_t v, int hpos) {
+FAST void denise_write(uint32_t reg, uint16_t v, int hpos) {
     const int h = hpos < 0 ? 0 : hpos;
     if(reg >= R_COLOR00) {
         const int n = (int)(reg - R_COLOR00) >> 1;
@@ -446,6 +466,8 @@ void denise_state(st_t *s) {                    /* (denise.c's block, field for 
     ST_ARRAY(s, st_u16, sprpos); ST_ARRAY(s, st_u16, sprctl); ST_ARRAY(s, st_u16, sprdata); ST_ARRAY(s, st_u16, sprdatb);
     for(int i = 0; i < 5; i++) st_int(s, &five[i]);
     if(s->mode != ST_LOAD) return;
+    copper_display(R_BPLCON0, con0); copper_display(R_DDFSTRT, ddfstrt); copper_display(R_DDFSTOP, ddfstop);
+    copper_display(R_DIWSTRT, diwstrt); copper_display(R_DIWSTOP, diwstop);
     for(int i = 0; i < 32; i++) { color[i] &= 0xFFF; denise_q_color[i] = color[i]; }
     for(int i = 0; i < 8; i++) spr_decode(i);
     lut_dirty = true; spl_dirty = true;
