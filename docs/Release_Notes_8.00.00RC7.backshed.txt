@@ -1,0 +1,159 @@
+[CENTER][SIZE=5][COLOR=BLUE][B]PicoMite: MMBasic 8.00.00RC7 (release candidate) release notes[/B][/COLOR][/SIZE][/CENTER]
+[I]20 December 2026. Compared with 8.00.00RC6, the last version released (its programs zip as replaced on 17 December).[/I]
+
+This is the sixth published release candidate of MMBasic 8.00 for the PicoMite (release candidate 4 was not published). Please report problems on the Back Shed forum.
+
+[B]The firmware, the manuals and the programs:[/B] https://github.com/UKTailwind/PicoMite/releases/tag/PicoMite-V8.00.00RC7
+
+There are 21 firmware files, each as a .uf2 for the BOOTSEL drive and a .bin for a debug probe:
+RP2040: PicoMiteRP2040, PicoMiteRP2040MIN, PicoMiteRP2040USB, PicoMiteRP2040VGA, PicoMiteRP2040VGAUSB, WebMiteRP2040.
+RP2350: PicoMiteRP2350, PicoMiteRP2350USB, PicoMiteRP2350VGA, PicoMiteRP2350VGAUSB, PicoMiteRP2350BT, PicoMiteRP2350BTH, WebMiteRP2350, WebMiteRP2350USB, PicoMiteHDMI, PicoMiteHDMIUSB, PicoMiteHDMIWEB, PicoMiteHDMIUSBWEB (new), PicoMiteHDMIBTH, PicoMitePC3, PicoMitePicoCalc.
+
+8.00.00RC7 brings:
+
+• [B]WiFi for a board without the wireless chip: a USB Wi-Fi adapter.[/B] A Raspberry Pi Pico W or Pico 2 W, given the adapter's firmware that is posted with this release, plugged into the USB. It works with the new PicoMiteHDMIUSBWEB, with the PicoMitePC3 on a Pico Computer 2 or an Olimex RP2350pc, and with the PicoMiteRP2350USB. The WEB commands, GIT, TFTP, Telnet and the loadable programs' networking work as they do with the chip.
+• [B]Bluetooth through a USB Bluetooth dongle[/B] on the PicoMitePC3 and the PicoMiteHDMIBTH, such as the TP-Link UB500. It is a second radio, so an internet radio station plays through a Bluetooth speaker with the WiFi on, and a Pico Computer 2 or an RP2350pc has Bluetooth too.
+• [B]HTTPS opens four to six times quicker[/B] on every build with the wireless chip.
+• [B]WEB TFTP GET and PUT,[/B] a TFTP client, on every WiFi build.
+• [B]A loadable program's sound plays through a Bluetooth speaker.[/B]
+• [B]Fixes:[/B] a Bluetooth speaker held on a refused connection; RUN and WEB SCAN with a Bluetooth speaker playing; two faults in the RP2350's USB host; the SD card in its 4-bit mode; EXECUTE "RUN ..." of a loadable program; FM's M; INPUT$ and PULSIN with a function in their arguments; ScummVM's Full Throttle; the Dragon's picture on a taller screen; the internet radio with a long playlist.
+• [B]YMODEM is removed:[/B] use ZMODEM.
+
+The Colour Maximite 2's 8.00.00RC5, of 18 December, has the USB Wi-Fi adapter, the USB Bluetooth dongle and the TFTP client too.
+
+
+[SIZE=4][COLOR=BLUE][B]Before you update[/B][/COLOR][/SIZE]
+[B]From 8.00.00RC5 or RC6, six builds reset at their first boot of this one:[/B] the WebMiteRP2040, WebMiteRP2350, PicoMiteHDMIWEB and PicoMitePicoCalc, whose saved areas are 16KB lower now that the code for HTTPS is smaller; the PicoMiteHDMIBTH, whose saved area is 16KB higher, as the USB Bluetooth dongle's driver would not fit; and the PicoMiteRP2350USB, which has WiFi now: its saved area is 48KB higher and its options are new. Their options return to their defaults, and the flash slots, saved variables and program memory are cleared. The A: drive is cleared too, except on an RP2350 board with 16MB of flash, such as the PicoCalc's modules, where it has a place of its own and is kept. Save what you need first:
+
+[CODE]OPTION LIST
+OPTION DISK SAVE "B:/myoptions"[/CODE]
+
+and copy the files off A:. Then write the firmware, and, on a board with an SD card:
+
+[CODE]OPTION DISK LOAD "B:/myoptions"[/CODE]
+
+[B]On the PicoMiteRP2350USB,[/B] programs saved before must also be loaded again from their .bas files, and a .lib file made with LIBRARY DISK SAVE made again, as WEB and JSON$( have token numbers of their own there now.
+
+[B]The other fourteen builds keep everything,[/B] the PicoMitePC3 and the WebMiteRP2350USB included.
+
+[B]From earlier versions:[/B] read the boxes at the top of V8.00.00_release_notes.md first: coming from release candidate 3 or earlier, programs saved on some builds must be loaded again, and coming from V7.00.00 every build resets.
+
+[B]A USB Bluetooth dongle with a Realtek RTL8761B[/B] (the TP-Link UB500) needs two files of Realtek's on the A: drive, posted with this release: copy them to A:/btfw. A board that resets loses A: (see above), so copy them again after the update.
+
+
+[SIZE=4][COLOR=BLUE][B]What is new[/B][/COLOR][/SIZE]
+[SIZE=3][B]The USB Wi-Fi adapter[/B][/SIZE]
+A board without the Raspberry Pi wireless chip can use a USB Wi-Fi adapter instead: a Raspberry Pi Pico W or Pico 2 W running the adapter's firmware. The adapter does the networking itself, the encryption of secure connections included, and the PicoMite gives it its work over the USB. The WEB commands, options and functions are the same as with the chip, and a program does not know which it has.
+
+• [B]Which firmware:[/B] the new PicoMiteHDMIUSBWEB (the PicoMiteHDMIUSB with WiFi, for the Pico Computer 2 and other boards with HDMI and PSRAM); the PicoMitePC3 on a Pico Computer 2 or an Olimex RP2350pc, which have no wireless chip, so that they work as a Pico Computer 3; and the PicoMiteRP2350USB, which now has WiFi.
+• [B]To make one,[/B] hold down the Pico's BOOTSEL button while plugging it into a PC, and copy the adapter's firmware to the drive that appears: usbwifi_adapter_picow_v0.5.uf2 for a Pico W, usbwifi_adapter_pico2w_v0.5.uf2 for a Pico 2 W. Both are posted with this release. The same adapter works with the Colour Maximite 2's 8.00.00RC5.
+• [B]Plug it in[/B] to the USB socket, or to a hub with the keyboard. While it sends it can take a few hundred milliamps from the USB, so a hub with its own power supply is the safer choice.
+• [B]OPTION WIFI[/B] is set as for the chip. An adapter that is still starting is looked for again five seconds later, while the PicoMite carries on to the prompt; without one it prints "WiFi adapter not found".
+• [B]Speed:[/B] on a Pico Computer 2 through a Pico W, an HTTPS connection opens in 0.3 to 0.9 seconds, and a 1.4MB HTTPS download takes about 4.5 seconds.
+• [B]No Bluetooth[/B] comes from the adapter: Bluetooth needs the chip or a USB Bluetooth dongle.
+
+[SIZE=3][B]A USB Bluetooth dongle[/B][/SIZE] (PicoMitePC3 and PicoMiteHDMIBTH)
+• [B]The chip's one radio[/B] shares its time between the WiFi and Bluetooth, which is enough for a keyboard but not for an internet radio station played through a Bluetooth speaker. A dongle is a second radio: with one plugged in, everything Bluetooth does goes through it and the chip is left to the WiFi. A Pico Computer 2 or an RP2350pc, which have no wireless chip, get Bluetooth from a dongle.
+• [B]Plug it in[/B] at any time: "USB Bluetooth dongle connected" is shown. No option is needed. OPTION RADIO WEB is the best setting with one, as it leaves the chip's own Bluetooth off.
+• [B]The dongle tested[/B] is the TP-Link UB500. It and others with Realtek's RTL8761B need rtl8761bu_fw.bin and rtl8761bu_config.bin in A:/btfw, which are loaded into the dongle each time it starts. They are Realtek's, from the Linux firmware collection (linux-firmware, folder rtl_bt), and are posted with this release. Other dongles that follow the Bluetooth standard (a CSR8510) should need no files, but have not been tried.
+• [B]With both:[/B] if the chip's Bluetooth is on, it is used while there is no dongle. Plugging a dongle in moves Bluetooth to it, and pulling it out moves it back. Each radio keeps its own pairings, so a speaker or a keyboard is paired once with each. The first line of BLUETOOTH STATUS says which is in use.
+• [B]The User Manual[/B] has a section on it, A USB Bluetooth Dongle, with which dongles to buy.
+
+[SIZE=3][B]HTTPS four to six times quicker[/B][/SIZE]
+On every build with the wireless chip, the TLS handshake's arithmetic now uses the NIST curves' own reduction and the processor's multiply in assembler, as the adapter's does. On a Pico Computer 3: en.wikipedia.org 3.95 -> 0.67 seconds, letsencrypt.org 3.25 -> 0.60, www.bbc.co.uk 2.28 -> 0.47, github.com 1.75 -> 0.39, www.google.com 0.57 -> 0.23. Only the curves that TLS servers use are built: P-256, P-384, P-521 and X25519.
+
+[SIZE=3][B]WEB TFTP GET and PUT[/B][/SIZE]
+[CODE]WEB TFTP GET server$, remote$ [, local$] [, ASCII]
+WEB TFTP PUT server$, local$ [, remote$] [, ASCII][/CODE]
+
+The PicoMite can now be the client: it fetches a file from a TFTP server or sends one to it. server$ is an IP address or a name, on port 69. Left out, either file name is the last part of the other.
+
+• [B]Binary[/B] unless ASCII is given. With ASCII the server converts a text file's line ends.
+• [B]A GET[/B] writes the file with ".part" added to its name and renames it only when all of it has come, so a GET that fails or is stopped leaves a file of the same name as it was.
+• [B]A server that stops answering[/B] is given up after about 12 seconds ("TFTP timeout"), and one that refuses says why. Ctrl-C stops a transfer and tells the server.
+• [B]The PicoMite's own TFTP server[/B] is unchanged and works at the same time. OPTION TFTP OFF turns off only the server.
+
+[SIZE=3][B]Bluetooth with the network and in loadable programs[/B][/SIZE]
+• [B]A Bluetooth speaker keeps playing while the PicoMitePC3 waits on the network:[/B] the WEB commands' waits look after Bluetooth. With the speaker on a dongle, an HTTPS download lost at most a third of a second of sound.
+• [B]A loadable program's sound[/B] goes to a Bluetooth speaker with OPTION AUDIO BLUETOOTH, where audio_start refused it.
+
+[SIZE=3][B]Fixes[/B][/SIZE]
+• [B]A Bluetooth speaker held on a refused connection[/B] (PicoMitePC3, PicoMiteHDMIBTH, PicoMiteRP2350BTH): when the speaker refused a connection once its link was up, because it no longer had this board's pairing or had a different one, the link was left open. Held on it, the speaker could not be found by BLUETOOTH SCAN, nor paired with another host, until the board was turned off. The link is now dropped, and the console says once "Bluetooth speaker has forgotten this pairing: use BLUETOOTH CONNECT". This is the Colour Maximite 2's fix of 17 December.
+• [B]BLUETOOTH FORGET during a reconnect:[/B] a FORGET made while the board was reconnecting to the speaker let the reconnect go on without the keys, and the speaker was refused its pairing. FORGET now waits for that connection and ends it before the keys go.
+• [B]RUN and WEB SCAN[/B] stop a Bluetooth speaker's sound and its stream, as RUN stops every other sound. A WEB SCAN with a tone playing had the stream back during the scan, heard broken up. WEB SCAN also waits until the scan has finished, five seconds at most, where it listened for a fixed half second: through a USB Wi-Fi adapter the results come while the scan sweeps the channels.
+• [B]The RP2350's USB host:[/B] a transfer from a device that ended in a short packet could lose what had arrived just after it, and a transfer to a device stopped part way could hang the USB. Both were found with the USB Wi-Fi adapter.
+• [B]The SD card in its 4-bit mode[/B] (OPTION SDCARD SDIO) is no longer lost because of one bad reply: the check twice a second and the mount now ask again before they give up. A card that has been taken out is still noticed.
+• [B]EXECUTE "RUN ..." of a loadable program[/B] comes back to the statement after it, as RUN does. The BASIC program ended there, with no message.
+• [B]FM's M[/B] moves the marked files, as copy and delete do. It moved only the one under the cursor.
+• [B]INPUT$ from the console with a function in its arguments[/B], such as INPUT$(2 - LEN(a$), #0), stopped with "Internal fault 2(sorry)". So did PULSIN when it timed out with a function of another type in its arguments, such as PULSIN(GP2, 1, MAX(t1, t2)). Both had been so since V7.
+• [B]ScummVM:[/B] Full Throttle stopped with "new(1694061) FAILED" as a scene changed. Its tunes are now played from the SD card as they are needed, every game has 768KB more memory, and if the memory does run out ScummVM says so and ends.
+• [B]The Dragon[/B] (dragon.app): on a screen taller than 240 lines, such as the PicoCalc's, the strips above and below the picture are black. They were the colour of the Dragon's colour 0, its green. The release notes of 8.00.00RC6 gave this fix, but RC6's programs zip did not have it.
+• [B]The internet radio[/B] lists a podcast's newest 100 episodes, not 20, and no longer goes through the whole of a long playlist (the BBC's lists six hours) many times a second.
+
+
+[SIZE=4][COLOR=BLUE][B]What behaves differently[/B][/COLOR][/SIZE]
+• [B]YMODEM is removed.[/B] It was on the RP2350 builds without a USB keyboard. YMODEM SEND, RECEIVE and CRUNCH now stop with "YMODEM has been removed: use ZMODEM". The command keeps its place in the table, so no token has moved. On those builds XMODEM RECEIVE and CRUNCH can take a program 4KB longer.
+• [B]HTTPS curves:[/B] the 192 and 224-bit curves, secp256k1 and the Brainpool curves are gone. Browsers offer none of them and no root certificate uses one, but a server that offered only one of them would now be refused.
+• [B]The chip's own Bluetooth[/B] (PicoMitePC3, PicoMiteHDMIBTH) starts about 4.5 seconds after power-up, once the USB devices have been looked for.
+• [B]A USB Bluetooth dongle takes Bluetooth over[/B] from the chip's own while it is plugged in, and a device must be paired once with each.
+• [B]RUN stops a Bluetooth speaker's stream,[/B] and WEB SCAN takes up to five seconds.
+
+
+[SIZE=4][COLOR=BLUE][B]Structural changes[/B][/COLOR][/SIZE]
+For those who build the firmware or study its source:
+
+• [B]The USB Wi-Fi adapter:[/B] net/USBWiFi.c, with its stand-ins for lwIP's, mbedTLS's and the radio's calls named uw_... The HDMIUSBWIFI and PICOUSBRP2350 builds use them in place of the real ones. The PicoMitePC3 build (USBWIFI_DUAL) has both, and the linker's --wrap sends each call to the stand-in or the real one by radioready (net/uw_dispatch.c), so lwIP and the network code are unchanged; cyw43_thread_enter and cyw43_thread_exit are wrapped too, as the chip's driver lock has no async context on a board without the chip. The adapter's firmware is usbwifi/dongle (protocol 4), its design usbwifi/README.md.
+• [B]Bluetooth:[/B] bluetooth/BTController.c moves BTstack between the chip and a dongle; input/USBBluetooth.c is the dongle's HCI transport, with the RTL8761B's firmware loader. A dongle's link keys and LE bonds are kept as BTl and BTd, beside the chip's BTL and BTD, in the one bond store. The speaker code (bluetooth/BTAudio.c) is the Colour Maximite 2's again: the failed link dropped (its 3e3068e).
+• [B]TLS:[/B] the NIST curves' reduction and the multiply in assembler (net/mbedtls_config.h); about 18KB smaller.
+• [B]The flash offsets:[/B] the WebMiteRP2040, WebMiteRP2350, PicoMiteHDMIWEB and PicoMitePicoCalc 16KB lower, the PicoMiteHDMIBTH 16KB higher, the PicoMiteRP2350USB 48KB higher (1280KB); the PicoMitePC3's unchanged at 1840KB.
+• [B]NetYield's Bluetooth poll[/B] runs at most once a millisecond: WEB SCAN's wait called it thousands of times a millisecond.
+
+
+[SIZE=4][COLOR=BLUE][B]The programs[/B][/COLOR][/SIZE]
+PicoMite_Programs-8.00.00RC7.zip is 8.00.00RC6's zip, as replaced on 17 December, with The Maximite Orchestra, which plays your songs with a band, roms.bas, which fetches with curl the ROMs and game data that cannot be in the zip, and GETTING_STARTED.txt (all three in RC6's zip since 17 December); ScummVM, the internet radio and the Dragon as above; and README.txt for this version.
+
+[B]The Maximite Orchestra makes MOD files,[/B] which RC6's zip did not have: "MOD file..." on the Song screen (or the key o) writes a song for PLAY MODFILE, for music in a game of your own. It is made full, with 32 channels, or small, with 16 and about half the size, and either as it is or to go round: the intro once, then the song again and again without a gap until PLAY STOP. On a Pico Computer 3 its song Summer Rain takes about 15 seconds to make, and about 15% of the processor to play.
+
+Posted with the firmware:
+
+• [B]usbwifi_adapter_picow_v0.5.uf2[/B] and [B]usbwifi_adapter_pico2w_v0.5.uf2:[/B] the USB Wi-Fi adapter's firmware, for a Pico W and a Pico 2 W.
+• [B]usbwifi_adapter_LICENCES.txt:[/B] the licences of what the adapter's firmware is built from.
+• [B]rtl8761bu_fw.bin[/B] and [B]rtl8761bu_config.bin:[/B] Realtek's files for a USB Bluetooth dongle with an RTL8761B, such as the TP-Link UB500. Copy them to A:/btfw.
+• [B]LICENCE.rtlwifi-firmware.txt:[/B] Realtek's licence for those two files.
+• [B]SHA256SUMS.txt:[/B] the checksums of those files.
+
+
+[SIZE=4][COLOR=BLUE][B]Tested[/B][/COLOR][/SIZE]
+[B]The conformance suite[/B] (https://github.com/UKTailwind/mmbasic-conformance) was run on 19 December on seven boards, on builds of the day's source. The files posted were built on 20 December: since those runs the source has had the Bluetooth speaker fixes (tested on the Pico Computer 3, below) and the INPUT$ and PULSIN fix, which has been built but not run on a board. The network's modules (the loadable programs' sockets and curl, TFTP and the WEB client) passed through each board's WiFi:
+
+• [B]Pico Computer 3, PicoMitePC3,[/B] its own WiFi, a UB500 dongle and a Bluetooth speaker: 96 modules, 2,323 checks passed and none failed, in 18 minutes.
+• [B]Pico Computer 2, PicoMitePC3,[/B] WiFi through a Pico W adapter, a UB500 dongle and a Bluetooth speaker: 96 modules, 2,324 checks passed, in 9 minutes. One check failed: the suite's own list of commands, which did not have GIT; the list has been made again since, and matches. Its first run found the adapter fault that is fixed in this release (WEB TCP CLIENT stopped the firmware at its first data).
+• [B]PicoCalc, PicoMitePicoCalc:[/B] 89 modules, 2,182 checks passed and none failed, in 7.5 minutes.
+• [B]Palm Pico, PicoMiteRP2350[/B] (buffered SSD1963): 79 modules, 1,868 checks passed and none failed, in 9 minutes.
+• [B]A WebMite RP2350B, WebMiteRP2350:[/B] 80 modules, 1,690 checks passed and none failed, in 8.5 minutes.
+• [B]PicoMiteVGA on an RP2350A, PicoMiteRP2350VGA:[/B] 81 modules, 1,886 checks passed and none failed, in 7 minutes.
+• [B]PicoMiteVGA on an RP2040, PicoMiteRP2040VGA[/B] (VGA Design 2, SD card, PWM audio): 80 modules, 1,875 checks passed and none failed, in 9 minutes, and the same again with every module sent to, run from and keeping its files on the SD card.
+
+[B]Bluetooth on the Pico Computer 3 and Pico Computer 2[/B] with an SWL-BT speaker: WEB SCAN six times and RUN three times with a tone playing, each stopping the sound and the stream; 20 scans and 20 RUNs with a tone, with MEMORY, MM.INFO(HEAP) and MM.INFO(STACK) unchanged to the byte; the speaker disconnected and found again by BLUETOOTH SCAN in 19 cycles of 20, and reconnected by itself after 10 restarts of 10; BLUETOOTH FORGET during a reconnect, then the speaker found and paired again.
+
+[B]HTTPS[/B] on the Pico Computer 3 with its own WiFi: connections opened in 0.27 to 0.70 seconds, and 1.4MB downloads in 2.5 seconds.
+
+
+[SIZE=4][COLOR=BLUE][B]Known problems[/B][/COLOR][/SIZE]
+• [B]The PicoMiteRP2350USB with the USB Wi-Fi adapter, and the PicoMiteHDMIBTH with a dongle,[/B] have been built but not run on a board.
+• [B]The USB Wi-Fi adapter[/B] has not been pulled out and put back while in use.
+• [B]The USB Bluetooth dongle[/B] has been tried only with the TP-Link UB500: not with a Classic keyboard, a mouse, a game controller or a serial device.
+• [B]A Bluetooth speaker once stopped answering[/B] a Pico Computer 3 that had offered it an old pairing several times (the dongle had just been paired with the same speaker on another board). It showed its pairing mode, but no scan found it and every connection timed out, until the speaker was turned off and on. It has not happened again, and its cause is not known. If it does, BLUETOOTH STATUS before turning the speaker off would help find it.
+• [B]The Bluetooth keyboard search[/B] connects to any nearby device that offers the HID service, so that a new keyboard pairs from its pairing mode alone. A speaker that offers HID for its buttons is connected to again every second or two, for as long as it is in range.
+• [B]A speaker that reconnects by itself[/B] at power-up drops that connection a moment later; the board's own reconnect then connects it, a few seconds later.
+• [B]FRAMEBUFFER WARPH, WARPV, AFFINE and SPAN, MM.INFO(STACK FREE) and MM.INFO(THREAD FREE)[/B] do not work in a compiled program as in the interpreter.
+• The known problems of 8.00.00RC6 remain.
+
+
+[SIZE=4][COLOR=BLUE][B]The manuals[/B][/COLOR][/SIZE]
+• [B]The User Manual[/B] is for 8.00.00RC7 (PicoMite_User_ManualV8.00.00RC7.pdf). New in it: The USB Wi-Fi Adapter, in the chapter WiFi and Internet, and A USB Bluetooth Dongle, in the chapter Bluetooth, as in the Colour Maximite 2's manual; WEB TFTP GET and PUT, under File Transfer and in the commands; the PicoMiteHDMIUSBWEB and PicoMiteRP2350USB in MMBasic Characteristics, which has been checked against every build.
+• [B]The App User Guide[/B] covers all five builds that run the loadable programs (the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB), the USB Wi-Fi adapter, and a program's sound on a Bluetooth speaker.
+
+
+[SIZE=4][COLOR=BLUE][B]Licences[/B][/COLOR][/SIZE]
+The firmware's own licence is unchanged. The USB Wi-Fi adapter's own code (usbwifi/dongle) is under MMBasic's licence, and its firmware is built with the Raspberry Pi Pico SDK (BSD 3-clause), TinyUSB (MIT), lwIP (BSD), Mbed TLS (Apache 2.0) and the CYW43 driver, whose licence lets it be used and given out with Raspberry Pi's own chips, as here; usbwifi_adapter_LICENCES.txt, posted with it, gives each licence in full. Realtek's two files for the dongle are posted as they are in the Linux firmware collection, with Realtek's licence, LICENCE.rtlwifi-firmware.txt, which lets them be given out unchanged.

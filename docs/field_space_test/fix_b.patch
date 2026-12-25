@@ -1,0 +1,61 @@
+--- a/core/Functions.c
++++ b/core/Functions.c
+@@ -236,7 +236,7 @@
+ 				i++; // skip the quoted text
+ 		}
+ 	}
+-	return i;
++	return i > *p ? *p + 1 : i; // an opening quote as the last character must not take the end past the string
+ }
+ /*  @endcond */
+ 
+@@ -277,11 +277,13 @@
+ // syntax:  str$ = FIELD$(string1, nbr, string2, string3)
+ //          find field nbr in string1 using the delimiters in string2 to separate the fields
+ //          if string3 is present any chars quoted by chars in string3 will not be searched for delimiters
++//          if a space is one of the delimiters, a run of spaces is one delimiter, spaces at the start or end
++//          are not fields, and spaces next to another delimiter are part of it
+ // Note: this operates on MMBasic strings
+ void fun_field(void)
+ {
+ 	unsigned char *p, *delims = (unsigned char *)"\1,", *quotes = (unsigned char *)"\0";
+-	int fnbr, i, j, k;
++	int fnbr, i, j, k, len, words;
+ 	getcsargs(&ep, 7);
+ 	if (!(argc == 3 || argc == 5 || argc == 7))
+ 		SyntaxError();
+@@ -294,15 +296,32 @@
+ 		quotes = getstring(argv[6]); // delimiters for quoted text
+ 	sret = GetTempStrMemory();		 // this will last for the life of the command
+ 	targ = T_STR;
++	len = *p;
++	words = MInStr((char *)delims, ' '); // a space is a delimiter: FIELD$ splits words
+ 	i = 1;
++	if (words)
++		while (i <= len && p[i] == ' ')
++			i++; // spaces at the start are not a field
+ 	while (--fnbr > 0)
+ 	{
+ 		i = scan_for_delimiter(i, p, delims, quotes);
+-		if (i > *p)
++		if (i > len)
+ 			return;
+ 		i++; // step over the delimiter
++		if (words)
++		{
++			if (p[i - 1] == ' ')
++			{
++				while (i <= len && p[i] == ' ')
++					i++; // the rest of a run of spaces
++				if (i <= len && MInStr((char *)delims, (char)p[i]))
++					i++; // one other delimiter after them
++			}
++			while (i <= len && p[i] == ' ')
++				i++; // and the spaces after that
++		}
+ 	}
+-	while (p[i] == ' ')
++	while (i <= len && p[i] == ' ')
+ 		i++;									  // trim leading spaces
+ 	j = scan_for_delimiter(i, p, delims, quotes); // find the end of the field
+ 	*sret = k = j - i;

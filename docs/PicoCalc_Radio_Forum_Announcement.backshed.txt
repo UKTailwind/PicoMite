@@ -1,0 +1,26 @@
+[CENTER][SIZE=5][COLOR=BLUE][B]Internet radio made for the PicoCalc[/B][/COLOR][/SIZE][/CENTER]
+The internet radio now has a version of its own for the PicoCalc, [FONT=Courier]radiocalc.app[/FONT], with screens made for its 320x320 panel and its keyboard. It plays the same stations and podcasts as [FONT=Courier]radio.app[/FONT].
+
+• [B]Easier to read:[/B] larger text, accented letters in station names, and a battery gauge.
+• [B]F1 to F5[/B] are labelled along the bottom of the screen: Search, Keep, Player, and the volume down and up.
+• [B]A full-screen player[/B] on F3, with a large clock. Up and Down change the station.
+• [B]Going back:[/B] on stations that keep what they have sent, such as the BBC's, you can go back by minutes or to a time of day.
+
+[B]You need[/B] the PicoMitePicoCalc firmware, 8.00.00RC8, with [FONT=Courier]OPTION WIFI[/FONT] set.
+
+[B]To install it,[/B] download [FONT=Courier]PicoMite_Programs-8.00.00RC8.zip[/FONT] again from the release, as I have added the program to it today, and copy its [FONT=Courier]radiocalc[/FONT] folder to the root of the SD card. Then:
+
+[CODE]RUN "B:/radiocalc/radiocalc.app"[/CODE]
+
+or, to start with a station playing:
+
+[CODE]RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4"[/CODE]
+
+It keeps its own favourites, apart from [FONT=Courier]radio.app[/FONT]'s. To bring yours across, before you run it for the first time:
+
+[CODE]COPY "B:/radio/stations.txt" TO "B:/radiocalc/stations.txt"
+COPY "B:/radio/podcasts.txt" TO "B:/radiocalc/podcasts.txt"[/CODE]
+
+The other programs in the zip have not changed, and [FONT=Courier]radio.app[/FONT] still runs on the PicoCalc as before.
+
+https://github.com/UKTailwind/PicoMite/releases/tag/PicoMite-V8.00.00RC8

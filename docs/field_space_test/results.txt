@@ -1,0 +1,62 @@
+field_now() is the firmware code, word for word (core/Functions.c)
+fix_b.patch is field_words() and scan_fixed(), word for word
+
+| String | Delimiters | Field | Today | Fix A | Fix B |
+|---|---|---|---|---|---|
+| `"foo, boo, zoo, doo"` | `","` | 2 | `"boo"` | `"boo"` | `"boo"` |
+| `"foo, 'boo, zoo', doo"` | `","`, quotes `"'"` | 2 | `"'boo, zoo'"` | `"'boo, zoo'"` | `"'boo, zoo'"` |
+| `"foo,boo,zoo"` | `","` | 1 | `"foo"` | `"foo"` | `"foo"` |
+| `"foo,boo,zoo"` | `","` | 3 | `"zoo"` | `"zoo"` | `"zoo"` |
+| `"foo,boo,zoo"` | `","` | 5 | `""` | `""` | `""` |
+| `"a;b,c"` | `",;"` | 2 | `"b"` | `"b"` | `"b"` |
+| `"a,,c"` | `","` | 2 | `""` | `""` | `""` |
+| `"a,b"` | `","` (default) | 2 | `"b"` | `"b"` | `"b"` |
+| `"a , b , c"` | `","` | 2 | `"b"` | `"b"` | `"b"` |
+| `"a, "` | `","` | 2 | `""` | `""` | `""` |
+| `"a<tab>b"` | `"<tab>"` | 2 | `"b"` | `"b"` | `"b"` |
+| `"a,"b,c",d"` | `","`, quotes `"""` | 2 | `""b,c""` | `""b,c""` | `""b,c""` |
+| `"one two three"` | `" "` | 1 | `"one"` | `"one"` | `"one"` |
+| `"one two three"` | `" "` | 2 | `"two"` | `"two"` | `"two"` |
+| `"one two three"` | `" "` | 3 | `"three"` | `"three"` | `"three"` |
+| `"one two three"` | `" "` | 4 | `""` | `""` | `""` |
+| `"a  b c"` | `" "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a  b c"` | `" "` | 2 | `"b"` | **`""`** | `"b"` |
+| `"a  b c"` | `" "` | 3 | `"b"` | `"b"` | **`"c"`** |
+| `"a  b c"` | `" "` | 4 | `"c"` | `"c"` | **`""`** |
+| `" a b"` | `" "` | 1 | `"a"` | **`""`** | `"a"` |
+| `" a b"` | `" "` | 2 | `"a"` | `"a"` | **`"b"`** |
+| `" a b"` | `" "` | 3 | `"b"` | `"b"` | **`""`** |
+| `"a b "` | `" "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a b "` | `" "` | 2 | `"b"` | `"b"` | `"b"` |
+| `"a b "` | `" "` | 3 | `""` | `""` | `""` |
+| `"MOVE   3  4"` | `" "` | 1 | `"MOVE"` | `"MOVE"` | `"MOVE"` |
+| `"MOVE   3  4"` | `" "` | 2 | `"3"` | **`""`** | `"3"` |
+| `"MOVE   3  4"` | `" "` | 3 | `"3"` | **`""`** | **`"4"`** |
+| `"MOVE   3  4"` | `" "` | 4 | `"3"` | `"3"` | **`""`** |
+| `"   "` | `" "` | 1 | `""` | `""` | `""` |
+| `"   "` | `" "` | 2 | `""` | `""` | `""` |
+| `""` | `" "` | 1 | `""` | `""` | `""` |
+| `"say 'hello  world' now"` | `" "`, quotes `"'"` | 1 | `"say"` | `"say"` | `"say"` |
+| `"say 'hello  world' now"` | `" "`, quotes `"'"` | 2 | `"'hello  world'"` | `"'hello  world'"` | `"'hello  world'"` |
+| `"say 'hello  world' now"` | `" "`, quotes `"'"` | 3 | `"now"` | `"now"` | `"now"` |
+| `"a, b c"` | `", "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a, b c"` | `", "` | 2 | `"b"` | **`""`** | `"b"` |
+| `"a, b c"` | `", "` | 3 | `"b"` | `"b"` | **`"c"`** |
+| `"a, b c"` | `", "` | 4 | `"c"` | `"c"` | **`""`** |
+| `"a , b"` | `", "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a , b"` | `", "` | 2 | `""` | `""` | **`"b"`** |
+| `"a , b"` | `", "` | 3 | `"b"` | **`""`** | **`""`** |
+| `"a,,b"` | `", "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a,,b"` | `", "` | 2 | `""` | `""` | `""` |
+| `"a,,b"` | `", "` | 3 | `"b"` | `"b"` | `"b"` |
+| `"a ,, b"` | `", "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a ,, b"` | `", "` | 2 | `""` | `""` | `""` |
+| `"a ,, b"` | `", "` | 3 | `""` | `""` | **`"b"`** |
+| `"a, ,b"` | `", "` | 1 | `"a"` | `"a"` | `"a"` |
+| `"a, ,b"` | `", "` | 2 | `""` | `""` | `""` |
+| `"a, ,b"` | `", "` | 3 | `""` | `""` | **`"b"`** |
+
+Random cases with no space among the delimiters: all three agree on 8518; on the other 50, an opening quote at the end, today's answer has an extra byte and both fixes drop it.
+With a space among them, quote-free: fix B follows its rule in 8099 of 8099, fix A in 8099 of 8099.
+AddressSanitizer, now:          20052 cases, reads past the end of a string at field_test.c:63, field_test.c:68
+AddressSanitizer, strict,words: 20052 cases, reads past the end of a string at none
