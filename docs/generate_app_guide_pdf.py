@@ -20,7 +20,7 @@ NAME = 'PicoMite App User Guide'
 SUBTITLE = ('The programs that come with the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and '
             'WebMiteRP2350USB firmware')
 FIRMWARE = 'For firmware V8.00.00b5 and later'
-DATE = '24 December 2026'
+DATE = '25 December 2026'
 AUTHOR = 'Peter Mather'
 URL = 'https://github.com/UKTailwind/PicoMite'
 
