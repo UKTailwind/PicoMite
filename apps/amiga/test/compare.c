@@ -10,11 +10,26 @@ bool full_denise_lace(void);
 static uint8_t s_[288][320]; static int listed;
 static int frames, bad, worst, worst_frame, first_bad = -1, on; static long long px;
 static void ppm(const char *, int);
-static void report(void) { if(getenv("LEAN_LAST")) ppm(getenv("LEAN_LAST"), 1); fprintf(stderr, "compare: %d frames, %d with any pixel different, %lld pixels in all, worst %d in frame %d, first frame %d; %d colours short\n", frames, bad, px, worst, worst_frame, first_bad, lean_short); }
+static long long flash_px; static int flash_frames, flash_worst;
+static void report(void) { if(getenv("LEAN_LAST")) ppm(getenv("LEAN_LAST"), 1); fprintf(stderr, "compare: %d frames, %d with any pixel different, %lld pixels in all, worst %d in frame %d, first frame %d; %d colours short\n", frames, bad, px, worst, worst_frame, first_bad, lean_short); fprintf(stderr, "compare: %d frames with a pixel in a wrong colour on the display, %lld pixels in all, worst %d of 92160\n", flash_frames, flash_px, flash_worst); }
 static void ppm(const char *name, int which) {
     FILE *f = fopen(name, "wb"); fprintf(f, "P6 320 288 255\n");
     for(int y = 0; y < 288; y++) { uint16_t o[AMIGA_OUT_W]; amiga_fb_line(A.cfg.framebuffer + y, 0, o); for(int x = 0; x < 320; x++) { int c = which ? lean_colour[s_[y][x]] : o[2 * (x + 20)]; fputc((c >> 8 & 15) * 17, f); fputc((c >> 4 & 15) * 17, f); fputc((c & 15) * 17, f); } }
     fclose(f);
+}
+/* LEAN_SETTLE=n: lean_settle. The pixels a display would show in a wrong colour, frame by frame, drawn or not: the entries sent at the end
+   of a frame reach it at some time during the next, so a pixel must have its colour in those sent two frames ago and in those sent last */
+static uint16_t had[2][256], want[288][320]; static int flash_n;
+static void flashes(bool drawn) {
+    int n = 0;
+    if(!flash_n++) { memset(had, 0xFF, sizeof had); memset(want, 0, sizeof want); }
+    for(int y = 0; y < 288; y++) for(int x = 0; x < 320; x++) {
+        const int i = s_[y][x];
+        if(drawn) want[y][x] = lean_colour[i];
+        if(i && (had[0][i] != want[y][x] || had[1][i] != want[y][x])) n++;
+    }
+    memcpy(had[0], had[1], sizeof had[0]); memcpy(had[1], lean_colour, sizeof had[1]);
+    if(n) { flash_px += n; flash_frames++; if(n > flash_worst) flash_worst = n; }
 }
 static void compare(void) {
     int n = 0, lace = full_denise_lace();
@@ -36,7 +51,8 @@ void denise_line_end(void) { full_denise_line_end(); lean_denise_line_end(); }
 void denise_frame_start(void) {
     static int k, skip = -1;
     if(skip < 0) skip = getenv("LEAN_SKIP") ? atoi(getenv("LEAN_SKIP")) : 0;
-    if(k++ > 1 && lean_draw) compare();
+    if(k == 0 && getenv("LEAN_SETTLE")) lean_settle = atoi(getenv("LEAN_SETTLE"));
+    if(k++ > 1) { if(lean_draw) compare(); flashes(lean_draw); }
     lean_draw = !(skip && k % skip == 0);
     full_denise_frame_start(); lean_denise_frame_start();
 }

@@ -366,6 +366,7 @@ static void text(int x, int y, const char *s, int most, uint8_t fg, uint8_t bg) 
 static void list_draw(void) {
     const uint8_t blue = lean_index(0x05A), white = lean_index(0xFFF), black = lean_index(0x002), orange = lean_index(0xF80);
     char t[96];
+    colours(); cmm2->video_wait(); cmm2->video_wait();   /* (on the display before they are drawn with) */
     const int cols = 50, x = ((int)v.width - cols * 6) / 2, y = ((int)v.height - (ROWS + 4) * 12) / 2 + 1;
     snprintf(t, sizeof t, " Disks in %s", dir);
     text(x, y, t, cols, blue, white);
@@ -487,6 +488,7 @@ int main(int argc, char **argv) {
     cmm2->con_screen(0);
     memset(v.fb, 0, v.pitch * v.height);
     lean_screen(v.fb, (int)v.pitch, (int)v.width, (int)v.height, -1);
+    lean_settle = 2;
     mid_x = (int)v.width / 2; mid_y = (int)v.height / 2;
     *(volatile uint32_t *)0xE000EDFCu |= 1u << 24; *(volatile uint32_t *)0xE0001000u |= 1;   /* (the cycle counter) */
     cfg.chip_ram = chip_ram; cfg.chip_size = sizeof chip_ram;

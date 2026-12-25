@@ -26,6 +26,11 @@ lists the disks in the folder: choose one with the arrows and press Enter. Or na
 The first is in the drive; Ctrl-N on the serial console, or the list, changes to the next. Change it only when the game asks: Lemmings,
 for one, stops with a striped screen if its disk goes while it is still reading, as it does on an Amiga.
 
+With firmware 8.00.00RC8 or earlier, the firmware's own messages (a USB device plugged in, a file sent by TFTP) are drawn over the game unless
+the console is on the serial port alone; later firmware sees to it:
+
+    OPTION CONSOLE SERIAL : RUN "amiga.app" : OPTION CONSOLE BOTH
+
 | Option | |
 |---|---|
 | `-df1 disk` | a second drive with that disk in it: Lemmings then never asks for its disk 2 |
@@ -59,7 +64,8 @@ What a game writes to an `.adf` is written to the file.
 
 - `src/lean.c`, in place of its `denise.c`: one screen pixel for each low-resolution pixel (every other one of high resolution), made a
   line at a time straight into the screen, each Amiga colour with its own palette entry. 256 colours at once: more are shown as the
-  nearest.
+  nearest. So is a new colour for its first two frames, until the display has its entry: drawn at once it would flash in the entry's
+  old colour.
 - `patches/0008`: when a game waits for the next frame in a loop that only reads memory, the passes are counted, not run. The 68000 is
   left exactly where it would have been, cycle for cycle.
 - `patches/0009`: the 68000's registers, main loop and memory map, and the 303 instruction handlers that games use most
@@ -68,7 +74,7 @@ What a game writes to an `.adf` is written to the file.
 - A frame that comes late is not drawn, two in a row at most; the game and its sound keep their speed.
 
 `test/compare.sh` checks the first and the last on a PC: it runs a disk with pico-amiga's picture code and `lean.c` side by side and compares
-every pixel of every frame.
+every pixel of every frame. With `LEAN_SETTLE=2`, as the player sets it, the frames with a new colour differ, and none may flash.
 
 ## Licence
 

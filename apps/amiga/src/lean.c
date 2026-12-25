@@ -48,6 +48,13 @@ int             lean_pal_lo = 256, lean_pal_hi = -1, lean_short;
 static uint32_t used[256], frame;
 static uint8_t  gen = 1;
 static bool     added;
+/* A new colour's entry is sent when its frame is done, and the display takes it from its own next frame: a pixel drawn with it before then
+   would show the entry's old colour, a flash (in a fade, the whole picture). So a new entry waits lean_settle frames, and the nearest
+   colour already there stands for it */
+int             lean_settle;
+static uint8_t  waiting[256];                   /* an entry sent but not used yet */
+static uint32_t due[256];
+static int      nwaiting;
 bool            lean_draw = true;               /* false: a frame not drawn (its colours, pointers and sprites go on) */
 void          (*lean_tick)(void);              /* called each 32 lines, about 2 ms of the Amiga's time */
 uint8_t         lean_index(uint16_t c);
@@ -67,25 +74,35 @@ void lean_screen(uint8_t *base, int pitch, int w, int h, int first_line) {
 }
 
 /* ---- colours ---------------------------------------------------------------------------------------------------------------------------- */
+static uint8_t nearest(uint16_t c) {
+    int best = 0, bd = 1 << 30;
+    for(int i = 0; i < 256; i++) {
+        const int k = lean_colour[i], r = (k >> 8) - (c >> 8), g = ((k >> 4) & 15) - ((c >> 4) & 15), b = (k & 15) - (c & 15), d = 3 * r * r + 6 * g * g + b * b;
+        if(d < bd && !waiting[i]) { bd = d; best = i; }
+    }
+    map12[c] = (uint16_t)(best | gen << 8); used[best] = frame;
+    return (uint8_t)best;
+}
+static void ready(int i) { waiting[i] = 0; nwaiting--; map12[lean_colour[i]] = (uint16_t)i; used[i] = frame; added = true; }
 static uint8_t index_new(uint16_t c) {
-    int free_ = -1, best = 0, bd = 1 << 30;
+    int free_ = -1;
+    if(nwaiting) for(int i = 1; i < 256; i++) if(waiting[i] && lean_colour[i] == c) {
+        if(lean_settle) return nearest(c);
+        ready(i); return (uint8_t)i;
+    }
     for(int i = 1; i < 256; i++) {
         if(lean_colour[i] == 0xFFFF) { free_ = i; break; }
-        if(free_ < 0 && used[i] + 2 < frame) free_ = i;
+        if(free_ < 0 && !waiting[i] && used[i] + 2 < frame) free_ = i;
     }
     if(free_ > 0) {
         lean_colour[free_] = c; map12[c] = (uint16_t)free_; used[free_] = frame; added = true;
         if(free_ < lean_pal_lo) lean_pal_lo = free_;
         if(free_ > lean_pal_hi) lean_pal_hi = free_;
+        if(lean_settle) { waiting[free_] = 1; due[free_] = frame + (uint32_t)lean_settle; nwaiting++; return nearest(c); }
         return (uint8_t)free_;
     }
     lean_short++;
-    for(int i = 0; i < 256; i++) {
-        const int k = lean_colour[i], r = (k >> 8) - (c >> 8), g = ((k >> 4) & 15) - ((c >> 4) & 15), b = (k & 15) - (c & 15), d = 3 * r * r + 6 * g * g + b * b;
-        if(d < bd) { bd = d; best = i; }
-    }
-    map12[c] = (uint16_t)(best | gen << 8); used[best] = frame;
-    return (uint8_t)best;
+    return nearest(c);
 }
 ALWAYS uint8_t index_of(uint16_t c) {
     const uint16_t m = map12[c]; const uint8_t i = (uint8_t)m;
@@ -97,7 +114,12 @@ ALWAYS bool hires(void) { return (con0 & 0x8000) != 0; }
 ALWAYS int planes(void) { const int n = (con0 >> 12) & 7, most = hires() ? 4 : 6; return n > most ? most : n; }
 ALWAYS bool ham(void) { return (con0 & 0x8800) == 0x0800 && planes() == 6; }
 
-uint8_t lean_index(uint16_t c) { return index_of(c); }
+uint8_t lean_index(uint16_t c) {                /* (its own entry at once: the caller sends the colours, then draws) */
+    const int s = lean_settle; uint8_t i;
+    lean_settle = 0; if(lean_colour[(uint8_t)map12[c]] != c) map12[c] = 0;
+    i = index_of(c); lean_settle = s;
+    return i;
+}
 
 static void lut_build(void) {
     const int n = planes() == 6 ? 64 : 32;
@@ -299,7 +321,8 @@ static void ddf(void) {
 }
 
 void denise_frame_start(void) {
-    frame++;
+    if(lean_draw) frame++;                              /* (a frame not drawn leaves its colours on the screen) */
+    if(nwaiting && lean_draw) for(int i = 1; i < 256; i++) if(waiting[i] && due[i] <= frame) { ready(i); lut_dirty = true; }
     if(added && ++gen == 0) { gen = 1; for(int i = 0; i < 4096; i++) if(map12[i] >> 8) map12[i] = 0; }
     added = false;
     for(int v = 0; v < 64; v++) used[lut[v]] = frame;   /* (what stays in use from frame to frame) */
@@ -409,7 +432,7 @@ void denise_reset(void) {
     memset(spr_vstart, 0, sizeof spr_vstart); memset(spr_vstop, 0, sizeof spr_vstop); memset(spr_armed, 0, sizeof spr_armed); memset(spr_dma, 0, sizeof spr_dma);
     memset(pf_, 0, sizeof pf_); pf_lo = 600; pf_hi = 0; memset(spl, 0, sizeof spl); spl_lo = 512; spl_hi = 0;
     memset(map12, 0, sizeof map12); for(int i = 0; i < 256; i++) lean_colour[i] = 0xFFFF;
-    lean_colour[0] = 0; memset(used, 0, sizeof used); frame = 4; gen = 1; lut_dirty = true;
+    lean_colour[0] = 0; memset(used, 0, sizeof used); memset(waiting, 0, sizeof waiting); nwaiting = 0; frame = 4; gen = 1; lut_dirty = true;
     lean_pal_lo = 0; lean_pal_hi = 0; seen_first = -1;
     denise_frame_start();
 }
