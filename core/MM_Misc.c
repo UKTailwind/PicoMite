@@ -142,7 +142,7 @@ uint32_t getFreeProgramSpace()
 extern int busfault;
 // #include "pico/stdio_usb/reset_interface.h"
 const char *OrientList[] = {"LANDSCAPE", "PORTRAIT", "RLANDSCAPE", "RPORTRAIT"};
-const char *KBrdList[] = {"", "US", "FR", "GR", "IT", "BE", "UK", "ES"};
+const char *KBrdList[] = {"", "US", "FR", "GR", "IT", "BE", "UK", "ES", "BR"};
 extern const void *const CallTable[];
 struct s_inttbl inttbl[NBRINTERRUPTS];
 unsigned char *InterruptReturn;
@@ -9653,7 +9653,9 @@ void MIPS16 fun_info(void)
 #if defined(USBKEYBOARD) || defined(PICOMITEBTH)
             strcpy((char *)sret, (char *)KBrdList[(int)Option.USBKeyboard]);
 #else
-            strcpy((char *)sret, (char *)KBrdList[(int)Option.KeyboardConfig]);
+            strcpy((char *)sret, Option.KeyboardConfig == CONFIG_I2C        ? "I2C" // (these two are not in the list)
+                                 : Option.KeyboardConfig == CONFIG_PICOCALC ? "PICOCALC"
+                                                                            : KBrdList[(int)Option.KeyboardConfig]);
 #endif
             CtoM(sret);
             targ = T_STR;
