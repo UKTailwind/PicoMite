@@ -487,12 +487,10 @@ void MIPS16 cmd_sort(void)
     if (argc >= 5 && *argv[4])
         flags = getint(argv[4], 0, 7);
     if (argc >= 7 && *argv[6])
-        startpoint = getint(argv[6], g_OptionBase, size + g_OptionBase);
-    size -= startpoint;
+        startpoint = getint(argv[6], g_OptionBase, size + g_OptionBase) - g_OptionBase; // (from 0, before the size is taken
+    size -= startpoint;                                                                 // from it: issue #185)
     if (argc == 9)
-        size = getint(argv[8], 1, size + 1 + g_OptionBase) - 1;
-    if (startpoint)
-        startpoint -= g_OptionBase;
+        size = getint(argv[8], 1, size + 1) - 1;
     if (a3float != NULL)
     {
         a3float += startpoint;
@@ -863,9 +861,9 @@ void MIPS16 cmd_longString(void)
         getcsargs(&tp, 5);
         if (argc != 5)
             StandardError(2);
-        j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8 - 1;
+        j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8;
         q = (uint8_t *)&dest[1];
-        p = getint(argv[2], g_OptionBase, j - g_OptionBase);
+        p = getint(argv[2], g_OptionBase, j - 1 + g_OptionBase); // (j bytes, counted from OPTION BASE: issue #185)
         nbr = getint(argv[4], 0, 255);
         q[p - g_OptionBase] = nbr;
         return;
@@ -1515,7 +1513,7 @@ void fun_linputstr(void)
         SyntaxError();
     j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8;
     q = (uint8_t *)&dest[1];
-    nbr = getint(argv[4], g_OptionBase, j - g_OptionBase);
+    nbr = getint(argv[4], 0, j); // a count, not a position: OPTION BASE is not in it (issue #185)
     if (*argv[2] == '#')
         argv[2]++;
     fnbr = getinteger(argv[2]);
@@ -1543,7 +1541,7 @@ void fun_LGetByte(void)
         StandardError(2);
     j = (parseintegerarray(argv[0], &src, 2, 1, NULL, false, NULL) - 1) * 8;
     s = (uint8_t *)&src[1];
-    start = getint(argv[2], g_OptionBase, j - g_OptionBase);
+    start = getint(argv[2], g_OptionBase, j - 1 + g_OptionBase); // (j bytes, counted from OPTION BASE: issue #185)
     iret = s[start - g_OptionBase];
     targ = T_INT;
 }
