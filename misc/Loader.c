@@ -69,7 +69,7 @@ extern bool mouse0;                                                 // a PS/2 mo
 #define LD_CHUNK   4096                                             // the image read through SRAM this much at a time
 
 volatile int LoaderActive;
-volatile int LoaderModBusy;                                         // 1 while the SQL module runs (LoaderSqlCall): a
+volatile int LoaderModBusy;                                         // 1 while the SQL module runs (LoaderOwnCall): a
                                                                     // Ctrl-C is its poll()'s to report, as a program's
 uint8_t LoaderKeyReport[8];                                        // the keyboard's last report (process_kbd_report)
 static uint32_t ldmsp __attribute__((used));                        // the main stack inside LoaderCall, for LoaderReturn
@@ -1569,12 +1569,19 @@ static void ld_iotidy(void)
 
 // what a program or a USER module leaves, given back: its sound stopped (its fill is in the memory freed next), its
 // PWM, buses, ports and pins, its files and directories closed, its blocks of the heap freed
+static void ld_shut(void);
 static void ld_tidy(void)
 {
     AppSoundStop();
     AppSoundHold(0);
-    ld_iotidy();
     LoaderNetClose();
+    ld_shut();
+}
+// the same but for its sound and its sockets, which a module with a stack of its own (SQL's, PLAY TTS's) has none of: what is there
+// is a USER module's, or speech
+static void ld_shut(void)
+{
+    ld_iotidy();
     for (int i = 0; i < LD_FILES; i++)                              // (A:'s are in littlefs's list of open files)
         if (ld->file[i])
             ld_close(i);
@@ -1854,7 +1861,7 @@ int LoaderIsApp(const char *fname)
 // what loading a program needs, from the file to the place it runs (ld_load, under FileTry)
 typedef struct {
     char *fname;
-    int module;                                                     // a module (USER's or SQL's), not a program
+    int module;                                                     // a module (USER's, SQL's...), not a program
     uint32_t modheap;                                               // a module's C library's heap if not 0 (SQL's: its pool)
     pmimg_header h;
     unsigned char *area;                                            // the PSRAM borrowed (a module's block), or NULL
@@ -1970,7 +1977,7 @@ static bool ld_load(void *a)
         h->image_size == 0 || !(h->entry & 1) || h->entry >= h->image_size || h->align_log2 > 16 ||
         h->reloc_count > 0x1000000 ||
         (h->hdr_version == PMIMG_HDR_SRAM &&
-         (L->module || (h->flags & PMIMG_FLAG_MOVT) || L->s.align_log2 > 12 || (L->s.offset & 7) ||
+         ((h->flags & PMIMG_FLAG_MOVT) || L->s.align_log2 > 12 || (L->s.offset & 7) ||
           L->s.offset > h->image_size || L->s.size > h->image_size - L->s.offset || L->s.bss > 0x80000 ||
           (L->s.link & ((1u << L->s.align_log2) - 1)))))
         return ld_refuse(L, "Not a program this firmware can load");
@@ -1988,7 +1995,7 @@ static bool ld_load(void *a)
     align = (h->flags & PMIMG_FLAG_MOVT) ? 0x10000 : (1u << h->align_log2) < 8 ? 8 : 1u << h->align_log2;
     if (L->module)
     {   // a module: a block of the heap for the image, its .bss and the relocations, and one for its C library's heap.
-        // A USER module has no stack of its own: its functions run on MMBasic's (SQL's: LoaderSqlLoad gives it one)
+        // A USER module has no stack of its own: its functions run on MMBasic's (SQL's, TTS's: LoaderOwnLoad gives them one)
         L->heapsize = ((L->modheap ? L->modheap : h->heap_min ? h->heap_min : LD_MOD_HEAP) + 7) & ~7u;
         if ((L->area = GetMemoryNull(end + rel + align)) == NULL || (L->heap = GetMemoryNull(L->heapsize)) == NULL)
         {
@@ -1997,6 +2004,15 @@ static bool ld_load(void *a)
             return false;
         }
         L->base = (unsigned char *)(((uint32_t)L->area + align - 1) & ~(align - 1));
+        if (h->hdr_version == PMIMG_HDR_SRAM)
+        {   // its SRAM part's block: in the PSRAM, where it runs slower, if the BASIC program has not left room for it and
+            // for 16 KB more: the module's stack and its sound's buffers must be in the SRAM
+            uint32_t need = L->s.size + L->s.bss + (1u << L->s.align_log2);
+            if (LargestFreeSRAMBlock() >= (int)need + 0x4000)
+                L->sram = GetSRAMMemoryNull(need);
+            if (L->sram == NULL && (L->sram = GetMemoryNull(need)) == NULL)
+                return ld_refuse(L, "Not enough memory");
+        }
         goto read;
     }
     if (h->hdr_version == PMIMG_HDR_SRAM)
@@ -2136,6 +2152,7 @@ void LoaderRun(char *fname, char *args)
     if (!PSRAMsize)
         error("Loadable programs need PSRAM, enabled with OPTION PSRAM PIN");
     CloseAudio(1);                                                  // (its refills would stop while the program runs)
+    TTSDrop();                                                      // (PLAY TTS's memory is wanted: most of the SRAM heap)
     screwup = ScrewUpTimer;                                         // EXECUTE's second, which restarts the board when it
     ScrewUpTimer = 0;                                               // is up, held: RUN in a SUB that an EXECUTE called
     strncpy(name, fname, sizeof(name) - 1);
@@ -2270,7 +2287,7 @@ static struct
 {
     ldstate_t *st;
     const cmm2mod_head *head;
-    void *area, *heap;
+    void *area, *heap, *sram;
 } ldm[LOADER_MODS];
 
 static void ld_idle(void) { ld = ldm[LOADER_MOD_USER].st; }
@@ -2301,9 +2318,10 @@ void LoaderModuleDrop(int slot)
     ld_tidy();
     FreeMemory(ldm[slot].area);
     FreeMemory(ldm[slot].heap);
+    FreeMemory(ldm[slot].sram);
     FreeMemory(ldm[slot].st);
     ldm[slot].st = NULL;
-    ldm[slot].area = ldm[slot].heap = NULL;
+    ldm[slot].area = ldm[slot].heap = ldm[slot].sram = NULL;
     ld_idle();
 }
 
@@ -2335,12 +2353,14 @@ const void *LoaderModuleLoad(int slot, char *fname, const void *basic)
         strcpy(msg, *L->msg ? L->msg : *MMErrMsg ? MMErrMsg : "Cannot read the module");
         FreeMemory(L->area);
         FreeMemory(L->heap);
+        FreeMemory(L->sram);
         FreeMemory(ldm[slot].st);
         ldm[slot].st = NULL;
         error("$", msg);
     }
     ldm[slot].area = L->area;
     ldm[slot].heap = L->heap;
+    ldm[slot].sram = L->sram;
     ld = ldm[slot].st;
     ld->screen = 1;
     ld->start.svc = &ldsvc;
@@ -2360,185 +2380,171 @@ const void *LoaderModuleLoad(int slot, char *fname, const void *basic)
 }
 
 /*******************************************************************************************
- the SQL module (misc/SQL.c): SQLite, apps/sql's sql.mod, loaded by SQL OPEN into the heap beside the BASIC program, as
- a USER module is (its code and .bss one block, its C library's heap, SQLite's pool in it, another), and kept until SQL
- CLOSE or the heap's wipe. Unlike a USER module it has a stack of its own, its header's stack_size of the SRAM heap
- (apps/sql/make.py: 16 KB; SQLite's recursion is not for MMBasic's stack), and its functions run there, on the process
- stack as a program does (LoaderSqlCall): the services go back to the main stack through ld_veneer, and while it runs
- CheckAbort leaves a Ctrl-C to its poll() (LoaderModBusy), which reports it, so that SQL.c raises it as an SQL error.
- Its services' state is ldsql, made ld for each call (a USER module's, or none, put back after it).
+ the modules with a stack of their own (Loader.h's LOADER_OWN_*): SQL's (misc/SQL.c: SQLite, apps/sql's sql.mod, loaded by
+ SQL OPEN) and PLAY TTS's (misc/TTS.c: apps/tts's tts.mod, by the first PLAY TTS), each in the heap beside the BASIC
+ program as a USER module is (its code and .bss one block, its C library's heap, SQLite's pool or the speech engine's
+ memory in it, another, its SRAM part, if it has one, a third), and kept until its CLOSE or the heap's wipe. Unlike a USER
+ module it has a stack of its own, its header's stack_size of the SRAM heap (SQL's 16 KB, SQLite's recursion, is not for
+ MMBasic's stack), and its functions run there, on the process stack as a program does (LoaderOwnCall): the services go
+ back to the main stack through ld_veneer, and while it runs CheckAbort leaves a Ctrl-C to its poll() (LoaderModBusy),
+ which reports it, so that SQL.c raises it as an SQL error. Its services' state is st, made ld for each call (a USER
+ module's, or none, put back after it).
 *******************************************************************************************/
-static ldstate_t *ldsql;
-static const cmm2mod_head *ldsqlhead;
-static void *ldsqlarea, *ldsqlheap, *ldsqlstack;
-static uint32_t ldsqlpsp __attribute__((used)), ldsqlpsplim __attribute__((used));   // its stack: top, and limit
-#ifdef USE_THREADS
-static uint32_t ldsqlthpsp __attribute__((used)), ldsqlthlim __attribute__((used));  // a thread's PSP and PSPLIM while
-                                                                                    // it calls the module (0: none)
-#endif
-static void *ldsqlfn __attribute__((used));                         // the function LoaderSqlCall calls
+static struct ldown {
+    ldstate_t *st;                                                  // (these four in LoaderOwnCall's order)
+    uint32_t psp, psplim;                                           // its stack: top, and limit
+    const void *fn;                                                 // the function called
+    const cmm2mod_head *head;
+    void *area, *heap, *stack, *sram;
+} ldo[LOADER_OWNS], *ldonow __attribute__((used));                  // (ldonow: the one LoaderOwnCall calls into)
 
-// ldsqlfn called on the SQL module's stack, with r0-r3 as they came and its results (r0-r1) as it leaves them: so cast
-// to the function's own type, LoaderSqlFn(f) calls f with any arguments that fit in four words (the PicoMite's ABI is
-// softfp: a double is two). ld is ldsql while it runs; the process stack is taken as LoaderCall takes it. A module's
-// function is never called from inside another's, and never raises an MMBasic error.
-__attribute__((naked)) static void LoaderSqlCall(void)
+// ldonow->fn called on that module's stack, with r0-r3 as they came and its results (r0-r1) as it leaves them: so cast to
+// the function's own type, LoaderOwnFn(m, f) calls f with any arguments that fit in four words (the PicoMite's ABI is
+// softfp: a double is two). ld is the module's while it runs; the process stack is taken as LoaderCall takes it. What was
+// there before is kept on the main stack and put back, so that a call may come from a thread, on its own process stack, or
+// from inside the other module's (SQL's poll, a service, goes on to the housekeeping, which has PLAY TTS's step): a module
+// is never called from inside itself. A module's function never raises an MMBasic error.
+__attribute__((naked)) static void LoaderOwnCall(void)
 {
     __asm volatile(
-#ifdef USE_THREADS
-        "push   {r4, r5, r6, r7, r8, lr} \n" /* (r7, r8: a thread's call, below; r0-r3 are the arguments) */
-#else
-        "push   {r4, r5, r6, lr}    \n"
-#endif
-        "ldr    r4, =ld             \n" /* ld kept in r5, ldsql made ld */
-        "ldr    r5, [r4]            \n"
-        "ldr    r6, =ldsql          \n"
-        "ldr    r6, [r6]            \n"
-        "str    r6, [r4]            \n"
-        "ldr    r6, =LoaderModBusy  \n"
-        "mov    r12, #1             \n"
-        "str    r12, [r6]           \n"
-#ifdef USE_THREADS
-        "mrs    r12, control        \n" /* called from a thread, on the process stack: its PSP and PSPLIM kept, */
-        "tst    r12, #2             \n" /* and the main stack taken, as the main program's call is made */
-        "beq    1f                  \n"
-        "mrs    r7, psplim          \n"
-        "ldr    r8, =ldsqlthlim     \n"
-        "str    r7, [r8]            \n"
-        "mrs    r7, psp             \n"
-        "ldr    r8, =ldsqlthpsp     \n"
-        "str    r7, [r8]            \n"
-        "bic    r12, r12, #2        \n"
+        "push   {r4-r9, r10, lr}    \n"
+        "mrs    r4, control         \n" /* the main stack, if this is a thread's call */
+        "bic    r12, r4, #2         \n"
         "msr    control, r12        \n"
         "isb                        \n"
-        "1:                         \n"
-#endif
-        "ldr    r12, =ldsqlpsplim   \n" /* the module's stack taken */
+        "mrs    r5, psp             \n"
+        "mrs    r6, psplim          \n"
+        "ldr    r7, =ld             \n"
+        "ldr    r8, [r7]            \n"
+        "ldr    r9, =LoaderModBusy  \n"
+        "ldr    r10, [r9]           \n"
+        "and    r4, r4, #2          \n"
+        "push   {r4, r5, r6, r8, r10, lr} \n" /* (r7 and r9 are found again; lr keeps the stack 8-byte aligned) */
+        "ldr    r12, =ldonow        \n"
         "ldr    r12, [r12]          \n"
-        "msr    psplim, r12         \n"
-        "ldr    r12, =ldsqlpsp      \n"
-        "ldr    r12, [r12]          \n"
-        "msr    psp, r12            \n"
-        "mrs    r12, control        \n"
-        "orr    r12, r12, #2        \n"
-        "msr    control, r12        \n"
+        "ldmia  r12, {r4, r5, r6, r12} \n" /* its state, its stack and the function */
+        "str    r4, [r7]            \n"
+        "mov    r4, #1              \n"
+        "str    r4, [r9]            \n"
+        "msr    psplim, r6          \n"
+        "msr    psp, r5             \n"
+        "mrs    r4, control         \n"
+        "orr    r4, r4, #2          \n"
+        "msr    control, r4         \n"
         "isb                        \n"
-        "ldr    r12, =ldsqlfn       \n"
-        "ldr    r12, [r12]          \n"
         "blx    r12                 \n"
-        "mrs    r12, control        \n" /* the main stack again (r0-r1 are the results) */
-        "bic    r12, r12, #2        \n"
-        "msr    control, r12        \n"
+        "mrs    r4, control         \n" /* the main stack again (r0-r1 are the results) */
+        "bic    r4, r4, #2          \n"
+        "msr    control, r4         \n"
         "isb                        \n"
+        "pop    {r4, r5, r6, r8, r10, r12} \n"
+        "str    r8, [r7]            \n" /* (r7 and r9 kept by the function, as by any) */
+        "str    r10, [r9]           \n"
         "mov    r12, #0             \n"
         "msr    psplim, r12         \n"
-        "str    r12, [r6]           \n" /* LoaderModBusy 0 */
-        "str    r5, [r4]            \n" /* ld put back */
-#ifdef USE_THREADS
-        "ldr    r8, =ldsqlthpsp     \n" /* a thread's call: its stack again, from which the pop is made */
-        "ldr    r7, [r8]            \n"
-        "cbz    r7, 2f              \n"
-        "msr    psp, r7             \n" /* (PSPLIM is 0 here: the module's was cleared above) */
-        "ldr    r12, =ldsqlthlim    \n"
-        "ldr    r12, [r12]          \n"
-        "msr    psplim, r12         \n"
-        "mov    r12, #0             \n"
-        "str    r12, [r8]           \n"
-        "mrs    r12, control        \n"
-        "orr    r12, r12, #2        \n"
+        "msr    psp, r5             \n"
+        "msr    psplim, r6          \n"
+        "mrs    r12, control        \n" /* and the caller's stack, from which this returns */
+        "orr    r12, r12, r4        \n"
         "msr    control, r12        \n"
         "isb                        \n"
-        "2:                         \n"
-        "pop    {r4, r5, r6, r7, r8, pc} \n"
-#else
-        "pop    {r4, r5, r6, pc}    \n"
-#endif
+        "pop    {r4-r9, r10, pc}    \n"
         ".ltorg                     \n");
 }
 
-void *LoaderSqlFn(const void *fn)
+void *LoaderOwnFn(int m, const void *fn)
 {
-    ldsqlfn = (void *)fn;
-    return (void *)LoaderSqlCall;
+    ldo[m].fn = fn;
+    ldonow = &ldo[m];
+    return (void *)LoaderOwnCall;
 }
 
-const void *LoaderSqlTable(void) { return ldsqlhead; }
+const void *LoaderOwnTable(int m) { return ldo[m].head; }
 
-// the bytes of the SQL module's own heap (its C library's: SQLite's pool is in it)
-uint32_t LoaderSqlHeapSize(void) { return ldsqlhead ? ldsql->start.heap_size : 0; }
+// the bytes of module m's own heap (its C library's: SQLite's pool is in it)
+uint32_t LoaderOwnHeapSize(int m) { return ldo[m].head ? ldo[m].st->start.heap_size : 0; }
 
-// the SQL module gone: its forget() called (the database closed), its files closed, its memory freed
-void LoaderSqlDrop(void)
+// module m gone: its forget() called (SQL's database closed), its files closed, its memory freed
+void LoaderOwnDrop(int m)
 {
-    const cmm2mod_head *t = ldsqlhead;
+    struct ldown *o = &ldo[m];
+    const cmm2mod_head *t = o->head;
     ldstate_t *old;
-    if (!ldsql)
+    if (!o->st)
         return;
-    ldsqlhead = NULL;
+    o->head = NULL;
     if (t && t->forget)
-        ((void (*)(void))LoaderSqlFn((const void *)t->forget))();
+        ((void (*)(void))LoaderOwnFn(m, (const void *)t->forget))();
     old = ld;
-    ld = ldsql;
-    ld_tidy();
+    ld = o->st;
+    ld_shut();
     ld = old;
-    FreeMemory(ldsqlarea);
-    FreeMemory(ldsqlheap);
-    FreeMemory(ldsqlstack);
-    FreeMemory(ldsql);
-    ldsql = NULL;
-    ldsqlarea = ldsqlheap = ldsqlstack = NULL;
+    FreeMemory(o->area);
+    FreeMemory(o->heap);
+    FreeMemory(o->stack);
+    FreeMemory(o->sram);
+    FreeMemory((void *)o->st);
+    memset(o, 0, sizeof(*o));
 }
 
-// the module in fname loaded as SQL's (the one loaded before dropped first), heap bytes its C library's heap: its
-// table, or an MMBasic error
-const void *LoaderSqlLoad(char *fname, uint32_t heap)
+// module m, in the first of the two files there is, loaded (the one loaded before dropped first), heap bytes its C
+// library's heap (0: what its header asks): its table, of the version given, or an MMBasic error. *file: which it was
+const void *LoaderOwnLoad(int m, const char *const files[2], uint32_t heap, uint32_t version, char **file)
 {
+    struct ldown *o = &ldo[m];
     ldload_t *L;
     const cmm2mod_head *t;
     uint32_t stacksize;
-    LoaderSqlDrop();
+    char *fname = (char *)files[0];
+    LoaderOwnDrop(m);
     if (LoaderActive)
         error("A loadable program is running");
+    if (ExistsFile(fname) != 1 && ExistsFile(fname = (char *)files[1]) != 1)
+        error("$ is not on A: or B:", fname + 2);
+    if (file)
+        *file = fname;
     L = GetTempMemory(sizeof(ldload_t));
     L->fname = fname;
     L->module = 1;
     L->modheap = heap;
-    ldsql = GetMemory(sizeof(ldstate_t));
+    o->st = GetMemory(sizeof(ldstate_t));
     if (!FileTry(ld_load, L))
     {
         char msg[MAXERRMSG];
         strcpy(msg, *L->msg ? L->msg : *MMErrMsg ? MMErrMsg : "Cannot read the module");
         FreeMemory(L->area);
         FreeMemory(L->heap);
-        FreeMemory(ldsql);
-        ldsql = NULL;
+        FreeMemory(L->sram);
+        FreeMemory((void *)o->st);
+        o->st = NULL;
         error("$", msg);
     }
-    ldsqlarea = L->area;
-    ldsqlheap = L->heap;
+    o->area = L->area;
+    o->heap = L->heap;
+    o->sram = L->sram;
     stacksize = L->h.stack_size ? (L->h.stack_size + 7) & ~7u : PMIMG_STACK;
     // its stack in the SRAM heap, or, as a program's, in the PSRAM if the BASIC program's variables have left no
     // block there (mmsql's arrays do): the services run on the main stack either way (ld_veneer), so a flash write
     // never has the stack in the PSRAM
-    if ((ldsqlstack = GetSRAMMemoryNull(stacksize + 8)) == NULL && (ldsqlstack = GetMemoryNull(stacksize + 8)) == NULL)
+    if ((o->stack = GetSRAMMemoryNull(stacksize + 8)) == NULL && (o->stack = GetMemoryNull(stacksize + 8)) == NULL)
     {
-        LoaderSqlDrop();
+        LoaderOwnDrop(m);
         error("$ needs % KB of the heap for its stack", fname, (int)((stacksize + 1023) / 1024));
     }
-    ldsqlpsplim = ((uint32_t)ldsqlstack + 7) & ~7u;
-    ldsqlpsp = ldsqlpsplim + stacksize;
-    ldsql->screen = 1;
-    ldsql->start.svc = &ldsvc;
-    ldsql->start.heap = L->heap;
-    ldsql->start.heap_size = L->heapsize;
-    ldsql->start.base = (uint32_t)L->base;
-    t = ((const cmm2mod_head *(*)(cmm2img_start *))LoaderSqlFn(L->base + L->h.entry))(&ldsql->start);
-    if (t == NULL || t->magic != CMM2MOD_MAGIC)
+    o->psplim = ((uint32_t)o->stack + 7) & ~7u;
+    o->psp = o->psplim + stacksize;
+    o->st->screen = 1;
+    o->st->start.svc = &ldsvc;
+    o->st->start.heap = L->heap;
+    o->st->start.heap_size = L->heapsize;
+    o->st->start.base = (uint32_t)L->base;
+    t = ((const cmm2mod_head *(*)(cmm2img_start *))LoaderOwnFn(m, L->base + L->h.entry))(&o->st->start);
+    if (t == NULL || t->magic != CMM2MOD_MAGIC || t->version != version)
     {
-        LoaderSqlDrop();
-        error("$ is not a module", fname);
+        LoaderOwnDrop(m);
+        error("$ is not this firmware's", fname);
     }
-    ldsqlhead = t;
+    o->head = t;
     return t;
 }
 #endif

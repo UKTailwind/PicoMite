@@ -1,0 +1,15 @@
+<genfile file="...">, <play file="..."> and <usesig file="..."> in the text are passed over, and what they enclose is said. The first
+wrote its file over any on the card, whoever had written the text that is read out; the other two took data into the engine unchecked.
+diff --git a/lib/picotok.c b/lib/picotok.c
+--- a/lib/picotok.c
++++ b/lib/picotok.c
+@@ -688,6 +688,9 @@ static void tok_interpretMarkup (picodata_ProcessingUnit this, tok_subobj_t * to
+     picoos_int32 pos, n, len;
+     picoos_uchar part[10];
+ 
++    if (mId == MIGenFile || mId == MIPlay || mId == MIUseSig) {
++        return;
++    }
+     done = FALSE;
+     switch (mId) {
+         case MIIgnore:

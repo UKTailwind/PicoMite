@@ -1,0 +1,43 @@
+A voice's two files stayed open for as long as the voice was there, and for good when the engine's system was ended without
+unloading them: the loader has eight handles for a program or module, so the fifth voice did not open. They are closed as soon as they
+have been read. That leaves small holes in the engine's memory, and an engine started again put its own record in the big one the last
+engine had left, whose megabyte then did not fit: the megabyte is asked for first.
+diff --git a/lib/picoctrl.c b/lib/picoctrl.c
+--- a/lib/picoctrl.c
++++ b/lib/picoctrl.c
+@@ -580,6 +580,7 @@ picoctrl_Engine picoctrl_newEngine(picoos_MemoryManager mm,
+     picoos_MemoryManager engMM;
+     picoos_ExceptionManager engEM;
+ 
++    void * raw_mem = picoos_allocate(mm, PICOCTRL_DEFAULT_ENGINE_SIZE); /* first: it fits where the last engine's was */
+     picoctrl_Engine this = (picoctrl_Engine) picoos_allocate(mm, sizeof(*this));
+ 
+     PICODBG_DEBUG(("creating engine for voice '%s'",voiceName));
+@@ -594,10 +595,12 @@ picoctrl_Engine picoctrl_newEngine(picoos_MemoryManager mm,
+         this->cbIn = NULL;
+         this->cbOut = NULL;
+ 
+-        this->raw_mem = picoos_allocate(mm, PICOCTRL_DEFAULT_ENGINE_SIZE);
++        this->raw_mem = raw_mem;
+         if (NULL == this->raw_mem) {
+             done = FALSE;
+         }
++    } else if (NULL != raw_mem) {
++        picoos_deallocate(mm, &raw_mem);
+     }
+ 
+     if (done) {
+diff --git a/lib/picorsrc.c b/lib/picorsrc.c
+--- a/lib/picorsrc.c
++++ b/lib/picorsrc.c
+@@ -653,6 +653,10 @@ pico_status_t picorsrc_loadResource(picorsrc_ResourceManager this,
+         }
+     }
+ 
++    if (NULL != res->file) {
++        picoos_CloseBinary(this->common, &res->file); /* all of it is in memory */
++    }
++
+     if (status == PICO_OK) {
+         /* add resource to rm */
+         res->next = this->resources;

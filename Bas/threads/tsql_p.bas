@@ -1,6 +1,6 @@
 ' tsql_p.bas - threads: SQL in a thread, as the CMM2 allows it (Peter, 26 Nov: "make the Picomite consistent with the
 ' cmm2"). The SQL module runs on a stack of its own, the process stack, which a thread runs on too: a thread's call
-' keeps its stack (Loader.c, LoaderSqlCall). A thread makes a table in a database in memory and reads it back while
+' keeps its stack (Loader.c, LoaderOwnCall). A thread makes a table in a database in memory and reads it back while
 ' another thread counts; then the main program does the same while a thread counts. The PicoMite builds with SQL
 ' (the PC3, HDMIUSB), with the module on A: or B: (sql/sql.mod).
 Option Explicit

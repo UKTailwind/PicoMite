@@ -107,6 +107,7 @@ typedef enum
    P_PAUSE_WAV,
    P_PAUSE_SAMPLE,
    P_PAUSE_BBC,
+   P_PAUSE_TTS,
    P_STOP,
    P_NOTHING,
    P_TONE,
@@ -122,7 +123,8 @@ typedef enum
    P_SAMPLE,
    P_WAVOPEN,
    P_BBC,
-   P_APP /* a loadable program's sound: its fill makes the stream (AppSoundStart) */
+   P_APP, /* a loadable program's sound: its fill makes the stream (AppSoundStart) */
+   P_TTS  /* PLAY TTS's, the same way: its module's fill (>= P_APP tests for either) */
 } e_CurrentlyPlaying;
 
 /* ============================================================================

@@ -1,0 +1,50 @@
+The silence that begins every sentence is syllable 0, and between sentences the syllable is -1: five places read the syllable before
+the first, outside the array. The values were not used after that, so no sound changes: this is for the address sanitizer (make.py test).
+diff --git a/lib/picopam.c b/lib/picopam.c
+--- a/lib/picopam.c
++++ b/lib/picopam.c
+@@ -1170,7 +1170,7 @@ static picoos_uint8 pamHasToProcess(register picodata_ProcessingUnit this)
+     /*conditions originating a "NOT to be processed" result */
+     nCond1 = pam->nCurrSyllable <= -1;
+     nCond2 = pam->nCurrSyllable >= pam->nTotalSyllables;
+-    nCond3 = pam->nSyllPhoneme
++    nCond3 = !nCond1 && !nCond2 && pam->nSyllPhoneme
+             >= pam->sSyllFeats[pam->nCurrSyllable].phoneV[B3];
+ 
+     if ((nCond1) || (nCond2) || (nCond3))
+@@ -3949,7 +3949,7 @@ static pico_status_t pam_process_event_feature(
+                                 = pam->sSyllFeats[pam->nCurrSyllable].phoneV[H1];
+                     if (event_type == PICOPAM_EVENT_P_BOUND)
+                         pam->h1_current_secondary_phrase_syll
+-                                = pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[H1];
++                                = pam->nCurrSyllable > 0 ? pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[H1] : 0;
+                     break;
+             }
+             break;
+@@ -3986,7 +3986,7 @@ static pico_status_t pam_process_event_feature(
+                                 = pam->sSyllFeats[pam->nCurrSyllable].phoneV[H2];
+                     if (event_type == PICOPAM_EVENT_P_BOUND)
+                         pam->h2_current_secondary_phrase_word
+-                                = pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[H2];
++                                = pam->nCurrSyllable > 0 ? pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[H2] : 0;
+                     break;
+             }
+             break;
+@@ -4076,7 +4076,7 @@ static pico_status_t pam_process_event_feature(
+                     if (event_type == PICOPAM_EVENT_P_BOUND) {
+                         pam->i1_next_secondary_phrase_syllable = 0;
+                         pam->i1_secondary_phrase_syllable
+-                                = pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[I1];
++                                = pam->nCurrSyllable > 0 ? pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[I1] : 0;
+                     }
+                     break;
+             }
+@@ -4110,7 +4110,7 @@ static pico_status_t pam_process_event_feature(
+                     if (event_type == PICOPAM_EVENT_P_BOUND) {
+                         pam->i2_next_secondary_phrase_word = 0;
+                         pam->i2_secondary_phrase_word
+-                                = pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[I2];
++                                = pam->nCurrSyllable > 0 ? pam->sSyllFeats[pam->nCurrSyllable - 1].phoneV[I2] : 0;
+                     }
+                     break;
+             }

@@ -3,7 +3,7 @@
 
    The Colour Maximite 2's Inc/sqlmod.h (SQLMOD_VERSION 2), the same table, so that sql_mod.c builds for either. The
    module is a PMIMG_KIND_MODULE image, sql.mod, loaded by the first SQL OPEN and kept while the heap lasts. The
-   firmware calls each function through LoaderSqlFn (misc/Loader.c), on the module's own stack: so each takes at most
+   firmware calls each function through LoaderOwnFn (misc/Loader.c), on the module's own stack: so each takes at most
    four words of arguments, all in registers (the PicoMite's ABI is softfp: a double is two of them). A statement is
    SQLite's sqlite3_stmt, kept opaque here; the codes are SQLite's (SQLITE_OK 0, SQLITE_INTERRUPT 9, SQLITE_ROW 100,
    SQLITE_DONE 101), and so are the column types (1 integer, 2 float, 3 text, 4 blob, 5 null). */

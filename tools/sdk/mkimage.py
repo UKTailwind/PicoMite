@@ -123,8 +123,6 @@ def main():
     slink = ssize = sbsz = soff = 0
     salign = 8
     if sram:
-        if a.module:
-            sys.exit('a module cannot have an SRAM part (.sram, .sram_bss)')
         if a.fixed:
             sys.exit('a program with an SRAM part needs its relocations: not --fixed')
         slink = min(s['addr'] for s in sdata + sbss)

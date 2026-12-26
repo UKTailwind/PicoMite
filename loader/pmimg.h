@@ -39,7 +39,7 @@
 
 #define PMIMG_MAGIC          "PICOIMG"         /* the header's first 8 bytes, its NUL included */
 #define PMIMG_HDR_VERSION    1
-#define PMIMG_HDR_SRAM       2                 /* a program with an SRAM part: its pmimg_sram follows the header */
+#define PMIMG_HDR_SRAM       2                 /* a program or module with an SRAM part: its pmimg_sram follows the header */
 #define PMIMG_API_VERSION    1                 /* the services below. Version 1 grows until the first release that
                                                   has it; after that each addition raises it */
 #define PMIMG_TARGET         0x2350            /* the header's target: an RP2350 */

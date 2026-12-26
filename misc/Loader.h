@@ -16,13 +16,21 @@ void LoaderModuleDrop(int slot);            // slot's module gone: its forget(),
 void *LoaderModuleEnter(int slot);          // round each call into slot's module: its services' state made the loader's,
 void LoaderModuleLeave(void *was);          // and the one before put back
 void LoaderModuleForget(void);              // the heap's wipe: every module gone, and the sockets and TLS they had
-extern volatile int LoaderModBusy;          // 1 while the SQL module runs: CheckAbort leaves a Ctrl-C to its poll
-const void *LoaderSqlLoad(char *fname, uint32_t heap);   // the SQL module loaded (the last one dropped first), heap its
-                                            // C library's heap: its table, or an MMBasic error
-const void *LoaderSqlTable(void);           // the SQL module's table, or NULL if none is loaded (the heap gone since)
-uint32_t LoaderSqlHeapSize(void);           // its C library's heap's bytes
-void *LoaderSqlFn(const void *fn);          // fn of the SQL module, to be called on its own stack: cast to fn's type
-void LoaderSqlDrop(void);                   // the SQL module gone: its forget() (the database closed), its memory freed
+extern volatile int LoaderModBusy;          // 1 while one of the modules below runs: CheckAbort leaves a Ctrl-C to its poll
+#define LOADER_OWN_SQL 0                    // the modules with a stack of their own: SQL's (SQL.c),
+#define LOADER_OWN_TTS 1                    // and PLAY TTS's (TTS.c)
+#define LOADER_OWNS    2
+const void *LoaderOwnLoad(int m, const char *const files[2], uint32_t heap, uint32_t version, char **file);   // module m
+                                            // loaded from the first of files there is (the one there dropped first), heap
+                                            // its C library's heap: its table, or an MMBasic error; *file the one it was
+const void *LoaderOwnTable(int m);          // its table, or NULL if it is not loaded (the heap gone since)
+uint32_t LoaderOwnHeapSize(int m);          // its C library's heap's bytes
+void *LoaderOwnFn(int m, const void *fn);   // fn of module m, to be called on its own stack: cast to fn's type
+void LoaderOwnDrop(int m);                  // it is gone: its forget(), its memory freed
+void cmd_tts(unsigned char *p);             // PLAY TTS (TTS.c)
+void TTSCheck(void);                        // the housekeeping's part: more speech made, the end seen
+void TTSStopped(void);                      // the speech's sound is off (Audio.c)
+void TTSDrop(void);                         // the speech stopped, and its module gone
 void cmd_sql(void);                         // SQL and SQL( (SQL.c)
 void fun_sql(void);
 void cmd_user(void);                        // USER and USER( (User.c)

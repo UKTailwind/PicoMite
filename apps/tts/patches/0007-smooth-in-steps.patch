@@ -1,0 +1,317 @@
+A whole phrase's coefficients, the pitch's and the 25 of the sound's, were smoothed in one step of the engine, a fifth of all its
+work: 0.1 to 1.3 s of the board's time in which nothing else could run. Now a step does 256 frames of one of the six loops that
+smooth a coefficient, and the next goes on from there. The samples are the same.
+diff --git a/lib/picocep.c b/lib/picocep.c
+--- a/lib/picocep.c
++++ b/lib/picocep.c
+@@ -70,6 +70,7 @@ extern "C" {
+ }
+ #endif
+ 
++#define PICOCEP_SMOOTHSTEP 256   /* frames of the smoothing's loops done in one step */
+ #define PICOCEP_MAXWINLEN 10000  /* maximum number of frames that can be smoothed, i.e. maximum sentence length */
+ #define PICOCEP_MSGSTR_SIZE 32
+ #define PICOCEP_IN_BUFF_SIZE PICODATA_BUFSIZE_DEFAULT
+@@ -205,6 +206,10 @@ typedef struct cep_subobj
+     picoos_uint16 indicesMGC[PICOCEP_MAXWINLEN];
+     picoos_uint16 indexReadPos, indexWritePos;
+     picoos_uint16 activeEndPos; /* end position of indices to be considered */
++    picoos_uint8 smoothed; /* coefficients smoothed so far */
++    picoos_uint8 smoothLoop; /* the next one's: which of its six loops it is in, */
++    picoos_uint16 smoothFrame; /* the next frame of that, */
++    picoos_int32 smoothKept[5]; /* and what the loop keeps from the frames before */
+ 
+     /* this is used for input and output */
+     picoos_uint8 phoneId[PICOCEP_MAXWINLEN]; /* synchronised with indexReadPos */
+@@ -247,13 +252,15 @@ static picoos_int32 getFromPdf(picokpdf_PdfMUL pdf, picoos_uint32 vecstart,
+         picoos_uint8 cepnum, picocep_WantMeanOrIvar_t wantMeanOrIvar,
+         picocep_WantStaticOrDelta_t wantStaticOrDeltax);
+ 
+-static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
++static picoos_uint8 invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+         picoos_int16 *smoothcep, picoos_uint8 cepnum,
+-        picokpdf_PdfMUL pdf, picoos_uint8 invpow, picoos_uint8 invDoubleDec);
++        picokpdf_PdfMUL pdf, picoos_uint8 invpow, picoos_uint8 invDoubleDec,
++        picoos_int32 *left);
+ 
+ static picoos_uint8 makeWUWandWUm(cep_subobj_t * cep, picokpdf_PdfMUL pdf,
+         picoos_uint16 *indices, picoos_uint16 b, picoos_uint16 N,
+-        picoos_uint8 cepnum);
++        picoos_uint8 cepnum,
++        picoos_int32 *left);
+ 
+ static void getDirect(picokpdf_PdfMUL pdf, picoos_uint16 *indices,
+         picoos_uint16 activeEndPos,
+@@ -327,6 +334,8 @@ static pico_status_t cepInitialize(register picodata_ProcessingUnit this, picoos
+      * MANAGE Item I/O control management
+      ------------------------------------------------------------------*/
+     cep->activeEndPos = PICOCEP_MAXWINLEN;
++    cep->smoothed = cep->smoothLoop = 0;
++    cep->smoothFrame = 0;
+ 
+     if (resetMode == PICO_RESET_FULL) {
+         /* kb pdflfz */
+@@ -879,9 +888,10 @@ static void initSmoothing(cep_subobj_t * cep)
+  * @callgraph
+  * @callergraph
+  */
+-static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
++static picoos_uint8 invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+         picoos_int16 *smoothcep, picoos_uint8 cepnum,
+-        picokpdf_PdfMUL pdf, picoos_uint8 invpow, picoos_uint8 invDoubleDec)
++        picokpdf_PdfMUL pdf, picoos_uint8 invpow, picoos_uint8 invDoubleDec,
++        picoos_int32 *left)
+ {
+     picoos_int32 j, v1, v2, h;
+     picoos_uint32 k;
+@@ -890,6 +900,11 @@ static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+     picoos_uint8 bigpow = pdf->bigpow;
+     picoos_uint8 meanpow = pdf->meanpow;
+ 
++    /* as in makeWUWandWUm: 0 when *left frames have been done, and to be called again */
++    prevrowscpow = (picoos_uint8) cep->smoothKept[0];
++    rowscpow = (picoos_uint8) cep->smoothKept[1];
++
++    if (cep->smoothLoop == 2 && cep->smoothFrame == 0) {
+     /* LDL factorization */
+     prevrowscpow = 0;
+     cep->invdiag0[0] = picocep_fixptInvDiagEle(cep->diag0[0], &rowscpow,
+@@ -910,7 +925,15 @@ static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+       cep->WUm[0] = (cep->WUm[0]) << rowscpow; /* if diag0 too low, multiply LHS and RHS of row in matrix equation by 1<<rowscpow */
+     else
+       cep->WUm[0] = -(-cep->WUm[0] << rowscpow); /* if diag0 too low, multiply LHS and RHS of row in matrix equation by 1<<rowscpow */
+-    for (j = 1; j < N; j++) {
++    cep->smoothFrame = 1;
++    }
++    for (j = cep->smoothFrame; cep->smoothLoop == 2 && j < N; j++) {
++        if (--*left < 0) {
++            cep->smoothFrame = (picoos_uint16) j;
++            cep->smoothKept[0] = prevrowscpow;
++            cep->smoothKept[1] = rowscpow;
++            return 0;
++        }
+         /* do forward substitution */
+         cep->WUm[j] = cep->WUm[j] - picocep_fixptmult(cep->diag1[j - 1],
+                 cep->WUm[j - 1], bigpow, invDoubleDec);
+@@ -956,8 +979,17 @@ static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+         }
+     }
+ 
++    if (cep->smoothLoop == 2) {
++        cep->smoothLoop = 3;
++        cep->smoothFrame = 0;
++    }
++
+     /* divide all entries of WUm by diag0 */
+-    for (j = 0; j < N; j++) {
++    for (j = cep->smoothFrame; cep->smoothLoop == 3 && j < N; j++) {
++        if (--*left < 0) {
++            cep->smoothFrame = (picoos_uint16) j;
++            return 0;
++        }
+         cep->WUm[j] = picocep_fixptinv(cep->WUm[j], cep->invdiag0[j], bigpow,
+                 invpow, invDoubleDec);
+         if (invDoubleDec == 1) {
+@@ -965,8 +997,17 @@ static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+         }
+     }
+ 
++    if (cep->smoothLoop == 3) {
++        cep->smoothLoop = 4;
++        cep->smoothFrame = 0;
++    }
++
+     /* backward substitution */
+-    for (j = N - 2; j >= 0; j--) {
++    for (j = N - 2 - cep->smoothFrame; cep->smoothLoop == 4 && j >= 0; j--) {
++        if (--*left < 0) {
++            cep->smoothFrame = (picoos_uint16) (N - 2 - j);
++            return 0;
++        }
+         cep->WUm[j] = cep->WUm[j] - picocep_fixptmult(cep->diag1[j], cep->WUm[j
+                 + 1], bigpow, invDoubleDec);
+         if (j < N - 2) {
+@@ -976,11 +1017,22 @@ static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+     }
+     /* copy N frames into smoothcep (only for coeff # "cepnum")  */
+     /* coefficients normalized to occupy short; for correct waveform energy, divide by (1<<(bigpow-meanpow)) then convert e.g. to picoos_single */
+-    k = cepnum;
+-    for (j = 0; j < N; j++) {
++    if (cep->smoothLoop == 4) {
++        cep->smoothLoop = 5;
++        cep->smoothFrame = 0;
++    }
++    k = cepnum + (picoos_uint32) cep->smoothFrame * ceporder;
++    for (j = cep->smoothFrame; j < N; j++) {
++        if (--*left < 0) {
++            cep->smoothFrame = (picoos_uint16) j;
++            return 0;
++        }
+         smoothcep[k] = (picoos_int16)(cep->WUm[j]/(1<<meanpow));
+         k += ceporder;
+     }
++    cep->smoothLoop = 0;
++    cep->smoothFrame = 0;
++    return 1;
+ 
+ }/* invMatrix*/
+ 
+@@ -1000,7 +1052,7 @@ static void invMatrix(cep_subobj_t * cep, picoos_uint16 N,
+  */
+ static picoos_uint8 makeWUWandWUm(cep_subobj_t * cep, picokpdf_PdfMUL pdf,
+         picoos_uint16 *indices, picoos_uint16 b, picoos_uint16 N,
+-        picoos_uint8 cepnum)
++        picoos_uint8 cepnum, picoos_int32 *left)
+ {
+     picoos_uint16 Id[2], Idd[3];
+     /*picoos_uint32      vecstart, k;*/
+@@ -1011,8 +1063,21 @@ static picoos_uint8 makeWUWandWUm(cep_subobj_t * cep, picokpdf_PdfMUL pdf,
+     picoos_uint8 vecsize = pdf->vecsize;
+     picoos_int32 prev_WUm, prev_diag0, prev_diag1, prev_diag1_1, prev_diag2;
+ 
+-    prev_WUm = prev_diag0 = prev_diag1 = prev_diag1_1 = prev_diag2 = 0;
+-    for (i = 0; i < N; i++) {
++    /* 0 when *left frames have been done: to be called again, and it goes on where it was */
++    prev_WUm = cep->smoothKept[0];
++    prev_diag0 = cep->smoothKept[1];
++    prev_diag1 = cep->smoothKept[2];
++    prev_diag1_1 = cep->smoothKept[3];
++    prev_diag2 = cep->smoothKept[4];
++    for (i = cep->smoothFrame; cep->smoothLoop == 0 && i < N; i++) {
++        if (--*left < 0) {
++            cep->smoothFrame = i;
++            cep->smoothKept[0] = prev_WUm;
++            cep->smoothKept[1] = prev_diag0;
++            cep->smoothKept[2] = prev_diag1;
++            cep->smoothKept[3] = prev_diag1_1;
++            return 0;
++        }
+ 
+         if ((1 < i) && (i < N - 2)) {
+             x = cep->xi;
+@@ -1138,8 +1203,18 @@ static picoos_uint8 makeWUWandWUm(cep_subobj_t * cep, picokpdf_PdfMUL pdf,
+         }
+     }
+ 
++    if (cep->smoothLoop == 0) {
++        cep->smoothLoop = 1;
++        cep->smoothFrame = 0;
++    }
++
+     /* calculate diag(A,-2) */
+-    for (i = 0; i < N - 2; i++) {
++    for (i = cep->smoothFrame; cep->smoothLoop == 1 && i < N - 2; i++) {
++        if (--*left < 0) {
++            cep->smoothFrame = i;
++            cep->smoothKept[4] = prev_diag2;
++            return 0;
++        }
+         if (i > 0 && indices[b + i + 1] == indices[b + i]) {
+             cep->diag2[i] = prev_diag2;
+         } else {
+@@ -1159,7 +1234,11 @@ static picoos_uint8 makeWUWandWUm(cep_subobj_t * cep, picokpdf_PdfMUL pdf,
+         }
+     }
+ 
+-    return 0;
++    if (cep->smoothLoop == 1) {
++        cep->smoothLoop = 2;
++        cep->smoothFrame = 0;
++    }
++    return 1;
+ }/* makeWUWandWUm */
+ 
+ /**
+@@ -1753,6 +1832,7 @@ static picodata_step_result_t cepStep(register picodata_ProcessingUnit this,
+                     /* picoos_uint16 framesTreated = 0; */
+                     picoos_uint8 cepnum;
+                     picoos_uint16 N;
++                    picoos_int32 left = PICOCEP_SMOOTHSTEP;
+ 
+                     N = cep->activeEndPos; /* numframes in current step */
+ 
+@@ -1762,47 +1842,54 @@ static picodata_step_result_t cepStep(register picodata_ProcessingUnit this,
+                     /* still to be experimented if higher order coeff can remain unsmoothed, i.e. simple copy from pdf */
+ 
+                     /* reset the f0, ceps and voiced outfuffers */
+-                    cep->outXCepReadPos = cep->outXCepWritePos = 0;
+-                    cep->outVoicedReadPos = cep->outVoicedWritePos = 0;
+-                    cep->outF0ReadPos = cep->outF0WritePos = 0;
++                    if (cep->smoothed == 0) {
++                        cep->outXCepReadPos = cep->outXCepWritePos = 0;
++                        cep->outVoicedReadPos = cep->outVoicedWritePos = 0;
++                        cep->outF0ReadPos = cep->outF0WritePos = 0;
++                    }
+ 
+                     PICODBG_DEBUG(("smoothing %d frames\n", N));
+ 
+-                    /* smooth f0 */
+-                    pdf = cep->pdflfz;
+-                    for (cepnum = 0; cepnum < pdf->ceporder; cepnum++) {
+-                        if (cep->activeEndPos <= 0) {
++                    if (cep->smoothed < cep->pdflfz->ceporder) {
++                        /* smooth f0 */
++                        pdf = cep->pdflfz;
++                        cepnum = cep->smoothed;
++                        if (N <= 0) {
+                             /* do nothing */
+                         } else if (3 < N) {
+-                            makeWUWandWUm(cep, pdf, cep->indicesLFZ, 0, N,
+-                                    cepnum); /* update diag0, diag1, diag2, WUm */
+-                            invMatrix(cep, N, cep->outF0 + cep->outF0WritePos, cepnum, pdf,
+-                                    PICOCEP_LFZINVPOW, PICOCEP_LFZDOUBLEDEC);
++                            if (!makeWUWandWUm(cep, pdf, cep->indicesLFZ, 0, N,
++                                    cepnum, &left) /* update diag0, diag1, diag2, WUm */
++                                    || !invMatrix(cep, N, cep->outF0, cepnum, pdf,
++                                    PICOCEP_LFZINVPOW, PICOCEP_LFZDOUBLEDEC, &left)) {
++                                return PICODATA_PU_BUSY; /* the rest of it in the next step */
++                            }
+                         } else {
+-                            getDirect(pdf, cep->indicesLFZ, cep->activeEndPos,
+-                                    cepnum, cep->outF0 + cep->outF0WritePos);
++                            getDirect(pdf, cep->indicesLFZ, N, cepnum, cep->outF0);
+                         }
+-                    }/* end for cepnum  */
+-                    cep->outF0WritePos += cep->activeEndPos * pdf->ceporder;
+-
+-                    /* smooth mgc */
+-                    pdf = cep->pdfmgc;
+-                    for (cepnum = 0; cepnum < pdf->ceporder; cepnum++) {
+-                        if (cep->activeEndPos <= 0) {
++                    } else {
++                        /* smooth mgc */
++                        pdf = cep->pdfmgc;
++                        cepnum = cep->smoothed - cep->pdflfz->ceporder;
++                        if (N <= 0) {
+                             /* do nothing */
+                         } else if (3 < N) {
+-                            makeWUWandWUm(cep, pdf, cep->indicesMGC, 0, N,
+-                                    cepnum); /* update diag0, diag1, diag2, WUm */
+-                            invMatrix(cep, N, cep->outXCep
+-                                            + cep->outXCepWritePos, cepnum,
+-                                    pdf, PICOCEP_MGCINVPOW,
+-                                    PICOCEP_MGCDOUBLEDEC);
++                            if (!makeWUWandWUm(cep, pdf, cep->indicesMGC, 0, N,
++                                    cepnum, &left) /* update diag0, diag1, diag2, WUm */
++                                    || !invMatrix(cep, N, cep->outXCep, cepnum, pdf,
++                                    PICOCEP_MGCINVPOW, PICOCEP_MGCDOUBLEDEC, &left)) {
++                                return PICODATA_PU_BUSY; /* the rest of it in the next step */
++                            }
+                         } else {
+-                            getDirect(pdf, cep->indicesMGC, cep->activeEndPos,
+-                                    cepnum, cep->outXCep + cep->outXCepWritePos);
++                            getDirect(pdf, cep->indicesMGC, N, cepnum, cep->outXCep);
+                         }
+-                    }/* end for cepnum  */
+-                    cep->outXCepWritePos += cep->activeEndPos * pdf->ceporder;
++                    }
++                    if (++cep->smoothed < cep->pdflfz->ceporder + cep->pdfmgc->ceporder) {
++                        return PICODATA_PU_BUSY; /* the next coefficient in the next step */
++                    }
++                    cep->smoothed = 0;
++                    pdf = cep->pdfmgc;
++                    cep->outF0WritePos += N * cep->pdflfz->ceporder;
++                    cep->outXCepWritePos += N * pdf->ceporder;
+ 
+                     getVoiced(pdf, cep->indicesMGC, cep->activeEndPos, cep->outVoiced
+                                     + cep->outVoicedWritePos);

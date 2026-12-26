@@ -1,0 +1,14 @@
+A character of four bytes in UTF-8 (an emoji) did not get the 0 that ends it: what the memory held after it was taken for more of the
+text, and now and then said.
+diff --git a/lib/picotok.c b/lib/picotok.c
+--- a/lib/picotok.c
++++ b/lib/picotok.c
+@@ -442,7 +442,7 @@ static picoos_int32 tok_putToUtf (tok_subobj_t * tok, picoos_uchar ch)
+         }
+         (tok->utfpos)++;
+         if (tok->utfpos == tok->utflen) {
+-            if ((tok->utfpos < PICOBASE_UTF8_MAXLEN)) {
++            if ((tok->utfpos <= PICOBASE_UTF8_MAXLEN)) {
+                 tok->utf[tok->utfpos] = 0;
+             }
+             return UTF_CHAR_COMPLETE;

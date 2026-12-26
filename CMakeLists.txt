@@ -788,7 +788,7 @@ if(USES_RAYCASTER)
 endif()
 
 if(USES_LOADER)
-	target_sources(PicoMite PRIVATE misc/Loader.c misc/User.c misc/LoaderNet.c misc/SQL.c)
+	target_sources(PicoMite PRIVATE misc/Loader.c misc/User.c misc/LoaderNet.c misc/SQL.c misc/TTS.c)
 	target_compile_definitions(PicoMite PRIVATE LOADER)
 endif()
 

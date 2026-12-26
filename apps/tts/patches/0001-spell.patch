@@ -1,0 +1,26 @@
+<spell> crashed the engine: pr_appendItemToOutItemList made each letter's item without room for its two lower-case copies (pr_newItem's
+inItem) and then wrote them through NULL. And its first test was the second's twice over: the mode with a comma after each letter, the
+default, had no pause (compare pr_getOutputItemList's PR_SPELL).
+diff --git a/lib/picopr.c b/lib/picopr.c
+--- a/lib/picopr.c
++++ b/lib/picopr.c
+@@ -1217,7 +1217,7 @@ static void pr_appendItemToOutItemList (picodata_ProcessingUnit this, pr_subobj_
+                 ltype = PICODATA_ITEMINFO1_TOKTYPE_UNDEFINED;
+                 lsubtype =  -(1);
+             }
+-            pr_newItem(this, pr_DynMem,& litem, PICODATA_ITEM_TOKEN, ln2, /*inItem*/FALSE);
++            pr_newItem(this, pr_DynMem,& litem, PICODATA_ITEM_TOKEN, ln2, /*inItem*/TRUE);
+             if (pr->outOfMemory) return;
+             litem->head.type = PICODATA_ITEM_TOKEN;
+             litem->head.info1 = item->head.info1;
+@@ -1237,8 +1237,8 @@ static void pr_appendItemToOutItemList (picodata_ProcessingUnit this, pr_subobj_
+             litem->suc = pr_isSUC(litem->data);
+ 
+             pr_appendItem(this, firstItem, lastItem, litem);
+-            if (pr->spellMode == PR_SPELL_WITH_SENTENCE_BREAK) {
+-                pr_newItem(this, pr_DynMem,& litem, PICODATA_ITEM_TOKEN, 2, /*inItem*/FALSE);
++            if (pr->spellMode == PR_SPELL_WITH_PHRASE_BREAK) {
++                pr_newItem(this, pr_DynMem,& litem, PICODATA_ITEM_TOKEN, 2, /*inItem*/TRUE);
+                 if (pr->outOfMemory) return;
+                 litem->head.type = PICODATA_ITEM_TOKEN;
+                 litem->head.info1 = PICODATA_ITEMINFO1_TOKTYPE_CHAR;

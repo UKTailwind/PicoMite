@@ -6,7 +6,7 @@ SQL.c
 The SQL command and the SQL( function: an SQL database (SQLite) for BASIC programs, as on the Colour Maximite 2 (its
 Src/SQL.c, 62a6e5b: the same commands, so that a program runs on either). SQLite is the module sql.mod (apps/sql:
 sql_mod.c over sqlcore.c), loaded into the heap by the first SQL OPEN and kept until the heap goes (RUN, NEW, CHAIN:
-Memory.c's InitHeap, Loader.c's LoaderSqlDrop). It runs on a stack of its own (Loader.c's LoaderSqlCall). This file is
+Memory.c's InitHeap, Loader.c's LoaderOwnDrop). It runs on a stack of its own (Loader.c's LoaderOwnCall). This file is
 the BASIC side: the commands, the values bound to a statement's parameters, the rows into variables, arrays and
 structures. Only in the builds with the loader (CMakeLists.txt LOADER_VARIANTS): the PicoMitePC3 and PicoMiteHDMIUSB.
 
@@ -58,13 +58,13 @@ static int sqlrow;                              // the cursor is on a row
 static int sqldone;                             // the query has given all its rows (and is ended)
 static int sqlinsavepoint;                      // an SQL INSERT of an array is in its savepoint
 
-#define CALL(T, f) ((T)LoaderSqlFn((const void *)(f)))
+#define CALL(T, f) ((T)LoaderOwnFn(LOADER_OWN_SQL, (const void *)(f)))
 #define U(s) ((unsigned char *)(s))
 
 // the module's table, or NULL: forgotten with the heap, and the cursor and the open database with it
 static const sqlmod *sqlmod_now(void)
 {
-    if (sq && LoaderSqlTable() != (const void *)sq)
+    if (sq && LoaderOwnTable(LOADER_OWN_SQL) != (const void *)sq)
     {
         sq = NULL;
         sqlopen = 0;
@@ -154,7 +154,7 @@ static void __attribute__((noreturn)) sqlbroken(void)
 
 // the LONGSTRING named by text p (the whole of it: name(), an integer array of one dimension): the array (its length
 // in element 0, its bytes after); NULL if p is not an integer array
-static int64_t *sqllong(unsigned char *p)
+int64_t *sqllong(unsigned char *p)
 {
     unsigned char *e;
     int64_t *a;
@@ -170,9 +170,9 @@ static int64_t *sqllong(unsigned char *p)
     if ((VREC(g_VarIndex)->type & T_STRUCT) || !(VREC(g_VarIndex)->type & T_INT))
         return NULL;
     if (!DimIsAllocated(RAW_DIM((*VREC(g_VarIndex)), 0)) || !DimIsEnd(RAW_DIM((*VREC(g_VarIndex)), 1)))
-        error("SQL: a LONGSTRING is an integer array of one dimension");
+        error("A LONGSTRING is an integer array of one dimension");
     if (a[0] < 0 || a[0] > (int64_t)(DimElements(RAW_DIM((*VREC(g_VarIndex)), 0)) - 1) * 8)
-        error("SQL: not a LONGSTRING");
+        error("Not a LONGSTRING");
     return a;
 }
 
@@ -525,23 +525,12 @@ static void sqlclose(void)
             sqlendquery();
             CALL(int (*)(void), sq->close)();
         }
-        LoaderSqlDrop(); // (a USER module stays)
+        LoaderOwnDrop(LOADER_OWN_SQL); // (a USER module stays)
     }
     sq = NULL;
     sqlopen = 0;
     sqldone = 0;
     sqlinsavepoint = 0;
-}
-
-// the module's file: A:/sql/sql.mod, else B:/sql/sql.mod
-static char *sqlmodfile(void)
-{
-    unsigned i;
-    for (i = 0; i < sizeof(sqlmodfiles) / sizeof(sqlmodfiles[0]); i++)
-        if (ExistsFile((char *)sqlmodfiles[i]) == 1)
-            return (char *)sqlmodfiles[i];
-    error("SQL: sql.mod is not in A:/sql or B:/sql");
-    return NULL;
 }
 
 void cmd_sql(void)
@@ -569,13 +558,8 @@ void cmd_sql(void)
         if (cache >= pool)
             error("SQL: a cache of % KB in a pool of % KB", (int)(cache / 1024), (int)(pool / 1024));
         sqlclose(); // (one at a time: the last one closed)
-        sq = (const sqlmod *)LoaderSqlLoad(sqlmodfile(), pool + SQL_CLIB);
-        if (sq->head.version != SQLMOD_VERSION)
-        {
-            sqlclose();
-            error("SQL: sql.mod is not this firmware's");
-        }
-        heap = LoaderSqlHeapSize();
+        sq = (const sqlmod *)LoaderOwnLoad(LOADER_OWN_SQL, sqlmodfiles, pool + SQL_CLIB, SQLMOD_VERSION, NULL);
+        heap = LoaderOwnHeapSize(LOADER_OWN_SQL);
         pool = heap - SQL_CLIB;
         rc = CALL(int (*)(const char *, uint32_t, uint32_t), sq->open)(name, pool, cache);
         if (rc)

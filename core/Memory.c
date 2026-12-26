@@ -2135,9 +2135,11 @@ void InitHeap(bool all)
        called and its files closed while its code is still there.  The next
        USER loads it again. */
     extern void LoaderModuleForget(void);
-    extern void LoaderSqlDrop(void);
+    extern void LoaderOwnDrop(int m);
+    extern void TTSDrop(void);
     LoaderModuleForget(); /* (USER's and GIT's, and the sockets and TLS they had: their state is in this heap) */
-    LoaderSqlDrop(); /* (the SQL module's the same way: its database closed by its forget()) */
+    LoaderOwnDrop(0); /* (the SQL module's the same way: its database closed by its forget()) */
+    TTSDrop();        /* (and PLAY TTS's: the speech stopped first) */
 #endif
 #if defined(PICOMITEWEB) && defined(PICOMITEWEB_TLS)
     picomite_tls_heap_wipe(); /* (WEB's TLS: its config, a CA bundle and its sessions are mbedTLS's, in this heap) */

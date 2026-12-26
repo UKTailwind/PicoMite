@@ -1,0 +1,13 @@
+A word that gives more than 260 sounds (180 x's are enough) was written past the start of sa->tmpbuf, 64 KB on, as phonesind is
+unsigned: its loop looked only at the room in the next buffer. The sounds past 260 are now left out, with the warning it had for that.
+diff --git a/lib/picosa.c b/lib/picosa.c
+--- a/lib/picosa.c
++++ b/lib/picosa.c
+@@ -941,6 +941,7 @@ static picoos_uint8 saDoG2P(register picodata_ProcessingUnit this,
+                 /* add decomposed output to tmpbuf, reverse order */
+                 for (i = dtresv.nr; ((((PICOSA_MAXITEMSIZE - 1) -
+                                        phonesind)<phonesmaxlen) &&
++                                     (*plen < PICOSA_MAXITEMSIZE) &&
+                                      (i > 0)); ) {
+                     i--;
+                     PICODBG_TRACE(("%c %d",graph[nCount-1],dtresv.classvec[i]));

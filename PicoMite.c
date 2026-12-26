@@ -1027,6 +1027,13 @@ uint8_t PSRAMpin;
             {
                 checkWAVinput();
             }
+#ifdef LOADER
+            else if (CurrentlyPlaying == P_TTS)
+            {
+                extern void TTSCheck(void); // (misc/TTS.c)
+                WITH_FRAMEBUFFER_LOCK(SPIatRisk, TTSCheck());
+            }
+#endif
         }
         // === Early exit for frequent calls ===
         //        if ((++when & 0xF) && CurrentLinePtr)

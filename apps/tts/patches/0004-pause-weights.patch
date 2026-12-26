@@ -1,0 +1,29 @@
+How a pause's length is shared out among a sound's five states: the table was copied to [j][j], five of the 25 weights, and the rest
+kept what the memory held before. Pauses came out too long or too short, differently from run to run, and <break time=""/> did not give
+the time asked for. And a state's length is 8 bits of 4 ms: what does not fit goes on to the next state, where it was lost (a break of
+3 s was one of 1 s). The most is now a little over 4 s.
+diff --git a/lib/picodata.c b/lib/picodata.c
+--- a/lib/picodata.c
++++ b/lib/picodata.c
+@@ -754,6 +754,9 @@ static void transDurWeighted(
+         if (out < 0) {
+             out = 0;
+         }
++        if (out > 255) {
++            out = 255;
++        }
+         if (out-inout[i] >= 0)
+           rest -= ((out-inout[i]) << PICODATA_PRECISION);
+         else
+diff --git a/lib/picopam.c b/lib/picopam.c
+--- a/lib/picopam.c
++++ b/lib/picopam.c
+@@ -622,7 +622,7 @@ static pico_status_t pam_initialize(register picodata_ProcessingUnit this, picoo
+         };
+         for (i = 0; i < PICOPAM_PWIDX_SIZE; i++) {
+             for (j = 0; j < PICOPAM_PWIDX_SIZE; j++) {
+-                pam->sil_weights[j][j] = tmp_weights[i][j];
++                pam->sil_weights[i][j] = tmp_weights[i][j];
+             }
+         }
+     }
