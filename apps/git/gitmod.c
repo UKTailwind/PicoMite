@@ -31,6 +31,7 @@
 #define CAFILE     "A:/git/cacert.pem"
 #define TOKENFILE  "A:/git/token"
 #define STATEFILE  ".cmm2git"
+#define PARTFILE   STATEFILE ".part"            /* a file of GitHub's as it arrives, in the folder's root */
 #define INMEM_MAX  (256 * 1024)                 /* a blob up to this is read whole, then written; a longer one is
                                                    written as it comes, its kind told from its first 8,000 bytes */
 #define SECS       30                           /* the longest wait for GitHub, in seconds */
@@ -41,6 +42,7 @@ static const struct cmm2_basic *B;
 static int sock = -1;                           /* the connection, or -1 */
 static int ca_loaded;                           /* the CA bundle given to tls_ca */
 static FILE *fin, *fout;                        /* a file being read or written */
+static char part[300];                          /* PARTFILE's full name while there is one: it goes if the pull stops */
 static char *body;                              /* a response's body, malloc's */
 static char token[256];
 
@@ -73,6 +75,7 @@ static void release(void) {
     if (ca_loaded) { cmm2->tls_ca(NULL, 0); ca_loaded = 0; }
     if (fin) { fclose(fin); fin = NULL; }
     if (fout) { fclose(fout); fout = NULL; }
+    if (part[0]) { cmm2->file_remove(part); part[0] = 0; }
     free(body);
     body = NULL;
     free_state();
@@ -835,7 +838,9 @@ static void put_conv(const char *name, const uint8_t *b, long n, char eol) {
     } else if (fwrite(b, 1, n, fout) != (size_t)n) fail("Cannot write %s: is the card full?", name);
 }
 
-/* a blob from GitHub written to name: its line endings ('L' or '-'), its hash checked */
+/* a blob from GitHub written to name: its line endings ('L' or '-'), its hash checked. It is written to PARTFILE, and
+   takes name's place once it is whole and its hash right: written over name itself, a connection lost half way left
+   the start of the new file, or nothing, which the next PULL took for a change made here and a PUSH sent (issue #189) */
 static char fetch_blob(const rentry_t *r, const char *name) {
     char path[300], got[41], h[32];
     sha1_t s;
@@ -848,8 +853,9 @@ static char fetch_blob(const rentry_t *r, const char *name) {
         fail("%s: GitHub said %d, %s", r->path, R.status, gh_message());
     }
     make_dirs(name);
-    fout = fopen(name, "wb");
-    if (fout == NULL) fail("Cannot write %s", name);
+    snprintf(part, sizeof(part), "%s/" PARTFILE, S.dir);
+    fout = fopen(part, "wb");
+    if (fout == NULL) fail("Cannot write %s", part);
     sha1_init(&s);
     sha1_add(&s, h, sprintf(h, "blob %ld", r->size) + 1);
     if (r->size <= INMEM_MAX) {                   /* in memory: its line endings seen, then written */
@@ -878,6 +884,12 @@ static char fetch_blob(const rentry_t *r, const char *name) {
     fout = NULL;
     sha1_hex(&s, got);
     if (strcmp(got, r->sha)) fail("%s arrived damaged (its hash is not GitHub's)", r->path);
+    cmm2->file_remove(name);                      /* (no matter if it is not there: a new file) */
+    if (cmm2->file_rename(part, name) != 0) {
+        part[0] = 0;                              /* (kept: it may be all there is of the file now) */
+        fail("Cannot write %s: it is in " PARTFILE, name);
+    }
+    part[0] = 0;
     return eol;
 }
 
@@ -909,7 +921,7 @@ static int scan_dir(const char *dir, const char *rel) {   /* the new files under
             if (strcasecmp(name, ".git")) n += scan_dir(sub, subrel);
             continue;
         }
-        if (!rel[0] && (!strcmp(name, STATEFILE) || !strcmp(name, STATEFILE ".new"))) continue;
+        if (!rel[0] && (!strcmp(name, STATEFILE) || !strcmp(name, STATEFILE ".new") || !strcmp(name, PARTFILE))) continue;
         size_t L = strlen(name);
         if (L > 7 && !strcmp(name + L - 7, ".remote")) continue;   /* (PULL's copies of GitHub's) */
         int known = 0;
@@ -1188,6 +1200,31 @@ static void c_push(char *p) {
         S.branch, root ? " (its first)" : "", now_ms() - t0);
 }
 
+/* a file whose name differs from GitHub's only in its capitals: no drive tells the two names apart (the card's FAT, and
+   the PicoMite's A:, whose LittleFS is made to do the same), so it is GitHub's file, and it takes GitHub's name, here
+   and in the record. As two files, one new and one deleted, PULL wrote it and then deleted it, or wrote over the text it
+   had been given here (issue #189). On the PicoMite's A: such a rename does nothing: the file has its
+   old capitals there until its text changes */
+static void follow_case(void) {
+    char name[300], old[300];
+    for (int i = 0; i < Tn; i++) {
+        if (find_entry(T[i].path)) continue;
+        for (int k = 0; k < S.n; k++) {
+            entry_t *e = &S.e[k];
+            if (strcasecmp(e->path, T[i].path) || find_rentry(e->path)) continue;
+            local_name(name, sizeof(name), T[i].path);
+            if (!is_file(name, NULL)) continue;
+            local_name(old, sizeof(old), e->path);
+            cmm2->file_rename(old, name);         /* (refused, it keeps its old capitals: the same file all the same) */
+            say("  renamed: %s to %s\r\n", e->path, T[i].path);
+            char *q = xstrdup(T[i].path);
+            free(e->path);
+            e->path = q;
+            break;
+        }
+    }
+}
+
 static void c_pull(char *p) {
     char now[41], tree[41], name[300], rname[310];
     int skipped, got = 0, removed = 0, conflicts = 0;
@@ -1204,6 +1241,7 @@ static void c_pull(char *p) {
     if (!strcmp(now, S.commit)) { say("Already up to date: commit %.7s\r\n", now); release(); return; }
     read_tree(now, tree, &skipped);
     say("Pulling %s, branch %s: %s to commit %.7s\r\n", S.repo, S.branch, commit_name(), now);
+    follow_case();
     for (int i = 0; i < Tn; i++) {                /* each file GitHub has */
         rentry_t *r = &T[i];
         entry_t *e = find_entry(r->path);
