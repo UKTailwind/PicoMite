@@ -272,6 +272,21 @@ static inline uint32_t pio_sm_calc_wrap(uint wrap_target, uint wrap)
                (wrap_target << PIO_SM0_EXECCTRL_WRAP_BOTTOM_LSB) |
                (wrap << PIO_SM0_EXECCTRL_WRAP_TOP_LSB);
 }
+// Read the number of a PIO block. It is an error if the firmware uses that block itself
+static int getPIOblock(unsigned char *arg)
+{
+        int pior = getint(arg, 0, PIOMAX - 1);
+        if (PIO0 == false && pior == 0)
+                StandardError(3);
+        if (PIO1 == false && pior == 1)
+                StandardError(4);
+#ifdef rp2350
+        if (PIO2 == false && pior == 2)
+                StandardError(5);
+#endif
+        return pior;
+}
+
 // Read the number at *pp (decimal, &H, &B or &O) and leave *pp just after it, so that
 // whatever follows (a delay, a side-set, REL) is still there to be read
 static int getPIOnumber(char **pp, int lo, int hi)
@@ -921,14 +936,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 5)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -951,14 +960,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 5)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -999,14 +1002,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 7)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -1147,14 +1144,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 7)
                         SyntaxError();
 
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -1380,15 +1371,7 @@ void MIPS16 cmd_pio(void)
                 if (argc < 5)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
-#ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
-#endif
+                int pior = getPIOblock(argv[0]);
                 int sm = getint(argv[2], 0, 3);
                 if (*argv[4])
                 {
@@ -1431,14 +1414,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 5)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -1478,13 +1455,7 @@ void MIPS16 cmd_pio(void)
         if (tp)
         {
                 getcsargs(&tp, 7);
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
+                int pior = getPIOblock(argv[0]);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
                 int sm = getint(argv[2], 0, 3);
                 int fifo = getint(argv[4], 0, 3);
@@ -1500,14 +1471,8 @@ void MIPS16 cmd_pio(void)
                 if (argc != 5)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -1525,13 +1490,7 @@ void MIPS16 cmd_pio(void)
                 if (!argc)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
+                int pior = getPIOblock(argv[0]);
                 pioinuse = pior;
 #ifdef rp2350
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
@@ -2261,14 +2220,8 @@ void MIPS16 cmd_pio(void)
         if (tp)
         {
                 getcsargs(&tp, 1);
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2324,14 +2277,8 @@ void MIPS16 cmd_pio(void)
                 program.length = 32;
                 program.origin = 0;
                 int64_t *a1int = NULL;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2371,14 +2318,8 @@ void MIPS16 cmd_pio(void)
                 if (argc != 3)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2394,14 +2335,8 @@ void MIPS16 cmd_pio(void)
                 if (argc != 3)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2419,14 +2354,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 5)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 if (pio_get_gpio_base(PIO_INSTANCE(pior)))
                         error("Use PIO CONFIGURE after PIO SET BASE 16"); // pinctrl holds only GP0 to GP31
 #endif
@@ -2460,14 +2389,8 @@ void MIPS16 cmd_pio(void)
                 if (argc < 3)
                         SyntaxError();
                 ;
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2499,14 +2422,8 @@ void MIPS16 cmd_pio(void)
 #else
                 getcsargs(&tp, 53);
 #endif
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
                 base = pio_get_gpio_base(pio);
 #else
@@ -2764,14 +2681,8 @@ void fun_pio(void)
         if (tp)
         {
                 getcsargs(&tp, 1);
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2785,13 +2696,7 @@ void fun_pio(void)
         if (tp)
         {
                 getcsargs(&tp, 5);
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
+                int pior = getPIOblock(argv[0]);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
                 int sm = getint(argv[2], 0, 3);
                 int fifo = getint(argv[4], 0, 3);
@@ -2804,14 +2709,8 @@ void fun_pio(void)
         if (tp)
         {
                 getcsargs(&tp, 1);
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
@@ -2845,14 +2744,8 @@ void fun_pio(void)
         if (tp)
         {
                 getcsargs(&tp, 5);
-                int pior = getint(argv[0], 0, PIOMAX - 1);
-                if (PIO0 == false && pior == 0)
-                        StandardError(3);
-                if (PIO1 == false && pior == 1)
-                        StandardError(4);
+                int pior = getPIOblock(argv[0]);
 #ifdef rp2350
-                if (PIO2 == false && pior == 2)
-                        StandardError(5);
                 PIO pio = (pior == 0 ? pio0 : (pior == 1 ? pio1 : pio2));
 #else
                 PIO pio = (pior == 0 ? pio0 : pio1);
