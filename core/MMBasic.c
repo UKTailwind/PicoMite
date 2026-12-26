@@ -8095,7 +8095,7 @@ void MIPS16 ClearRuntime(bool all)
         ChainedProgram = false; // a new program, not a chained one (see Commands.c)
     }
     ClearVars(0, true);
-#if !(defined(PICOMITEWEB) || defined(PICOMITEMIN)) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) // (the PicoMitePicoCalc and WebMite USB have Turtle)
+#ifdef HAS_TURTLE  // (every build with Turtle.c, from CMakeLists.txt: a list here left out the HDMI builds with WiFi)
     turtle_free(); // Free turtle state before heap is wiped
 #endif
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)

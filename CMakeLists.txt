@@ -781,6 +781,7 @@ endif()
 
 if(USES_TURTLE)
 	target_sources(PicoMite PRIVATE graphics/Turtle.c)
+	target_compile_definitions(PicoMite PRIVATE HAS_TURTLE) # (RUN lets its memory go: core/MMBasic.c)
 endif()
 
 if(USES_RAYCASTER)
