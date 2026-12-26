@@ -260,6 +260,10 @@ void draw_turtle_cursor(TurtleState *t)
     if (max_y >= VRes)
         max_y = VRes - 1;
 
+    // Wholly off the screen: nothing to draw or to save (it asked for a negative amount of memory, an error)
+    if (min_x > max_x || min_y > max_y)
+        return;
+
     // STEP 4: Save background at new position
     if (t->has_buffer_support)
     {
