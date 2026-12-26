@@ -4871,7 +4871,9 @@ void cmd_ctrlval(void)
 
     case CTRL_FRAME:
     case CTRL_CAPTION:
-        memset(Ctrl[r].s, ' ', strlen((char *)Ctrl[r].s)); // set the caption to spaces
+        for (unsigned char *p = Ctrl[r].s; *p; p++) // set the caption to spaces, but not its line splits: every line is erased (issue #187)
+            if (*p != '~')
+                *p = ' ';
         UpdateControl(r);                                  // erase the existing text
                                                            // fall through
 
