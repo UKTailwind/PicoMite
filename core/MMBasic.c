@@ -2074,10 +2074,11 @@ int MIPS16 tokenise(int console)
     int labelvalid;
     // symbols: names in a program being saved become symbols (see Symbols.h),
     // except in DATA statements, CSUB and DefineFont blocks, and &H/&O/&B numbers
-    static int tkDATA = -1, tkDEFINEFONT, tkENDCSUB, tkENDDEFINEFONT, tkSCHANGE, tkTOPBOTTOM, tkTILDE;
+    static int tkDATA = -1, tkDEFINEFONT, tkENDCSUB, tkENDDEFINEFONT, tkSCHANGE, tkTOPBOTTOM, tkTILDE, tkMOV;
     int symbols = !console && SymMode != SYM_OFF;
     int symrawstmt = false; // this statement is DATA: its names stay text
     int symrawnext = false; // the next name is the letter that selects a rewritten function's action
+    int stmtcmd = -1;       // the command of this statement, as an index into commandtbl
     if (tkDATA < 0)
     {
         tkDATA = GetCommandValue((unsigned char *)"Data");
@@ -2087,6 +2088,7 @@ int MIPS16 tokenise(int console)
         tkSCHANGE = GetTokenValue((unsigned char *)"SChange$(");
         tkTOPBOTTOM = GetTokenValue((unsigned char *)"TopBottom(");
         tkTILDE = GetTokenValue((unsigned char *)"~(");
+        tkMOV = GetCommandValue((unsigned char *)"Mov");
     }
 
     tokenise_refusal = NULL;
@@ -2241,9 +2243,25 @@ int MIPS16 tokenise(int console)
             continue;
         }
 
+        // the :: of the PIO's MOV (mov x, ::y takes the bits in reverse) is part of the instruction. No statement
+        // ends at a comma, so nothing that means two separators is taken for it: mov x, y :: print z is as it was
+        if (*p == ':' && p[1] == ':' && stmtcmd == tkMOV)
+        {
+            tp = op;
+            while (tp > tknbuf && tp[-1] == ' ')
+                tp--;
+            if (tp > tknbuf && tp[-1] == ',')
+            {
+                TKNPUT(*p++);
+                TKNPUT(*p++);
+                continue;
+            }
+        }
+
         // check for multiline separator (colon) and replace with a zero char
         if (*p == ':')
         {
+            stmtcmd = -1;
             TKNPUT(0);
             p++;
             while (*p == ':')
@@ -2382,6 +2400,7 @@ int MIPS16 tokenise(int console)
             if (match_i > -1)
             {
                 // we have found a command
+                stmtcmd = match_i;
                 if (match_i == cmdComment || match_i == cmdEndComment)
                 { // the manual: /* and */ are the first thing on their line, and there is no /* in a SUB or
                   // FUNCTION. After THEN, ELSE, a colon or a label a /* opened a block as the line was read,

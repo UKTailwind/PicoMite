@@ -272,6 +272,38 @@ static inline uint32_t pio_sm_calc_wrap(uint wrap_target, uint wrap)
                (wrap_target << PIO_SM0_EXECCTRL_WRAP_BOTTOM_LSB) |
                (wrap << PIO_SM0_EXECCTRL_WRAP_TOP_LSB);
 }
+// Read the number at *pp (decimal, &H, &B or &O) and leave *pp just after it, so that
+// whatever follows (a delay, a side-set, REL) is still there to be read
+static int getPIOnumber(char **pp, int lo, int hi)
+{
+        char *s = *pp, *e, save;
+        skipspace(s);
+        e = s;
+        if (*s == '&')
+        {
+                char base = mytoupper(s[1]);
+                if (!(base == 'B' || base == 'H' || base == 'O'))
+                        SyntaxError();
+                e += 2;
+                while ((*e >= '0' && *e <= '9') || (base == 'H' && mytoupper(*e) >= 'A' && mytoupper(*e) <= 'F'))
+                        e++;
+                if (e == s + 2)
+                        SyntaxError();
+        }
+        else
+        {
+                while (*e >= '0' && *e <= '9')
+                        e++;
+                if (e == s)
+                        SyntaxError();
+        }
+        save = *e;
+        *e = 0;
+        int n = (int)getint((unsigned char *)s, lo, hi);
+        *e = save;
+        *pp = e;
+        return n;
+}
 int calcsideanddelay(char *p, int sidepins, int maxdelaybits)
 {
         int data = 0;
@@ -279,86 +311,78 @@ int calcsideanddelay(char *p, int sidepins, int maxdelaybits)
         if ((pp = fstrstr(p, "side ")))
         {
                 pp += 5;
-                skipspace(pp);
-                char *ss = pp;
-                char save = 0;
-                if ((*ss >= '0' && *ss <= '9') || *ss == '&')
-                {
-                        char *ppp = ss;
-                        if (*ss == '&')
-                        {
-                                if (!(mytoupper(ss[1]) == 'B' || mytoupper(ss[1]) == 'H' || mytoupper(ss[1]) == 'O'))
-                                        SyntaxError();
-                                ;
-                                ppp += 2;
-                        }
-                        while (*ppp >= '0' && *ppp <= '9' && *ppp)
-                        {
-                                ppp++;
-                        }
-                        if (*ppp)
-                        {
-                                save = *ppp;
-                                *ppp = ',';
-                        }
-                        data = (int)(getint((unsigned char *)ss, 0, ((1 << sidepins) - 1)) << (8 + maxdelaybits));
-                        if (sideopt)
-                                data |= 0x1000;
-                        *ppp = save;
-                }
-                else
-                        SyntaxError();
-                ;
+                data = getPIOnumber(&pp, 0, (1 << sidepins) - 1) << (8 + maxdelaybits);
+                if (sideopt)
+                        data |= 0x1000;
         }
         if ((pp = fstrstr(p, "[")))
         {
                 pp++;
                 char *s = strstr(pp, "]");
+                if (s == NULL)
+                        SyntaxError();
                 *s = ' ';
                 data |= (getint((unsigned char *)pp, 0, (1 << maxdelaybits) - 1)) << 8;
         }
         return data;
 }
+// Is this word (given with the space before it) in p, as a word of its own?
+static int hasPIOword(char *p, const char *word)
+{
+        char *pp = fstrstr(p, word);
+        int n = strlen(word);
+        return pp && (pp[n] == 0 || pp[n] == ' ' || pp[n] == ';' || pp[n] == '[');
+}
+// The operands of an IRQ instruction, from just after IRQ:
+//   (PREV | NEXT) (SET | NOWAIT | WAIT | CLEAR) number (REL)
+// PREV and NEXT are also taken after the number. PREV, NEXT and REL are the three
+// values of one two-bit field (IdxMode), so only one of them can be used
 int getirqnum(char *p)
 {
-        int data = 0;
-        char *pp = p;
-        int rel = 0;
+        int data = 0, mode = 0;
+        skipspace(p);
 #ifdef rp2350
-        int prev = 0, next = 0;
+        if (!strncasecmp(p, "PREV ", 5))
+                mode = 0b01;
+        else if (!strncasecmp(p, "NEXT ", 5))
+                mode = 0b11;
+        if (mode)
+        {
+                p += 5;
+                skipspace(p);
+        }
 #endif
-        skipspace(pp);
-        char *ppp = pp;
-        char save = 0;
-        while (*ppp >= '0' && *ppp <= '9' && *ppp)
+        if (!strncasecmp(p, "SET ", 4))
+                p += 4;
+        else if (!strncasecmp(p, "NOWAIT ", 7))
+                p += 7;
+        else if (!strncasecmp(p, "WAIT ", 5))
         {
-                ppp++;
+                p += 5;
+                data = 0x20;
         }
-        if (*ppp)
+        else if (!strncasecmp(p, "CLEAR ", 6))
         {
-                save = *ppp;
-                *ppp = ',';
+                p += 6;
+                data = 0x40;
         }
-        data = (int)getint((unsigned char *)pp, 0, 7);
-        if (*ppp == ',')
-                *ppp = save;
-        if ((pp = fstrstr(p, " rel")) && (pp[4] == 0 || pp[4] == ' ' || pp[4] == ';'))
-                rel = 1;
-#ifdef rp2350
-        if ((pp = fstrstr(p, " prev")) && (pp[5] == 0 || pp[5] == ' ' || pp[5] == ';'))
-                prev = 1;
-        if ((pp = fstrstr(p, " next")) && (pp[5] == 0 || pp[5] == ' ' || pp[5] == ';'))
-                next = 1;
-        if (next)
-                data |= 0b11;
-        if (prev)
-                data |= 0b01;
+        data |= getPIOnumber(&p, 0, 7);
+        int rel = hasPIOword(p, " rel");
+        int prev = hasPIOword(p, " prev");
+        int next = hasPIOword(p, " next");
+        if ((mode != 0) + rel + prev + next > 1)
+                SyntaxError();
+#ifndef rp2350
+        if (prev || next)
+                SyntaxError(); // the RP2040 has no such modes
 #endif
         if (rel)
-        {
-                data |= 0x10;
-        }
-        return data;
+                mode = 0b10;
+        if (prev)
+                mode = 0b01;
+        if (next)
+                mode = 0b11;
+        return data | (mode << 3);
 }
 void startPIO(PIO pio, int sm)
 {
@@ -471,9 +495,9 @@ void configurePIO(PIO pio, int sm, int clock,
 #ifdef rp2350
         if (joinrxfifoget && !joinrxfifoput)
                 sm_config_set_fifo_join(&cfg, PIO_FIFO_JOIN_TXGET);
-        if (!joinrxfifoput && joinrxfifoput)
+        if (!joinrxfifoget && joinrxfifoput)
                 sm_config_set_fifo_join(&cfg, PIO_FIFO_JOIN_TXPUT);
-        if (joinrxfifoput && joinrxfifoput)
+        if (joinrxfifoget && joinrxfifoput)
                 sm_config_set_fifo_join(&cfg, PIO_FIFO_JOIN_PUTGET);
 #endif
         sm_config_set_clkdiv(&cfg, (Option.CPU_Speed * 1000.0f) / clock);
@@ -530,30 +554,35 @@ void pio_init(int pior, int sm, uint32_t pinctrl, uint32_t execctrl, uint32_t sh
         if (setcount && setout)
                 pio_sm_set_consecutive_pindirs(pio, sm, setbase, setcount, true);
 }
-int checkblock(char *p)
+// The options of PUSH and PULL. The state machine waits unless NOBLOCK is given (RP2040
+// datasheet 3.4.6 and 3.4.7, RP2350 11.4.6 and 11.4.7). The condition is IFFULL for PUSH
+// and IFEMPTY for PULL; PULL also takes IFFULL, the only spelling that worked before
+int checkblock(char *p, int pull)
 {
-        int data = 0;
+        int data = 0b100000;
         char *pp;
         if ((pp = fstrstr(p, "IFFULL")))
         {
                 if (!(pp[6] == ' ' || pp[6] == 0))
                         SyntaxError();
-                ;
-                data = 0b1000000;
+                data |= 0b1000000;
+        }
+        if ((pp = fstrstr(p, "IFEMPTY")))
+        {
+                if (!pull || !(pp[7] == ' ' || pp[7] == 0))
+                        SyntaxError();
+                data |= 0b1000000;
         }
         if ((pp = fstrstr(p, "NOBLOCK")))
         {
                 if (!(pp[7] == ' ' || pp[7] == 0))
                         SyntaxError();
-                ;
-                return data;
+                data &= ~0b100000;
         }
-        if ((pp = fstrstr(p, "BLOCK")))
+        else if ((pp = fstrstr(p, "BLOCK")))
         {
                 if (!(pp[5] == ' ' || pp[5] == 0))
                         SyntaxError();
-                ;
-                data = 0b100000;
         }
         return data;
 }
@@ -938,7 +967,10 @@ void MIPS16 cmd_pio(void)
                 int count = getint(argv[4], 0, MAX_ARG_COUNT - 3);
                 while (count--)
                 {
-                        pio_sm_put_blocking(pio, sm, getint(argv[i], 0, (int64_t)0xFFFFFFFF));
+                        uint32_t word = getint(argv[i], 0, (int64_t)0xFFFFFFFF);
+                        while (pio_sm_is_tx_fifo_full(pio, sm)) // Ctrl-C must stop it: nothing may ever take a word
+                                CheckAbort();
+                        pio_sm_put(pio, sm, word);
                         i += 2;
                 }
                 return;
@@ -1628,7 +1660,7 @@ void MIPS16 cmd_pio(void)
                                                 if (dup)
                                                         SyntaxError();
                                                 ;
-                                                ins |= 0xC0;
+                                                ins |= 0xE0;
                                                 dup = 1;
                                                 ss += 5;
                                         }
@@ -1641,28 +1673,8 @@ void MIPS16 cmd_pio(void)
                                         }
                                         if ((*ss >= '0' && *ss <= '9') || *ss == '&')
                                         {
-                                                char *ppp = ss;
-                                                if (*ss == '&')
-                                                {
-                                                        if (!(mytoupper(ss[1]) == 'B' || mytoupper(ss[1]) == 'H' || mytoupper(ss[1]) == 'O'))
-                                                                SyntaxError();
-                                                        ;
-                                                        ppp += 2;
-                                                }
-                                                while (*ppp >= '0' && *ppp <= '9' && *ppp)
-                                                {
-                                                        ppp++;
-                                                }
-                                                if (*ppp)
-                                                {
-                                                        save = *ppp;
-                                                        *ppp = ',';
-                                                }
-
-                                                ins |= getint((unsigned char *)ss, 0, 31);
+                                                ins |= getPIOnumber(&ss, 0, 31);
                                                 ins |= 0x10000;
-                                                if (*ppp == ',')
-                                                        *ppp = save;
                                         }
                                         else
                                         {
@@ -1679,8 +1691,11 @@ void MIPS16 cmd_pio(void)
                                                         save = *ppp;
                                                         *ppp = 0;
                                                 }
+                                                if (strlen(ss) > MAXLABEL - 1)
+                                                        error("Label too long");
                                                 strcpy(&labelsneeded[PIOlinenumber * MAXLABEL], ss);
                                                 *ppp = save;
+                                                ss = ppp; // a label can end in "side"
                                         }
                                 }
                                 else if (!strncasecmp(ss, "WAIT ", 5))
@@ -1713,35 +1728,26 @@ void MIPS16 cmd_pio(void)
                                                 ss += 3;
                                                 ins |= 0b0100000;
                                         }
-                                        else if (strncasecmp(ss, "IRQ NEXT", 8) == 0 && (ss[8] == ' ' || ss[8] == ','))
+#ifdef rp2350
+                                        else if ((strncasecmp(ss, "IRQ NEXT", 8) == 0 || strncasecmp(ss, "IRQ PREV", 8) == 0) && (ss[8] == ' ' || ss[8] == ','))
                                         {
-                                                char *pp;
+                                                ins |= mytoupper(ss[4]) == 'N' ? 0b1011000 : 0b1001000;
                                                 ss += 8;
                                                 rel = 0;
-                                                ins |= 0b1011000;
-                                                if ((pp = fstrstr(ss, " rel")) && (pp[4] == 0 || pp[4] == ' ' || pp[4] == ';'))
-                                                        rel = 1;
+                                                if (hasPIOword(ss, " rel"))
+                                                        SyntaxError(); // REL, PREV and NEXT share one field
                                         }
-                                        else if (strncasecmp(ss, "IRQ PREV", 8) == 0 && (ss[8] == ' ' || ss[8] == ','))
-                                        {
-                                                char *pp;
-                                                ss += 8;
-                                                rel = 0;
-                                                ins |= 0b1001000;
-                                                if ((pp = fstrstr(ss, " rel")) && (pp[4] == 0 || pp[4] == ' ' || pp[4] == ';'))
-                                                        rel = 1;
-                                        }
+#endif
                                         else if (strncasecmp(ss, "IRQ", 3) == 0 && (ss[3] == ' ' || ss[3] == ','))
                                         {
-                                                char *pp;
                                                 ss += 3;
                                                 rel = 0;
                                                 ins |= 0b1000000;
-                                                if ((pp = fstrstr(ss, " rel")) && (pp[4] == 0 || pp[4] == ' ' || pp[4] == ';'))
+                                                if (hasPIOword(ss, " rel"))
                                                         rel = 1;
 #ifdef rp2350
                                         }
-                                        else if (strncasecmp(ss, "JMPPIN", 6) == 0 && (ss[6] == ' ' || ss[6] == ','))
+                                        else if (strncasecmp(ss, "JMPPIN", 6) == 0 && (ss[6] == 0 || ss[6] == ' ' || ss[6] == ',' || ss[6] == '+'))
                                         {
                                                 ss += 6;
                                                 ins |= 0b1100000;
@@ -1756,35 +1762,12 @@ void MIPS16 cmd_pio(void)
                                                 ss++;
                                                 skipspace(ss);
                                         }
-                                        char save = 0;
-                                        char *ppp = ss;
-                                        if ((*ss >= '0' && *ss <= '9') || *ss == '&')
-                                        {
-                                                char *ppp = ss;
-                                                if (*ss == '&')
-                                                {
-                                                        if (!(mytoupper(ss[1]) == 'B' || mytoupper(ss[1]) == 'H' || mytoupper(ss[1]) == 'O'))
-                                                                SyntaxError();
-                                                        ;
-                                                        ppp += 2;
-                                                }
-                                                while (*ppp >= '0' && *ppp <= '9' && *ppp)
-                                                {
-                                                        ppp++;
-                                                }
-                                                if (*ppp)
-                                                {
-                                                        save = *ppp;
-                                                        *ppp = ',';
-                                                }
-                                        }
-                                        else
-                                                SyntaxError();
-                                        ;
-                                        int bits = getint((unsigned char *)ss, 0, rel == 2 ? 31 : PINCTRL_JMP_PIN ? 3
-                                                                                                                  : 7);
-                                        if (*ppp == ',')
-                                                *ppp = save;
+                                        int bits = 0;
+                                        if (PINCTRL_JMP_PIN && *ss == '+')
+                                                ss++; // JMPPIN + offset; the offset can be left out
+                                        if (!PINCTRL_JMP_PIN || (*ss != 0 && *ss != '[' && strncasecmp(ss, "side ", 5) != 0))
+                                                bits = getPIOnumber(&ss, 0, PINCTRL_JMP_PIN ? 3 : rel == 2 ? 31
+                                                                                                           : 7);
                                         if (rel == 1)
                                                 bits |= 0x10;
                                         ins |= bits;
@@ -1833,38 +1816,10 @@ void MIPS16 cmd_pio(void)
                                                 SyntaxError();
                                         ;
                                         ss++;
-                                        char save = 0;
-                                        skipspace(ss);
-                                        char *ppp = ss;
-                                        if ((*ss >= '0' && *ss <= '9') || *ss == '&')
-                                        {
-                                                char *ppp = ss;
-                                                if (*ss == '&')
-                                                {
-                                                        if (!(mytoupper(ss[1]) == 'B' || mytoupper(ss[1]) == 'H' || mytoupper(ss[1]) == 'O'))
-                                                                SyntaxError();
-                                                        ;
-                                                        ppp += 2;
-                                                }
-                                                while (*ppp >= '0' && *ppp <= '9' && *ppp)
-                                                {
-                                                        ppp++;
-                                                }
-                                                if (*ppp)
-                                                {
-                                                        save = *ppp;
-                                                        *ppp = ',';
-                                                }
-                                        }
-                                        else
-                                                SyntaxError();
-                                        ;
-                                        int bits = getint((unsigned char *)ss, 1, 32);
+                                        int bits = getPIOnumber(&ss, 1, 32);
                                         if (bits == 32)
                                                 bits = 0;
                                         ins |= bits;
-                                        if (*ppp == ',')
-                                                *ppp = save;
                                 }
                                 else if (!strncasecmp(ss, "OUT ", 4))
                                 {
@@ -1920,38 +1875,10 @@ void MIPS16 cmd_pio(void)
                                                 SyntaxError();
                                         ;
                                         ss++;
-                                        char save = 0;
-                                        skipspace(ss);
-                                        char *ppp = ss;
-                                        if ((*ss >= '0' && *ss <= '9') || *ss == '&')
-                                        {
-                                                char *ppp = ss;
-                                                if (*ss == '&')
-                                                {
-                                                        if (!(mytoupper(ss[1]) == 'B' || mytoupper(ss[1]) == 'H' || mytoupper(ss[1]) == 'O'))
-                                                                SyntaxError();
-                                                        ;
-                                                        ppp += 2;
-                                                }
-                                                while (*ppp >= '0' && *ppp <= '9' && *ppp)
-                                                {
-                                                        ppp++;
-                                                }
-                                                if (*ppp)
-                                                {
-                                                        save = *ppp;
-                                                        *ppp = ',';
-                                                }
-                                        }
-                                        else
-                                                SyntaxError();
-                                        ;
-                                        int bits = getint((unsigned char *)ss, 1, 32);
+                                        int bits = getPIOnumber(&ss, 1, 32);
                                         if (bits == 32)
                                                 bits = 0;
                                         ins |= bits;
-                                        if (*ppp == ',')
-                                                *ppp = save;
                                 }
                                 else if (!strncasecmp(ss, "PUSH", 4) && (ss[4] == 0 || ss[4] == ' '))
                                 {
@@ -1959,7 +1886,7 @@ void MIPS16 cmd_pio(void)
                                         ss += 4;
                                         ins = 0x8000;
                                         checksideanddelay = 1;
-                                        ins |= checkblock(ss);
+                                        ins |= checkblock(ss, 0);
                                 }
                                 else if (!strncasecmp(ss, "PULL ", 4) && (ss[4] == 0 || ss[4] == ' '))
                                 {
@@ -1967,7 +1894,7 @@ void MIPS16 cmd_pio(void)
                                         ss += 4;
                                         ins = 0x8080;
                                         checksideanddelay = 1;
-                                        ins |= checkblock(ss);
+                                        ins |= checkblock(ss, 1);
                                 }
                                 else if (!strncasecmp(ss, "MOV ", 4))
                                 {
@@ -2156,54 +2083,6 @@ void MIPS16 cmd_pio(void)
                                         ins |= 0b01000010;
                                         checksideanddelay = 1;
                                 }
-                                else if (!strncasecmp(ss, "IRQ SET ", 8))
-                                {
-                                        dirOK = 0;
-                                        ss += 7;
-                                        ins = 0xC000;
-                                        checksideanddelay = 1;
-                                        ins |= getirqnum(ss);
-                                }
-                                else if (!strncasecmp(ss, "IRQ WAIT ", 9))
-                                {
-                                        dirOK = 0;
-                                        ss += 8;
-                                        ins = 0xC020;
-                                        checksideanddelay = 1;
-                                        ins |= getirqnum(ss);
-                                }
-                                else if (!strncasecmp(ss, "IRQ CLEAR ", 10))
-                                {
-                                        dirOK = 0;
-                                        ss += 9;
-                                        ins = 0xC040;
-                                        checksideanddelay = 1;
-                                        ins |= getirqnum(ss);
-                                }
-                                else if (!strncasecmp(ss, "IRQ NOWAIT ", 11))
-                                {
-                                        dirOK = 0;
-                                        ss += 10;
-                                        ins = 0xC000;
-                                        checksideanddelay = 1;
-                                        ins |= getirqnum(ss);
-                                }
-                                else if (!strncasecmp(ss, "IRQ NEXT ", 9))
-                                {
-                                        dirOK = 0;
-                                        ss += 8;
-                                        ins = 0xC018;
-                                        checksideanddelay = 1;
-                                        ins |= getirqnum(ss);
-                                }
-                                else if (!strncasecmp(ss, "IRQ PREV ", 9))
-                                {
-                                        dirOK = 0;
-                                        ss += 8;
-                                        ins = 0xC008;
-                                        checksideanddelay = 1;
-                                        ins |= getirqnum(ss);
-                                }
                                 else if (!strncasecmp(ss, "IRQ ", 4))
                                 {
                                         dirOK = 0;
@@ -2246,35 +2125,7 @@ void MIPS16 cmd_pio(void)
                                                 SyntaxError();
                                         ;
                                         ss++;
-                                        char save = 0;
-                                        skipspace(ss);
-                                        char *ppp = ss;
-                                        if ((*ss >= '0' && *ss <= '9') || *ss == '&')
-                                        {
-                                                char *ppp = ss;
-                                                if (*ss == '&')
-                                                {
-                                                        if (!(mytoupper(ss[1]) == 'B' || mytoupper(ss[1]) == 'H' || mytoupper(ss[1]) == 'O'))
-                                                                SyntaxError();
-                                                        ;
-                                                        ppp += 2;
-                                                }
-                                                while (*ppp >= '0' && *ppp <= '9' && *ppp)
-                                                {
-                                                        ppp++;
-                                                }
-                                                if (*ppp)
-                                                {
-                                                        save = *ppp;
-                                                        *ppp = ',';
-                                                }
-                                        }
-                                        else
-                                                SyntaxError();
-                                        ;
-                                        ins |= getint((unsigned char *)ss, 0, 31);
-                                        if (*ppp == ',')
-                                                *ppp = save;
+                                        ins |= getPIOnumber(&ss, 0, 31);
                                 }
                                 else
                                         error("PIO instruction not found");
@@ -2308,10 +2159,11 @@ void MIPS16 cmd_pio(void)
                                         return;
                                         // sort out the jmps
                                 }
-                                else if (!strncasecmp(ss, ".WRAP", 4))
+                                else if (!strncasecmp(ss, ".WRAP", 5))
                                 {
                                         if (wrap_set)
                                                 error("Repeat directive");
+                                        wrap_set = 1;
                                         p_wrap = PIOlinenumber - 1;
                                         if (PIOlinenumber == -1)
                                                 PIOlinenumber = 31;
@@ -2575,6 +2427,8 @@ void MIPS16 cmd_pio(void)
 #ifdef rp2350
                 if (PIO2 == false && pior == 2)
                         StandardError(5);
+                if (pio_get_gpio_base(PIO_INSTANCE(pior)))
+                        error("Use PIO CONFIGURE after PIO SET BASE 16"); // pinctrl holds only GP0 to GP31
 #endif
                 int sm = getint(argv[2], 0, 3);
                 float clock = getnumber(argv[4]);
@@ -2893,9 +2747,9 @@ void fun_pio(void)
                 if (argc > 9 && *argv[10])
                         myret |= (getint(argv[10], 0, 1) << 19); // OUT_SHIFTDIR
                 if (argc > 11 && *argv[12])
-                        myret |= (getint(argv[12], 0, 1) << 30); // FJOIN_RX
+                        myret |= (getint(argv[12], 0, 1) << 30); // FJOIN_TX
                 if (argc > 13 && *argv[14])
-                        myret |= (getint(argv[14], 0, 1) << 31); // FJOIN_TX
+                        myret |= (getint(argv[14], 0, 1) << 31); // FJOIN_RX
 #ifdef rp2350
                 if (argc > 15 && *argv[16])
                         myret |= (getint(argv[16], 0, 1) << 14); // FJOIN_RX_GET
@@ -3060,6 +2914,8 @@ void call_pio(char *instruction, uint8_t mode)
         { // strip comments and loose spurrious tokens
                 if (*p == GetTokenValue((unsigned char *)"-"))
                         *p = (unsigned char)'-';
+                if (*p == GetTokenValue((unsigned char *)"+"))
+                        *p = (unsigned char)'+';
                 if (*p == GetTokenValue((unsigned char *)"="))
                         *p = (unsigned char)'=';
                 if (*p == '\'' || *p == ';')
@@ -3154,7 +3010,7 @@ void cmd_irqclear(void)
 }
 void cmd_irqnowait(void)
 {
-        call_pio("irq mov", 1);
+        call_pio("irq nowait", 1);
 }
 void cmd_irqnext(void)
 {

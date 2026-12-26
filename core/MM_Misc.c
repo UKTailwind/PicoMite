@@ -11328,7 +11328,9 @@ int checkdetailinterrupts(void)
                     intaddr = pioRXinterrupts[sm][pio];
                     goto GotAnInterrupt;
                 }
-                if (TXlevel && pioTXinterrupts[sm][pio])
+                // an empty FIFO counts too: the state machine can take all of it between two checks.
+                // One that is not running has had its FIFO cleared, not emptied
+                if (pioTXinterrupts[sm][pio] && (pioinuse->ctrl & (1u << (PIO_CTRL_SM_ENABLE_LSB + sm))))
                 {
                     int full = (pioinuse->sm[sm].shiftctrl & (1 << 30)) ? 8 : 4;
                     if (TXlevel != full && pioTXlast[sm][pio] == full)
