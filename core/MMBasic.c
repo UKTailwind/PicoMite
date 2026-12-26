@@ -3642,7 +3642,9 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
             // fills them only for what the caller gave), and argv1 can still hold an earlier call's text (#131)
             if (i >= argc1 || !*argv1[i])
                 error("Incompatible type: ");
-            if (DimIsScalar(RAW_DIM((*VREC(argVarIndex[i])), 0)))
+            // an expression is not one: argVarIndex is set for a variable only, so variable 0's dimensions were read for
+            // it, and with an array there the expression's value was the address of the data (issue #184)
+            if (!(argtype[i] & T_PTR) || DimIsScalar(RAW_DIM((*VREC(argVarIndex[i])), 0)))
                 error("Expected an array");
             if (TypeMask(VREC(g_VarIndex)->type) != TypeMask(argtype[i]))
                 error("Incompatible type: $", argv1[i]);
@@ -3801,7 +3803,8 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
 #endif
     else
         *sa = tp;                    // for a string we just need to return the local memory
-    *typ = FunType;                  // save the function type for the caller
+    *typ = TypeMask(FunType);        // save the function type for the caller (no T_IMPLIED, from AS FLOAT: an array's
+                                     // index is read by comparing the type, and was not converted: issue #184)
     ClearVars(g_LocalIndex--, true); // delete any local variables
 #ifdef SUBPROFILE
     LeaveLocalFrame(); // pop this sub/fun's local frame
