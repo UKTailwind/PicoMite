@@ -2929,13 +2929,13 @@ int __not_in_flash_func(MMInkey)(void)
 
     void PInt(int64_t n)
     {
-        char s[20];
+        char s[32]; // (the smallest integer needs 21: issue #183)
         IntToStr(s, (int64_t)n, 10);
         MMPrintString(s);
     }
     void SInt(int64_t n)
     {
-        char s[20];
+        char s[32]; // (the smallest integer needs 21: issue #183)
         IntToStr(s, (int64_t)n, 10);
         SSPrintString(s);
     }
@@ -2977,7 +2977,7 @@ int __not_in_flash_func(MMInkey)(void)
 
     void PFlt(MMFLOAT flt)
     {
-        char s[20];
+        char s[32]; // (up to 19 digits and a sign, the point, 4 more and the zero: issue #183)
         FloatToStr(s, flt, 4, 4, ' ');
         MMPrintString(s);
     }

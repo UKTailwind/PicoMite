@@ -5678,19 +5678,25 @@ void cmd_mid(void)
 		error("Selection exceeds length of string");
 	cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
 	char *value = (char *)getstring(cmdline);
+	int len = value[0];
 	if (num == -1)
-		num = value[0];
+	{ // no length: as many characters as the value has, up to the end of the string (what was past it went into the
+	  // variable after it: issue #183)
+		if (len > sourcestring[0] - start + 1)
+			len = sourcestring[0] - start + 1;
+		num = len;
+	}
 	p = (unsigned char *)&value[1];
-	if (num == value[0])
+	if (num == len)
 		memcpy(&sourcestring[start], p, num);
 	else
 	{
-		int change = value[0] - num;
+		int change = len - num;
 		if (sourcestring[0] + change > size)
 			error("String too long");
-		memmove(&sourcestring[start + value[0]], &sourcestring[start + num], sourcestring[0] - (start + num - 1));
+		memmove(&sourcestring[start + len], &sourcestring[start + num], sourcestring[0] - (start + num - 1));
 		sourcestring[0] += change;
-		memcpy(&sourcestring[start], p, value[0]);
+		memcpy(&sourcestring[start], p, len);
 	}
 }
 void cmd_byte(void)

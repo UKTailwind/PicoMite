@@ -1359,20 +1359,25 @@ void cmd_lmid(void)
     start--;                             // position 1 is the array position 0
     cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
     char *value = (char *)getstring(cmdline);
+    int len = value[0];
     if (num == -1)
-        num = value[0];
+    { // no length: as many characters as the value has, up to the end of the longstring (as MID$: issue #183)
+        if (len > currentlength - start)
+            len = currentlength - start;
+        num = len;
+    }
     p = (unsigned char *)&value[1];
-    if (num == value[0])
+    if (num == len)
         memcpy(&lsStart[start], p, num); // simple substitution
     else
     {
-        int change = value[0] - num;
+        int change = len - num;
         if (currentlength + change > totalsize)
             error("String too long");
         // first move the original after the insertion to it's new position
-        memmove(&lsStart[start + value[0]], &lsStart[start + num], currentlength - (start + num)); // only the bytes after the section move
+        memmove(&lsStart[start + len], &lsStart[start + num], currentlength - (start + num)); // only the bytes after the section move
         dest[0] += change;
-        memcpy(&lsStart[start], p, value[0]);
+        memcpy(&lsStart[start], p, len);
     }
 }
 void parselongAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int64_t **inint, int64_t **outint)
@@ -1462,6 +1467,8 @@ void parselongAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int64_t **
     parseintegerarray(argv[2], &a2int, 2, 1, NULL, false, NULL);
     if (*a2int % 16)
         error("input must be multiple of 16 elements long");
+    if (*a2int < (ivadd < 0 ? 16 : 0)) // DECRYPT CBC and CTR take the 16 bytes of the initialisation vector off (issue #183)
+        error("input must be at least 16 elements long");
     *inint = a2int;
     card3 = parseintegerarray(argv[4], &a3int, 3, 1, NULL, false, NULL);
     if ((card3 - 1) * 8 < *a2int + ivadd)

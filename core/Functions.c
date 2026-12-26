@@ -1433,13 +1433,16 @@ void fun_eval(void)
 	int t;
 	temp_tknbuf = GetTempStrMemory();
 	strcpy((char *)temp_tknbuf, (char *)tknbuf); // first save the current token buffer in case we are in immediate mode
-	// we have to fool the tokeniser into thinking that it is processing a program line entered at the console
 	st = GetTempStrMemory();
-	strcpy((char *)st, (char *)getstring(ep)); // then copy the argument
-	MtoC(st);								   // and convert to a C string
+	s = getstring(ep);
+	if (*s > STRINGSIZE - 3) // (the r=, and the zero at the end)
+		error("String too long");
+	// we have to fool the tokeniser into thinking that it is processing a program line entered at the console
 	inpbuf[0] = 'r';
 	inpbuf[1] = '='; // place a dummy assignment in the input buffer to keep the tokeniser happy
-	strcpy((char *)inpbuf + 2, (char *)st);
+	for (t = 0; t < *s; t++) // then the argument, by its length (#183); a zero in it is a space,
+		inpbuf[t + 2] = s[t + 1] ? s[t + 1] : ' '; // as the tokeniser makes the other control characters
+	inpbuf[t + 2] = 0;
 	multi = false;
 	tokenise(true); // and tokenise it (the result is in tknbuf)
 	strcpy((char *)st, (char *)(tknbuf + 2 + sizeof(CommandToken)));

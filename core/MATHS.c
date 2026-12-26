@@ -1180,6 +1180,8 @@ unsigned char *parseAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int6
 	*card2 = parseany(argv[2], &a2float, &a2int, &a2str, &length, false);
 	if (*card2 % 16)
 		error("input must be multiple of 16 elements long");
+	if (ivadd < 0 && *card2 < 16) // DECRYPT CBC and CTR take the 16 bytes of the initialisation vector off (issue #183)
+		error("input must be at least 16 elements long");
 	//	if(card2 >256)error("input must be <= 256 elements long");
 	unsigned char *inx = (unsigned char *)GetTempMemory(*card2 + 16);
 	length = 0;
