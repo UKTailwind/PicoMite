@@ -6958,7 +6958,9 @@ requested.
 PIO SET BASE 0/16
 
 PIO commands can only work with 32 GPIO ports. For the RP2350B this command
-tells the system to use GP0-GP31 (0) or GP16-GP47 (16)
+tells the system to use GP0-GP31 (0) or GP16-GP47 (16) With the base at 16,
+use PIO CONFIGURE to set up a state machine: PIO INIT MACHINE can only use
+GP0-GP31.
 
 ~PIO START
 PIO START pio, statemachine

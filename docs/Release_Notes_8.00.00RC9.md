@@ -113,6 +113,16 @@ These could change other variables, stop the board or restart it:
 
 One bad byte, or one missed, put every packet after it out of step: the pointer jumped, and there were clicks that nobody made. A bad byte now loses its own packet only. After a missed byte the packets are in step again at the next gap between them. The mouse is asked for 100 reports a second, where it was 200, so that there is a gap.
 
+### The PIO assembler
+
+- **PUSH and PULL on their own now wait** for room or for data, as the datasheet says and as the Raspberry Pi assembler (pioasm) has it. They were assembled as PUSH NOBLOCK and PULL NOBLOCK, which lose the word if the FIFO is full, and take X if it is empty.
+- **Instructions assembled wrongly, with no error:** JMP !OSRE; PULL IFEMPTY; PUSH IFFULL BLOCK; IRQ NOWAIT; IRQ and WAIT with PREV or NEXT; a delay with no space before it, as in SET X,3[5]; and some numbers in hexadecimal, such as SET X,&H1F.
+- **MOV X, ::Y** was a syntax error as a line of a program, and so was WAIT 1 JMPPIN + 1. A missing ] stopped the board.
+- **PIO INIT MACHINE after PIO SET BASE n, 16** did nothing, and said nothing. It now asks for PIO CONFIGURE.
+- **PIO CONFIGURE** with joinrxfifoput alone set joinrxfifoget as well.
+- **The TX interrupt of PIO INTERRUPT** was missed when the FIFO had been emptied before MMBasic looked at it.
+- **PIO WRITE to a FIFO that stays full** could not be stopped by Ctrl-C, only by a reset.
+
 ### GIT PULL
 
 These are in git.mod, in the programs zip:
@@ -122,6 +132,7 @@ These are in git.mod, in the programs zip:
 
 ## What behaves differently
 
+- **PUSH and PULL in a PIO program** wait unless NOBLOCK is given. A program that counted on their not waiting needs PUSH NOBLOCK or PULL NOBLOCK.
 - **TURTLE ARCLEFT and ARCRIGHT:** a drawing made with them comes out mirrored compared with before. Swap the two in a program that was written round the fault. ARC is as it was for a positive angle.
 - **MID$( and LMID( on the left of = with no length** stop at the end of the string.
 - **A negative shift** (<< or >> by less than 0) is the error "Negative shift", as on the Colour Maximite 2.
@@ -163,6 +174,8 @@ Posted with the firmware:
 
 **GIT PULL** passed 40 checks on a Pico Computer 3, on A: and on the SD card, with replies made to test it, 8 of which passed before.
 
+**The PIO assembler** was compared with pioasm over 5257 forms of the instructions, for both chips: 532 were wrong before and none is now. On a Pico Computer 3, 610 of them typed as the lines of a program gave the right words, and 17 checks of running programs pass, most of which failed before.
+
 **The PicoCalc's sound** was measured on a PicoCalc with an oscilloscope.
 
 ## Known problems
@@ -174,7 +187,7 @@ Posted with the firmware:
 
 ## The manuals
 
-- **The User Manual** is for 8.00.00RC9 (PicoMite_User_ManualV8.00.00RC9.pdf). It has PLAY TTS, among the commands and in the chapter Sound Output, and the present list of the programs in its Appendix M. The help files follow.
+- **The User Manual** is for 8.00.00RC9 (PicoMite_User_ManualV8.00.00RC9.pdf). It has PLAY TTS, among the commands and in the chapter Sound Output, and the present list of the programs in its Appendix M. In Appendix F, on the PIO, the text on PUSH and PULL, the FIFOs and the TX interrupt has been corrected, and so has example 2. The help files follow.
 - **The App User Guide** has a chapter on text to speech, and those on the Amiga player and the internet radio for the PicoCalc.
 
 ## Licences
