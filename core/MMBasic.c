@@ -2544,7 +2544,8 @@ int MIPS16 tokenise(int console)
                 else if (console && (*tp == '+' || *tp == '-' ||
                                      *tp == '*' || *tp == '/' || *tp == '\\' ||
                                      *tp == '^' || *tp == '<' || *tp == '>' ||
-                                     isalpha(*tp)))
+                                     isalpha(*tp)) &&
+                         FindSubFun(p, 0) < 0) // (a SUB is called: show a, b and show -1, b are no expressions)
                 {
                     // Implied CALC: identifier followed by an operator (symbol or text op like AND/OR/MOD)
                     unsigned short tkn = GetCommandValue((unsigned char *)"Calc");
