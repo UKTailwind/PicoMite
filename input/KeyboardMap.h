@@ -131,7 +131,7 @@ extern int KeyDown[7];
 /* Currently-selected layout table — set by external code when
    Option.KeyboardConfig changes (the file MM_Misc.c does this via
    KBrdList[] selection). */
-extern const int *keylayout;
+extern const uint8_t *keylayout;
 
 #ifdef __cplusplus
 }

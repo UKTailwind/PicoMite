@@ -849,7 +849,7 @@ int MMgetchar(void);
 char MMputchar(char c, int flush);
 extern volatile int keytimer;
 extern uint32_t repeattime;
-extern const int UKkeyValue[], USkeyValue[], DEkeyValue[], FRkeyValue[], ESkeyValue[], BEkeyValue[];
+extern const uint8_t UKkeyValue[], USkeyValue[], DEkeyValue[], FRkeyValue[], ESkeyValue[], BEkeyValue[];
 /* ============================================================================
  * Function declarations - Program execution
  * ============================================================================ */
