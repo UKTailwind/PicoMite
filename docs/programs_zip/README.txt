@@ -1,13 +1,14 @@
-Loadable programs for the PicoMite, firmware 8.00.00RC8
+Loadable programs for the PicoMite, firmware 8.00.00RC9
 =====================================================
 
 These programs are written in C and C++ and run with MMBasic's RUN command
 on the PicoMitePC3 firmware: the Pico Computer 3, the Pico Computer 2 and the
 Olimex RP2350pc, with their PSRAM, and from 8.00.00b2 on the PicoMiteHDMIUSB
-firmware once its PSRAM is enabled (OPTION PSRAM PIN). They are built from
-the same sources as the Colour Maximite 2's programs. The release notes (New
-in V8: loadable programs on the PicoMitePC3) tell you more about loadable
-programs.
+firmware once its PSRAM is enabled (OPTION PSRAM PIN). The PicoMiteHDMIUSBWEB
+firmware runs them from 8.00.00RC7 on, those that need WiFi among them. Most
+are built from the same sources as the Colour Maximite 2's programs. The
+release notes (New in V8: loadable programs on the PicoMitePC3) tell you more
+about loadable programs.
 
 On a PicoCalc they run on the PicoMitePicoCalc firmware, all but the BBC
 Micro, CP/M, the TRS-80 and The Maximite Orchestra:
@@ -54,6 +55,8 @@ folders:
   B:/radiocalc/               the same, with screens made for the PicoCalc
   B:/orchestra/               The Maximite Orchestra, a band that plays your
                               songs (with a USB touch screen or a mouse)
+  B:/tts/                     text to speech in six voices: the PLAY TTS
+                              command's files, and tts.app
   B:/zip/                     zip, unzip, gzip and tar, for archives and
                               compressed files
   B:/nn/                      neural networks: a digit you draw, what is in a
@@ -77,20 +80,19 @@ or later (nn_digits.bas any 8.00.00 with PSRAM); GIT needs 8.00.00RC6 or
 later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
 with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
 on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026. The
-Amiga player needs the PicoMitePC3 firmware and has been tried on 8.00.00RC8.
+Amiga player needs the PicoMitePC3 firmware and 8.00.00RC8 or later. Text to
+speech needs 8.00.00RC9 or later, and has been tried on the PicoMitePC3.
 
-Changed since 8.00.00RC7's zip of 20 December 2026:
-  radio     starts with a station playing when it is given -play and the
-            station's name, joins a station again by itself when it drops,
-            and dims the screen when nobody has touched it or pressed a key
-            for a minute
-  radiocalc new: the internet radio with screens made for the PicoCalc
-            (in 8.00.00RC8's zip from the afternoon of 24 December)
-  amigaplay new: a player for your own Amiga 500 game disks (in 8.00.00RC8's
-            zip from 25 December)
-  apple2    on a PicoCalc, CapsLk changes between capitals and lower case
-  quest     Full Throttle no longer stops at its motorcycle race, and later
-            fixes of ScummVM's own (in 8.00.00RC7's zip from 22 December)
+Changed since 8.00.00RC8's zip:
+  tts       new: text to speech, for the PLAY TTS command and by itself
+  git       GIT PULL no longer loses a file whose name was changed on GitHub
+            only between capitals and small letters, and a connection that is
+            lost leaves the file as it was. If you keep git.mod in A:/git,
+            copy the new one there.
+These two joined 8.00.00RC8's zip after its first day:
+  amigaplay (25 December 2026) a player for your own Amiga 500 game disks
+  radiocalc (24 December 2026) the internet radio with screens made for the
+            PicoCalc
 No other program has changed.
 
 PicoMite_App_User_Guide.pdf, in the supplementary manuals, describes every
@@ -567,7 +569,8 @@ for it. -joy makes the arrow keys and the right Ctrl the joystick.
   F12             back to MMBasic
 
 What a game saves to an .adf goes into its file. An .ipf is write-protected.
-On 8.00.00RC8 this keeps the firmware's own messages off the game's screen:
+On 8.00.00RC8 the firmware's own messages are drawn over the game, and this
+keeps them off (it is not needed from 8.00.00RC9 on):
 
   OPTION CONSOLE SERIAL : RUN "amiga.app" : OPTION CONSOLE BOTH
 
@@ -794,6 +797,33 @@ Quit leaves it. Its manual, The_Maximite_Orchestra_PicoMite_User_Manual.pdf,
 is in its folder, to read on a PC. Keep it on the SD card: the sound stops
 while A: is written to. It has been run on a Pico Computer 3 at 378 MHz, not
 on other boards yet. It does not run on the PicoCalc.
+
+
+Text to speech
+--------------
+  PLAY TTS "Hello from the PicoMite."
+  RUN "B:/tts/tts.app", "Hello, this is the PicoMite."
+  RUN "B:/tts/tts.app", "-l de -s 120 Guten Tag."
+  RUN "B:/tts/tts.app", "-f B:/story.txt"
+  RUN "B:/tts/tts.app", "-w B:/hello.wav Hello."
+  RUN "B:/tts/tts.app"
+
+Speech in UK and US English, German, French, Spanish and Italian, made on the
+board with SVOX PicoTTS, with no network. PLAY TTS is an MMBasic command that
+speaks while the program goes on, and needs this folder as B:/tts or A:/tts.
+PLAY TTS VOICE "de", 120, 90 sets the voice, the speed and the pitch: the
+voices are gb, us, de, fr, es and it. It needs firmware 8.00.00RC9, OPTION
+AUDIO (not a VS1053) and 3.4 MB of the memory for variables, which PLAY TTS
+CLOSE gives back.
+
+tts.app says the text after its name, reads out a file (-f), or writes a WAV
+file and plays nothing (-w). With nothing after its name it says each line you
+type: /help lists its commands, and Esc ends it.
+
+Each voice is two files, which start with its language (en-GB, en-US, de-DE,
+fr-FR, es-ES, it-IT). Those of the voices you do not want can be left out. It
+has been run on a Pico Computer 3 at 378 MHz, not on other boards yet.
+PicoMite_App_User_Guide.pdf has the rest.
 
 
 zip, unzip, gzip and tar
@@ -1037,6 +1067,12 @@ orchestra.app     The Maximite Orchestra, its styles and its own songs:
                   MIT licence. Its lettering is the DejaVu fonts, under their
                   own licence. All three are in orchestra/licences. Its source
                   is apps/orchestra of github.com/UKTailwind/CMM2V1.5.
+tts.app, tts.mod  SVOX PicoTTS and its voices: copyright (C) 2008-2009 SVOX
+and the voices    AG, the Apache License 2.0 (licences/PicoTTS-NOTICE.txt).
+                  Its source is github.com/ihuguet/picotts at the commit named
+                  in apps/tts/make.py of the firmware's repository, with the
+                  patches in apps/tts/patches. The rest, with its source in
+                  apps/tts, is MIT.
 radio.app         The radio itself: MIT, with its source in apps/radio and
                   apps/codecbench of the firmware's repository. Its MP3
                   decoder is dr_mp3 by David Reid, public domain or MIT No

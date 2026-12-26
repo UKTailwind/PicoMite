@@ -26,367 +26,368 @@ description of every entry along with the tutorial chapters.
 ~COMMANDS
 MMBasic commands
 
-'                          MATH FFT
-*FILE                      MATH FFT INVERSE
-/*                         MATH FFT MAGNITUDE
-?                          MATH FFT PHASE
-A:                         MATH INSERT
-ADC                        MATH INTERPOLATE
-ADC CLOSE                  MATH PID INIT
-ADC FREQUENCY              MATH PID START
-ADC OPEN                   MATH PID STOP
-ADC RUN                    MATH POOL
-ADC START                  MATH POWER
-AND                        MATH RANDOMIZE
-ARC                        MATH SCALE
-ARRAY                      MATH SENSORFUSION
-ARRAY ADD                  MATH SET
-ARRAY INSERT               MATH SHIFT
-ARRAY SET                  MATH SIGMOID
-ARRAY SLICE                MATH SINC
-AS                         MATH SLICE
-ASTRO                      MATH WINDOW
-AUTOSAVE                   MEMORY
-BACKLIGHT                  MEMORY COPY
-BEZIER                     MEMORY COPY FLOAT
-BIT                        MEMORY COPY INTEGER
-BITBANG                    MEMORY INPUT
-BITSTREAM                  MEMORY PACK
-BLIT                       MEMORY PRINT
-BLIT CLOSE                 MEMORY SET
-BLIT COMPRESSED            MEMORY SET BYTE
-BLIT FLASH                 MEMORY SET FLOAT
-BLIT FRAMEBUFFER           MEMORY SET INTEGER
-BLIT LOAD                  MEMORY SET SHORT
-BLIT MEMORY                MEMORY SET WORD
-BLIT MEMORY332             MEMORY SHARE CLIENT
-BLIT MERGE                 MEMORY SHARE HOST
-BLIT READ                  MEMORY SHARE STOP
-BLIT RESIZE                MEMORY SHARE STOP CLIENT
-BLIT WRITE                 MEMORY SHARE STOP HOST
-BLUETOOTH                  MEMORY UNPACK
-BLUETOOTH CONNECT          MID$
-BLUETOOTH DISCONNECT       MIN
-BLUETOOTH FORGET           MKDIR
-BLUETOOTH SCAN             MOD
-BLUETOOTH STATUS           MODE
-BOX                        MOUSE
-BYTE                       MOUSE CLOSE
-CALL                       MOUSE INTERRUPT DISABLE
-CAMERA                     MOUSE INTERRUPT ENABLE
-CAMERA CAPTURE             MOUSE OPEN
-CAMERA CAPTURE JPEG        MOUSE SET
-CAMERA CHANGE              MSGBOX
-CAMERA CLOSE               NEW
-CAMERA OPEN                NEXT
-CAMERA REGISTER            NOT
-CAMERA TEST                ON ERROR ABORT
-CAMERA(OV2640)             ON KEY
-CAMERA(OV5640)             ON PS2
-CASE                       ONESHOT
-CASE ELSE                  ONESHOT DISABLE
-CAT                        ONESHOT R
-CHAIN                      ONEWIRE
-CHDIR                      ONEWIRE RESET
-CIRCLE                     OPEN
-CLEAR                      OPERATORS
-CLICK                      OPTION PROFILING
-CLOSE                      OR
-CLS                        PAUSE
-CMM2 LOAD                  PEEK
-CMM2 RUN                   PIN
-COLOR                      PIO
-COLOR AS INTEGER           PIO CLEAR
-COLOUR                     PIO CONFIGURE
-COLOUR MAP                 PIO DMA RX
-CONFIGURE                  PIO DMA RX OFF
-CONFIGURE LIST             PIO EXECUTE
-CONST                      PIO INIT MACHINE
-CONST SOLID                PIO INTERRUPT
-CONTINUE                   PIO PROGRAM
-CONTINUE DO                PIO PROGRAM LINE
-COPY                       PIO READ
-COPY A2A                   PIO SET BASE
-CPU                        PIO START
-CPU RESTART                PIO STOP
-CPU SLEEP                  PIO SYNC
-CPU SPEED                  PIO WRITE
-CSUB                       PIO WRITEFIFO
-CTRLVAL                    PIXEL
-DATA                       PLAY
-DATA COLLECT               PLAY ARRAY
-DATA DAMAGE                PLAY BBC ENVELOPE
-DATA LADDER                PLAY BBC SOUND
-DATA SOLID                 PLAY CONTINUE
-DATE$                      PLAY FLAC
-DEFINEFONT                 PLAY HALT
-DEVICE                     PLAY LOAD SOUND
-DEVICE BITSTREAM           PLAY MIDI
-DEVICE CAMERA              PLAY MIDI CMD
-DEVICE GAMEPAD             PLAY MIDI TEST
-DEVICE HUMID               PLAY MIDIFILE
-DEVICE KEYPAD              PLAY MODFILE
-DEVICE LCD                 PLAY MODSAMPLE
-DEVICE MOUSE               PLAY MODSAMPLE CHANGE
-DEVICE SERIALRX            PLAY MODSAMPLE STOP
-DEVICE SERIALTX            PLAY MP3
-DEVICE WII                 PLAY NEXT
-DEVICE WS2812              PLAY NOTE OFF
-DIM                        PLAY NOTE ON
-DO                         PLAY PAUSE
-DO UNTIL                   PLAY PREVIOUS
-DO WHILE                   PLAY RELEASE
-DRAW3D                     PLAY SAMPLE
-DRAW3D CAMERA              PLAY SOUND
-DRAW3D CLOSE               PLAY STOP
-DRAW3D CLOSE ALL           PLAY STREAM
-DRAW3D CREATE              PLAY TONE
-DRAW3D DIAGNOSE            PLAY VOLUME
-DRAW3D HIDE                PLAY WAV
-DRAW3D HIDE ALL            POKE
-DRAW3D LIGHT               POKE BYTE
-DRAW3D RESET               POKE DISPLAY
-DRAW3D RESTORE             POKE DISPLAY HRES
-DRAW3D ROTATE              POKE FLOAT
-DRAW3D SET FLAGS           POKE INTEGER
-DRAW3D SHOW                POKE SHORT
-DRAW3D WRITE               POKE VAR
-DRIVE                      POKE WORD
-EDIT                       POLYGON
-EDIT FILE                  PORT
-ELSE                       PRINT
-ELSE IF                    PULSE
-ELSEIF                     PWM
-END                        PWM SYNC
-END CSUB                   RAM
-END DEFINEFONT             RAM CHAIN
-END FUNCTION               RAM ERASE
-END IF                     RAM ERASE ALL
-END SELECT                 RAM FILE LOAD
-END SUB                    RAM LIST
-END TYPE                   RAM LOAD
-ENDIF                      RAM OVERWRITE
-EPOCH                      RAM RUN
-ERASE                      RAM SAVE
-ERROR                      RANDOMIZE
-ESCAPE CODES               RAY
-EXECUTE                    RAY CAMERA
-EXIT                       RAY CAST
-EXIT DO                    RAY CELL
-EXIT FOR                   RAY CLOSE
-EXIT FUNCTION              RAY COLOUR
-EXIT SUB                   RAY DEFINE
-FILES                      RAY DOOR
-FILL                       RAY DOOR CLEAR
-FLAG                       RAY DOOR CLOSE
-FLAGS                      RAY MAP
-FLASH                      RAY MINIMAP
-FLASH CHAIN                RAY MOVE
-FLASH DISK LOAD            RAY RENDER
-FLASH ERASE                RAY SPRITE
-FLASH ERASE ALL            RAY SPRITE CLEAR
-FLASH LIST                 RAY SPRITE REMOVE
-FLASH LOAD                 RAY TURN
-FLASH LOAD IMAGE           RBOX
-FLASH MODBUFF LOAD         READ
-FLASH OVERWRITE            READ SAVE
-FLASH RUN                  REDIM
-FLASH SAVE                 REFRESH
-FLASH UF2                  REM
-FLUSH                      RENAME
-FM                         RESOLUTION
-FONT                       RESTORE
-FOR                        RETURN
-FRAME                      RMDIR
-FRAME BOX                  RTC
-FRAME CLEAR                RTC GETTIME
-FRAME CLOSE                RTC SETREG
-FRAME CLS                  RTC SETTIME
-FRAME COLOUR               RTC SETTIME MID$
-FRAME CREATE               RUN
-FRAME CURSOR               SAVE
-FRAME DESTROY              SAVE CONTEXT
-FRAME HIDE                 SAVE DATA
-FRAME HLINE                SAVE IMAGE
-FRAME INPUT                SAVE PERSISTENT
-FRAME OVERLAY              SAVE PNG
-FRAME PANEL                SEEK
-FRAME SCROLL               SELECT
-FRAME SHOW                 SELECT CASE
-FRAME TITLE                SERVO
-FRAME VBUF                 SETPIN
-FRAME WRITE                SETTICK
-FRAMEBUFFER                SETTICK PAUSE
-FRAMEBUFFER AFFINE         SETTICK RESUME
-FRAMEBUFFER CLOSE          SLEW
-FRAMEBUFFER COPY           SORT
-FRAMEBUFFER CREATE         SPI OPEN
-FRAMEBUFFER LAYER          SPI2
-FRAMEBUFFER LAYER TOP      SPRITE
-FRAMEBUFFER MERGE          SPRITE CLOSE
-FRAMEBUFFER SPAN           SPRITE CLOSE ALL
-FRAMEBUFFER SYNC           SPRITE COPY
-FRAMEBUFFER WAIT           SPRITE HIDE
-FRAMEBUFFER WARPH          SPRITE HIDE ALL
-FRAMEBUFFER WARPV          SPRITE HIDE SAFE
-FRAMEBUFFER WRITE          SPRITE INTERRUPT
-FUNCTION                   SPRITE LOAD
-GAMEPAD                    SPRITE LOADARRAY
-GAMEPAD COLOUR             SPRITE LOADBMP
-GAMEPAD CONFIGURE          SPRITE LOADPNG
-GAMEPAD HAPTIC             SPRITE MOVE
-GAMEPAD INTERRUPT DISABLE  SPRITE NEXT
-GAMEPAD INTERRUPT ENABLE   SPRITE NOINTERRUPT
-GAMEPAD MONITOR            SPRITE NOSTINTERRUPT
-GIT                        SPRITE READ
-GIT CLONE                  SPRITE RESTORE
-GOSUB                      SPRITE SCROLL
-GOTO                       SPRITE SET TRANSPARENT
-GUI                        SPRITE SHOW
-GUI AREA                   SPRITE SHOW SAFE
-GUI BARGAUGE               SPRITE STATIC
-GUI BCOLOUR                SPRITE STATIC CLEAR
-GUI BEEP                   SPRITE STINTERRUPT
-GUI BITMAP                 SPRITE SWAP
-GUI BUTTON                 SPRITE WRITE
-GUI CALIBRATE              SQL
-GUI CAPTION                SQL CREATE
-GUI CHECKBOX               SQL EXEC
-GUI CLICK                  SQL INSERT
-GUI CLICK DOWN             SQL OPEN
-GUI CLICK PIN              SQL QUERY
-GUI CURSOR                 STAR
-GUI CURSOR COLOUR          STATIC
-GUI CURSOR HIDE            STEP
-GUI CURSOR LINK MOUSE      STEPPER
-GUI CURSOR LOAD            STEPPER ARC
-GUI CURSOR OFF             STEPPER AXIS
-GUI CURSOR ON              STEPPER BUFFER
-GUI CURSOR SHOW            STEPPER CLEAR
-GUI DELETE                 STEPPER CLOSE
-GUI DISABLE                STEPPER ENABLE
-GUI DISPLAYBOX             STEPPER ESTOP
-GUI ENABLE                 STEPPER GC
-GUI FCOLOUR                STEPPER GC G28
-GUI FORMATBOX              STEPPER GCODE
-GUI FORMATBOX CANCEL       STEPPER GS
-GUI FRAME                  STEPPER HWLIMITS
-GUI GAUGE                  STEPPER INIT
-GUI HIDE                   STEPPER INVERT
-GUI INTERRUPT              STEPPER JERK
-GUI LED                    STEPPER LIMITS
-GUI LISTBOX                STEPPER POSITION
-GUI LISTBOX CANCEL         STEPPER POSITION HOME
-GUI NUMBERBOX              STEPPER RECOVER
-GUI NUMBERBOX CANCEL       STEPPER RESET
-GUI PAGE                   STEPPER RUN
-GUI RADIO                  STEPPER SCURVE
-GUI REDRAW                 STEPPER SPINDLE
-GUI RESET LCDPANEL         STEPPER STATUS
-GUI SETUP                  STEPPER TUNE
-GUI SHOW                   STRUCT
-GUI SLIDER                 STRUCT COPY
-GUI SPINBOX                STRUCT LOAD
-GUI SWITCH                 STRUCT SAVE
-GUI TEST LCDPANEL          SUB
-GUI TEST TOUCH             SYNC
-GUI TEXTBOX                TEMPR START
-GUI TEXTBOX CANCEL         TEXT
-HELP                       THEN
-HUMID                      THREAD
-I2C                        THREAD EXIT
-I2C CHECK                  THREAD HOLD
-I2C CLOSE                  THREAD LIST
-I2C OPEN                   THREAD LOCK
-I2C READ                   THREAD PAUSE
-I2C SLAVE                  THREAD PRIORITY
-I2C WRITE                  THREAD SIZE
-I2C2                       THREAD SLICE
-I2CLCD                     THREAD START
-I2CLCD CLOSE               THREAD STOP
-I2CLCD CREATECHAR          THREAD WAIT
-I2CLCD INIT                THREAD YIELD
-IF                         TILE
-IF ALARM THEN              TILE HEIGHT
-IF ASC                     TILEMAP
-IN                         TILEMAP ATTR
-INC                        TILEMAP CLOSE
-INPUT                      TILEMAP CREATE
-INTERRUPT                  TILEMAP DESTROY
-INV                        TILEMAP DRAW
-IR                         TILEMAP LOAD
-IR SEND                    TILEMAP SCROLL
-IRETURN                    TILEMAP SET
-KEYBOARD                   TILEMAP SPRITE CLOSE
-KEYBOARD OFF               TILEMAP SPRITE CREATE
-KEYBOARD ON                TILEMAP SPRITE DESTROY
-KEYPAD                     TILEMAP SPRITE DRAW
-KILL                       TILEMAP SPRITE MOVE
-LCD                        TILEMAP SPRITE SET
-LCD CMD                    TILEMAP VIEW
-LCD INIT                   TIME$
-LET                        TIMER
-LIBRARY                    TMC22XX
-LIBRARY DELETE             TO
-LIBRARY DISK SAVE          TOUCH
-LIBRARY LIST               TRACE
-LIBRARY LOAD               TRACE ON
-LIBRARY SAVE               TRIANGLE
-LINE                       TRIANGLE RESTORE
-LINE AA                    TRIANGLE SAVE
-LINE GRAPH                 TURTLE
-LINE INPUT                 TYPE
-LINE PLOT                  UNTIL
-LIST                       UPDATE FIRMWARE
-LIST COLLISIONS            USER
-LIST COMMANDS              VAR SAVE
-LIST PINS                  WATCHDOG
-LIST SYSTEM I2C            WEB
-LIST TYPE                  WEB CLOSE TCP CLIENT
-LIST VARIABLES             WEB CONNECT
-LMID                       WEB MQTT CLOSE
-LOAD                       WEB MQTT CONNECT
-LOAD CONTEXT               WEB MQTT PUBLISH
-LOAD DATA                  WEB MQTT SUBSCRIBE
-LOAD JPG                   WEB MQTT UNSUBSCRIBE
-LOAD PNG                   WEB NTP
-LOCAL                      WEB OPEN TCP CLIENT
-LOCATION                   WEB OPEN TCP STREAM
-LONGSTRING                 WEB OPEN TLS CLIENT
-LONGSTRING AES128          WEB OPEN TLS STREAM
-LONGSTRING APPEND          WEB PING
-LONGSTRING BASE64          WEB SCAN
-LONGSTRING CLEAR           WEB TCP CLIENT READ
-LONGSTRING CONCAT          WEB TCP CLIENT REQUEST
-LONGSTRING COPY            WEB TCP CLIENT STREAM
-LONGSTRING LCASE           WEB TCP CLIENT WRITE
-LONGSTRING LEFT            WEB TCP INTERRUPT
-LONGSTRING LOAD            WEB TCP READ
-LONGSTRING MID             WEB TCP SEND
-LONGSTRING PRINT           WEB TFTP GET
-LONGSTRING REPLACE         WEB TLS
-LONGSTRING RESIZE          WEB TLS CA
-LONGSTRING RIGHT           WEB TLS NOVERIFY
-LONGSTRING SETBYTE         WEB TRANSMIT CODE
-LONGSTRING TRIM            WEB TRANSMIT FILE
-LONGSTRING UCASE           WEB TRANSMIT PAGE
-LOOP                       WEB UDP INTERRUPT
-MANDELBROT                 WEB UDP SEND
-MANDELBROT CENTRE          WHILE
-MANDELBROT DRAW            WII
-MANDELBROT PAN             WII CLASSIC
-MANDELBROT RESET           WII CLASSIC OPEN
-MANDELBROT ZOOM            WII NUNCHUCK
-MAP                        WII NUNCHUCK CLOSE
-MAP GREYSCALE              WII NUNCHUCK OPEN
-MAP MAXIMITE               WS2812
-MAP RESET                  XMODEM
-MAP SET                    XMODEM SEND
-MATH                       XOR
-MATH ADD                   YMODEM
-MATH AES128                ZMODEM
-MATH CLAMP                 ZMODEM SEND
-MATH CONV2D
+'                          MATH FFT INVERSE
+*FILE                      MATH FFT MAGNITUDE
+/*                         MATH FFT PHASE
+?                          MATH INSERT
+A:                         MATH INTERPOLATE
+ADC                        MATH PID INIT
+ADC CLOSE                  MATH PID START
+ADC FREQUENCY              MATH PID STOP
+ADC OPEN                   MATH POOL
+ADC RUN                    MATH POWER
+ADC START                  MATH RANDOMIZE
+AND                        MATH SCALE
+ARC                        MATH SENSORFUSION
+ARRAY                      MATH SET
+ARRAY ADD                  MATH SHIFT
+ARRAY INSERT               MATH SIGMOID
+ARRAY SET                  MATH SINC
+ARRAY SLICE                MATH SLICE
+AS                         MATH WINDOW
+ASTRO                      MEMORY
+AUTOSAVE                   MEMORY COPY
+BACKLIGHT                  MEMORY COPY FLOAT
+BEZIER                     MEMORY COPY INTEGER
+BIT                        MEMORY INPUT
+BITBANG                    MEMORY PACK
+BITSTREAM                  MEMORY PRINT
+BLIT                       MEMORY SET
+BLIT CLOSE                 MEMORY SET BYTE
+BLIT COMPRESSED            MEMORY SET FLOAT
+BLIT FLASH                 MEMORY SET INTEGER
+BLIT FRAMEBUFFER           MEMORY SET SHORT
+BLIT LOAD                  MEMORY SET WORD
+BLIT MEMORY                MEMORY SHARE CLIENT
+BLIT MEMORY332             MEMORY SHARE HOST
+BLIT MERGE                 MEMORY SHARE STOP
+BLIT READ                  MEMORY SHARE STOP CLIENT
+BLIT RESIZE                MEMORY SHARE STOP HOST
+BLIT WRITE                 MEMORY UNPACK
+BLUETOOTH                  MID$
+BLUETOOTH CONNECT          MIN
+BLUETOOTH DISCONNECT       MKDIR
+BLUETOOTH FORGET           MOD
+BLUETOOTH SCAN             MODE
+BLUETOOTH STATUS           MOUSE
+BOX                        MOUSE CLOSE
+BYTE                       MOUSE INTERRUPT DISABLE
+CALL                       MOUSE INTERRUPT ENABLE
+CAMERA                     MOUSE OPEN
+CAMERA CAPTURE             MOUSE SET
+CAMERA CAPTURE JPEG        MSGBOX
+CAMERA CHANGE              NEW
+CAMERA CLOSE               NEXT
+CAMERA OPEN                NOT
+CAMERA REGISTER            ON ERROR ABORT
+CAMERA TEST                ON KEY
+CAMERA(OV2640)             ON PS2
+CAMERA(OV5640)             ONESHOT
+CASE                       ONESHOT DISABLE
+CASE ELSE                  ONESHOT R
+CAT                        ONEWIRE
+CHAIN                      ONEWIRE RESET
+CHDIR                      OPEN
+CIRCLE                     OPERATORS
+CLEAR                      OPTION PROFILING
+CLICK                      OR
+CLOSE                      PAUSE
+CLS                        PEEK
+CMM2 LOAD                  PIN
+CMM2 RUN                   PIO
+COLOR                      PIO CLEAR
+COLOR AS INTEGER           PIO CONFIGURE
+COLOUR                     PIO DMA RX
+COLOUR MAP                 PIO DMA RX OFF
+CONFIGURE                  PIO EXECUTE
+CONFIGURE LIST             PIO INIT MACHINE
+CONST                      PIO INTERRUPT
+CONST SOLID                PIO PROGRAM
+CONTINUE                   PIO PROGRAM LINE
+CONTINUE DO                PIO READ
+COPY                       PIO SET BASE
+COPY A2A                   PIO START
+CPU                        PIO STOP
+CPU RESTART                PIO SYNC
+CPU SLEEP                  PIO WRITE
+CPU SPEED                  PIO WRITEFIFO
+CSUB                       PIXEL
+CTRLVAL                    PLAY
+DATA                       PLAY ARRAY
+DATA COLLECT               PLAY BBC ENVELOPE
+DATA DAMAGE                PLAY BBC SOUND
+DATA LADDER                PLAY CONTINUE
+DATA SOLID                 PLAY FLAC
+DATE$                      PLAY HALT
+DEFINEFONT                 PLAY LOAD SOUND
+DEVICE                     PLAY MIDI
+DEVICE BITSTREAM           PLAY MIDI CMD
+DEVICE CAMERA              PLAY MIDI TEST
+DEVICE GAMEPAD             PLAY MIDIFILE
+DEVICE HUMID               PLAY MODFILE
+DEVICE KEYPAD              PLAY MODSAMPLE
+DEVICE LCD                 PLAY MODSAMPLE CHANGE
+DEVICE MOUSE               PLAY MODSAMPLE STOP
+DEVICE SERIALRX            PLAY MP3
+DEVICE SERIALTX            PLAY NEXT
+DEVICE WII                 PLAY NOTE OFF
+DEVICE WS2812              PLAY NOTE ON
+DIM                        PLAY PAUSE
+DO                         PLAY PREVIOUS
+DO UNTIL                   PLAY RELEASE
+DO WHILE                   PLAY SAMPLE
+DRAW3D                     PLAY SOUND
+DRAW3D CAMERA              PLAY STOP
+DRAW3D CLOSE               PLAY STREAM
+DRAW3D CLOSE ALL           PLAY TONE
+DRAW3D CREATE              PLAY TTS
+DRAW3D DIAGNOSE            PLAY TTS CLOSE
+DRAW3D HIDE                PLAY TTS VOICE
+DRAW3D HIDE ALL            PLAY VOLUME
+DRAW3D LIGHT               PLAY WAV
+DRAW3D RESET               POKE
+DRAW3D RESTORE             POKE BYTE
+DRAW3D ROTATE              POKE DISPLAY
+DRAW3D SET FLAGS           POKE DISPLAY HRES
+DRAW3D SHOW                POKE FLOAT
+DRAW3D WRITE               POKE INTEGER
+DRIVE                      POKE SHORT
+EDIT                       POKE VAR
+EDIT FILE                  POKE WORD
+ELSE                       POLYGON
+ELSE IF                    PORT
+ELSEIF                     PRINT
+END                        PULSE
+END CSUB                   PWM
+END DEFINEFONT             PWM SYNC
+END FUNCTION               RAM
+END IF                     RAM CHAIN
+END SELECT                 RAM ERASE
+END SUB                    RAM ERASE ALL
+END TYPE                   RAM FILE LOAD
+ENDIF                      RAM LIST
+EPOCH                      RAM LOAD
+ERASE                      RAM OVERWRITE
+ERROR                      RAM RUN
+ESCAPE CODES               RAM SAVE
+EXECUTE                    RANDOMIZE
+EXIT                       RAY
+EXIT DO                    RAY CAMERA
+EXIT FOR                   RAY CAST
+EXIT FUNCTION              RAY CELL
+EXIT SUB                   RAY CLOSE
+FILES                      RAY COLOUR
+FILL                       RAY DEFINE
+FLAG                       RAY DOOR
+FLAGS                      RAY DOOR CLEAR
+FLASH                      RAY DOOR CLOSE
+FLASH CHAIN                RAY MAP
+FLASH DISK LOAD            RAY MINIMAP
+FLASH ERASE                RAY MOVE
+FLASH ERASE ALL            RAY RENDER
+FLASH LIST                 RAY SPRITE
+FLASH LOAD                 RAY SPRITE CLEAR
+FLASH LOAD IMAGE           RAY SPRITE REMOVE
+FLASH MODBUFF LOAD         RAY TURN
+FLASH OVERWRITE            RBOX
+FLASH RUN                  READ
+FLASH SAVE                 READ SAVE
+FLASH UF2                  REDIM
+FLUSH                      REFRESH
+FM                         REM
+FONT                       RENAME
+FOR                        RESOLUTION
+FRAME                      RESTORE
+FRAME BOX                  RETURN
+FRAME CLEAR                RMDIR
+FRAME CLOSE                RTC
+FRAME CLS                  RTC GETTIME
+FRAME COLOUR               RTC SETREG
+FRAME CREATE               RTC SETTIME
+FRAME CURSOR               RTC SETTIME MID$
+FRAME DESTROY              RUN
+FRAME HIDE                 SAVE
+FRAME HLINE                SAVE CONTEXT
+FRAME INPUT                SAVE DATA
+FRAME OVERLAY              SAVE IMAGE
+FRAME PANEL                SAVE PERSISTENT
+FRAME SCROLL               SAVE PNG
+FRAME SHOW                 SEEK
+FRAME TITLE                SELECT
+FRAME VBUF                 SELECT CASE
+FRAME WRITE                SERVO
+FRAMEBUFFER                SETPIN
+FRAMEBUFFER AFFINE         SETTICK
+FRAMEBUFFER CLOSE          SETTICK PAUSE
+FRAMEBUFFER COPY           SETTICK RESUME
+FRAMEBUFFER CREATE         SLEW
+FRAMEBUFFER LAYER          SORT
+FRAMEBUFFER LAYER TOP      SPI OPEN
+FRAMEBUFFER MERGE          SPI2
+FRAMEBUFFER SPAN           SPRITE
+FRAMEBUFFER SYNC           SPRITE CLOSE
+FRAMEBUFFER WAIT           SPRITE CLOSE ALL
+FRAMEBUFFER WARPH          SPRITE COPY
+FRAMEBUFFER WARPV          SPRITE HIDE
+FRAMEBUFFER WRITE          SPRITE HIDE ALL
+FUNCTION                   SPRITE HIDE SAFE
+GAMEPAD                    SPRITE INTERRUPT
+GAMEPAD COLOUR             SPRITE LOAD
+GAMEPAD CONFIGURE          SPRITE LOADARRAY
+GAMEPAD HAPTIC             SPRITE LOADBMP
+GAMEPAD INTERRUPT DISABLE  SPRITE LOADPNG
+GAMEPAD INTERRUPT ENABLE   SPRITE MOVE
+GAMEPAD MONITOR            SPRITE NEXT
+GIT                        SPRITE NOINTERRUPT
+GIT CLONE                  SPRITE NOSTINTERRUPT
+GOSUB                      SPRITE READ
+GOTO                       SPRITE RESTORE
+GUI                        SPRITE SCROLL
+GUI AREA                   SPRITE SET TRANSPARENT
+GUI BARGAUGE               SPRITE SHOW
+GUI BCOLOUR                SPRITE SHOW SAFE
+GUI BEEP                   SPRITE STATIC
+GUI BITMAP                 SPRITE STATIC CLEAR
+GUI BUTTON                 SPRITE STINTERRUPT
+GUI CALIBRATE              SPRITE SWAP
+GUI CAPTION                SPRITE WRITE
+GUI CHECKBOX               SQL
+GUI CLICK                  SQL CREATE
+GUI CLICK DOWN             SQL EXEC
+GUI CLICK PIN              SQL INSERT
+GUI CURSOR                 SQL OPEN
+GUI CURSOR COLOUR          SQL QUERY
+GUI CURSOR HIDE            STAR
+GUI CURSOR LINK MOUSE      STATIC
+GUI CURSOR LOAD            STEP
+GUI CURSOR OFF             STEPPER
+GUI CURSOR ON              STEPPER ARC
+GUI CURSOR SHOW            STEPPER AXIS
+GUI DELETE                 STEPPER BUFFER
+GUI DISABLE                STEPPER CLEAR
+GUI DISPLAYBOX             STEPPER CLOSE
+GUI ENABLE                 STEPPER ENABLE
+GUI FCOLOUR                STEPPER ESTOP
+GUI FORMATBOX              STEPPER GC
+GUI FORMATBOX CANCEL       STEPPER GC G28
+GUI FRAME                  STEPPER GCODE
+GUI GAUGE                  STEPPER GS
+GUI HIDE                   STEPPER HWLIMITS
+GUI INTERRUPT              STEPPER INIT
+GUI LED                    STEPPER INVERT
+GUI LISTBOX                STEPPER JERK
+GUI LISTBOX CANCEL         STEPPER LIMITS
+GUI NUMBERBOX              STEPPER POSITION
+GUI NUMBERBOX CANCEL       STEPPER POSITION HOME
+GUI PAGE                   STEPPER RECOVER
+GUI RADIO                  STEPPER RESET
+GUI REDRAW                 STEPPER RUN
+GUI RESET LCDPANEL         STEPPER SCURVE
+GUI SETUP                  STEPPER SPINDLE
+GUI SHOW                   STEPPER STATUS
+GUI SLIDER                 STEPPER TUNE
+GUI SPINBOX                STRUCT
+GUI SWITCH                 STRUCT COPY
+GUI TEST LCDPANEL          STRUCT LOAD
+GUI TEST TOUCH             STRUCT SAVE
+GUI TEXTBOX                SUB
+GUI TEXTBOX CANCEL         SYNC
+HELP                       TEMPR START
+HUMID                      TEXT
+I2C                        THEN
+I2C CHECK                  THREAD
+I2C CLOSE                  THREAD EXIT
+I2C OPEN                   THREAD HOLD
+I2C READ                   THREAD LIST
+I2C SLAVE                  THREAD LOCK
+I2C WRITE                  THREAD PAUSE
+I2C2                       THREAD PRIORITY
+I2CLCD                     THREAD SIZE
+I2CLCD CLOSE               THREAD SLICE
+I2CLCD CREATECHAR          THREAD START
+I2CLCD INIT                THREAD STOP
+IF                         THREAD WAIT
+IF ALARM THEN              THREAD YIELD
+IF ASC                     TILE
+IN                         TILE HEIGHT
+INC                        TILEMAP
+INPUT                      TILEMAP ATTR
+INTERRUPT                  TILEMAP CLOSE
+INV                        TILEMAP CREATE
+IR                         TILEMAP DESTROY
+IR SEND                    TILEMAP DRAW
+IRETURN                    TILEMAP LOAD
+KEYBOARD                   TILEMAP SCROLL
+KEYBOARD OFF               TILEMAP SET
+KEYBOARD ON                TILEMAP SPRITE CLOSE
+KEYPAD                     TILEMAP SPRITE CREATE
+KILL                       TILEMAP SPRITE DESTROY
+LCD                        TILEMAP SPRITE DRAW
+LCD CMD                    TILEMAP SPRITE MOVE
+LCD INIT                   TILEMAP SPRITE SET
+LET                        TILEMAP VIEW
+LIBRARY                    TIME$
+LIBRARY DELETE             TIMER
+LIBRARY DISK SAVE          TMC22XX
+LIBRARY LIST               TO
+LIBRARY LOAD               TOUCH
+LIBRARY SAVE               TRACE
+LINE                       TRACE ON
+LINE AA                    TRIANGLE
+LINE GRAPH                 TRIANGLE RESTORE
+LINE INPUT                 TRIANGLE SAVE
+LINE PLOT                  TURTLE
+LIST                       TYPE
+LIST COLLISIONS            UNTIL
+LIST COMMANDS              UPDATE FIRMWARE
+LIST PINS                  USER
+LIST SYSTEM I2C            VAR SAVE
+LIST TYPE                  WATCHDOG
+LIST VARIABLES             WEB
+LMID                       WEB CLOSE TCP CLIENT
+LOAD                       WEB CONNECT
+LOAD CONTEXT               WEB MQTT CLOSE
+LOAD DATA                  WEB MQTT CONNECT
+LOAD JPG                   WEB MQTT PUBLISH
+LOAD PNG                   WEB MQTT SUBSCRIBE
+LOCAL                      WEB MQTT UNSUBSCRIBE
+LOCATION                   WEB NTP
+LONGSTRING                 WEB OPEN TCP CLIENT
+LONGSTRING AES128          WEB OPEN TCP STREAM
+LONGSTRING APPEND          WEB OPEN TLS CLIENT
+LONGSTRING BASE64          WEB OPEN TLS STREAM
+LONGSTRING CLEAR           WEB PING
+LONGSTRING CONCAT          WEB SCAN
+LONGSTRING COPY            WEB TCP CLIENT READ
+LONGSTRING LCASE           WEB TCP CLIENT REQUEST
+LONGSTRING LEFT            WEB TCP CLIENT STREAM
+LONGSTRING LOAD            WEB TCP CLIENT WRITE
+LONGSTRING MID             WEB TCP INTERRUPT
+LONGSTRING PRINT           WEB TCP READ
+LONGSTRING REPLACE         WEB TCP SEND
+LONGSTRING RESIZE          WEB TFTP GET
+LONGSTRING RIGHT           WEB TLS
+LONGSTRING SETBYTE         WEB TLS CA
+LONGSTRING TRIM            WEB TLS NOVERIFY
+LONGSTRING UCASE           WEB TRANSMIT CODE
+LOOP                       WEB TRANSMIT FILE
+MANDELBROT                 WEB TRANSMIT PAGE
+MANDELBROT CENTRE          WEB UDP INTERRUPT
+MANDELBROT DRAW            WEB UDP SEND
+MANDELBROT PAN             WHILE
+MANDELBROT RESET           WII
+MANDELBROT ZOOM            WII CLASSIC
+MAP                        WII CLASSIC OPEN
+MAP GREYSCALE              WII NUNCHUCK
+MAP MAXIMITE               WII NUNCHUCK CLOSE
+MAP RESET                  WII NUNCHUCK OPEN
+MAP SET                    WS2812
+MATH                       XMODEM
+MATH ADD                   XMODEM SEND
+MATH AES128                XOR
+MATH CLAMP                 YMODEM
+MATH CONV2D                ZMODEM
+MATH FFT                   ZMODEM SEND
 
 ~FUNCTIONS
 MMBasic functions
@@ -9119,7 +9120,7 @@ Described with the rest of its family:  HELP MM.INFO$(TOUCH)
 MM.INFO(TRACK)
 
 Returns the name of the FLAC, MP3, WAV or MIDI file currently playing on the
-audio output.
+audio output, or TTS while PLAY TTS is speaking.
 
 ~MM.INFO(UPTIME)
 MM.INFO(UPTIME)
@@ -12168,6 +12169,51 @@ terminates.
 The frequency can be from 1Hz to 20KHz and is very accurate (it is based on a
 crystal oscillator).  The frequency can be changed at any time by issuing a
 new PLAY TONE command.
+
+~PLAY TTS
+PLAY TTS text$ [, interrupt]
+PLAY TTS text%() [, interrupt]
+PLAY TTS FILE file$ [, interrupt]
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Speaks a text through the sound output while the program
+goes on (text to speech).
+'text$' is the text to say.  'text%()' is a LONGSTRING, for a text of more
+than 255 characters, and 'file$' is a text file, in UTF-8 or Windows-1252.  A
+text given while another is being said waits its turn.
+'interrupt' is optional and is the name of a subroutine which will be called
+when this text has been said.  With several texts waiting, give it with the
+last one to know when everything has been said.
+The folder tts of the programs zip must be on A: or B:, as it has the module
+tts.mod and the voices.  PSRAM and OPTION AUDIO are needed too, and the audio
+cannot be a VS1053.  The first PLAY TTS loads the module and the voice, which
+takes about half a second and 3.4MB of the memory for variables (from the
+PSRAM).
+PLAY STOP, PLAY PAUSE, PLAY RESUME and PLAY VOLUME work as for a WAV file, and
+PLAY STOP also forgets the texts that are waiting.  MM.INFO$(SOUND) returns
+TTS until the last text has been said.  The speech stops when the program
+ends.
+See Text to Speech in the chapter Sound Output.  The PicoMite App User Guide
+(PicoMite_App_User_Guide.pdf) has the details, among them the tags that a text
+can have for a pause, the speed and the pitch.
+
+~PLAY TTS CLOSE
+PLAY TTS CLOSE
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Stops the speech and gives its memory back.  RUN and NEW
+do the same.
+
+~PLAY TTS VOICE
+PLAY TTS VOICE voice$ [, speed [, pitch]]
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Sets the voice for the texts that follow.  A text that
+is waiting already keeps the voice it was given with.
+'voice$' is "gb" (UK English, used if none has been set), "us" (US English),
+"de" (German), "fr" (French), "es" (Spanish) or "it" (Italian).  An empty
+string keeps the voice there is.  'speed' (20 to 500) and 'pitch' (50 to 200)
+are in per cent, and are 100 if not given.
 
 ~PLAY VOLUME
 PLAY VOLUME left, right

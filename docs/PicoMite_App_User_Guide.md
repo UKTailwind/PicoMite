@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -33,6 +33,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Internet Radio | Plays internet radio stations and podcasts through the board's own sound | B:/radio |
 | Internet Radio for the PicoCalc | The same stations and podcasts, with screens made for the PicoCalc's panel and keyboard | B:/radiocalc |
 | The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style | B:/orchestra |
+| Text to Speech | Says what you type, or a text file, in six voices, and MMBasic's PLAY TTS command does it from your program | B:/tts |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 | Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
@@ -68,7 +69,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | zip, unzip, gzip, tar, ZX Spectrum | V8.00.00b6 or later |
 | CP/M, Commodore 64 | V8.00.00b7 or later |
 | Internet Radio | V8.00.00RC2 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
-| Internet Radio for the PicoCalc | V8.00.00RC8, PicoMitePicoCalc. It has not been tried with earlier firmware |
+| Internet Radio for the PicoCalc | V8.00.00RC8 or later, PicoMitePicoCalc. It has not been tried with earlier firmware |
 | The Maximite Orchestra | V8.00.00RC6 or later, PicoMitePC3 (PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB not tried) |
 | Apple //e, TRS-80 | V8.00.00RC2 or later |
 | Jupiter Ace | V8.00.00RC5 or later |
@@ -76,15 +77,16 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Acorn Atom | V8.00.00RC6 or later |
 | Acorn Electron | V8.00.00RC5 or later |
 | MSX | V8.00.00RC5 or later |
-| Amiga Player | V8.00.00RC8, PicoMitePC3. It has not been tried with earlier firmware or on the other builds |
+| Amiga Player | V8.00.00RC8 or later, PicoMitePC3. It has not been tried with earlier firmware or on the other builds |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
+| Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 only |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 | All of them, on the PicoMiteHDMIUSBWEB | V8.00.00RC7 or later |
 
 ### Installing the Programs
 
-The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00b5.zip`.
+The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00RC9.zip`.
 
 1. Update the firmware first. Some of these programs need the firmware of the same release.
 2. Unzip the file on a PC.
@@ -189,6 +191,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | curl | It ends when it has finished. Ctrl-C stops it, and a BASIC program that ran it |
 | Internet Radio, and its version for the PicoCalc | Q, or Ctrl-C |
 | The Maximite Orchestra | Its Quit button, which asks first if anything is not saved, or Ctrl-C, which does not |
+| tts.app | It ends when it has said its text. When you type what it says, Esc with nothing being said, `/quit`, or Ctrl-C at any time |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 | nn_digits.bas, nn_xor.bas | Q, or Ctrl-C; nn_xor.bas waits for a key at the end |
@@ -225,11 +228,11 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 `OPTION RESOLUTION` restarts the board, and its setting is kept. The PicoCalc has no `OPTION RESOLUTION`: its screen is 320x320 (see *The PicoCalc*).
 
-**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S, and on the PicoMitePC3, from V8.00.00RC7, a Bluetooth speaker (`OPTION AUDIO BLUETOOTH`). A program's sound does not go to a VS1053. The PicoComputer 3's module shares one radio between the Wi-Fi and Bluetooth, so a program that plays from the internet, such as the internet radio, needs a USB Bluetooth dongle for the speaker (the PicoMite User Manual's *A USB Bluetooth Dongle*); the internet radio has been played that way on a PicoComputer 2.
+**Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S, and on the PicoMitePC3, from V8.00.00RC7, a Bluetooth speaker (`OPTION AUDIO BLUETOOTH`). A program's sound does not go to a VS1053. Nor does `PLAY TTS`. The PicoComputer 3's module shares one radio between the Wi-Fi and Bluetooth, so a program that plays from the internet, such as the internet radio, needs a USB Bluetooth dongle for the speaker (the PicoMite User Manual's *A USB Bluetooth Dongle*); the internet radio has been played that way on a PicoComputer 2.
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. Text to speech keeps the fastest part of its engine there, which with its stack and its sound takes about 88 KB. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -286,8 +289,11 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Internet Radio | Yes, with Wi-Fi. Its screen fills the 320x320 panel, with a longer list (see *Internet Radio*) |
 | Internet Radio for the PicoCalc | Yes, with Wi-Fi: it is made for it, with larger text and the F keys' uses shown above them (see *Internet Radio for the PicoCalc*) |
 | The Maximite Orchestra | No: it needs a screen 640 pixels across, and a touch screen or a mouse |
+| Text to Speech | Not tried |
 | SQL | Yes |
 | zip, unzip, gzip, tar | Yes |
+| Neural Networks | Not tried: the programs were written for a 640x480 screen |
+| GIT | The firmware has the command, and it needs Wi-Fi. It has not been tried there |
 
 ### The Screen
 
@@ -1872,7 +1878,7 @@ It is made from pico-amiga, drewpo28's Amiga for the RP2350, with Karl Stenerud'
 ### What You Need
 
 - **A PicoComputer 3 at 378 MHz.** Type `OPTION RESOLUTION 640,378000` once: the board restarts and keeps the setting. The screen is then 640x480 at 75 Hz, so your monitor must accept that.
-- **Firmware V8.00.00RC8.** The player has not been tried with earlier firmware, nor on the other builds in this guide.
+- **Firmware V8.00.00RC8 or later.** The player has not been tried with earlier firmware, nor on the other builds in this guide.
 - **A Kickstart ROM of your own**, the Amiga's operating system. Use Kickstart 1.3, the Amiga 500's, a file of 256 KB. It is still copyright, so it is not in the zip, and roms.bas does not fetch it.
 - **Your disks**, as .ipf or .adf files.
 - **A mouse, a gamepad or both**, as the game needs. The mouse is the Amiga's own, and a gamepad is a joystick. The arrow keys can stand in for the joystick (`-joy`, below).
@@ -1909,7 +1915,7 @@ RUN "amiga.app", "lemm1.ipf lemm2.ipf"
 
 A name with spaces in it needs double quotes round it, which are `CHR$(34)` in MMBasic. It is easier to give the file a short name.
 
-With V8.00.00RC8 the firmware's own messages, such as the one when you plug in a USB device, are drawn over the game. To keep them off the screen, start it like this:
+With firmware V8.00.00RC8 the firmware's own messages, such as the one when you plug in a USB device, are drawn over the game. From V8.00.00RC9 they go to the serial console only. To keep them off the screen with V8.00.00RC8, start the player like this:
 
 ```
 OPTION CONSOLE SERIAL : RUN "amiga.app" : OPTION CONSOLE BOTH
@@ -2705,6 +2711,154 @@ Touch **Quit**, which asks first if the song is not saved. Ctrl-C leaves at once
 
 On a PicoComputer 3 at 378 MHz a whole band takes about a fifth of the processor. It has not been tried at other speeds.
 
+## Text to Speech
+
+The PicoMite speaks, in UK or US English, German, French, Spanish or Italian. Everything is done on the board, with SVOX PicoTTS, whose voices were Android's until 2013, so it needs no network. There are two ways to use it:
+
+- **`PLAY TTS`** is a command of MMBasic's, which speaks while your program goes on.
+- **`tts.app`** is a program to run. It says what you type, reads out a text file, or writes the speech to a WAV file.
+
+### What You Need
+
+- **Firmware V8.00.00RC9**, and the `tts` folder of its programs zip.
+- **PSRAM**, as for all the programs in this guide.
+- **A sound output**, set with `OPTION AUDIO`. It cannot be a VS1053.
+
+It was made and tested on a PicoComputer 3 at 378 MHz, and the figures in this chapter are from that. The other builds of the firmware that run programs have the command too, but it has not been tried on them.
+
+### Installing It
+
+Copy the `tts` folder to the root of the SD card (`B:/tts`). `PLAY TTS` looks for it on A: as well, and looks there first; the whole folder is 6.6 MB.
+
+Each voice is two files, whose names start with its language. You can leave out the voices that you do not want:
+
+<!-- widths: 15,30,55 -->
+| Voice | Language | Files |
+|---|---|---|
+| gb | UK English | en-GB_ta.bin, en-GB_kh0_sg.bin |
+| us | US English | en-US_ta.bin, en-US_lh0_sg.bin |
+| de | German | de-DE_ta.bin, de-DE_gl0_sg.bin |
+| fr | French | fr-FR_ta.bin, fr-FR_nk0_sg.bin |
+| es | Spanish | es-ES_ta.bin, es-ES_zl0_sg.bin |
+| it | Italian | it-IT_ta.bin, it-IT_cm0_sg.bin |
+
+### Speaking from a BASIC Program
+
+```
+PLAY TTS "Hello from the PicoMite."
+PLAY TTS "This is said after it."
+DO WHILE MM.INFO$(SOUND) = "TTS" : LOOP
+```
+
+Each `PLAY TTS` returns at once, and its text waits its turn behind the ones before it. The speech stops when the program ends, so the last line waits for it.
+
+<!-- widths: 46,54 -->
+| Command | What it does |
+|---|---|
+| PLAY TTS text$ [, interrupt] | Says a text. `interrupt` is a SUB that is called when this text has been said |
+| PLAY TTS text%() [, interrupt] | Says a LONGSTRING, for a text of more than 255 characters |
+| PLAY TTS FILE file$ [, interrupt] | Reads out a text file, in UTF-8 or Windows-1252 |
+| PLAY TTS VOICE voice$ [, speed [, pitch]] | The voice for the texts that follow. The speed (20 to 500) and the pitch (50 to 200) are in per cent, and are 100 if you leave them out. `""` keeps the voice there is |
+| PLAY TTS CLOSE | Stops the speech and gives its memory back. `RUN` and `NEW` do the same |
+
+`PLAY STOP`, `PLAY PAUSE`, `PLAY RESUME` and `PLAY VOLUME` work as they do for a WAV file. `PLAY STOP` also forgets the texts that are waiting. Only one sound plays at a time, so stop a WAV file or a tune before you use `PLAY TTS`.
+
+**To know when everything has been said,** give the interrupt with the last text. With several texts waiting, the interrupt of the first comes while the second is being said.
+
+**A text that is waiting keeps the voice it was given with.** So a program can hold a conversation:
+
+```
+PLAY TTS VOICE "gb" : PLAY TTS "How do you say good morning in German?"
+PLAY TTS VOICE "de" : PLAY TTS "Guten Morgen."
+```
+
+### tts.app
+
+```
+RUN "B:/tts/tts.app", "Hello, this is the PicoMite."
+RUN "B:/tts/tts.app", "-l de -s 120 Guten Tag."
+RUN "B:/tts/tts.app", "-f B:/story.txt"
+RUN "B:/tts/tts.app", "-w B:/hello.wav Hello."
+RUN "B:/tts/tts.app"
+```
+
+The first says a text, the second says it in German a little faster, the third reads out a file, and the fourth writes a WAV file, which `PLAY WAV` can then play without any of this in memory. A BASIC program can run it too, and goes on with its next statement when the speech is over.
+
+These go before the text:
+
+<!-- widths: 25,75 -->
+| Option | What it does |
+|---|---|
+| -l voice | The voice: gb (if you leave it out), us, de, fr, es or it |
+| -s speed | 20 to 500. 100 is the voice's own speed |
+| -p pitch | 50 to 200. 100 is the voice's own pitch |
+| -v volume | 0 to 400. 100 is as loud as the voice goes without distorting |
+| -f file | Reads out a text file |
+| -w file | Writes a WAV file (16 kHz, 16 bits, mono) and plays nothing |
+| -stats | Prints the times it took |
+| -- | What follows is the text, for one that starts with a - |
+
+The last example, with nothing after the name, says each line that you type. The up arrow brings back the line before, to change it or say it again. These are its commands:
+
+<!-- widths: 25,75 -->
+| Type | What it does |
+|---|---|
+| /voice name | Another voice |
+| /speed n, /pitch n, /volume n | As -s, -p and -v above |
+| /file name | Reads out a text file |
+| /help | The list of these, with their settings now |
+| /quit | Back to MMBasic |
+
+Esc stops the speech, or ends the program when nothing is being said. Ctrl-C ends the program at any time.
+
+### What It Makes of a Text
+
+A full stop, a question mark or an exclamation mark ends a sentence, and so does an empty line. The end of a line by itself is a space. Numbers, times, dates, sums of money and many abbreviations are read out as you would say them.
+
+Tags in the text change how what follows is said, up to the closing tag:
+
+<!-- widths: 45,55 -->
+| Tag | What it does |
+|---|---|
+| `<speed level='150'>` ... `</speed>` | Faster or slower. `<pitch>` and `<volume>` are used in the same way |
+| `<break time='500ms'/>` | A pause, of up to 4 seconds |
+| `<spell>PSRAM</spell>` | Says it letter by letter |
+| `<p>` ... `</p>`, `<s>` ... `</s>` | A paragraph, a sentence |
+
+```
+PLAY TTS "It has <spell>PSRAM</spell>.<break time='1s'/> Plenty of it."
+```
+
+**Accented letters.** MMBasic does not keep a letter such as an e with an accent in a program's text. Put the text in a file, or give the letter by its number in Windows-1252: `CHR$(233)` is e acute, and with `OPTION ESCAPE` so is `\233` in a string. In tts.app you can type them, at a terminal or on a keyboard set to a language that has them.
+
+### Speed and Memory
+
+<!-- widths: 40,60 -->
+| What | On a PicoComputer 3 at 378 MHz |
+|---|---|
+| The first PLAY TTS | Half a second, to load the module and the voice. The later ones take a few milliseconds |
+| Before a text is heard | 0.1 to 0.3 seconds for a short sentence, about a second for a long one, as the whole of a sentence is read before it is spoken |
+| Changing to another voice | Holds the program up for about 0.2 seconds, when that voice's turn comes |
+| The BASIC program while it speaks | About 70% of its speed, and about 50% while a single short text is said |
+| Memory for PLAY TTS | 3.4 MB of the heap, of which 84 KB is in the SRAM |
+
+The memory stays taken until `PLAY TTS CLOSE`, `RUN` or `NEW`. With less than about 90 KB of the SRAM heap free it still speaks, but the BASIC program is then much slower, at about a fifth of its speed.
+
+**With a database.** `SQL OPEN` normally takes 2 MB for its cache, which does not fit beside the speech. `SQL OPEN file$, 1024` does.
+
+### If It Does Not Speak
+
+<!-- widths: 42,58 -->
+| Message | What to do |
+|---|---|
+| /tts/tts.mod is not on A: or B: | Copy the `tts` folder of the programs zip to the root of the SD card |
+| Cannot open B:/tts/en-GB_ta.bin | That voice's files are not in the `tts` folder. Copy them, or choose a voice whose files are there |
+| Audio not enabled, or There is no sound output to speak through | Set `OPTION AUDIO` |
+| Not available with VS1053 audio | The speech needs another kind of sound output |
+| Sound output in use for ... | Another sound is playing. `PLAY STOP` ends it |
+| Not enough memory | Type `NEW` and try again. In a program, use `PLAY TTS` before the program takes most of the memory for its arrays |
+| Too much is waiting to be said | Wait until some of it has been said, or give a long text as a file |
+
 ## Archives: zip, unzip, gzip and tar
 
 Four programs for archives and compressed files, named after the tools they copy and taking the commonest of those tools' options: zip and unzip for .zip files, gzip for .gz, and tar for .tar and .tar.gz (or .tgz). With them you can unpack a .zip or .tar.gz you have downloaded (with curl, say), put a whole drive into one file as a backup, or squeeze a big log file.
@@ -3070,6 +3224,8 @@ The folder is named after the repository. Work in it as usual, with EDIT, RUN an
 
 If you work on the repository from a PC too, GIT PULL before you start and GIT PUSH when you have finished. A file changed in both places is kept as you have it, with GitHub's version beside it, its name ending .remote: put what you want of it into your file, delete the .remote file, and GIT PUSH.
 
+GIT PULL replaces a file only when the whole of the new one has arrived, so a connection that is lost leaves the file as it was: GIT PULL again. This, and files whose names were changed on GitHub only between capitals and small letters, need the git.mod of the V8.00.00RC9 programs zip. The older one could lose or damage such a file.
+
 On a PicoComputer 3, a clone of nine files, one of them 300 KB, took 8 seconds, and a push of four changes 5 seconds.
 
 ### Leaving It
@@ -3201,6 +3357,10 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 ### The Maximite Orchestra
 
 `orchestra.app`, its styles, its demonstration and its own songs: copyright 2026 Peter Mather, the MIT licence. The instruments are made from MuseScore_General.sf2 by S. Christian Collins, from Frank Wen's FluidR3 and Michael Cowgill's mono version of it: the MIT licence. The lettering is the DejaVu fonts, under their own licence, free to use, copy and change. The licences are in its folder, in `orchestra/licences`.
+
+### Text to Speech
+
+`tts.app`, `tts.mod` and the six voices: SVOX PicoTTS, copyright (C) 2008-2009 SVOX AG, the Apache License 2.0 (`PicoTTS-NOTICE.txt`). Its source is github.com/ihuguet/picotts at the commit named in `apps/tts/make.py` of the firmware's repository, with the patches in `apps/tts/patches`. The rest, whose source is in `apps/tts` too, is under the MIT licence.
 
 ### zip, unzip, gzip and tar
 

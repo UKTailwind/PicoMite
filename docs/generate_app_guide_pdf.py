@@ -30,7 +30,7 @@ FRONT = [
      'PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB firmware: '
      'MicroPython, Doom, Heretic, Hexen, the NES, BBC Micro, ZX Spectrum, Commodore 64, Apple //e, TRS-80, Jupiter Ace, Dragon, MSX, Acorn Atom and Acorn Electron emulators, a player for Amiga 500 disks, CP/M, '
      'ScummVM, curl, '
-     'the internet radio, The Maximite Orchestra, '
+     'the internet radio, The Maximite Orchestra, text to speech, '
      'zip, unzip, '
      'gzip, tar, '
      'and the '
