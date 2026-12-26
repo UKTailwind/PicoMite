@@ -357,6 +357,10 @@ void __not_in_flash_func(MNInterrupt)(uint64_t dd)
         bno = 0;
       }
     }
+    // Over 3 ms since the last byte began: a new packet, whatever came of the last one. A byte missed whole left every
+    // packet after it out of step. Not at 2 ms: a slow mouse's bytes may be that far apart
+    if (Timer5 <= 1)
+      bno = 0;
     // Sample the data
     d = (gpio_get_all64() & (1ULL << PinDef[MOUSE_DATA].GPno)) != 0;
     switch (PS2State)
