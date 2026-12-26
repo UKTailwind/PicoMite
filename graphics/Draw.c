@@ -2481,8 +2481,8 @@ void cmd_circle(void)
                     for (i = 0; i < nf; i++)
                     {
                         f = (ffptr == NULL ? STRIDE_INT(fptr, i, fstride) : (int)STRIDE_FLOAT(ffptr, i, fstride));
-                        if (f < 0 || f > WHITE)
-                            StandardErrorParam3(26, (int)f, 0, WHITE);
+                        if (f < -1 || f > (int)WHITE) // (-1: no fill, as with one circle. WHITE is unsigned: issue #188)
+                            StandardErrorParam3(26, (int)f, -1, WHITE);
                     }
                 }
             }
@@ -2995,7 +2995,8 @@ void cmd_box(void)
             }
         }
         c = gui_fcolour;
-        w = 1; // setup the defaults
+        w = 1;
+        f = -1; // setup the defaults (without a fill it was 0, a black one: issue #188)
         if (argc > 7 && *argv[8])
         {
             getargaddress(argv[8], &wptr, &wfptr, &nw, &wstride);
@@ -3034,7 +3035,7 @@ void cmd_box(void)
         {
             getargaddress(argv[12], &fptr, &ffptr, &nf, &fstride);
             if (nf == 1)
-                f = getint(argv[12], 0, WHITE);
+                f = getint(argv[12], -1, WHITE);
             else if (nf > 1)
             {
                 if (nf > 1 && nf < n)
@@ -3042,7 +3043,7 @@ void cmd_box(void)
                 for (i = 0; i < nf; i++)
                 {
                     f = (ffptr == NULL ? STRIDE_INT(fptr, i, fstride) : (int)STRIDE_FLOAT(ffptr, i, fstride));
-                    if (f < -1 || f > WHITE)
+                    if (f < -1 || f > (int)WHITE)
                         StandardErrorParam3(26, (int)f, -1, WHITE);
                 }
             }
@@ -3529,7 +3530,8 @@ void MIPS16 cmd_rbox(void)
     else
     {
         c = gui_fcolour;
-        w = 1; // setup the defaults
+        w = 10; // (the corners' radius, as with one box)
+        f = -1; // setup the defaults (without a fill it was 0, a black one: issue #188)
         if (argc > 7 && *argv[8])
         {
             getargaddress(argv[8], &wptr, &wfptr, &nw, &wstride);
@@ -3568,7 +3570,7 @@ void MIPS16 cmd_rbox(void)
         {
             getargaddress(argv[12], &fptr, &ffptr, &nf, &fstride);
             if (nf == 1)
-                f = getint(argv[12], 0, WHITE);
+                f = getint(argv[12], -1, WHITE);
             else if (nf > 1)
             {
                 if (nf > 1 && nf < n)
@@ -3576,7 +3578,7 @@ void MIPS16 cmd_rbox(void)
                 for (i = 0; i < nf; i++)
                 {
                     f = (ffptr == NULL ? STRIDE_INT(fptr, i, fstride) : (int)STRIDE_FLOAT(ffptr, i, fstride));
-                    if (f < -1 || f > WHITE)
+                    if (f < -1 || f > (int)WHITE)
                         StandardErrorParam3(26, (int)f, -1, WHITE);
                 }
             }
@@ -3767,7 +3769,7 @@ void cmd_triangle(void)
                 for (i = 0; i < nf; i++)
                 {
                     f = (ffptr == NULL ? STRIDE_INT(fptr, i, fstride) : (int)STRIDE_FLOAT(ffptr, i, fstride));
-                    if (f < -1 || f > WHITE)
+                    if (f < -1 || f > (int)WHITE)
                         StandardErrorParam3(26, (int)f, -1, WHITE);
                 }
             }
