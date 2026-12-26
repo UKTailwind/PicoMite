@@ -229,11 +229,15 @@ void __not_in_flash_func(op_equal)(void)
 
 void __not_in_flash_func(op_shiftleft)(void)
 {
+    if (iarg2 < 0)
+        error("Negative shift"); // (as the CMM2: issue #188)
     iret = (long long int)((unsigned long long int)iarg1 << (long long int)iarg2);
 }
 
 void __not_in_flash_func(op_shiftright)(void)
 {
+    if (iarg2 < 0)
+        error("Negative shift"); // (as the CMM2: issue #188)
     iret = (long long int)((unsigned long long int)iarg1 >> (long long int)iarg2);
 }
 

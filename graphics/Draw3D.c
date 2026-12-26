@@ -120,11 +120,21 @@ static void hiddenline_raster_triangle(short x0, short y0, FLOAT3D iz0,
     }
 }
 
+/* A point of an edge is drawn if it is not behind the depth buffer (1/z, the nearest face there) by more than a
+   tolerance: the edge's own face is on it, but its pixels are not quite the edge's. That is a matter of the object's
+   slopes, so tol is a part of the object's own depth, and never more than 2% of the depth at the point. A fixed 0.0005
+   was more than all of an object further away, which then showed every line (issue #188). */
+static inline bool hiddenline_seen(FLOAT3D iz, FLOAT3D ziz, FLOAT3D tol)
+{
+    FLOAT3D most = ziz * (FLOAT3D)0.02;
+    return iz >= ziz - (tol < most ? tol : most);
+}
+
 static void hiddenline_draw_edge(short x0, short y0, FLOAT3D iz0,
                                  short x1, short y1, FLOAT3D iz1,
                                  int c,
                                  int minx, int miny, int maxx, int maxy,
-                                 FLOAT3D *zbuf, int bw)
+                                 FLOAT3D *zbuf, int bw, FLOAT3D tol)
 {
     int dx = abs(x1 - x0);
     int dy = abs(y1 - y0);
@@ -134,7 +144,7 @@ static void hiddenline_draw_edge(short x0, short y0, FLOAT3D iz0,
         if (x0 >= minx && x0 <= maxx && y0 >= miny && y0 <= maxy)
         {
             int idx = (y0 - miny) * bw + (x0 - minx);
-            if (iz0 >= zbuf[idx] - 0.0005)
+            if (hiddenline_seen(iz0, zbuf[idx], tol))
                 DrawPixel(x0, y0, c);
         }
         return;
@@ -153,7 +163,7 @@ static void hiddenline_draw_edge(short x0, short y0, FLOAT3D iz0,
         if (x >= minx && x <= maxx && y >= miny && y <= maxy)
         {
             int idx = (y - miny) * bw + (x - minx);
-            if (izf >= zbuf[idx] - 0.0005)
+            if (hiddenline_seen(izf, zbuf[idx], tol))
                 DrawPixel(x, y, c);
         }
         int e2 = err << 1;
@@ -396,6 +406,7 @@ void display3d(int n, FLOAT3D x, FLOAT3D y, FLOAT3D z, int clear, int nonormals,
     FLOAT3D *hlr_zbuf = NULL;
     int hlr_minx = maxW, hlr_maxx = -1, hlr_miny = maxH, hlr_maxy = -1;
     int hlr_bw = 0, hlr_bh = 0;
+    FLOAT3D hlr_izmin = 1e30, hlr_izmax = 0, hlr_tol = 0;
     short *hlr_projx = NULL, *hlr_projy = NULL;
     FLOAT3D *hlr_projiz = NULL;
     uint8_t *hlr_visible = NULL;
@@ -520,6 +531,10 @@ void display3d(int n, FLOAT3D x, FLOAT3D y, FLOAT3D z, int clear, int nonormals,
                 if (ct < 0.0005)
                     ct = 0.0005;
                 hlr_projiz[pi] = 1.0 / ct;
+                if (hlr_projiz[pi] < hlr_izmin)
+                    hlr_izmin = hlr_projiz[pi];
+                if (hlr_projiz[pi] > hlr_izmax)
+                    hlr_izmax = hlr_projiz[pi];
 
                 if (hlr_projx[pi] < hlr_minx)
                     hlr_minx = hlr_projx[pi];
@@ -559,6 +574,7 @@ void display3d(int n, FLOAT3D x, FLOAT3D y, FLOAT3D z, int clear, int nonormals,
             hlr_bh = hlr_maxy - hlr_miny + 1;
             hlr_zbuf = hiddenline_get_zbuf(hlr_bw * hlr_bh);
             memset(hlr_zbuf, 0, hlr_bw * hlr_bh * sizeof(FLOAT3D));
+            hlr_tol = (FLOAT3D)0.04 * (hlr_izmax - hlr_izmin) + (FLOAT3D)0.0005 * hlr_izmax; // (see hiddenline_seen)
 
             // Second pass: depth prefill from all visible faces.
             for (f = 0; f < struct3d[n]->nf; f++)
@@ -601,7 +617,7 @@ void display3d(int n, FLOAT3D x, FLOAT3D y, FLOAT3D z, int clear, int nonormals,
                                          hlr_projx[vp + vn], hlr_projy[vp + vn], hlr_projiz[vp + vn],
                                          lc,
                                          hlr_minx, hlr_miny, hlr_maxx, hlr_maxy,
-                                         hlr_zbuf, hlr_bw);
+                                         hlr_zbuf, hlr_bw, hlr_tol);
                 }
             }
             else
@@ -706,7 +722,7 @@ void display3d(int n, FLOAT3D x, FLOAT3D y, FLOAT3D z, int clear, int nonormals,
                                                  xcoord[vn], ycoord[vn], invzcoord[vn],
                                                  lc,
                                                  hlr_minx, hlr_miny, hlr_maxx, hlr_maxy,
-                                                 hlr_zbuf, hlr_bw);
+                                                 hlr_zbuf, hlr_bw, hlr_tol);
                         }
                     }
                     else

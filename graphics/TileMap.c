@@ -92,6 +92,18 @@ static sprite_t sprites[MAX_SPRITES] = {0};
 /* Forward declaration — defined further below, but needed by sprite_cmd_draw */
 static unsigned char *tilemap_get_dest(unsigned char *token);
 
+/* Draw tile (1 = the first) of tm at x, y. blit121() clips to the screen, not to the image: a tile beyond the image
+   is not drawn, and of one at its edge only what is in it (issue #188: whatever followed in flash was drawn) */
+static void tilemap_draw_tile(tilemap_t *tm, unsigned char *dest, int tile, int x, int y, int transparent)
+{
+    int src_x = (tile - 1) % tm->tiles_per_row * tm->tile_w;
+    int src_y = (tile - 1) / tm->tiles_per_row * tm->tile_h;
+    int w = tm->flash_w - src_x < tm->tile_w ? tm->flash_w - src_x : tm->tile_w;
+    int h = tm->flash_h - src_y < tm->tile_h ? tm->flash_h - src_y : tm->tile_h;
+    if (w > 0 && h > 0)
+        blit121(tm->flash_data, dest, src_x, src_y, w, h, x, y, transparent);
+}
+
 /* ---- SPRITE CREATE id, tilemapRef, tileIndex, x, y ---- */
 static void sprite_cmd_create(unsigned char *p)
 {
@@ -173,19 +185,10 @@ static void sprite_cmd_draw(unsigned char *p)
         if (!tm->active)
             continue;
 
-        int tw = tm->tile_w;
-        int th = tm->tile_h;
-
-        /* Convert tile index to source rectangle in the tileset */
-        int src_col = (sp->tile - 1) % tm->tiles_per_row;
-        int src_row = (sp->tile - 1) / tm->tiles_per_row;
-        int src_x = src_col * tw;
-        int src_y = src_row * th;
-
         HResS = tm->flash_w;
         VResS = tm->flash_h;
 
-        blit121(tm->flash_data, dest, src_x, src_y, tw, th, sp->x, sp->y, transparent);
+        tilemap_draw_tile(tm, dest, sp->tile, sp->x, sp->y, transparent);
     }
 }
 
@@ -652,18 +655,12 @@ static void tilemap_cmd_draw(unsigned char *p)
             if (tile == 0)
                 continue;
 
-            /* Convert tile index to source rectangle in the tileset */
-            int src_col = (tile - 1) % tm->tiles_per_row;
-            int src_row = (tile - 1) / tm->tiles_per_row;
-            int src_x = src_col * tw;
-            int src_y = src_row * th;
-
             /* Calculate destination position on screen */
             int dst_x = sx + (c - col_start) * tw - offset_x;
             int dst_y = sy + (r - row_start) * th - offset_y;
 
             /* blit121 handles clipping, so we can pass tiles partially off-screen */
-            blit121(tm->flash_data, dest, src_x, src_y, tw, th, dst_x, dst_y, transparent);
+            tilemap_draw_tile(tm, dest, tile, dst_x, dst_y, transparent);
         }
     }
 }

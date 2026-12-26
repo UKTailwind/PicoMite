@@ -6079,6 +6079,27 @@ static inline void MIPS16 panel_border_buf(FramePanel *pnl, uint16_t **buf, int 
 	}
 }
 
+// A character of a panel's border. A FRAME PANEL at the edge of the frame has no room for one there (its border row
+// or column would be -1, or one past the frame): nothing is written (issue #188). An overlay always has its border.
+static void MIPS16 panel_border_char(FramePanel *pnl, int x, int y, uint8_t ascii, uint8_t fcolour, uint8_t bcolour)
+{
+	if (pnl->buffer)
+		framewritechar_to(pnl->buffer, pnl->buf_stride, x, y, ascii, fcolour, bcolour);
+	else
+		framewritechar(x, y, ascii, fcolour, bcolour);
+}
+
+// true if the border round a panel is a double one, by its top left corner
+static bool MIPS16 panel_border_double(FramePanel *pnl)
+{
+	uint16_t *buf;
+	int stride;
+	if (pnl->x1 < 1 || pnl->y1 < 1)
+		return false;
+	panel_border_buf(pnl, &buf, &stride);
+	return (buf[(pnl->y1 - 1) * stride + (pnl->x1 - 1)] & 0xFF) == c_d_topleft;
+}
+
 // Flush the visible viewport of a vbuf panel into the main frame or overlay buffer.
 static void MIPS16 panel_flush_vbuf(FramePanel *pnl)
 {
@@ -6481,24 +6502,20 @@ void MIPS16 cmd_frame(void)
 		if (tlen > pw - 2)
 			tlen = pw - 2;
 		int start = (pw - tlen) / 2;
-		uint16_t *tbuf;
-		int tstride;
-		panel_border_buf(pnl, &tbuf, &tstride);
 		int border_y = pnl->y1 - 1;
 		// Detect border style from top-left corner
-		uint16_t corner = tbuf[border_y * tstride + (pnl->x1 - 1)];
-		bool is_double = ((corner & 0xFF) == c_d_topleft);
+		bool is_double = panel_border_double(pnl);
 		// Write bracket-text-bracket into the border row
 		int bx = pnl->x1 + start - 1;
 		if (bx >= pnl->x1)
-			framewritechar_to(tbuf, tstride, bx, border_y,
+			panel_border_char(pnl, bx, border_y,
 							  is_double ? c_ds_tright : c_tright, tfc, tbc);
 		for (int i = 0; i < tlen; i++)
-			framewritechar_to(tbuf, tstride, pnl->x1 + start + i, border_y,
+			panel_border_char(pnl, pnl->x1 + start + i, border_y,
 							  text[i], tfc, tbc);
 		bx = pnl->x1 + start + tlen;
 		if (bx <= pnl->x2)
-			framewritechar_to(tbuf, tstride, bx, border_y,
+			panel_border_char(pnl, bx, border_y,
 							  is_double ? c_ds_tleft : c_tleft, tfc, tbc);
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"HLINE")))
@@ -6525,14 +6542,10 @@ void MIPS16 cmd_frame(void)
 				hdual = true;
 		}
 		hfc = RGB121(hfc);
-		uint16_t *hbuf;
-		int hstride;
-		panel_border_buf(pnl, &hbuf, &hstride);
 		int hy = pnl->y1 + row;
 		int hbc = pnl->default_bc;
 		// Detect border style from top-left corner
-		uint16_t corner = hbuf[(pnl->y1 - 1) * hstride + (pnl->x1 - 1)];
-		bool border_double = ((corner & 0xFF) == c_d_topleft);
+		bool border_double = panel_border_double(pnl);
 		// Left junction
 		int lch, rch;
 		if (border_double && hdual)
@@ -6555,10 +6568,10 @@ void MIPS16 cmd_frame(void)
 			lch = c_tleft;
 			rch = c_tright;
 		}
-		framewritechar_to(hbuf, hstride, pnl->x1 - 1, hy, lch, hfc, hbc);
-		framewritechar_to(hbuf, hstride, pnl->x2 + 1, hy, rch, hfc, hbc);
+		panel_border_char(pnl, pnl->x1 - 1, hy, lch, hfc, hbc);
+		panel_border_char(pnl, pnl->x2 + 1, hy, rch, hfc, hbc);
 		for (int hx = pnl->x1; hx <= pnl->x2; hx++)
-			framewritechar_to(hbuf, hstride, hx, hy, hdual ? c_d_horizontal : c_horizontal, hfc, hbc);
+			panel_border_char(pnl, hx, hy, hdual ? c_d_horizontal : c_horizontal, hfc, hbc);
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"PRINT")))
 	{

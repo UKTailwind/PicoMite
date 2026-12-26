@@ -1792,7 +1792,16 @@ int __not_in_flash_func(MMInkey)(void)
                 {
                     if (EchoOption)
                         MMPrintString("\r\n");
-                    skip_console_lf = 1;
+                    // The LF of a terminal that sends CR LF goes with it, or INKEY$ after an INPUT gave CHR$(10) at once
+                    // (issue #188). It has 3 ms to come, unless something else comes first; one later than that is
+                    // skipped by the next line.
+                    InkeyTimer = 0;
+                    while (ConsoleRxBufHead == ConsoleRxBufTail && InkeyTimer < 3)
+                        CheckAbort();
+                    if (ConsoleRxBufHead != ConsoleRxBufTail && ConsoleRxBuf[ConsoleRxBufTail] == '\n')
+                        getConsole();
+                    else
+                        skip_console_lf = 1;
                     break; // on the console this means the end of the line - stop collecting
                 }
                 else
