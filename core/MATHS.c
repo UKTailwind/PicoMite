@@ -4541,9 +4541,8 @@ void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MM
 		s4 = 4.0 * q2q2 * q4 - _2q2 * ax + 4.0 * q3q3 * q4 - _2q3 * ay;
 	}
 	norm = sqrt(s1 * s1 + s2 * s2 + s3 * s3 + s4 * s4); // normalise step magnitude
-	if (norm == 0.0)
-		return; // degenerate gradient - avoid div-by-zero corrupting the quaternion
-	norm = 1.0 / norm;
+	if (norm != 0.0) // 0: nothing to correct, s1 to s4 are 0, and the gyro's turn is still to be added
+		norm = 1.0 / norm;
 	s1 *= norm;
 	s2 *= norm;
 	s3 *= norm;
