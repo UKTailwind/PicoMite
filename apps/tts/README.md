@@ -95,7 +95,7 @@ What is typed into `tts.app` can have them: a terminal's, or those of the German
 
 PC3 at 378 MHz: a voice loads in 0.15 to 0.25 s. Speech is made in about a fifth of the time it takes to say. It is heard 0.1 to 0.3 s after a short sentence is given, and about a second after a long one, as the engine reads the whole sentence first.
 
-It takes about 3 MB of PSRAM, and of the SRAM heap about 88 KB: 72 KB for the code and data that must be fast, 8 KB of stack, and 8 KB for the sound. It has been tried on the PC3 only. A slower processor has some margin.
+It takes about 3 MB of PSRAM, and of the SRAM heap about 88 KB: 72 KB for the code and data that must be fast, 8 KB of stack, and 8 KB for the sound. It has been tried on the PC3 and the PicoCalc. A slower processor has some margin.
 
 ## How it is made
 

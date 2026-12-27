@@ -6134,7 +6134,7 @@ default to 1.
 Both the position returned and 'start-position' use 1 for the first character,
 2 for the second, etc.
 The function returns zero if  'string-pattern$' is not found.
-If the optional parameter "size" is specified the "string-pattern" is treated as a regular expression.   See Appendix E for the details.
+NOT PICOMITEMIN If the optional parameter "size" is specified the "string-pattern" is treated as a regular expression.   See Appendix E for the details.
 
 ~INT
 INT( number )
@@ -6668,7 +6668,7 @@ sensitive.
 Normally the search will start at the first character in ' array%()' but the
 optional third parameter allows the start position of the search to be
 specified.
-If the optional parameter 'size' is specified the 'search$' is treated as a regular expression.   See Appendix E for the details.
+NOT PICOMITEMIN If the optional parameter 'size' is specified the 'search$' is treated as a regular expression.   See Appendix E for the details.
 The position returned is always 1-based (the first character is position 1)
 and is not affected by OPTION BASE. It can be passed directly to LGETSTR$, but
 note that LGETBYTE indexes bytes according to OPTION BASE (see LGETBYTE).

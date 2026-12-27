@@ -80,7 +80,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Amiga Player | V8.00.00RC8 or later, PicoMitePC3. It has not been tried with earlier firmware or on the other builds |
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
-| Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 only |
+| Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 and the PicoMitePicoCalc |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 | All of them, on the PicoMiteHDMIUSBWEB | V8.00.00RC7 or later |
 
@@ -289,11 +289,11 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Internet Radio | Yes, with Wi-Fi. Its screen fills the 320x320 panel, with a longer list (see *Internet Radio*) |
 | Internet Radio for the PicoCalc | Yes, with Wi-Fi: it is made for it, with larger text and the F keys' uses shown above them (see *Internet Radio for the PicoCalc*) |
 | The Maximite Orchestra | No: it needs a screen 640 pixels across, and a touch screen or a mouse |
-| Text to Speech | Not tried |
+| Text to Speech | Yes, both `PLAY TTS` and tts.app |
 | SQL | Yes |
 | zip, unzip, gzip, tar | Yes |
 | Neural Networks | Not tried: the programs were written for a 640x480 screen |
-| GIT | The firmware has the command, and it needs Wi-Fi. It has not been tried there |
+| GIT | Yes, with Wi-Fi |
 
 ### The Screen
 
@@ -2724,7 +2724,7 @@ The PicoMite speaks, in UK or US English, German, French, Spanish or Italian. Ev
 - **PSRAM**, as for all the programs in this guide.
 - **A sound output**, set with `OPTION AUDIO`. It cannot be a VS1053.
 
-It was made and tested on a PicoComputer 3 at 378 MHz, and the figures in this chapter are from that. The other builds of the firmware that run programs have the command too, but it has not been tried on them.
+It was made and tested on a PicoComputer 3 at 378 MHz, and the figures in this chapter are from that. It works on the PicoCalc too, where the first `PLAY TTS` takes 1.2 seconds. The other builds of the firmware that run programs have the command as well, but it has not been tried on them.
 
 ### Installing It
 

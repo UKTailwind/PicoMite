@@ -1,6 +1,6 @@
 # PicoMite: MMBasic 8.00.00RC9 (release candidate) release notes
 
-*@@DATE@@ December 2026. Compared with 8.00.00RC8, the last version released, as it was on 24 December.*
+*27 December 2026. Compared with 8.00.00RC8, the last version released, as it was on 24 December.*
 
 This is the eighth published release candidate of MMBasic 8.00 for the PicoMite (release candidate 4 was not published). Please report problems on the Back Shed forum.
 
@@ -98,7 +98,7 @@ These could change other variables, stop the board or restart it:
 - **MATH SCALE, SHIFT, POWER, INTERPOLATE and ADD, and ARRAY ADD,** evaluated an argument twice, so that a FUNCTION in it ran twice.
 - **MATH SENSORFUSION MAHONY** turned too little: about 88 degrees for 90. **MADGWICK** ignored the gyro whenever the accelerometer agreed exactly with the attitude it held, as when a board turns on a level table.
 - **INPUT and LINE INPUT** left the LF of a terminal's CR LF behind, so INKEY$ after them gave CHR$(10) at once.
-- **OPTION LIST and MM.INFO(KEYBOARD)** could give nonsense after OPTION KEYBOARD BR, and so could MM.INFO(KEYBOARD) with an I2C keyboard or the PicoCalc's. They now give BR, I2C and PICOCALC.
+- **OPTION LIST and MM.INFO(OPTION KEYBOARD)** could give nonsense after OPTION KEYBOARD BR, and so could MM.INFO(OPTION KEYBOARD) with an I2C keyboard or the PicoCalc's. They now give BR, I2C and PICOCALC.
 
 ### Drawing
 
@@ -155,6 +155,10 @@ Two programs joined 8.00.00RC8's zip after its first day, so you may not have th
 - **amigaplay** (25 December): plays your own Amiga 500 game disks, .ipf and .adf, with a USB mouse, keyboard and gamepads. It needs a Pico Computer 3 at 378 MHz and a Kickstart 1.3 of your own.
 - **radiocalc** (24 December): the internet radio with larger text on the PicoCalc's screen, its F keys' uses shown, and a player that fills the screen.
 
+Another program was replaced in that zip on 27 December:
+
+- **quest:** ScummVM, quest/scummvm.app. Once Full Throttle had played a video, the scene after it could be scrambled, as the car park is at the end of the opening, and in the motorcycle fights both riders stayed at the left of the road, on every display. If you have an earlier zip, that file is all you need to copy for this.
+
 The other programs are the same files.
 
 Posted with the firmware:
@@ -166,21 +170,30 @@ Posted with the firmware:
 
 ## Tested
 
-@@CONFORMANCE RESULTS: to be filled in from the runs on the RC9 firmware@@
+**The conformance suite** (https://github.com/UKTailwind/mmbasic-conformance) was run on six boards with the firmware posted here, on 26 and 27 December. The network's modules (the loadable programs' sockets and curl, TFTP and the WEB client) passed through the WiFi of each board that has it:
+
+- **Pico Computer 3 version 3.4, PicoMitePC3,** its own WiFi: 97 modules, 2,335 checks passed and none failed, 4 skipped.
+- **A PicoCalc, PicoMitePicoCalc,** its own WiFi: 89 modules, 2,191 checks passed and none failed, 3 skipped.
+- **A Pico 2, PicoMiteRP2350,** with an ILI9341 panel: 82 modules, 1,912 checks passed and none failed, 7 skipped.
+- **A WebMite RP2350B, WebMiteRP2350,** with an ILI9341 panel: 81 modules, 1,905 checks passed and none failed.
+- **A Pico with VGA, PicoMiteRP2040VGA:** 80 modules, 1,884 checks passed and none failed.
+- **A Pico, PicoMiteRP2040MIN,** with nothing attached: 71 modules, 1,280 checks passed, 4 skipped. Seven of the modules use something that this version leaves out (structures, regular expressions, or a listing sent to a file), and stopped or failed there. Nothing else did.
+
+The checks skipped need wiring, or files on the SD card, that those boards do not have. The tests that drive the pins were left out on the WebMite and the VGA board. The suite was not run on a Pico Computer 2 this time.
 
 **The fixes** were tried on a Pico Computer 3, most of them before and after the change, but for those named under Known problems. More than 270 checks of them pass now.
 
-**PLAY TTS** was tried on a Pico Computer 3 at 378 MHz: its queue, interrupts, files, voices and memory, with a database and with threads beside it. The speech of each voice is the same, sample for sample, as on a PC.
+**PLAY TTS** was tried on a Pico Computer 3 at 378 MHz: its queue, interrupts, files, voices and memory, with a database and with threads beside it. The speech of each voice is the same, sample for sample, as on a PC. On a PicoCalc, at 436 MHz, 20 checks of it pass: a program ran at about 72% of its speed while it spoke, was held up for 7 ms at the most, and waited 1.2 seconds at the first PLAY TTS. tts.app runs there too.
 
-**GIT PULL** passed 40 checks on a Pico Computer 3, on A: and on the SD card, with replies made to test it, 8 of which passed before.
+**GIT PULL** passed 40 checks on a Pico Computer 3, on A: and on the SD card, with replies made to test it, 8 of which passed before. GIT CLONE, STATUS, PULL and LOG work on a PicoCalc.
 
-**The PIO assembler** was compared with pioasm over 5257 forms of the instructions, for both chips: 532 were wrong before and none is now. On a Pico Computer 3, 610 of them typed as the lines of a program gave the right words, and 17 checks of running programs pass, most of which failed before.
+**The PIO assembler** was compared with pioasm over 5257 forms of the instructions, for both chips: 532 were wrong before and none is now. On a Pico Computer 3, 610 of them typed as the lines of a program gave the right words, and 17 checks of running programs pass, most of which failed before. The conformance suite's 8 checks of the PIO pass on both chips.
 
 **The PicoCalc's sound** was measured on a PicoCalc with an oscilloscope.
 
 ## Known problems
 
-- **Not tried on a board:** the PS/2 mouse fixes with a mouse on a PicoMite (they are the Colour Maximite 2's, tried there with a real mouse, and this firmware's own code passed on a PC); the names of the BR, I2C and PicoCalc keyboards; CTRLVAL of a caption with ~, tried on a PC only; PLAY TTS on the PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB; the firmware's messages kept off a program's picture.
+- **Not tried on a board:** the PS/2 mouse fixes with a mouse on a PicoMite (they are the Colour Maximite 2's, tried there with a real mouse, and this firmware's own code passed on a PC); the names of the BR and I2C keyboards; CTRLVAL of a caption with ~, tried on a PC only; PLAY TTS on the PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB and WebMiteRP2350USB; the firmware's messages kept off a program's picture.
 - **A circle drawn from arrays** is one pixel smaller in radius than a single CIRCLE, as on the Colour Maximite 2.
 - **A PS/2 mouse that sends 200 reports a second whatever it is asked** gains less from the fix, as the gaps between its packets are short.
 - The known problems of 8.00.00RC8 remain.

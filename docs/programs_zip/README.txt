@@ -81,7 +81,8 @@ later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
 with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
 on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026. The
 Amiga player needs the PicoMitePC3 firmware and 8.00.00RC8 or later. Text to
-speech needs 8.00.00RC9 or later, and has been tried on the PicoMitePC3.
+speech needs 8.00.00RC9 or later, and has been tried on the PicoMitePC3 and
+the PicoMitePicoCalc.
 
 Changed since 8.00.00RC8's zip:
   tts       new: text to speech, for the PLAY TTS command and by itself
@@ -93,6 +94,10 @@ These two joined 8.00.00RC8's zip after its first day:
   amigaplay (25 December 2026) a player for your own Amiga 500 game disks
   radiocalc (24 December 2026) the internet radio with screens made for the
             PicoCalc
+This one was replaced in it on 27 December 2026:
+  quest     ScummVM: Full Throttle's picture is no longer scrambled after a
+            video, and in its motorcycle fights the riders no longer stay at
+            the left of the road
 No other program has changed.
 
 PicoMite_App_User_Guide.pdf, in the supplementary manuals, describes every
