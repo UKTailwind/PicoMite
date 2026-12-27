@@ -253,6 +253,16 @@ SmushPlayer::SmushPlayer(ScummEngine_v7 *scumm) {
 SmushPlayer::~SmushPlayer() {
 }
 
+// PicoMite: a new pitch for the main screen, for init and release, and nothing else changed (27 December 2026).
+// resetWithoutOwnership clears the surface before it reads what it is given, so it must have a copy of the screen's
+// format: given the format itself, it left the screen with pixels of 0 bytes. All that was drawn after a video had begun
+// was then at the left edge (the riders of Full Throttle's fights), and the room wasn't drawn again when the video ended.
+// The pixels must be the screen's first: getPixels(0, 0) adds how far the room is scrolled, once more for each video
+static void setPitch(VirtScreen &vs, uint16 pitch) {
+	const Graphics::PixelFormat format = vs.getFormat();
+	vs.resetWithoutOwnership(vs.getWidth(), vs.getHeight(), pitch, (byte *)vs.getBasePtr(0, 0), format);
+}
+
 void SmushPlayer::init(int32 speed) {
 	VirtScreen *vs = &_vm->_virtscr[kMainVirtScreen];
 
@@ -274,7 +284,7 @@ void SmushPlayer::init(int32 speed) {
 	// we resort to this hackish solution for now.
 	_origPitch = vs->getPitch();
 	_origNumStrips = _vm->_gdi->_numStrips;
-	vs->resetWithoutOwnership(vs->getWidth(), vs->getHeight(), vs->getWidth(), vs->getPixels(0, 0), vs->getFormat());
+	setPitch(*vs, vs->getWidth());
 	_vm->_gdi->_numStrips = vs->getWidth() / 8;
 
 	_vm->_mixer->stopHandle(_compressedFileSoundHandle);
@@ -311,7 +321,7 @@ void SmushPlayer::release() {
 	// HACK HACK HACK: This is an *evil* trick, beware! See above for
 	// some explanation.
 	VirtScreen &vs = _vm->_virtscr[kMainVirtScreen];
-	vs.resetWithoutOwnership(vs.getWidth(), vs.getHeight(), _origPitch, vs.getPixels(0, 0), vs.getFormat());
+	setPitch(vs, _origPitch);
 	_vm->_gdi->_numStrips = _origNumStrips;
 
 	delete _codec37;
