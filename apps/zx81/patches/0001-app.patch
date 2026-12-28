@@ -1,0 +1,317 @@
+diff --git a/src/emuapi.cpp b/src/emuapi.cpp
+index be84c64..41af777 100644
+--- a/src/emuapi.cpp
++++ b/src/emuapi.cpp
+@@ -38,7 +38,6 @@ bool emu_FileOpen(const char *filepath, const char *mode)
+ 
+   bool retval = false;
+ 
+-  printf("FileOpen %s\n", filepath);
+   FRESULT res = f_open(&file, filepath, access);
+   if (res == FR_OK)
+   {
+@@ -147,13 +146,11 @@ unsigned int emu_FileSize(const char *filepath)
+   {
+     filesize = entry.fsize;
+   }
+-  printf("FileSize of %s is %i\n", filepath, filesize);
+   return (filesize);
+ }
+ 
+ bool emu_SaveFile(const char *filepath, void *buf, int size)
+ {
+-  printf("SaveFile %s Length %i\n", filepath, size);
+   if (!(f_open(&file, filepath, FA_CREATE_ALWAYS | FA_WRITE)))
+   {
+     unsigned int retval = 0;
+@@ -487,7 +484,11 @@ FrameSync_T emu_FrameSyncRequested(void)
+ 
+ FiveSevenSix_T emu_576Requested(void)
+ {
++#ifdef CMM2_APP
++  return OFF;
++#else
+   return specific.fiveSevenSix;
++#endif
+ }
+ 
+ bool emu_lcdInvertColourRequested(void)
+@@ -645,7 +646,6 @@ static bool setDirectory(const char* dir)
+             updir[0] = updir[2];
+           } while (updir++[2]);
+ 
+-          printf("Modified . dir %s\n", dirPath);
+         }
+       } while (updir != 0);
+     }
+@@ -781,6 +781,13 @@ void emu_SetCHR128(bool chr128)
+   specific.CHR128 = chr128;
+ }
+ 
++#ifdef CMM2_APP
++// The display is the firmware's: there is no resolution to restart for
++void emu_SetRebootMode(FiveSevenSix_T mode, const char* dirname, const char* filename)
++{
++  (void)mode; (void)dirname; (void)filename;
++}
++#else
+ void emu_SetRebootMode(FiveSevenSix_T mode, const char* dirname, const char* filename)
+ {
+   char filepath[MAX_FULLPATH_LEN];
+@@ -824,6 +831,7 @@ void emu_SetRebootMode(FiveSevenSix_T mode, const char* dirname, const char* fil
+     EMU_UNLOCK_SDCARD
+   }
+ }
++#endif
+ 
+ static char convert(const char *val)
+ {
+@@ -1295,6 +1303,9 @@ void emu_ReadSpecificValues(const char *filename)
+ /********************************
+  * Snapshot
+  ********************************/
++#ifdef CMM2_APP
++#define SNAPSHOT_SIZE     67312               // Every one is this long: another is not all there, or another build's
++#endif
+ #define SNAPSHOT_ID       0x50414E53          // Little endian 'SNAP'
+ #define SUPPORTED_VERSION 0x00010001          // Major and minor versions
+ #define SECOND_OFFSET     57                  // Start of second data section
+@@ -1317,7 +1328,6 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
+ {
+   bool ret = false;
+   FiveSevenSix_T state;
+-  printf("emu_loadSnapshotSpecific %s \n", fullpathname);
+ 
+   EMU_LOCK_SDCARD
+   if (!(f_open(&file, fullpathname, FA_READ)))
+@@ -1328,11 +1338,21 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
+     {
+       printf("emu_loadSnapshotSpecific wrong id\n");
+     }
++#ifdef CMM2_APP
++    else if (f_size(&file) != SNAPSHOT_SIZE)
++    {
++      printf("%s is not a whole snapshot of this emulator's\n", filename);
++    }
++#endif
+     else if (!emu_FileReadBytes(&id, sizeof(id)) || (id != SUPPORTED_VERSION))
+     {
+       printf("emu_loadSnapshotSpecific wrong version %li\n", id);
+     }
++#ifdef CMM2_APP   // (a snapshot made at any resolution)
++    else if (!emu_FileReadBytes(&state, sizeof(state)))
++#else
+     else if (!emu_FileReadBytes(&state, sizeof(state)) || state != emu_576Requested())
++#endif
+     {
+       printf("emu_loadSnapshotSpecific wrong display type - triggering reboot\n");
+       emu_SetRebootMode(state, emu_GetDirectory(), filename);
+@@ -1362,7 +1382,6 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
+ bool emu_loadSnapshotData(const char* fullpathname)
+ {
+   bool ret = false;
+-  printf("emu_loadSnapshotData %s \n", fullpathname);
+ 
+   EMU_LOCK_SDCARD
+   if (!(f_open(&file, fullpathname, FA_READ)))
+@@ -1418,7 +1437,6 @@ bool emu_saveSnapshot(const char* fullpathname)
+   bool ret = false;
+   FiveSevenSix_T state = emu_576Requested();
+ 
+-  printf("saveSnapshot %s \n", fullpathname);
+ 
+   EMU_LOCK_SDCARD
+   if (!(f_open(&file, fullpathname, FA_CREATE_ALWAYS | FA_WRITE)))
+diff --git a/src/menu.cpp b/src/menu.cpp
+index f7f755f..a6a50af 100644
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -5,8 +5,12 @@
+ 
+ #include "emuapi.h"
+ #include "emuvideo.h"
++#ifdef CMM2_APP
++#include "zx81_roms.h"   /* the ROMs, read from files: the menus' letters */
++#else
+ #include "zx80rom.h"
+ #include "zx81rom.h"
++#endif
+ #include "zx8x.h"
+ 
+ #include "hid_usb.h"
+@@ -17,9 +21,15 @@
+ typedef enum
+ {
+     PINCF6 = 2,
++#ifndef CMM2_APP
+     PTOPF6 = 8,
+     PSYNC = PTOPF6,
+     PNTSC = PSYNC + PINCF6,
++#else
++    PSYNC = 8,          // The display is the firmware's, and its refresh is not the ZX81's: no Frame Sync
++    PTOPF6 = PSYNC + PINCF6,
++    PNTSC = PTOPF6,
++#endif
+     PCENTRE = PNTSC + PINCF6,
+     PVTOL = PCENTRE + PINCF6,
+     PWRX = PVTOL + PINCF6,
+@@ -90,7 +100,9 @@ static bool getFile(char* inout, uint index, bool* direct);
+ 
+ static void showModify(PositionF6_T pos, ModifyF6_T* modify);
+ static void showRestart(PositionF7_T pos, RestartF7_T* restart);
++#ifndef CMM2_APP
+ static void showReboot(FiveSevenSix_T mode);
++#endif
+ static void showSave(const char* name, uint len, uint cursor, uint col, uint row);
+ static void setConvert(bool zx80);
+ static bool endsWithKnownExtension(const char* filename);
+@@ -497,6 +509,7 @@ bool statusMenu(void)
+     writeString("Extend File:",lhs, lcount);
+     writeString(emu_ExtendFileRequested() ? "Yes" : "No", rhs, lcount++);
+ 
++#ifndef CMM2_APP
+     writeString("Resolution:", lhs, ++lcount);
+ #ifndef PICO_LCD_CS_PIN
+     writeString((emu_576Requested() == OFF) ? "640x480x60" : (emu_576Requested() == MATCH) ? "720x568x50.6" : "720x568x50", rhs, lcount++);
+@@ -505,6 +518,7 @@ bool statusMenu(void)
+ #endif
+     writeString("Frame Sync:", lhs, lcount);
+     writeString((emu_FrameSyncRequested() == SYNC_OFF) ? "Off" : (emu_FrameSyncRequested() == SYNC_ON) ? "On" : "On Int", rhs, lcount++);
++#endif
+ 
+     writeString("Em TV Type:", lhs, ++lcount);
+     writeString(emu_NTSCRequested() ? "NTSC" : "PAL", rhs, lcount++);
+@@ -1098,6 +1112,36 @@ bool restartMenu(void)
+     return update;
+ }
+ 
++#ifdef CMM2_APP
++// Back to MMBasic, if Enter is pressed (f8, in place of the choice of resolution)
++extern "C" void zx81_leave(void);
++
++void rebootMenu(void)
++{
++    uint8_t key = 0;
++    bool debounce = true;       // The key that was held when the menu opened
++
++    if (!buildMenu(false))
++        return;
++
++    uint mid = disp.width >> 4;
++    uint row = (disp.height >> 4) - 3;
++    writeInvertString("Leave the emulator", mid - 9, row, true);
++    writeString("NEWLINE: back to MMBasic", mid - 12, row + 3);
++    writeString("ESC, SPACE, Q or 0: stay here", mid - 14, row + 5);
++
++    do
++    {
++        tuh_task();
++        if (!hidNavigateMenu(&key)) debounce = false;
++        emu_WaitFor50HzTimer();
++    } while (((key != HID_KEY_ENTER) && (key != HID_KEY_ESCAPE)) || debounce);
++
++    if (key == HID_KEY_ENTER) zx81_leave();
++    debounceExit(false);
++    endMenu(false);
++}
++#else
+ // Entries that will trigger an emulator reboot (f8)
+ void rebootMenu(void)
+ {
+@@ -1166,6 +1210,7 @@ void rebootMenu(void)
+     }
+     endMenu(false);
+ }
++#endif
+ 
+ // Save a snapshot (f9)
+ void snapMenu(void)
+@@ -1294,8 +1339,10 @@ static void showModify(PositionF6_T pos, ModifyF6_T* modify)
+     writeString("Modify", lhs + 6, lcount);
+     writeString("======", lhs + 6, lcount+1);
+ 
++#ifndef CMM2_APP
+     writeInvertString("Frame Sync:", lhs, lcount + PositionF6_T::PSYNC, pos == PositionF6_T::PSYNC);
+     writeString((modify->fsync == SYNC_OFF) ? "Off      " : (modify->fsync == SYNC_ON) ? "On       " : "Interlace", rhs , lcount + PositionF6_T::PSYNC);
++#endif
+ 
+     writeInvertString("Em TV Type:", lhs, lcount + PositionF6_T::PNTSC, pos == PositionF6_T::PNTSC);
+     writeString(modify->ntsc ? "NTSC" : "PAL ", rhs, lcount + PositionF6_T::PNTSC);
+@@ -1406,6 +1453,7 @@ static void showRestart(PositionF7_T pos, RestartF7_T* restart)
+     writeString((restart->qsudg) ? "On " : "Off", rhs , lcount + PositionF7_T::PQSUDG);
+ }
+ 
++#ifndef CMM2_APP
+ static void showReboot(FiveSevenSix_T mode)
+ {
+     uint lcount = (disp.height >> 4) - 13;
+@@ -1436,6 +1484,8 @@ static void showReboot(FiveSevenSix_T mode)
+ #endif
+ }
+ 
++#endif
++
+ static void showSave(const char* name, uint len, uint cursor, uint col, uint row)
+ {
+ 
+diff --git a/src/sound.c b/src/sound.c
+index be0f037..471a337 100644
+--- a/src/sound.c
++++ b/src/sound.c
+@@ -300,10 +300,12 @@ void __not_in_flash_func(sound_ay_write)(int reg,int val)
+     change.ay[ay_change_count].val=val;
+     ay_change_count++;
+   }
++#ifndef CMM2_APP   /* (a program that plays samples would print it thousands of times a second) */
+   else
+   {
+     printf("ay_change_count exceeded AY_CHANGE_MAX\n");
+   }
++#endif
+ }
+ 
+ void __not_in_flash_func(sound_beeper)(int on)
+diff --git a/src/zx8x.c b/src/zx8x.c
+index d6eba51..f7924af 100644
+--- a/src/zx8x.c
++++ b/src/zx8x.c
+@@ -1,9 +1,13 @@
+ #include <string.h>
+ #include <stdlib.h>
+ #include "z80.h"
++#ifdef CMM2_APP
++#include "zx81_roms.h"   /* the ROMs, read from files */
++#else
+ #include "zx80rom.h"
+ #include "zx81x2rom.h"
+ #include "zx81rom.h"
++#endif
+ #include "zx8x.h"
+ #include "emuapi.h"
+ #include "emusound.h"
+@@ -96,7 +100,7 @@ unsigned int __not_in_flash_func(in)(int h, int l)
+ 
+   if (!(l&1))
+   {
+-    int data=0x80;
++    int data = useNTSC ? 0xC0 : 0x80;   // As below: the ROM reads the refresh rate whenever it scans the keyboard
+     LastInstruction=LASTINSTINFE;
+ 
+     if (((sound_type == SOUND_TYPE_VSYNC) || ((sound_type == SOUND_TYPE_CHROMA) && frameNotSync)))
+@@ -456,7 +460,6 @@ bool load_p(int name_addr, bool defer_rom)
+ 
+     // Finally load the file
+     size  = (size < max_read) ? size : max_read;
+-    printf("start=%i size=%i\n", start, size);
+     if (!defer)
+     {
+       emu_FileRead(mem + start, size, offset);
+@@ -823,7 +826,7 @@ void z8x_Init(void)
+   {
+       strcpy(fname, emu_GetDirectory());
+       strcat(fname, tapename);
+-      emu_loadSnapshotSpecific(tapename, fname);
++      load_snap = emu_loadSnapshotSpecific(tapename, fname);    // (none, if it is not one)
+   }
+ 
+   // Get machine type and memory

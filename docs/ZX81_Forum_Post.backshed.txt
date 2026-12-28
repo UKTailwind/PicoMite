@@ -1,0 +1,58 @@
+[CENTER][SIZE=5][COLOR=BLUE][B]A ZX81 for the CMM2 and the PicoMite: testers wanted[/B][/COLOR][/SIZE][/CENTER]
+Here is a Sinclair ZX81 emulator for the Colour Maximite 2 and the PicoMite, for you to try. It is a ZX80 too. It is a port of picozx81, Ian Jordan's emulator for the Raspberry Pi Pico.
+
+It has 1 to 48 KB of memory, high resolution graphics, ZonX and QuickSilva sound, Chroma colour, gamepads, and [FONT=Courier]LOAD[/FONT] and [FONT=Courier]SAVE[/FONT] to the SD card.
+
+[B]This is a test version.[/B] It runs at the ZX81's full speed on a Pico Computer 3 at 315 MHz, with over 40% of the time to spare. The CMM2 version has only been run in a simulation on a PC so far, so yours may be the first real CMM2 it meets. Save your work first.
+
+[B]You need[/B]
+
+• [B]CMM2:[/B] firmware 8.00.00RC7.
+• [B]PicoMite:[/B] firmware 8.00.00RC9 and a board with PSRAM and HDMI, set to [FONT=Courier]OPTION RESOLUTION 640x480[/FONT]. The Pico Computer 3 is the only one tried. I would like to hear about others, the PicoCalc included.
+• A USB keyboard.
+
+[B]To install it[/B]
+
+1. Unzip [FONT=Courier]ZX81_Emulator_Test.zip[/FONT]. Copy the [FONT=Courier]zx81[/FONT] folder inside [FONT=Courier]CMM2[/FONT] to the root of A: on a CMM2, or the one inside [FONT=Courier]PicoMite[/FONT] to the root of B: on a PicoMite. The two are not the same, and the wrong one is refused.
+2. Add the ZX81's ROM, which is still copyright and so is not in the zip. On a PC, open the address below and save the page in the [FONT=Courier]zx81[/FONT] folder as [FONT=Courier]zx81rom.h[/FONT]. The emulator reads it as it is. You download it at your own risk.
+3. Copy your programs to the same folder: .p, .81 or .p81 files, or .o and .80 for the ZX80. www.zx81stuff.org.uk has a large collection of ZX81 tapes.
+
+[CODE]https://raw.githubusercontent.com/ikjordan/picozx81/main/src/zx81rom.h[/CODE]
+
+For the ZX80, save [FONT=Courier]zx80rom.h[/FONT] from the same place as well.
+
+[B]To start it[/B] on a PicoMite (on a CMM2 it is A: in place of B:):
+
+[CODE]RUN "B:/zx81/zx81.app"[/CODE]
+
+To load and run a program straight away, or to be a ZX80:
+
+[CODE]RUN "B:/zx81/zx81.app", "maze.p"
+RUN "B:/zx81/zx81.app", "-zx80"[/CODE]
+
+[B]If you have never used a ZX81,[/B] it types whole words. While the cursor is a K, P is [FONT=Courier]PRINT[/FONT], G is [FONT=Courier]GOTO[/FONT] and R is [FONT=Courier]RUN[/FONT]. F5 shows them all on the ZX81's keyboard. For this program, type 10, P, "HELLO" and Enter, then 20, G, 10 and Enter. Then R and Enter runs it, until the screen is full:
+
+[CODE]10 PRINT "HELLO"
+20 GOTO 10[/CODE]
+
+[B]The keys[/B]
+
+• [B]F1[/B] resets it
+• [B]F2[/B] lists your programs: choose with the arrows and press Enter
+• [B]F4[/B] pauses it
+• [B]F5[/B] shows the ZX81's keyboard, and Esc puts it away
+• [B]F6 and F7[/B] change the settings, such as the sound and the memory
+• [B]F8[/B] and then Enter goes back to MMBasic
+• [B]F9[/B] saves a snapshot, which F2 loads
+
+[FONT=Courier]README.txt[/FONT] in the zip has the rest.
+
+[B]Please tell me[/B]
+
+• Your computer and its firmware, and whether the emulator starts and leaves cleanly.
+• Whether the picture is steady and in the right place.
+• How it sounds. The sound has been measured but not listened to.
+• Whether your keyboard and gamepad work. They have only been simulated.
+• Which games you tried, and any that do not work.
+
+The source is in the zip, under the GNU GPL version 2 or later.
