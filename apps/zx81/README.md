@@ -13,9 +13,9 @@ It needs a Colour Maximite 2 whose firmware has the loader, or an RP2350 PicoMit
 | PC (`host/run.sh`) | Both displays' code: BASIC, menus, LOAD and SAVE, snapshots, ZonX, Chroma, the ZX80, the Big Bang ROM, 50 and 60 Hz, keys, gamepad. No error under the address checker |
 | PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9: 50 steps a second, 40% to 60% of the time to spare, no gaps in the sound in steady running |
 | PicoCalc | 436 MHz, 8.00.00RC9: 50 steps a second, 45% (Chroma) to 60% to spare, no gaps in the sound |
-| Colour Maximite 2 | Builds. **Not yet run on a board** |
+| Colour Maximite 2 | Generation 3 at 480 MHz, 8.00.00RC7: 50 steps a second, 72% to 76% to spare (73% with Chroma), no gaps in the sound in steady running. BASIC, menus, LOAD and SAVE, a snapshot, ZonX (listened to), Chroma, the ZX80, the Big Bang ROM. Not a Generation 1 or 2 |
 
-Not tried on any board: the USB keyboard, the PicoCalc's keys and a gamepad (the serial console typed), and nobody has listened to the sound. Few real games have been tried anywhere.
+Not tried here on any board: the USB keyboard, the PicoCalc's keys and a gamepad (the serial console typed). The sound has been listened to only on the Colour Maximite 2. Few real games have been tried anywhere.
 
 ## Building
 
@@ -35,7 +35,7 @@ RUN "B:/zx81/zx81.app", "games/maze.p"
 RUN "B:/zx81/zx81.app", "-ram 1 -sound none maze.p"
 ```
 
-The words after the comma are all in one string:
+On a PicoMite the words after the comma are all in one string. On a Colour Maximite 2 they have no quotes (`RUN "A:/zx81/zx81.app", -ram 1 -sound none maze.p`): what is in quotes there is one word.
 
 | Words | What they do |
 |---|---|
@@ -51,7 +51,7 @@ They take the place of what `config.ini` says for that program.
 
 ## The keys
 
-Letters, digits, Shift, Enter (NEWLINE) and space are the ZX81's. Backspace or Delete is RUBOUT, and the arrows are its cursor keys. A key of punctuation types the character on it, if the ZX81 has it. The ZX81 types whole words: at the start of a line P is PRINT.
+Letters, digits, Shift, Enter (NEWLINE) and space are the ZX81's. Backspace or Delete is RUBOUT, and the arrows are its cursor keys. A key of punctuation types the character on it, if the ZX81 has it. Shift with a digit is always the ZX81's own (so a " over the 2 is not typed: Shift+P is "). The ZX81 types whole words: at the start of a line P is PRINT.
 
 | Key | What it does |
 |---|---|

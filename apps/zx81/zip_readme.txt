@@ -6,14 +6,14 @@ New in version 2: the F2 list moves one file for each press of an arrow (it
 skipped files), and an arrow held down for half a second repeats. To update,
 copy the new zx81.app over the old one.
 
-It has been run on a Pico Computer 3 and a PicoCalc. The Colour Maximite 2's
-version has only been run in a simulation on a PC, so yours may be the first
-real one it meets. Save your work first.
+It has been run on a Colour Maximite 2 (a Generation 3), a Pico Computer 3 and a
+PicoCalc. It has not been run on a Generation 1 or 2, so save your work first.
 
 
 What you need
 -------------
-Colour Maximite 2   firmware 8.00.00RC7, any generation, and a USB keyboard.
+Colour Maximite 2   firmware 8.00.00RC7, any generation (tried: the third), and
+                    a USB keyboard.
 PicoMite            firmware 8.00.00RC9 on a board with PSRAM and HDMI: the
                     Pico Computer 3 (tried), the Pico Computer 2, or another
                     (not tried), with OPTION RESOLUTION 640x480 and a USB
@@ -55,11 +55,18 @@ Starting
    RUN "A:/zx81/zx81.app"                    on a Colour Maximite 2
    RUN "B:/zx81/zx81.app"                    on a PicoMite or a PicoCalc
 
+Words after a comma choose the rest. On a PicoMite or a PicoCalc they are all in
+one string, in quotes. On a Colour Maximite 2 they have no quotes:
+
    RUN "B:/zx81/zx81.app", "maze.p"          loads and runs maze.p
-   RUN "B:/zx81/zx81.app", "-zx80"           is a ZX80
+   RUN "B:/zx81/zx81.app", "-ram 1 maze.p"   the same, with 1 KB
 
-These words can go after the comma too, all in one string:
+   RUN "A:/zx81/zx81.app", maze.p            on a Colour Maximite 2
+   RUN "A:/zx81/zx81.app", -ram 1 maze.p
 
+The words are:
+
+   -zx80            a ZX80
    -ram 1           the memory in KB: 1, 2, 3, 4, 16, 32 or 48 (16 at first)
    -sound zonx      or qs, tv, chroma, none
    -wrx             high resolution graphics from RAM
@@ -82,8 +89,10 @@ keyboard, and Esc to put that away. So for this program:
 
 type 10, P, "HELLO", Enter, then 20, G, 10, Enter. Then R and Enter runs it.
 
-Punctuation is where your own keyboard has it. Backspace deletes (Del
-too), and the arrows move the cursor.
+A " is Shift with P, as on a ZX81, and ( ) * $ are Shift with I, O, B and U.
+Shift with a digit is always one of the ZX81's own keys, so the " over the 2 of
+some keyboards does not type one. The keys of punctuation type what is on them.
+Backspace deletes (Del too), and the arrows move the cursor.
 
 
 The keys
@@ -113,7 +122,7 @@ What to report
  * Your computer and its firmware, and which program you ran.
  * Does it start, and does it leave cleanly with F8?
  * Is the picture steady, and in the right place on the screen?
- * How does the sound sound? Nobody has listened to it yet.
+ * How does the sound sound? It works on a Colour Maximite 2 Generation 3.
  * Do your keyboard (a USB one, or the PicoCalc's) and a gamepad work? They
    have only been simulated.
  * Games that do not work, please, with their names.

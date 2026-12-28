@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a ZX81 and ZX80 emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -18,6 +18,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
+| ZX81 and ZX80 | The Sinclair ZX81 and ZX80 emulator picozx81 (bring the ROM). It is not in the V8.00.00RC9 zip: see its chapter | B:/zx81 |
 | Commodore 64 | The Commodore 64 emulator frank-c64, with its 1541 disk drive | B:/c64 |
 | Apple //e | The Apple //e emulator frank-apple, with two disk drives and two hard disks | B:/apple2 |
 | TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
@@ -81,6 +82,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 and the PicoMitePicoCalc |
+| ZX81 and ZX80 | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 | All of them, on the PicoMiteHDMIUSBWEB | V8.00.00RC7 or later |
 
@@ -116,7 +118,7 @@ Some of the emulators need files that cannot come with them, as they are still c
 | Hexen | The game data of its demo, with four levels |
 | MSX | The BIOS and BASIC of an MSX and of an MSX2, and a disk ROM. The emulator then starts in MSX BASIC |
 
-It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch games for ScummVM, nor the Kickstart and the disks that the Amiga Player needs: its chapter says where to get them.
+It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch the ZX81's ROM, which is one small file (see *The ZX81 and ZX80*), games for ScummVM, nor the Kickstart and the disks that the Amiga Player needs: its chapter says where to get them.
 
 ### Starting a Program
 
@@ -177,6 +179,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | NES | Ctrl+Alt+End, or Ctrl-C |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ZX Spectrum | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Spectrum |
+| ZX81 and ZX80 | F8 or F12 and then Enter; Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C does not end it |
 | Commodore 64 | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the C64 |
 | Apple //e | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Apple |
 | TRS-80 | F8, after asking; Shift+F8 or Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C is a key of the TRS-80 |
@@ -203,9 +206,9 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython, the Commodore 64 and the Amiga Player use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys. The Maximite Orchestra is worked with a mouse or a USB touch screen and needs no keyboard, and the internet radio can be worked by touch too (see *With a Touch Screen* in its chapter).
 
-**USB gamepads.** The NES, BBC Micro, ZX Spectrum, Commodore 64, Acorn Atom, Acorn Electron and MSX emulators and the Amiga Player use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
+**USB gamepads.** The NES, BBC Micro, ZX Spectrum, ZX81, Commodore 64, Acorn Atom, Acorn Electron and MSX emulators and the Amiga Player use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Nine of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum, CP/M and the Amiga Player need it for their memory:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Ten of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum, the ZX81, CP/M and the Amiga Player need it for their memory:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
@@ -215,6 +218,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | ScummVM | `OPTION RESOLUTION 640x480` (it shows its games in MODE 5, 320x240) |
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 | ZX Spectrum | `OPTION RESOLUTION 640x480`. At 720x576 the SRAM heap is too small for it (see *Memory* below) |
+| ZX81 and ZX80 | `OPTION RESOLUTION 640x480`, where it shows its 320x240 picture in MODE 5. At 720x576 the SRAM heap is too small for it |
 | CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
 | Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
@@ -232,7 +236,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. Text to speech keeps the fastest part of its engine there, which with its stack and its sound takes about 88 KB. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. The ZX81 puts its Z80 emulation there, which with its stack takes about 58 KB, and its sound needs 8 KB more. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. Text to speech keeps the fastest part of its engine there, which with its stack and its sound takes about 88 KB. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -248,7 +252,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, the Amiga Player, CP/M, the internet radio or The Maximite Orchestra. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum, CP/M and the Amiga Player need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the ZX81, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, the Amiga Player, CP/M, the internet radio or The Maximite Orchestra. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum, the ZX81, CP/M and the Amiga Player need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -274,6 +278,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
+| ZX81 and ZX80 | Yes, its 320x240 picture in the middle of the screen, with its border's colour above and below, and 60% of its time to spare. Shift+F3 leaves it (see *The ZX81 and ZX80*) |
 | Commodore 64 | Yes, its 320x272 picture, all of the C64's border above and below, in the middle of the screen. F10 is Shift+F5; RUN/STOP and RESTORE cannot be pressed together (see *The Commodore 64*) |
 | Apple //e | Yes, its picture 280 dots across in the middle of the screen: 80 columns and double hi-res keep the brighter of each two dots. F11, the disks, is Ctrl+Shift+F1 (see *The Apple //e*) |
 | TRS-80 | No: it needs a screen 640 pixels across |
@@ -316,7 +321,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Atom, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Atom, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon and the ZX81, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -706,6 +711,204 @@ On the PicoCalc, Ctrl+Alt+End is Ctrl+Alt+Shift+Del, and F6 to F10 are Shift wit
 ### Sound
 
 Its sound, the Spectrum's beeper and the 128K's AY chip, comes through `OPTION AUDIO`'s output. If it says *spectrum: no sound* as it starts, there was no room for its sound in the SRAM heap: restart the board and start it from the command prompt.
+
+## The ZX81 and ZX80
+
+This is picozx81, Ian Jordan's emulator of the Sinclair ZX81 and ZX80 for the Raspberry Pi Pico, which he made from sz81 and z81. The ZX80, of 1980, and the ZX81, of 1981, were Sinclair's home computers before the ZX Spectrum. They have a Z80 processor at 3.25 MHz, a black and white screen of 32 by 24 characters, and 1 KB of memory as they were sold.
+
+The emulator has up to 48 KB, and what people added to their ZX81s: high resolution graphics, characters that a program draws for itself, the ZonX and QuickSilva sound boards, and Chroma's colours. Its programs are the .p and .o files that other ZX81 and ZX80 emulators use.
+
+It runs at the ZX81's own speed, 50 pictures a second, on both boards it has been tried on:
+
+<!-- widths: 40,30,30 -->
+| Board | Time to spare | With Chroma's colours |
+|---|---|---|
+| PicoComputer 3, 315 MHz | 49% | 33% |
+| PicoCalc, 436 MHz | 60% | 45% |
+
+### Installing It
+
+The `zx81` folder is newer than the programs zip of V8.00.00RC9. Until the next one it is in ZX81_Emulator_Test.zip, on the Back Shed forum. Copy the `zx81` folder from the `PicoMite` folder of that zip to the root of the SD card, so that the program is `B:/zx81/zx81.app`.
+
+The ZX81's ROM does not come with it, as it is still copyright. picozx81 has it in its source, and the emulator reads that file as it is, so there is nothing to convert. You download and use it at your own risk:
+
+1. On a PC, open raw.githubusercontent.com/ikjordan/picozx81/main/src/zx81rom.h
+2. Save the page as `zx81rom.h` in the `zx81` folder of the SD card. If the PC adds .txt to the name, `zx81rom.h.txt` will do.
+
+Or, with Wi-Fi, curl can fetch it straight to the card (see *curl*; the clock must be right, and `WEB NTP` sets it):
+
+```
+u$ = "https://raw.githubusercontent.com/ikjordan/picozx81/main/src/"
+RUN "B:/curl/curl.app", "-L -o B:/zx81/zx81rom.h " + u$ + "zx81rom.h"
+```
+
+roms.bas does not fetch it. Two more files are in the same place:
+
+<!-- widths: 25,75 -->
+| File | What it is |
+|---|---|
+| zx81rom.h | The ZX81's ROM. Needed |
+| zx80rom.h | The ZX80's ROM. Only for a ZX80 |
+| zx81x2rom.h | The "Big Bang" ROM, a ZX81 whose BASIC is up to twice as fast |
+
+If you have the ROMs as plain files, they work too: zx81.rom (8,192 bytes), zx80.rom (4,096) and zx81x2.rom (8,192). Without the ZX81's ROM the program says so, and goes back to MMBasic.
+
+Put your programs in `B:/zx81`, or in folders inside it: .p, .81 and .p81 files for the ZX81, .o and .80 files for the ZX80. www.zx81stuff.org.uk has a large collection of ZX81 tapes.
+
+### Starting It
+
+```
+RUN "B:/zx81/zx81.app"
+```
+
+To load and run a program as it starts, name it after the comma:
+
+```
+RUN "B:/zx81/zx81.app", "maze.p"
+```
+
+The words after the comma, all in one string, can also be:
+
+<!-- widths: 25,75 -->
+| Words | What they do |
+|---|---|
+| name | A program to load and run, such as `games/maze.p`. The name must have no spaces in it here. The F2 list takes any name |
+| -zx80 | A ZX80 |
+| -zx80-8k | A ZX80 with the ZX81's ROM, as many were given |
+| -x2 | A ZX81 with the Big Bang ROM |
+| -ram n | The memory in KB: 1, 2, 3, 4, 16, 32 or 48. It is 16 if you do not say |
+| -sound name | zonx, qs (QuickSilva), tv, chroma or none |
+| -wrx | High resolution graphics from the memory (see *Graphics, Sound and Colour*) |
+| -nosound | No sound at all |
+| -stats | Its speed and its time to spare, printed on the serial console every 5 seconds |
+
+They take the place of what `config.ini` says.
+
+### Typing on a ZX81
+
+The ZX81 types whole words. While its cursor is a K, one key is a command: P is PRINT, G is GOTO, R is RUN and J is LOAD. **F5** shows them all on a picture of its keyboard, over the screen, and Esc puts it away. For this program:
+
+```
+10 PRINT "HELLO"
+20 GOTO 10
+```
+
+type 10, P, "HELLO" (its " is Shift+P) and Enter, then 20, G, 10 and Enter. R and Enter runs it, until the screen is full.
+
+The words printed below the keys, such as SIN, are functions: press Shift+Enter, and then the key. The graphics characters come after Shift+9, which also ends them. Shift with 1 is EDIT, which brings the line with the > down to be changed.
+
+### The Keys
+
+Letters, digits, Shift and the space bar are the ZX81's own, and Enter is its NEW LINE. The others:
+
+<!-- widths: 35,65 -->
+| Keys | What they do |
+|---|---|
+| Backspace or Delete | RUBOUT |
+| The arrows | The cursor keys: Shift with 5, 6, 7 and 8 |
+| The punctuation keys | Type the character on them, if the ZX81 has it |
+| Shift with P, I, O, B and U | " ( ) * and $, as on the ZX81. Shift with a digit is always one of its own keys: on a keyboard whose " is over the 2, type " with Shift+P |
+| Space | BREAK, which stops a program |
+| F1 | Reset |
+| F2 | The list of programs (see *Loading and Saving*) |
+| F3 | Shows the settings |
+| F4 | Pause. S then saves the picture in the folder `B:/zx81/screenshots`. Esc carries on |
+| F5 | The picture of the keyboard |
+| F6, F7 | Change the settings (see *The Settings*) |
+| F8 or F12 | Leave: Enter then goes back to MMBasic, and Esc stays |
+| F9 | Save a snapshot |
+| Ctrl+Alt+End | Back to MMBasic at once (or Ctrl-] on the serial console) |
+
+Ctrl-C does not end the program.
+
+On the PicoCalc, F6 to F9 are Shift with F1 to F4, so Shift+F3 is the one that leaves, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del.
+
+### Loading and Saving
+
+**F2** lists the programs in `B:/zx81` and its folders. An arrow moves one row for each press, and repeats when it is held; left and right turn the page. Enter opens a folder, or loads and runs a program. A lists every file, and P the programs again. Esc goes back.
+
+`LOAD ""` opens the same list, and `LOAD "MAZE"` loads maze.p from the folder that you last chose from. On the ZX80, `LOAD` alone opens the list.
+
+`SAVE "NAME"` writes NAME.p there, and **replaces a file of that name without asking**. The ZX80's `SAVE` asks for the name.
+
+A **snapshot** is the whole machine as it is, to carry on with later: F9 asks for its name and saves it as a .s file, and F2 loads it.
+
+### The Settings
+
+F6 changes these as the machine runs:
+
+<!-- widths: 25,75 -->
+| Setting | What it is |
+|---|---|
+| Em TV Type | PAL, for 50 pictures a second, or NTSC, for 60 |
+| Centre | The picture in the middle. Choose NO if a program's picture is cut off at the top |
+| Vert Tol | How far out, in lines, a picture may be before it rolls, as on a television. It is 25 |
+| WRX RAM | High resolution graphics from the memory. It is on by itself with 1 or 2 KB |
+| Sound, Stereo | The sound board, and the ZonX's three voices spread between left and right |
+
+F7 has those that restart it: the computer, its memory and the boards of the next section. A program that is there is lost, so save it first.
+
+Both last until you leave. To keep a setting, put it in `config.ini`, in the `zx81` folder. `[Default]` is for every program, and a section with a program's name is for that one alone:
+
+```
+[Default]
+Computer = ZX81
+Memory = 16
+Sound = ZonX
+
+[galaxy.p]
+WRX = On
+Memory = 32
+```
+
+A folder of programs can have a `config.ini` of its own.
+
+### Graphics, Sound and Colour
+
+Most programs need nothing set. For one that was written for a board, its notes say which:
+
+<!-- widths: 40,60 -->
+| The program was written for | Set |
+|---|---|
+| WRX high resolution | WRX RAM on (`-wrx`) |
+| Characters of its own, at 8K to 16K | LowRAM on, and WRX RAM off |
+| The CHR$128 board | CHR$128 on |
+| The QuickSilva character board | QS UDG on |
+| ZonX or QuickSilva sound | Sound: ZonX, or QuickSilva |
+| Sound through the television | Sound: TV |
+| Chroma's colours | Memory 48, and LowRAM on |
+| Machine code above 32K | Memory 32 or 48, and M1NOT on |
+
+The sound comes through `OPTION AUDIO`'s output. On a ZX81 it came from boards such as these, so many programs have none.
+
+### Gamepads
+
+The first USB gamepad presses keys: 5, 6, 7 and 8 for left, down, up and right, and 0 for any of its buttons. Many games use those. `config.ini` changes them, for all programs or for one:
+
+```
+[Default]
+Left = O
+Right = P
+Button = M
+```
+
+### The Serial Console
+
+What is typed on the serial console is typed on the ZX81. A program can be pasted there too, as the keys that type it: each key waits until the ZX81 is ready for it. A few control characters are the emulator's own:
+
+<!-- widths: 35,65 -->
+| Character | What it does |
+|---|---|
+| Ctrl-E, Ctrl-F, Ctrl-G | EDIT, FUNCTION and GRAPHICS |
+| Ctrl-\ (FS, 28) | Prints the text on the ZX81's screen on the console, with inverse letters as small ones |
+| Ctrl-T (DC4, 20) | Saves the screen as zx8100.bmp, zx8101.bmp and so on in the program's folder |
+| Ctrl-] (GS, 29) | Back to MMBasic |
+
+### What Has Been Tried
+
+On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: BASIC, the menus, loading and saving, snapshots, the ZX80, the Big Bang ROM, 16 KB and 48 KB of memory, and Chroma's colours. Its first testers, on the Back Shed forum, have used it too. A smooth scroll is slightly uneven, as the ZX81 makes 50 pictures a second and the display shows more.
+
+Not yet tried here: a USB keyboard, a gamepad, the PicoMiteHDMIUSB, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB.
 
 ## The Commodore 64
 
@@ -3287,6 +3490,10 @@ The BBC's ROMs built into `bbc.app` are not under the GPL. The Model B's OS 1.20
 `spectrum.app`: pico-spec by DnCraptor, from ESPectrum by Víctor Iborra and David Crespo, with José Luis Sánchez's Z80 emulation, the GNU GPL version 3 (`GPL-3.0.txt`). Its source is github.com/DnCraptor/pico-spec at the commit named in `apps/spectrum/make.py` of the firmware's repository, with the patches and the files in `apps/spectrum`. miniz and the WD1793 emulation in it are under the MIT licence (`spectrum-MIT.txt`). Its MP3 decoder is RealNetworks' Helix through picomp3lib, under the RealNetworks Public Source License (`Helix-MP3-LICENSE.txt`, `Helix-MP3-RPSL.txt` and `picomp3lib-LICENSE.txt`), with its source in pico-spec's `drivers/picomp3lib`.
 
 The ROMs built into `spectrum.app` are not under the GPL. Of the Sinclair and Amstrad ROMs (the 48K, 128K, +2 and their Spanish versions), Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright (Cliff Lawson of Amstrad, comp.sys.sinclair, 31 August 1999). Their copyright messages are not altered, and no one may charge for them. That permission does not cover the others: TR-DOS, Mr Gluk's reset service, Paul Farrow's ZX81 ROM and the Byte, Pentagon and Profi ROMs. They are as pico-spec has them, and belong to their authors.
+
+### The ZX81 and ZX80
+
+`zx81.app`: picozx81 by Ian Jordan, from sz81 and z81 by Ian Collier, Russell Marks and others, the GNU GPL version 2 or later (`LICENSE.txt` in ZX81_Emulator_Test.zip, which has the source too). Its source is github.com/ikjordan/picozx81 at the commit named in `apps/zx81/make.py` of the firmware's repository, with the patches and the files in `apps/zx81`. No ROM and no Sinclair software comes with it.
 
 ### The Commodore 64
 
