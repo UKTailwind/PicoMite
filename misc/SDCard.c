@@ -3157,7 +3157,10 @@ void InitReservedIO(void)
 		if (Option.AUDIO_L)
 		{ // Normal PWM audio
 			ExtCfg(Option.AUDIO_L, EXT_BOOT_RESERVED, 0);
-			ExtCfg(Option.AUDIO_R, EXT_BOOT_RESERVED, 0);
+#ifdef PICOMITEPRESTO // (its one piezo is both: reserving a pin twice is an error, and one here, before main's setjmp, locks up)
+			if (Option.AUDIO_R != Option.AUDIO_L)
+#endif
+				ExtCfg(Option.AUDIO_R, EXT_BOOT_RESERVED, 0);
 			AUDIO_L_PIN = PinDef[Option.AUDIO_L].GPno;
 			AUDIO_R_PIN = PinDef[Option.AUDIO_R].GPno;
 			gpio_set_function(AUDIO_L_PIN, GPIO_FUNC_PWM);
