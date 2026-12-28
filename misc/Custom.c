@@ -107,9 +107,9 @@ int dma_tx_pio;
 int dma_tx_sm;
 int dma_rx_pio;
 int dma_rx_sm;
-/* The PicoMitePicoCalc and the WebMite USB define PICOMITE too, but their PIO flags are the WebMite's (below): the
-   CYW43 radio is on PIO2. */
-#if defined(PICOMITE) && !defined(PICOMITEPICOCALC) && (!defined(PICOMITEWEBUSB) || defined(USBWIFI)) // (USBWIFI: no radio on a PIO)
+/* The PicoMitePicoCalc, the PicoMitePresto and the WebMite USB define PICOMITE too, but their PIO flags are the
+   WebMite's (below): the CYW43 radio is on PIO2. */
+#if defined(PICOMITE) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEPRESTO) && (!defined(PICOMITEWEBUSB) || defined(USBWIFI)) // (USBWIFI: no radio on a PIO)
 #ifdef rp2350
 bool PIO0 = true;
 bool PIO1 = true;
@@ -160,7 +160,11 @@ bool PIO2 = false;
 // hidden from MMBasic - a user PIO PROGRAM / PIO STOP would clear the
 // instruction memory and disable all SMs on it, breaking the WiFi link and
 // the audio output mid-run. PIO0 and PIO1 are free for user programs.
+#ifdef PICOMITEPRESTO
+bool PIO0 = false; // (but the Presto's PIO0 is its panel's: graphics/ST7701.c)
+#else
 bool PIO0 = true;
+#endif
 bool PIO1 = true;
 bool PIO2 = false;
 #else

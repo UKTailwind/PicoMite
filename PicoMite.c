@@ -241,7 +241,7 @@ uint8_t PSRAMpin;
 
 #endif
 #ifdef PICOMITEWEB
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) && !defined(PICOMITEPRESTO)
 /* HDMIWEB also defines PICOMITEWEB but is an HDMI build — its MES_SIGNON
    was already set in the HDMI block above ("PicoMiteHDMIWEB"). Only the
    WiFi globals below are shared; don't redefine the WebMite banner. */
@@ -281,6 +281,8 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMiteBTH MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITEMIN)
 #define MES_SIGNON "\rPicoMiteMin MMBasic " CHIP " V" VERSION "\r\n"
+#elif defined(PICOMITEPRESTO)
+#define MES_SIGNON "\rPicoMitePresto MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #else
@@ -289,7 +291,7 @@ uint8_t PSRAMpin;
 #include "pico/multicore.h"
     mutex_t frameBufferMutex; // mutex to lock frame buffer
 #endif
-#if !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) // (they have it from the PICOMITEWEB block above)
+#if !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) && !defined(PICOMITEPRESTO) // (they have it from the PICOMITEWEB block above)
     char LCDAttrib = 0;
 #endif
 #endif
@@ -3255,8 +3257,17 @@ static uint64_t __no_inline_not_in_flash_func(Core1Time)(void)
         hi = h;
     }
 }
+#ifdef PICOMITEPRESTO
+#include "ST7701.h"
+#endif
 void __not_in_flash_func(UpdateCore)()
 {
+#ifdef PICOMITEPRESTO
+    PanelBegin(); // (it runs from the flash until the panel is set up)
+    PrestoPalette();
+    ST7701Start();
+    PanelEnd();
+#endif
     while (true)
     {
         /* Asleep until core 0 sends a command (a FIFO push ends a WFE, and one just before it is remembered) or an
@@ -3360,24 +3371,33 @@ void __not_in_flash_func(UpdateCore)()
                 x_low &= 0xFFFF;
                 int y_high = y_low >> 16;
                 y_low &= 0xFFFF;
+#ifdef PICOMITEPRESTO // (its panel is sent from the frame buffer all the time: nothing to copy)
+                (void)x_high, (void)y_high, (void)scrollStart;
+#else
                 PanelBegin();
                 copybuffertoscreen(x_low, y_low, x_high, y_high, scrollStart);
                 PanelEnd();
+#endif
             }
             else if (command == 9)
             { // display on: a buffered panel's first picture is sent (BufferedPanelShow)
+#ifndef PICOMITEPRESTO // (ST7701Start has done it)
                 PanelBegin();
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                     WriteComand(0x29);
                 else
                     spi_write_command(0x29);
                 PanelEnd();
+#endif
             }
             else if (command == 8)
                 BufferCopyMark = Core1Pop(); // (Draw.h: the copies pushed before it are done)
             else if (command == 7)
             {
                 int t = (int)Core1Pop();
+#ifdef PICOMITEPRESTO
+                ST7701Scroll = t;
+#else
                 PanelBegin();
                 if (Option.DISPLAY_TYPE >= SSD1963_5_12BUFF)
                 {
@@ -3394,6 +3414,7 @@ void __not_in_flash_func(UpdateCore)()
                     spi_write_data(t);
                 }
                 PanelEnd();
+#endif
 #endif
             }
             else if (command == 1)
@@ -4124,6 +4145,9 @@ uint32_t testPSRAM(void)
             while (1)
                 ;
         }
+#ifdef PICOMITEPRESTO
+        PrestoFixed(); // (core/MM_Misc.c) likewise
+#endif
 #ifdef PICOMITEPICOCALC
         PicoCalcFixed(); // (core/MM_Misc.c) the build's fixed settings, whatever the options loaded say
 #endif
@@ -4459,7 +4483,9 @@ uint32_t testPSRAM(void)
         adc_set_temp_sensor_enabled(true);
         mSecTimer = time_us_64() / 1000;
         add_repeating_timer_us(-1000, timer_callback, NULL, &timer);
-#if defined(rp2350) && !defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc runs only in a PicoCalc)
+#ifdef PICOMITEPRESTO
+        TestPresto(); // (it runs only on a Presto: its preset, on the first boot)
+#elif defined(rp2350) && !defined(PICOMITEPICOCALC) // (the PicoMitePicoCalc runs only in a PicoCalc)
         TestPicoComputer3(); // Test if firmware is running on PicoComputer3
 #endif
 #if PICOCALC
@@ -4590,8 +4616,10 @@ uint32_t testPSRAM(void)
         InitDisplayI2C(0);
         InitDisplayVirtual();
         InitTouch();
+#ifndef PICOMITEPRESTO // (its backlight is dark until core 1 has the panel going: below)
         if (Option.BackLightLevel)
             setBacklight(Option.BackLightLevel, 0);
+#endif
 #endif
 #if PICOCALC // *EB*
         if (Option.BACKLIGHT_LCD)
@@ -4676,6 +4704,10 @@ uint32_t testPSRAM(void)
             BufferedPanelShow(); /* (SPI-LCD.c) the clear InitDisplaySPI sent before core 1 ran was lost (the boot
                                     ROM's wait for the launch takes the FIFO's words): after a soft restart the
                                     panel showed its old picture under the new text (Peter, 3 December 2026) */
+#ifdef PICOMITEPRESTO
+        if (Option.BackLightLevel) // (its last words are taken only once ST7701Start is done: the FIFO holds 4)
+            setBacklight(Option.BackLightLevel, 0);
+#endif
 #endif
     }
 #ifdef rp2350
@@ -4726,7 +4758,10 @@ uint32_t testPSRAM(void)
 #elif defined(USBKEYBOARD)
         banner[28] = (rp2350a ? 'A' : 'B');
 #else
-#if defined(PICOMITEPICOCALC)
+#if defined(PICOMITEPRESTO)
+        /* "PicoMitePresto" is 6 chars longer than "PicoMite": banner[30] is the space after "RP2350". */
+        banner[30] = (rp2350a ? 'A' : 'B');
+#elif defined(PICOMITEPICOCALC)
         /* "PicoMitePicoCalc" is 8 chars longer than "PicoMite": banner[32] is the space after "RP2350". */
         banner[32] = (rp2350a ? 'A' : 'B');
 #elif defined(PICOMITEWEB)
@@ -5014,7 +5049,7 @@ uint32_t testPSRAM(void)
 #else
                     startupcomplete = 1;
                     WebConnectBoot(); // (not waited for)
-#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
                     if (WifiJoining && !Option.RTC && OptionTimeZone() != TIMEZONE_OFF)
                         WifiJoinNTP = 1; // no RTC configured: its clock by NTP once it has joined (net/WiFi.c)
 #endif
@@ -5083,7 +5118,7 @@ uint32_t testPSRAM(void)
                 // Error in program - print message but continue to prompt
                 PrintPreprogramError();
             }
-#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
             /* a program about to run has the clock right, as when the boot waited for the network and set it by NTP */
             if (WifiJoinNTP && ProgramValid && (Option.Autorun || FindSubFun((unsigned char *)"MM.STARTUP", 0) >= 0))
                 WifiJoinWait(1);

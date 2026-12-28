@@ -60,6 +60,7 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `PicoMiteVGA.pio` | VGA PIO program (compiled to a header at build time). |
 | `SSD1963.c/.h`, `SSD1963min.c` | SSD1963 SPI-LCD controller driver (`min` = cut-down for PICOMITEMIN). |
 | `SPI-LCD.c/.h` | SPI LCD panel drivers (ILI9341/ST7789/etc.). |
+| `ST7701.c/.h`, `presto/` | The Pimoroni Presto's panel, scanned out of the frame buffer by PIO0 (PicoMitePresto). |
 | `VGA222.c/.h` | 2-2-2 composite/VGA DAC driver (RP2350 PicoMite). |
 | `RGB121.c/.h` | RGB121 (3-bit) framebuffer colour format. |
 | `Touch.c/.h` | Touch panel (resistive + capacitive FT6x36 / GT911) and gesture recognition. |

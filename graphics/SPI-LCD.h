@@ -157,8 +157,17 @@
 #define VGA222X320 60
 #define VGA222X720 61
 #define VGA222X400 62
+#ifdef PICOMITEPRESTO
+/* The Presto's panel (graphics/ST7701.c), at its own size and at half of it with each pixel doubled: buffered panels
+   too, so NEXTGEN is below them, and not one of them, as restorepanel (FrameBuffer.c) takes only the types above it */
+#define PRESTO480 78
+#define PRESTO240 79
+#define NEXTGEN 77
+#define ST7796SPBUFF 80
+#else
 #define ST7796SPBUFF 80
 #define NEXTGEN ST7796SPBUFF
+#endif
 #define ST7365PBUFF 81
 #define ILI9341BUFF 82
 #define ST7796SBUFF 83

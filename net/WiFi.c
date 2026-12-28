@@ -422,7 +422,7 @@
         bool notice = !CurrentLinePtr && !LoaderActive && !wj.waited;
         if (WifiJoining == 2)
         {
-#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
             if (notice || wj.waited)
             {
                 extern void BootNTP(void);

@@ -495,6 +495,10 @@ void CYW43Report(void);   // say so once, if it failed
 void PicoCalcRadioMissing(void); // no radio answered at boot: the Waveshare's pins next, or OPTION RADIO NONE
 void PicoCalcFixed(void);         // the build's fixed settings (core/MM_Misc.c), at every boot and in its preset
 #endif
+#ifdef PICOMITEPRESTO
+void PrestoFixed(void); // the build's fixed settings (core/MM_Misc.c), at every boot and in its preset
+void TestPresto(void);  // its preset, on the first boot
+#endif
 #endif
 int codemap(int pin);
 int codecheck(unsigned char *line);

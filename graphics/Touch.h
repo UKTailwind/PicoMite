@@ -72,8 +72,13 @@
  * capacitive panel and supply their own touch stubs in GUI.c). */
 #ifdef PICOMITEVGA
 #define TOUCH_DOWN (Option.TOUCH_IRQ ? (!(PinRead(Option.TOUCH_IRQ))) : 0)
+#elif defined(PICOMITEPRESTO)
+#define TOUCH_DOWN (Option.TOUCH_IRQ ? PrestoTouchDown() : 0) /* (Touch.c: its INT may only pulse) */
+#define TOUCH_UP (!PrestoTouchDown())
+int PrestoTouchDown(void);
 #else
 #define TOUCH_DOWN (Option.TOUCH_IRQ ? (Option.TOUCH_CAP == 2 ? GT911TouchDown() : !(PinRead(Option.TOUCH_IRQ))) : 0)
+#define TOUCH_UP PinRead(Option.TOUCH_IRQ) /* a resistive or FT6X36 panel's pen is up */
 #endif
 
 /* ==============================================================================================================
@@ -81,7 +86,11 @@
  * ============================================================================================================== */
 
 // I2C Address
+#ifdef PICOMITEPRESTO
+#define FT6X36_ADDR 0x48 // (the Presto's, with the FT6236's registers)
+#else
 #define FT6X36_ADDR 0x38
+#endif
 
 // Register Addresses
 #define FT6X36_REG_DEVICE_MODE 0x00

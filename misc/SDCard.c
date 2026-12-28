@@ -63,7 +63,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Connect.h"
 #include "Remove.h"
 #endif
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
 #include "pico/multicore.h"
 #endif
 #ifdef PICOMITE
@@ -142,6 +142,9 @@ uint16_t AUDIO_SPI;
 volatile uint16_t VSbuffer = 0;
 void __not_in_flash_func(DefaultAudio)(uint16_t left, uint16_t right)
 {
+#ifdef PICOMITEPRESTO
+	left = right = (left + right) >> 1; // (one piezo, on one of the slice's channels: the two sides mixed)
+#endif
 	pwm_set_both_levels(AUDIO_SLICE, (left * AUDIO_WRAP) >> 12, (right * AUDIO_WRAP) >> 12);
 }
 #if !defined(PICOMITEMIN) && !defined(NOPWMAUDIO)
@@ -415,7 +418,7 @@ void MIPS16 __not_in_flash_func(on_pwm_wrap)(void)
 {
 	static int repeatcount = 1;
 	// play a tone
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
 	__dsb();
 #endif
 	pwm_clear_irq(AUDIO_SLICE);
@@ -2755,6 +2758,17 @@ void InitReservedIO(void)
 	{
 		ExtCfg(Option.PSRAM_CS_PIN, EXT_BOOT_RESERVED, 0);
 	}
+#ifdef PICOMITEPRESTO
+	/* the panel's pins (ST7701.c), its backlight's, dark until there is a picture (PicoMite.c), and the SD card's D1 and
+	   D2, unused in its SPI mode but wired to it */
+	for (int gp = 1; gp <= 45; gp++)
+		if (gp <= 22 || (gp >= 26 && gp <= 28) || gp == 37 || gp == 38 || gp >= 44)
+			ExtCfg(PINMAP[gp], EXT_BOOT_RESERVED, 0);
+	gpio_pull_up(37);
+	gpio_pull_up(38);
+	gpio_init(45);
+	gpio_set_dir(45, GPIO_OUT);
+#endif
 #if defined(PICOMITE)
 	if (Option.LOCAL_KEYBOARD)
 	{
@@ -3602,6 +3616,18 @@ char *pinsearch(int pin)
 #ifdef rp2350
 	else if (pin == Option.PSRAM_CS_PIN)
 		strcpy(buff, "PSRAM CS");
+#ifdef PICOMITEPRESTO
+	else if (gp >= 1 && gp <= 18)
+		sprintf(buff, "LCD D%d", gp - 1);
+	else if (gp >= 19 && gp <= 22)
+		strcpy(buff, gp == 19 ? "LCD HSYNC" : gp == 20 ? "LCD VSYNC" : gp == 21 ? "LCD DE" : "LCD CLOCK");
+	else if (gp >= 26 && gp <= 28)
+		strcpy(buff, gp == 26 ? "LCD SPI CLK" : gp == 27 ? "LCD SPI MOSI" : "LCD SPI CS");
+	else if (gp == 37 || gp == 38)
+		strcpy(buff, gp == 37 ? "SD D1" : "SD D2");
+	else if (gp == 44)
+		strcpy(buff, "LCD Reset");
+#endif
 #ifdef PICOMITEPC3
 	else if (AmpSlice >= 0 && pin == PINMAP[34])
 		strcpy(buff, "AMP VOLUME");

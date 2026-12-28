@@ -403,7 +403,7 @@ extern "C"
    so the two definitions don't collide; MaxPcb and the lwipopts include
    below are still shared. The PicoMitePicoCalc and the WebMite USB likewise: they are PICOMITE builds too, and their
    budgets are in the PICOMITE block. */
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) && !defined(PICOMITEPRESTO)
 #ifdef rp2350
 #define MAX_CPU 472000 // (see the PICOMITE block)
 #else
@@ -587,6 +587,19 @@ extern "C"
       TLS change (a0e79be: only the curves TLS servers use) gave back about 18 KB, so 1648 KB, with 29.6 KB left. Options and
       A: start again on the first boot after the update. */
 #define FLASH_TARGET_OFFSET (1648 * 1024)
+#define HEAP_MEMORY_SIZE (300 * 1024)
+#define MAX_PROG_SIZE (256 * 1024)
+#elif defined(PICOMITEPRESTO)
+   /* PicoMitePresto (28 December 2026, docs/Presto_Build.md): the Pimoroni Presto, an RP2350B board with 16 MB of flash,
+      PSRAM, the CYW43 and a 480 x 480 panel sent straight from the frame buffer (graphics/ST7701.c): the PicoCalc build's
+      shape, and its 256 KB program, 2.5 MB PSRAM reserve and no Route B flash stream (below). MIN_CPU is what the panel's
+      timing needs: 47 pictures a second at 200 MHz, 60 at 252. The frame buffer comes out of this heap: 225 KB of it at
+      480 x 480, 56 KB at 240 x 240 (OPTION LCDPANEL PRESTO480 | PRESTO240). */
+#undef MIN_CPU
+#define MIN_CPU 200000
+#define MagicKey 0x7A39D614
+   /* 1586.1 KB used, so 29.9 KB left; a 300 KB heap leaves 3.8 KB of RAM margin for the stack */
+#define FLASH_TARGET_OFFSET (1616 * 1024)
 #define HEAP_MEMORY_SIZE (300 * 1024)
 #define MAX_PROG_SIZE (256 * 1024)
 #elif defined(PICOMITEBT)
@@ -960,7 +973,7 @@ extern "C"
    and the stream.  2 MB everywhere; 2.5 MB on the PC3 (Peter, 2026-10-11),
    whose 256 KB program needs 384 KB + 8 x 256 KB = 2432 KB of it.  Used by
    PicoMite.c (PSRAMsize), FileIO.c (the assertions) and psram.c (the clear). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI))
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEPRESTO) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI))
 #define PSRAM_RESERVE (2560 * 1024)
 #else
 #define PSRAM_RESERVE (2 * 1024 * 1024)
@@ -996,7 +1009,7 @@ extern "C"
 #define FNV_prime 16777619
 #define FNV_offset_basis 2166136261
 #define DISKCHECKRATE 500 // Check for SD card removal every 500ms
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) || defined(HEAPKB)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEPRESTO) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) || defined(HEAPKB)
    /* PC3: the program-text buffer (EDIT, LOAD, AUTOSAVE, LIBRARY LOAD and SAVE,
       the X/Y/ZMODEM program transfers) is 512 KB from PSRAM, room for a 256 KB
       program's source: GetTempMemory's SRAM search fails on it and falls
@@ -1139,9 +1152,9 @@ extern "C"
 #define SHARE_DMA_CTRL 11
 #ifdef rp2350
 /* OPTION SDCARD SDIO: the SD card in 4-bit SD mode on PIO1 (misc/SDIO.c, docs/SDIO_4bit_Design_Review.md), about
-   7.2 KB of flash and 0.9 KB of RAM. In every RP2350 build but the PicoMitePicoCalc, whose SD card is fixed and
-   so has no use for it. The two DMA channels are fixed, like the others above, and claimed at boot. */
-#ifndef PICOMITEPICOCALC
+   7.2 KB of flash and 0.9 KB of RAM. In every RP2350 build but the PicoMitePicoCalc and the PicoMitePresto, whose SD
+   card is fixed and so has no use for it (the Presto's is wired for it, but its SPI mode is what has been set up). The two DMA channels are fixed, like the others above, and claimed at boot. */
+#if !defined(PICOMITEPICOCALC) && !defined(PICOMITEPRESTO)
 #define SDIOCARD 1
 #define SDIO_DMA_DATA 13
 #define SDIO_DMA_CRC 14
@@ -1178,7 +1191,7 @@ extern "C"
 /* The PC3 has PSRAM by definition, so it keeps no flash stream: the area is
    empty and the system flash ends at the program (a board whose PSRAM does
    not answer runs its programs as text - RBSlotSize() is 0). */
-#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) // (USBWIFI: PICOUSBRP2350's, which may have no PSRAM)
+#if defined(PICOMITEPC3) || defined(PICOMITEPICOCALC) || defined(PICOMITEPRESTO) || (defined(PICOMITEWEBUSB) && !defined(USBWIFI)) // (USBWIFI: PICOUSBRP2350's, which may have no PSRAM)
 #define RB_STREAM_FLASH_SLOTS 0
 #else
 #define RB_STREAM_FLASH_SLOTS RB_STREAM_SLOTS
@@ -1219,11 +1232,11 @@ extern "C"
 /* PicoCalc support as a whole: the southbridge keyboard driver, the battery
  * and BIOS-version readers, the two backlight channels, TestPicoCalc() and the
  * OPTION ... PICOCALC configuration. Excluded from the cut-down MIN build,
- * which has no room for a platform it is never flashed onto - and excluding it
+ * which has no room for a platform it is never flashed onto, and from the PicoMitePresto, a machine of its own - and excluding it
  * here is only half the job, so every site that names PICOCALC, CONFIG_PICOCALC
  * or "PicoCalc" outside this gate (the OPTION parser, OPTION LIST, the platform
  * listing) carries the same #if. */
-#define PICOCALC ((defined(PICOMITE) || defined(PICOMITEWEB)) && !defined(USBKEYBOARD) && !defined(PICOMITEMIN))
+#define PICOCALC ((defined(PICOMITE) || defined(PICOMITEWEB)) && !defined(USBKEYBOARD) && !defined(PICOMITEMIN) && !defined(PICOMITEPRESTO))
 /* KEYDOWN() served from the PicoCalc's own keyboard: CheckPicoCalcKeyboard()
  * keeps a held-key table and drains several FIFO events per poll instead of
  * one. Confined to the four variants a PicoCalc is actually built as - PICO,

@@ -391,6 +391,10 @@ extern "C"
                    is set at boot when no radio answers (PicoCalcRadioMissing). One byte from extensions[]. */
                 uint8_t Radio;
         unsigned char extensions[53]; // (58 before DST and ClockFlags, 59 before SDIO, 60 before TimeZone)
+#elif defined(PICOMITEPRESTO)
+                /* The PicoMitePresto defines PICOMITE and PICOMITEWEB, so the two slots at 60 coexist as on the
+                   PicoMitePicoCalc (4 bytes, from extensions[]), so that the struct stays 896 bytes. */
+        unsigned char extensions[54];
 #elif defined(PICOMITEWEBUSB)
                 /* The WebMite USB RP2350 defines PICOMITE and PICOMITEWEB, so the two slots at 60 coexist as on the
                    PicoMitePicoCalc (4 bytes), and it has a USB mouse, so mousespeed, which the plain WebMite keeps in

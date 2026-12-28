@@ -131,8 +131,13 @@ const struct Displays display_details[] = {
 	{75, "Dummy", 0, 0, 0, 0, 0, 0, 0},
 	{76, "Dummy", 0, 0, 0, 0, 0, 0, 0},
 	{77, "Dummy", 0, 0, 0, 0, 0, 0, 0},
+#ifdef PICOMITEPRESTO
+	{78, "PRESTO480", 0, 480, 480, 16, 0, 0, 0}, // (SPI-LCD.h)
+	{79, "PRESTO240", 0, 240, 240, 16, 0, 0, 0},
+#else
 	{78, "Dummy", 0, 0, 0, 0, 0, 0, 0},
 	{79, "Dummy", 0, 0, 0, 0, 0, 0, 0},
+#endif
 	{80, "ST7796SPBUFF", 60000000, 320, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE},
 #ifdef PICOMITEPICOCALC
 	{81, "ST7365PBUFF", 75000000, 320, 320, 16, 0, SPI_POLARITY_LOW, SPI_PHASE_1EDGE}, // (72.7 MHz at its fixed 436: PicoCalcFixed)
@@ -487,7 +492,7 @@ void MIPS16 InitDisplaySPI(int InitOnly)
 	{
 //        SPI2on();
 // open the SPI port and reserve the I/O pins
-#if PICOMITERP2350
+#if PICOMITERP2350 && !defined(PICOMITEPRESTO) // (the Presto's panel is set up by core 1: ST7701Start)
 		if (Option.SYSTEM_CLK != Option.LCD_CLK)
 		{ // configure the LCD SPI pins
 			gpio_set_function(LCD_CLK_PIN, GPIO_FUNC_SPI);
@@ -3073,7 +3078,12 @@ static const uint8_t __not_in_flash("rgb332_tables") BLUE_LUT_RAM[4] = {0, 10, 2
 static const uint8_t __not_in_flash("rgb332_tables") SCALE3_LUT_RAM[8] = {0, 36, 73, 109, 146, 182, 219, 255};
 static const uint8_t __not_in_flash("rgb332_tables") SCALE2_LUT_RAM[4] = {0, 85, 170, 255};
 #endif
+#ifdef PICOMITEPRESTO
+#include "ST7701.h"
+static uint32_t __attribute__((aligned(1024))) RGB332_LUT[256] = {0}; // (the panel's PIO reads it, and makes its addresses)
+#else
 static uint32_t RGB332_LUT[256] = {0};
+#endif
 static uint32_t remap_LUT[256] = {0};
 /* RGB332_LUT made (by copybuffertoscreen's first copy, or RGB332Table): the test was RGB332_LUT[255] == 0, white
    in the default table, so a palette with black at 255 (an app's, or MAP 255 = 0 : MAP SET) had the table remade,
@@ -3107,10 +3117,14 @@ void init_RGB332_to_RGB565_LUT(void)
 #endif
 
 		// Your bit order mapping:
+#ifdef PICOMITEPRESTO
+		RGB332_LUT[i] = remap_LUT[i] = ST7701Entry(r5 << 19 | g6 << 10 | b5 << 3);
+#else
 		if ((Option.DISPLAY_TYPE & 0xFC) != SSD1963_5_16BUFF)
 			RGB332_LUT[i] = remap_LUT[i] = RGB565(r5 << 19 | g6 << 10 | b5 << 3);
 		else
 			RGB332_LUT[i] = remap_LUT[i] = (r5 << 11 | g6 << 5 | b5);
+#endif
 	}
 }
 
@@ -3214,6 +3228,9 @@ void fun_map(void)
    (Peter, 9 December 2026). */
 static uint32_t RGB332Entry(uint32_t rgb)
 {
+#ifdef PICOMITEPRESTO
+	return ST7701Entry(rgb);
+#endif
 	uint32_t r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
 	if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
 		return (b << 16) | (g << 8) | r;
@@ -3277,6 +3294,14 @@ void RGB332SetColour(int i, uint32_t rgb)
 {
 	RGB332_LUT[i] = RGB332Entry(rgb);
 }
+#ifdef PICOMITEPRESTO
+void PrestoPalette(void) // (core 1, before it starts the panel: ST7701.c)
+{
+	RGB332_LUT_made = true;
+	init_RGB332_to_RGB565_LUT();
+	ST7701Palette = RGB332_LUT;
+}
+#endif
 uint32_t *RGB332Table(void)
 {
 	if (!RGB332_LUT_made)

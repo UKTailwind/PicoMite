@@ -278,7 +278,7 @@ void NtpSetClock(int timeout)
     ntp_fetch(NTP_SERVER, timeout);
 }
 
-#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
 /* The PicoMitePicoCalc's and the WebMiteRP2350USB's clock at boot, once the WiFi has joined (neither has an RTC, and
    curl's HTTPS checks certificates against the clock; the radio's times read it too; Peter, 3 and 8 December 2026):
    NTP from the default server. Its status lines are not printed; a

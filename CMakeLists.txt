@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.13)
 
 # Valid builds are PICO, PICOUSB, PICOMIN, VGA, VGAUSB, WEB,
 # PICORP2350, PICOUSBRP2350, VGARP2350, VGAUSBRP2350, WEBRP2350, PICOCALC, HDMI, HDMIUSB,
-# PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB, PC3, WEBUSBRP2350, HDMIUSBWIFI.
+# PICOBTRP2350, PICOBTHRP2350, HDMIBTH, HDMIWEB, PC3, WEBUSBRP2350, HDMIUSBWIFI, PRESTO.
 set(VALID_COMPILE_VARIANTS
 	PICO
 	PICOUSB
@@ -23,6 +23,7 @@ set(VALID_COMPILE_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -197,6 +198,7 @@ set(RP2350_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -226,6 +228,7 @@ set(WEB_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 	PICOUSBRP2350 # (Peter, 18 December 2026: the WiFi on a USB adapter, "for users who want an LCD rather than hdmi")
@@ -240,6 +243,7 @@ set(GUI_VARIANTS
 	PICOBTRP2350
 	PICOBTHRP2350
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 )
 
@@ -270,6 +274,7 @@ set(UPNG_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -287,6 +292,7 @@ set(RAYCASTER_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -324,6 +330,7 @@ set(THREADS_VARIANTS
 	HDMIBTH
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -359,6 +366,7 @@ set(PICOMITE_VARIANTS
 	PICOBTRP2350
 	PICOBTHRP2350
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 )
 
@@ -372,6 +380,7 @@ set(PICO_MULTICORE_VARIANTS
 	PICOBTRP2350
 	PICOBTHRP2350
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 )
 
@@ -389,6 +398,7 @@ set(PICO_RAND_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -406,6 +416,7 @@ set(USES_SUBPROFILE_VARIANTS
 	HDMIWEB
 	PC3
 	PICOCALC
+	PRESTO
 	WEBUSBRP2350
 	HDMIUSBWIFI
 )
@@ -418,6 +429,10 @@ compile_is_in(IS_WEBRP2350 WEBRP2350)
 # Waveshare RP2350B-Plus-W). It is in every list WEBRP2350 is in, and PICOMITE_VARIANTS and the others the
 # PicoMite RP2350 is in for the display; its own block below gives PICOMITE and PICOMITEPICOCALC.
 compile_is_in(IS_PICOCALC PICOCALC)
+# PRESTO = the PicoMitePresto build (28 December 2026, docs/Presto_Build.md): the PicoCalc build's shape for the Pimoroni
+# Presto, whose panel is sent straight from the frame buffer (graphics/ST7701.c). It is in every list PICOCALC is in but
+# LOADER_VARIANTS; its own block below gives PICOMITE and PICOMITEPRESTO.
+compile_is_in(IS_PRESTO PRESTO)
 # WEBUSBRP2350 = the WebMite USB RP2350 (7 December 2026, docs/Loader_More_Builds_Review.md): the PC3's WiFi, lwIP,
 # TLS, USB host and loadable programs with the PicoMite RP2350's display stack (the SPI and parallel panels, the
 # buffered ones and core 1's UpdateCore) in place of HDMI: PICOUSBRP2350 with WiFi, as the PicoCalc build is the
@@ -491,7 +506,7 @@ endif()
 # PICOMITEMIN, but HDMIWEB is an HDMI graphics build (like HDMIBTH) and its
 # Raycaster needs Turtle's fill_patterns[], so keep it on for HDMIWEB.
 set(USES_TURTLE TRUE)
-if((IS_WEB OR IS_PICOMIN) AND NOT (IS_HDMIWEB OR IS_PC3 OR IS_PICOCALC OR IS_WEBUSB))
+if((IS_WEB OR IS_PICOMIN) AND NOT (IS_HDMIWEB OR IS_PC3 OR IS_PICOCALC OR IS_PRESTO OR IS_WEBUSB))
 	set(USES_TURTLE FALSE)
 endif()
 
@@ -515,7 +530,7 @@ endif()
 # RP2350B + CYW43 board.
 if(IS_RP2350)
 	set(PICO_PLATFORM rp2350)
-	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC OR IS_WEBUSB) AND NOT IS_USBWIFI)
+	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_BT OR IS_BTH OR IS_PICOCALC OR IS_PRESTO OR IS_WEBUSB) AND NOT IS_USBWIFI)
 		set(_PM_BOARD pimoroni_pico_plus2_w_rp2350)
 	else()
 		set(_PM_BOARD pimoroni_pga2350)
@@ -695,7 +710,7 @@ if(HAS_GUI OR IS_HDMI OR (IS_VGA AND IS_RP2350))
 	target_sources(PicoMite PRIVATE graphics/GUI.c)
 endif()
 
-if(COMPILE STREQUAL "PICOUSBRP2350" OR COMPILE STREQUAL "PICORP2350" OR COMPILE STREQUAL "PICOBTRP2350" OR COMPILE STREQUAL "PICOBTHRP2350" OR IS_PICOCALC OR IS_WEBUSB)
+if(COMPILE STREQUAL "PICOUSBRP2350" OR COMPILE STREQUAL "PICORP2350" OR COMPILE STREQUAL "PICOBTRP2350" OR COMPILE STREQUAL "PICOBTHRP2350" OR IS_PICOCALC OR IS_PRESTO OR IS_WEBUSB)
 	target_sources(PicoMite PRIVATE graphics/VGA222.c)
 endif()
 
@@ -988,7 +1003,7 @@ if(IS_RP2350)
 	)
 endif()
 
-if(IS_PICOMITE AND NOT IS_BT AND NOT IS_BTH AND NOT IS_PICOCALC AND NOT IS_WEBUSB)
+if(IS_PICOMITE AND NOT IS_BT AND NOT IS_BTH AND NOT IS_PICOCALC AND NOT IS_PRESTO AND NOT IS_WEBUSB)
 	target_compile_definitions(PicoMite PRIVATE
 		PICOMITE
 		PICO_HEAP_SIZE=0x800
@@ -1136,7 +1151,7 @@ if(IS_WEB)
 			PICO_CORE0_STACK_SIZE=0x2000
 		)
 	endif()
-	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC OR IS_WEBUSB) AND NOT IS_USBWIFI)
+	if((IS_WEBRP2350 OR IS_HDMIWEB OR IS_PICOCALC OR IS_PRESTO OR IS_WEBUSB) AND NOT IS_USBWIFI)
 		# OPTION CYW43 PINS: the radio's pins are set at run time
 		# (cyw43_set_pins_wl, InitCYW43PIO). The RP2040 WebMite keeps them fixed.
 		target_compile_definitions(PicoMite PRIVATE CYW43_PIN_WL_DYNAMIC=1)
@@ -1165,7 +1180,7 @@ if(IS_WEB)
 		else()
 			target_compile_definitions(PicoMite PRIVATE CYW43_HOST_NAME="PicoMiteHDMIWEB")
 		endif()
-	elseif(NOT IS_PC3 AND NOT IS_PICOCALC AND NOT IS_WEBUSB)
+	elseif(NOT IS_PC3 AND NOT IS_PICOCALC AND NOT IS_PRESTO AND NOT IS_WEBUSB)
 		target_compile_definitions(PicoMite PRIVATE
 			CYW43_HOST_NAME="WebMite"
 		)
@@ -1207,6 +1222,21 @@ if(IS_PICOCALC)
 		GUICONTROLS
 		CYW43_HOST_NAME="PicoMitePicoCalc"
 	)
+endif()
+
+if(IS_PRESTO)
+	# PicoMitePresto: PICOMITE for the PicoMite RP2350's display code paths (as the PicoCalc build), PICOMITEPRESTO for the
+	# places where it and PICOMITEWEB meet and for the board itself: its panel, pins, touch and piezo.
+	target_compile_definitions(PicoMite PRIVATE
+		PICOMITE
+		PICOMITEPRESTO
+		GUICONTROLS
+		CYW43_HOST_NAME="PicoMitePresto"
+	)
+	target_sources(PicoMite PRIVATE graphics/ST7701.c)
+	foreach(_pio palette parallel timing)
+		pico_generate_pio_header(PicoMite ${CMAKE_CURRENT_LIST_DIR}/graphics/presto/st7701_${_pio}.pio)
+	endforeach()
 endif()
 
 if(IS_WEBUSB)

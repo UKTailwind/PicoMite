@@ -40,7 +40,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Hardware_Includes.h"
 #include "Turtle.h"
 #include "hardware/flash.h"
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
 #include "pico/multicore.h"
 #endif
 
@@ -2903,7 +2903,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
                 }
                 if (g_TempMemoryIsChanged)
                     ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
                 if (core1stack[0] != 0x12345678)
                     error("CPU2 Stack overflow");
 #endif

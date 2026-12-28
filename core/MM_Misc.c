@@ -3207,7 +3207,11 @@ void MIPS16 printoptions(void)
         PO3Int("DISPLAY", Option.Height, Option.Width);
     if (Option.DISPLAY_TYPE == DISP_USER)
         PO3Int("LCDPANEL USER", HRes, VRes);
-#if PICOMITERP2350
+#ifdef PICOMITEPRESTO
+    PO2Str("LCDPANEL", display_details[Option.DISPLAY_TYPE].name); // (nothing else of it to choose)
+    if (0)
+    {
+#elif PICOMITERP2350
     if (Option.DISPLAY_TYPE > I2C_PANEL && (Option.DISPLAY_TYPE < DISP_USER || (Option.DISPLAY_TYPE >= NEXTGEN && Option.DISPLAY_TYPE < SSD1963_5_12BUFF)))
     {
 #else
@@ -4178,6 +4182,57 @@ void PicoCalcFixed(void)
     Option.SD_MISO_PIN = 21;
 }
 #endif
+#ifdef PICOMITEPRESTO
+/* The panel at 480 x 480 or 240 x 240, and the touch calibration that goes with it: the controller gives the panel's own
+   480 x 480. No calibration is both zeros at 0, so y's is at -1, with its scale a little less: (y + 1) * 0.998 is y and a
+   fraction for every line, and so with half of it. */
+static void PrestoPanel(int type)
+{
+    Option.DISPLAY_TYPE = type;
+    Option.TOUCH_SWAPXY = 0;
+    Option.TOUCH_XZERO = 0;
+    Option.TOUCH_YZERO = -1;
+    Option.TOUCH_XSCALE = type == PRESTO480 ? 1.0 : 0.5;
+    Option.TOUCH_YSCALE = type == PRESTO480 ? 0.998 : 0.499;
+}
+/* The PicoMitePresto's fixed settings, as the PicoCalc's above: all this is wired on the board. OPTION LCDPANEL PRESTO480
+   and PRESTO240, OPTION LCDPANEL CONSOLE and NOCONSOLE, OPTION CPUSPEED, OPTION AUDIO and GUI CALIBRATE still work.
+   Portrait because the frame buffer is then scrolled by where the panel starts in it (ScrollLCDMEM332). */
+void PrestoFixed(void)
+{
+    if (Option.DISPLAY_TYPE != PRESTO480 && Option.DISPLAY_TYPE != PRESTO240)
+        PrestoPanel(PRESTO480);
+    Option.DISPLAY_ORIENTATION = PORTRAIT;
+    Option.DISPLAY_BL = PINMAP[45];
+    Option.LCD_CD = Option.LCD_CS = Option.LCD_Reset = 0; // (the panel's pins are ST7701.c's)
+    Option.LCD_CLK = Option.LCD_MOSI = Option.LCD_MISO = 0;
+    Option.Refresh = 1;
+    Option.PSRAM_CS_PIN = PINMAP[47];
+    Option.CYW43_ON = Option.CYW43_D = Option.CYW43_CS = Option.CYW43_CLK = 0; // (the SDK's: GP23, 24, 25 and 29)
+    Option.LOCAL_KEYBOARD = 0;
+    Option.KeyboardConfig = NO_KEYBOARD;
+    Option.KEYBOARD_CLOCK = 0;
+    Option.KEYBOARD_DATA = 0;
+    Option.SYSTEM_I2C_SDA = PINMAP[30];
+    Option.SYSTEM_I2C_SCL = PINMAP[31];
+    Option.SYSTEM_I2C_SLOW = 0;
+    Option.TOUCH_CAP = 1;
+    Option.TOUCH_IRQ = PINMAP[32];
+    Option.TOUCH_CS = PINMAP[42]; // (its reset)
+    Option.CombinedCS = 0;
+    Option.SDIO = 0;
+    Option.SD_CS = PINMAP[39];
+    Option.SD_CLK_PIN = PINMAP[34];
+    Option.SD_MOSI_PIN = PINMAP[35];
+    Option.SD_MISO_PIN = PINMAP[36];
+}
+/* The first boot, and the one after OPTION RESET: the preset */
+void MIPS16 TestPresto(void)
+{
+    if (!*Option.platform)
+        configure((unsigned char *)"PRESTO", true);
+}
+#endif
 void MIPS16 configure(unsigned char *p, bool noask)
 {
     bool format = false;
@@ -4232,6 +4287,9 @@ void MIPS16 configure(unsigned char *p, bool noask)
             MMPrintString("PICO BACKPACK\r\n");
 #if PICOCALC
             MMPrintString("PicoCalc\r\n");
+#endif
+#ifdef PICOMITEPRESTO
+            MMPrintString("Presto\r\n");
 #endif
 #ifndef PICOMITEWEB
             MMPrintString("RP2040-LCD-1.28\r\n");
@@ -4842,6 +4900,26 @@ void MIPS16 configure(unsigned char *p, bool noask)
             doreset(noask ? 2 : format);
         }
 #endif // PICOCALC
+#ifdef PICOMITEPRESTO
+        if (checkstring(p, (unsigned char *)"PRESTO"))
+        {
+            format = testMODBUFF(true, 192, noask);
+            Option.CPU_Speed = 252000;
+            Option.ColourCode = 1;
+            Option.DISPLAY_CONSOLE = 1;
+            PrestoPanel(PRESTO480);
+            PrestoFixed();
+            /* one piezo, on GP43 (PWM 9B): GP42, the slice's other pin, is the touch controller's reset */
+            Option.AUDIO_L = Option.AUDIO_R = PINMAP[43];
+            Option.AUDIO_SLICE = checkslice(PINMAP[43], PINMAP[43], 1);
+            strcpy((char *)Option.platform, "Presto");
+            SaveOptions();
+            if (!noask)
+                printoptions();
+            uSec(100000);
+            doreset(noask ? 2 : format);
+        }
+#endif
         if (checkstring(p, (unsigned char *)"GAMEMITE"))
         {
             format = testMODBUFF(true, 192, false);
@@ -6138,6 +6216,9 @@ void MIPS16 cmd_option(void)
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
 #endif
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             Option.PSRAM_CS_PIN = 0;
@@ -6267,6 +6348,9 @@ void MIPS16 cmd_option(void)
     {
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
 #endif
         if (CurrentLinePtr)
             StandardError(10);
@@ -7580,6 +7664,17 @@ void MIPS16 cmd_option(void)
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
 #endif
+#ifdef PICOMITEPRESTO
+        /* OPTION LCDPANEL PRESTO480 | PRESTO240: the panel at its own size, or at half of it, with 169 KB more heap */
+        int type = checkstring(tp, (unsigned char *)"PRESTO480") ? PRESTO480 : checkstring(tp, (unsigned char *)"PRESTO240") ? PRESTO240 : 0;
+        if (!type)
+            error("PRESTO480 or PRESTO240 on the PicoMitePresto");
+        if (CurrentLinePtr)
+            StandardError(10);
+        PrestoPanel(type);
+        SaveOptions();
+        SoftReset(SOFT_RESET);
+#endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
             if (CurrentLinePtr)
@@ -7634,6 +7729,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"TOUCH");
     if (tp)
     {
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed; GUI CALIBRATE still works)
+#endif
         if (CurrentLinePtr)
             StandardError(10);
         if (checkstring(tp, (unsigned char *)"DISABLE"))
@@ -8173,7 +8271,11 @@ void MIPS16 cmd_option(void)
         pin2 = getpinarg(argv[2]);
         if (ExtCurrentConfig[pin2] != EXT_NOT_CONFIG)
             StandardErrorParam2(27, pin2, pin2);
+#ifdef PICOMITEPRESTO
+        slice = checkslice(pin1, pin2, pin1 == pin2); // (OPTION AUDIO GP43,GP43: its one piezo)
+#else
         slice = checkslice(pin1, pin2, 0);
+#endif
         if ((PinDef[Option.DISPLAY_BL].slice & 0x7f) == slice)
             error("Channel in use for backlight");
         Option.AUDIO_L = pin1;
@@ -8194,6 +8296,9 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"CYW43 PINS");
     if (tp)
     {
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
+#endif
         const int board[4] = {CYW43_DEFAULT_PIN_WL_REG_ON, CYW43_DEFAULT_PIN_WL_DATA_OUT, CYW43_DEFAULT_PIN_WL_CS, CYW43_DEFAULT_PIN_WL_CLOCK};
         int gp[4], pin[4];
         bool isboard = true;
@@ -8242,6 +8347,9 @@ void MIPS16 cmd_option(void)
     {
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
 #endif
         int pin1, pin2, channel = -1;
         if (checkstring(tp, (unsigned char *)"DISABLE"))
@@ -8430,6 +8538,9 @@ void MIPS16 cmd_option(void)
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
 #endif
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
+#endif
         int pin1, pin2, pin3;
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
@@ -8483,6 +8594,9 @@ void MIPS16 cmd_option(void)
     {
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
 #endif
         if (checkstring(tp, (unsigned char *)"DISABLE"))
         {
@@ -8771,6 +8885,8 @@ void MIPS16 fun_device(void)
     strcpy((char *)sret, "PicoMiteBT");
 #elif defined(PICOMITEBTH)
     strcpy((char *)sret, "PicoMiteBTH");
+#elif defined(PICOMITEPRESTO)
+    strcpy((char *)sret, "PicoMitePresto");
 #elif defined(PICOMITEPICOCALC)
     strcpy((char *)sret, "PicoMitePicoCalc");
 #else
@@ -8778,7 +8894,7 @@ void MIPS16 fun_device(void)
 #endif
 #endif
 #ifdef PICOMITEWEB
-#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEHDMIWEB) && !defined(PICOMITEPICOCALC) && !defined(PICOMITEWEBUSB) && !defined(PICOMITEPRESTO)
     /* HDMIWEB also defines PICOMITEWEB but is an HDMI build, and the HDMI
        block above has already set "PicoMiteHDMIWEB".  Without this guard
        that gets overwritten here and MM.DEVICE$ answers "WebMite".  Same
@@ -10351,6 +10467,9 @@ void MIPS16 cmd_cpu(void)
     {
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
+#endif
+#ifdef PICOMITEPRESTO
+        error("Fixed on the PicoMitePresto"); // (PrestoFixed)
 #endif
 #ifdef PICOMITEVGA
         /* VGA/HDMI builds drive the pixel clock from clk_sys, so the CPU

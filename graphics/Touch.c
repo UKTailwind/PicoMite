@@ -41,7 +41,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "pico/cyw43_arch.h"
 #endif
 
-#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
+#if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB) || defined(PICOMITEPRESTO)
 #include "pico/multicore.h"
 extern mutex_t frameBufferMutex;
 #endif
@@ -143,6 +143,31 @@ static void GT911Poll(void)
         gt911_up_us = 0;
     }
 }
+
+#ifdef PICOMITEPRESTO
+/**
+ * Pen-down test for the Presto's controller. Its INT is low for a touch, held or in pulses (Pimoroni's driver allows for
+ * both), so once it has been low the pen is down until the controller counts no contacts, asked every 10 ms.
+ */
+int PrestoTouchDown(void)
+{
+    static bool down = false;
+    static uint64_t asked = 0;
+    uint64_t now = time_us_64();
+    if (!PinRead(Option.TOUCH_IRQ))
+    {
+        down = true;
+        asked = now;
+    }
+    else if (down && now - asked >= 10000)
+    {
+        asked = now;
+        int n = readRegister8(FT6X36_ADDR, FT6X36_REG_NUM_TOUCHES) & 0x0F;
+        down = !mmI2Cvalue && (n == 1 || n == 2);
+    }
+    return down;
+}
+#endif
 
 /**
  * Pen-down test for the GT911, used by the TOUCH_DOWN macro in place of
@@ -346,6 +371,13 @@ void MIPS16 InitTouch(void)
         PinSetBit(CAP_RESET, LATSET);
         uSec(500000);
 
+#ifdef PICOMITEPRESTO
+        /* The Presto's controller is at an address of its own, so it may not have an FT6X36's IDs, and Pimoroni's driver
+           reads its touches without setting anything in it: so only that it answers is checked, and it is left as it is */
+        readRegister8(FT6X36_ADDR, FT6X36_REG_NUM_TOUCHES);
+        if (mmI2Cvalue)
+            MMPrintString("Touch panel not found\r\n");
+#else
         // Verify panel ID
         if (readRegister8(FT6X36_ADDR, FT6X36_REG_PANEL_ID) != FT6X36_VENDID)
         {
@@ -366,6 +398,7 @@ void MIPS16 InitTouch(void)
         WriteRegister8(FT6X36_ADDR, FT6X36_REG_CTRL, 0x00);
         WriteRegister8(FT6X36_ADDR, FT6X36_REG_THRESHHOLD, Option.THRESHOLD_CAP);
         WriteRegister8(FT6X36_ADDR, FT6X36_REG_TOUCHRATE_ACTIVE, 0x01);
+#endif
 
         TOUCH_GETIRQTRIS = 1;
     }
@@ -668,7 +701,7 @@ int __not_in_flash_func(GetTouch)(int y)
     }
 
     // Check if pen is down
-    if (PinRead(Option.TOUCH_IRQ))
+    if (TOUCH_UP)
     {
         TOUCH_GETIRQTRIS = 1;
         return TOUCH_ERROR;
@@ -799,7 +832,7 @@ int __not_in_flash_func(GetTouchN)(int point, int axis)
     }
 
     // Resistive / FT6X36: pen-down is the INT pin level.
-    if (PinRead(Option.TOUCH_IRQ))
+    if (TOUCH_UP)
     {
         TOUCH_GETIRQTRIS = 1;
         return TOUCH_ERROR;
@@ -890,7 +923,7 @@ int __not_in_flash_func(GetTouchCount)(void)
     }
 
     // Resistive / FT6X36: pen-down is the INT pin level.
-    if (PinRead(Option.TOUCH_IRQ))
+    if (TOUCH_UP)
     {
         TOUCH_GETIRQTRIS = 1;
         return 0;
