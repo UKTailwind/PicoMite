@@ -3,17 +3,17 @@ Here is a Sinclair ZX81 emulator for the Colour Maximite 2 and the PicoMite, for
 
 It has 1 to 48 KB of memory, high resolution graphics, ZonX and QuickSilva sound, Chroma colour, gamepads, and [FONT=Courier]LOAD[/FONT] and [FONT=Courier]SAVE[/FONT] to the SD card.
 
-[B]This is a test version.[/B] It runs at the ZX81's full speed on a Pico Computer 3 at 315 MHz, with over 40% of the time to spare. The CMM2 version has only been run in a simulation on a PC so far, so yours may be the first real CMM2 it meets. Save your work first.
+[B]This is a test version.[/B] It runs at the ZX81's full speed on a Pico Computer 3 and on a PicoCalc, with time to spare. The CMM2 version has only been run in a simulation on a PC so far, so yours may be the first real CMM2 it meets. Save your work first.
 
 [B]You need[/B]
 
-• [B]CMM2:[/B] firmware 8.00.00RC7.
-• [B]PicoMite:[/B] firmware 8.00.00RC9 and a board with PSRAM and HDMI, set to [FONT=Courier]OPTION RESOLUTION 640x480[/FONT]. The Pico Computer 3 is the only one tried. I would like to hear about others, the PicoCalc included.
-• A USB keyboard.
+• [B]CMM2:[/B] firmware 8.00.00RC7 and a USB keyboard.
+• [B]PicoMite:[/B] firmware 8.00.00RC9 and a board with PSRAM and HDMI, set to [FONT=Courier]OPTION RESOLUTION 640x480[/FONT], and a USB keyboard. The Pico Computer 3 is the only HDMI board tried, so I would like to hear about others.
+• [B]PicoCalc:[/B] firmware 8.00.00RC9 and a processor module with PSRAM. It uses the PicoCalc's own screen and keys.
 
 [B]To install it[/B]
 
-1. Unzip [FONT=Courier]ZX81_Emulator_Test.zip[/FONT]. Copy the [FONT=Courier]zx81[/FONT] folder inside [FONT=Courier]CMM2[/FONT] to the root of A: on a CMM2, or the one inside [FONT=Courier]PicoMite[/FONT] to the root of B: on a PicoMite. The two are not the same, and the wrong one is refused.
+1. Unzip [FONT=Courier]ZX81_Emulator_Test.zip[/FONT]. Copy the [FONT=Courier]zx81[/FONT] folder inside [FONT=Courier]CMM2[/FONT] to the root of A: on a CMM2, or the one inside [FONT=Courier]PicoMite[/FONT] to the root of B: on a PicoMite or a PicoCalc. The two are not the same, and the wrong one is refused.
 2. Add the ZX81's ROM, which is still copyright and so is not in the zip. On a PC, open the address below and save the page in the [FONT=Courier]zx81[/FONT] folder as [FONT=Courier]zx81rom.h[/FONT]. The emulator reads it as it is. You download it at your own risk.
 3. Copy your programs to the same folder: .p, .81 or .p81 files, or .o and .80 for the ZX80. www.zx81stuff.org.uk has a large collection of ZX81 tapes.
 
@@ -21,7 +21,7 @@ It has 1 to 48 KB of memory, high resolution graphics, ZonX and QuickSilva sound
 
 For the ZX80, save [FONT=Courier]zx80rom.h[/FONT] from the same place as well.
 
-[B]To start it[/B] on a PicoMite (on a CMM2 it is A: in place of B:):
+[B]To start it[/B] on a PicoMite or a PicoCalc (on a CMM2 it is A: in place of B:):
 
 [CODE]RUN "B:/zx81/zx81.app"[/CODE]
 
@@ -44,6 +44,8 @@ RUN "B:/zx81/zx81.app", "-zx80"[/CODE]
 • [B]F6 and F7[/B] change the settings, such as the sound and the memory
 • [B]F8[/B] and then Enter goes back to MMBasic
 • [B]F9[/B] saves a snapshot, which F2 loads
+
+On a PicoCalc, F6 to F9 are Shift with F1 to F4, so Shift+F3 is the one that leaves.
 
 [FONT=Courier]README.txt[/FONT] in the zip has the rest.
 

@@ -2,19 +2,21 @@ A Sinclair ZX81 and ZX80 for the Colour Maximite 2 and the PicoMite
 ===================================================================
 TEST VERSION, 28 December 2026
 
-It has been run on a Pico Computer 3. The Colour Maximite 2's version has only
-been run in a simulation on a PC, so yours may be the first real one it meets.
-Save your work first.
+It has been run on a Pico Computer 3 and a PicoCalc. The Colour Maximite 2's
+version has only been run in a simulation on a PC, so yours may be the first
+real one it meets. Save your work first.
 
 
 What you need
 -------------
-Colour Maximite 2   firmware 8.00.00RC7. Any generation.
+Colour Maximite 2   firmware 8.00.00RC7, any generation, and a USB keyboard.
 PicoMite            firmware 8.00.00RC9 on a board with PSRAM and HDMI: the
                     Pico Computer 3 (tried), the Pico Computer 2, or another
-                    (not tried), with OPTION RESOLUTION 640x480. The PicoCalc
-                    has not been tried.
-Both                a USB keyboard, and the ZX81's ROM (see 2).
+                    (not tried), with OPTION RESOLUTION 640x480 and a USB
+                    keyboard.
+PicoCalc            firmware 8.00.00RC9 and a processor module with PSRAM
+                    (tried). It uses the PicoCalc's own screen and keys.
+All of them         the ZX81's ROM (see 2).
 
 
 Installing
@@ -22,7 +24,7 @@ Installing
 1. Copy the zx81 folder for your computer to the root of the SD card:
 
      CMM2\zx81       to   A:/zx81    on a Colour Maximite 2
-     PicoMite\zx81   to   B:/zx81    on a PicoMite
+     PicoMite\zx81   to   B:/zx81    on a PicoMite or a PicoCalc
 
    The two programs have the same name but are not the same. The wrong one is
    refused.
@@ -47,7 +49,7 @@ Installing
 Starting
 --------
    RUN "A:/zx81/zx81.app"                    on a Colour Maximite 2
-   RUN "B:/zx81/zx81.app"                    on a PicoMite
+   RUN "B:/zx81/zx81.app"                    on a PicoMite or a PicoCalc
 
    RUN "B:/zx81/zx81.app", "maze.p"          loads and runs maze.p
    RUN "B:/zx81/zx81.app", "-zx80"           is a ZX80
@@ -76,8 +78,8 @@ keyboard, and Esc to put that away. So for this program:
 
 type 10, P, "HELLO", Enter, then 20, G, 10, Enter. Then R and Enter runs it.
 
-Punctuation is where your own keyboard has it. Backspace deletes, and the
-arrows move the cursor.
+Punctuation is where your own keyboard has it. Backspace deletes (Del
+too), and the arrows move the cursor.
 
 
 The keys
@@ -93,6 +95,8 @@ The keys
    F9    save a snapshot, which F2 loads
    Ctrl+Alt+End   leave at once
 
+On a PicoCalc F6 to F9 are Shift with F1 to F4, so Shift+F3 is F8 and leaves.
+
 SAVE "NAME" writes NAME.p, over any file of that name, without asking.
 
 A gamepad presses the keys 5, 6, 7, 8 and 0. config.ini changes them, and holds
@@ -105,7 +109,8 @@ What to report
  * Does it start, and does it leave cleanly with F8?
  * Is the picture steady, and in the right place on the screen?
  * How does the sound sound? Nobody has listened to it yet.
- * Do the USB keyboard and a gamepad work? They have only been simulated.
+ * Do your keyboard (a USB one, or the PicoCalc's) and a gamepad work? They
+   have only been simulated.
  * Games that do not work, please, with their names.
 
 

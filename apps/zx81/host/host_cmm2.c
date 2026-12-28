@@ -21,7 +21,8 @@ static struct cmm2_services svc;
 static cmm2img_start start;
 
 static uint64_t now_us = 1000000, spun;
-static uint8_t page[240 * 320], pal[256 * 3];
+static int lines = 240;                          /* (LINES=320 in the environment: the PicoCalc's display) */
+static uint8_t page[320 * 320], pal[256 * 3];
 static FILE *script, *wav;
 static void (*fill)(int16_t *, uint32_t);
 static uint64_t sound_at;
@@ -50,11 +51,11 @@ static uint64_t micros(void) { if(++spun > 1000) { spun = 0; clock_to(now_us + 1
 static void delay_us(uint32_t us) { clock_to(now_us + us); }
 static void shot(const char *name) {
     FILE *f = fopen(name, "wb");
-    fprintf(f, "P6\n320 240\n255\n");
-    for(int i = 0; i < 240 * 320; i++) fwrite(pal + page[i] * 3, 1, 3, f);
+    fprintf(f, "P6\n320 %d\n255\n", lines);
+    for(int i = 0; i < lines * 320; i++) fwrite(pal + page[i] * 3, 1, 3, f);
     fclose(f);
     unsigned h = 2166136261u;
-    for(int i = 0; i < 240 * 320; i++) h = (h ^ page[i]) * 16777619u;
+    for(int i = 0; i < lines * 320; i++) h = (h ^ page[i]) * 16777619u;
     printf("shot %s %08x\n", name, h);
 }
 
@@ -91,7 +92,7 @@ static int poll(void) {
 static int con_getc(void) { return typed_i < typed_n ? (unsigned char)typed[typed_i++] : -1; }
 static int break_take(void) { return 0; }
 static void con_screen(int on) { (void)on; }
-static int video_mode(int m, int d, cmm2_video *v) { (void)m; (void)d; *v = (cmm2_video){ page, 320, 240, 320, 8, 1 }; memset(page, 0, sizeof(page)); return 0; }
+static int video_mode(int m, int d, cmm2_video *v) { (void)m; (void)d; *v = (cmm2_video){ page, 320, lines, 320, 8, 1 }; memset(page, 0, sizeof(page)); return 0; }
 static int video_palette(int s, int n, const uint8_t *rgb) { memcpy(pal + s * 3, rgb, n * 3); return 0; }
 static int keys_raw(uint8_t r[8]) { memset(r, 0, 8); if(hid_n) { r[2] = (uint8_t)hid; if(hid_shift) r[0] = 2; } return hid_n != 0; }
 static int keys_held(int k[7]) {                /* (a US keyboard's punctuation) */
@@ -174,6 +175,7 @@ static void at_end(void) {
 
 int main(int argc, char **argv) {
     if(argc < 3 || !(script = fopen(argv[1], "r"))) { fprintf(stderr, "zx81_host SCRIPT FOLDER [words]\n"); return 1; }
+    if(getenv("LINES") && atoi(getenv("LINES")) == 320) lines = 320;
     if(getenv("WAV")) wav = fopen(getenv("WAV"), "wb");   /* (16 bits, stereo, 44,100, no header) */
     if(chdir(argv[2])) { perror(argv[2]); return 1; }
     svc = (struct cmm2_services){ .version = 1, .size = sizeof(svc), .con_getc = con_getc, .con_screen = con_screen, .micros = micros, .delay_us = delay_us,

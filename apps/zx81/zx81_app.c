@@ -106,8 +106,23 @@ static bool redraw = true;                      /* every line, changed or not */
 static uint8_t was_px[VIEW_H][LINE_BYTES] __attribute__((aligned(4))), was_col[VIEW_H][LINE_BYTES] __attribute__((aligned(4)));
 static bool was_coloured;
 static uint8_t *view_row(int y) { return view_at + y * video.pitch; }
-static const uint8_t *shown_row(int y) { return view_row(y); }
 static void view_show(void) { }
+
+/* what of the page is not the view (the PicoCalc's 320 x 320: 40 lines above and below it): in the picture's border colour */
+static void around(uint32_t word) {
+    static uint32_t now = 1;                    /* (no colour's four bytes) */
+    if(word == now) return;
+    now = word;
+    int x0 = (view_at - video.fb) % video.pitch, y0 = (view_at - video.fb) / video.pitch;
+    for(int y = 0; y < video.height; y++) {
+        uint8_t *row = video.fb + y * video.pitch;
+        if(y < y0 || y >= y0 + VIEW_H) memset(row, (int)(word & 0xFF), video.width);
+        else {
+            memset(row, (int)(word & 0xFF), x0);
+            memset(row + x0 + VIEW_W, (int)(word & 0xFF), video.width - x0 - VIEW_W);
+        }
+    }
+}
 
 static int display_setup(void) {
     if(cmm2->video_mode(5, 8, &video) < 0 || video.width < VIEW_W || video.height < VIEW_H) return -1;
@@ -120,7 +135,6 @@ static uint8_t pic[NPIC][VIEW_H][VIEW_W] __attribute__((aligned(32)));   /* one 
 static int pic_n;
 static const uint8_t *volatile ready;           /* a finished one not yet on the page */
 static uint8_t *view_row(int y) { return pic[pic_n][y]; }
-static const uint8_t *shown_row(int y) { return video.fb + y * video.pitch; }   /* (from the display's page itself) */
 
 /* in PendSV, at the start of each frame's blanking: a finished picture to the page */
 static void frame(void) {
@@ -196,6 +210,7 @@ static HOT void present(void) {
 #ifdef PICOMITE
     if((col != NULL) != was_coloured) redraw = true;
     was_coloured = col != NULL;
+    around(word_of[px == NULL ? (blank_black ? 0 : 15) : col ? bordercolour & 15 : 15]);
 #endif
     for(int y = 0; y < VIEW_H; y++) {
         const uint8_t *p = px ? px + y * STRIDE : plain, *c = col ? col + y * STRIDE : NULL;
@@ -567,29 +582,33 @@ bool hid_app_get_latest_joystick_state(joystick_state_t *s, int num) {
 }
 
 /* ---- the serial console ---- */
-/* Ctrl-T: what the display's page holds, read back from it, as zx81NN.bmp, from 00 each run, by its palette */
+/* Ctrl-T: what the display's page holds, read back from it, as zx81NN.bmp, the first that is not there (a hundred, then the last again), by its palette */
 static void screenshot(void) {
-    static int shot;
     static uint8_t head[54 + 1024];
     char name[16];
     FIL f;
+    FILINFO there;
     UINT done;
     memset(head, 0, sizeof(head));
     *(uint16_t *)head = 0x4D42;
-    uint32_t v[] = { sizeof(head) + VIEW_W * VIEW_H, 0, sizeof(head), 40, VIEW_W, VIEW_H, 1 | 8 << 16, 0, VIEW_W * VIEW_H, 2835, 2835, 256, 0 };
+    uint32_t w = video.width & ~3, h = video.height;
+    uint32_t v[] = { sizeof(head) + w * h, 0, sizeof(head), 40, w, h, 1 | 8 << 16, 0, w * h, 2835, 2835, 256, 0 };
     memcpy(head + 2, v, sizeof(v));
     for(int i = 0; i < COLOURS; i++) {
         uint8_t *p = head + 54 + (word_of[i] & 0xFF) * 4;
         p[0] = rgb[i * 3 + 2]; p[1] = rgb[i * 3 + 1]; p[2] = rgb[i * 3];
     }
-    snprintf(name, sizeof(name), "zx81%02d.bmp", shot++ % 100);
+    for(int n = 0; n < 100; n++) {
+        snprintf(name, sizeof(name), "zx81%02d.bmp", n);
+        if(f_stat(name, &there) != FR_OK) break;
+    }
     bool ok = f_open(&f, name, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK;
     if(ok) {
-        static uint8_t row[VIEW_W];
+        static uint8_t row[1024];               /* (the page itself, whole; as the card's writes cannot read every memory a page may be in) */
         ok = f_write(&f, head, sizeof(head), &done) == FR_OK && done == sizeof(head);
-        for(int y = VIEW_H - 1; y >= 0 && ok; y--) {
-            memcpy(row, shown_row(y), VIEW_W);
-            ok = f_write(&f, row, VIEW_W, &done) == FR_OK && done == VIEW_W;
+        for(int y = h - 1; y >= 0 && ok && w <= sizeof(row); y--) {
+            memcpy(row, video.fb + y * video.pitch, w);
+            ok = f_write(&f, row, w, &done) == FR_OK && done == w;
         }
         f_close(&f);
     }
@@ -867,9 +886,6 @@ int main(int argc, char **argv) {
         return 1;
     }
     colours_set();
-#ifdef PICOMITE
-    memset(video.fb, (int)(word_of[15] & 0xFF), (size_t)video.height * video.pitch);
-#endif
     cmm2->con_screen(0);                        /* (its messages to the serial console alone, from here on) */
     emu_VideoInit();
     displayBlank(false);

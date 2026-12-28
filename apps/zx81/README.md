@@ -4,7 +4,7 @@ This is picozx81, Ian Jordan's ZX81 and ZX80 for the Raspberry Pi Pico, as a loa
 
 It has a ZX81 with 1 to 48 KB, a ZX80 with its own ROM or the ZX81's, WRX high resolution, user-defined graphics (QS and CHR$128), the ZonX and QuickSilva sound boards, the sound a television made of the ZX81's sync pulses, Chroma's colours, and snapshots.
 
-It needs a Colour Maximite 2 whose firmware has the loader, or an RP2350 PicoMite with PSRAM and a 320 x 240 MODE 5.
+It needs a Colour Maximite 2 whose firmware has the loader, or an RP2350 PicoMite with PSRAM and a 320 x 240 MODE 5, or the 320 x 320 one of the PicoCalc, where the picture is in the middle and its border colour fills the strips above and below.
 
 ## State, 28 December 2026
 
@@ -12,9 +12,10 @@ It needs a Colour Maximite 2 whose firmware has the loader, or an RP2350 PicoMit
 |---|---|
 | PC (`host/run.sh`) | Both displays' code: BASIC, menus, LOAD and SAVE, snapshots, ZonX, Chroma, the ZX80, the Big Bang ROM, 50 and 60 Hz, keys, gamepad. No error under the address checker |
 | PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9: 50 steps a second, 40% to 60% of the time to spare, no gaps in the sound in steady running |
+| PicoCalc | 436 MHz, 8.00.00RC9: 50 steps a second, 45% (Chroma) to 60% to spare, no gaps in the sound |
 | Colour Maximite 2 | Builds. **Not yet run on a board** |
 
-Not tried on any board: the USB keyboard and a gamepad (the serial console typed), and nobody has listened to the sound. Few real games have been tried anywhere.
+Not tried on any board: the USB keyboard, the PicoCalc's keys and a gamepad (the serial console typed), and nobody has listened to the sound. Few real games have been tried anywhere.
 
 ## Building
 
@@ -50,7 +51,7 @@ They take the place of what `config.ini` says for that program.
 
 ## The keys
 
-Letters, digits, Shift, Enter (NEWLINE) and space are the ZX81's. Backspace is RUBOUT, and the arrows are its cursor keys. A key of punctuation types the character on it, if the ZX81 has it. The ZX81 types whole words: at the start of a line P is PRINT.
+Letters, digits, Shift, Enter (NEWLINE) and space are the ZX81's. Backspace or Delete is RUBOUT, and the arrows are its cursor keys. A key of punctuation types the character on it, if the ZX81 has it. The ZX81 types whole words: at the start of a line P is PRINT.
 
 | Key | What it does |
 |---|---|
@@ -64,6 +65,8 @@ Letters, digits, Shift, Enter (NEWLINE) and space are the ZX81's. Backspace is R
 | F9 | Save a snapshot |
 | Ctrl+Alt+End | Leave at once |
 
+On a PicoCalc, F6 to F10 are Shift with F1 to F5 (so Shift+F3 leaves), and Ctrl+Alt+Shift+Del is Ctrl+Alt+End.
+
 `LOAD ""` opens the same list as F2. `SAVE "NAME"` writes NAME.p, and **overwrites a file of that name without asking**. The gamepad presses the keys that `config.ini` names.
 
 The serial console types too, and a program can be pasted: each key waits for the ZX81's editor. Ctrl-E is EDIT, Ctrl-F FUNCTION, Ctrl-G GRAPHICS. Ctrl-] leaves, Ctrl-\ prints the text on the screen, Ctrl-T saves what the display shows as `zx81NN.bmp`.
@@ -76,7 +79,7 @@ The ZX81 makes 50 pictures a second and the display shows 60 or 75, so smooth sc
 
 ## What the patch changes in picozx81
 
-- The ROMs are read from files, there is no Pico to restart, and F8 leaves.
+- Delete is RUBOUT too. The ROMs are read from files, there is no Pico to restart, and F8 leaves.
 - **A fault of picozx81's is mended**: with NTSC on, the ROM was still told 50 Hz except while it loaded a tape, so the picture rolled.
 - A snapshot that is not 67,312 bytes long is refused. Reading a wrong one crashed the board.
 - Messages for each file opened are gone.

@@ -122,6 +122,18 @@ index be84c64..41af777 100644
  
    EMU_LOCK_SDCARD
    if (!(f_open(&file, fullpathname, FA_CREATE_ALWAYS | FA_WRITE)))
+diff --git a/src/hid_usb.c b/src/hid_usb.c
+index 7e4ce66..7b1eef2 100644
+--- a/src/hid_usb.c
++++ b/src/hid_usb.c
+@@ -68,6 +68,7 @@ HidKey_t keys[] = {
+     { HID_KEY_COMMA,       2, { {0, 0}, {7, 1} }},
+ 
+     { HID_KEY_BACKSPACE,   2, { {0, 0}, {4, 0} }},
++    { HID_KEY_DELETE,      2, { {0, 0}, {4, 0} }},
+     { HID_KEY_PAUSE,       2, { {0, 0}, {7, 0} }},
+     { HID_KEY_SLASH,       2, { {0, 0}, {0, 4} }},
+     { HID_KEY_SEMICOLON,   2, { {0, 0}, {0, 2} }},
 diff --git a/src/menu.cpp b/src/menu.cpp
 index f7f755f..a6a50af 100644
 --- a/src/menu.cpp
