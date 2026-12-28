@@ -3,7 +3,7 @@
    host/run.sh builds it.
 
        zx81_host SCRIPT FOLDER [the words after RUN's comma]
-   The script, a line at a time: wait N (steps), type TEXT (\r NEWLINE, \e Esc, \xNN), key HID N (that USB key held N steps; HID+SHIFT as 1E+S), pad B N (the
+   The script, a line at a time: wait N (steps of 20 ms), type TEXT (\r NEWLINE, \e Esc, \xNN), key HID N (that USB key held N steps; HID+SHIFT as 1E+S), pad B N (the
    gamepad's bits), shot FILE (the page, as a .ppm), stats, quit; a line from # is a comment. */
 #include <dirent.h>
 #include <stdio.h>
@@ -59,11 +59,11 @@ static void shot(const char *name) {
     printf("shot %s %08x\n", name, h);
 }
 
-static int poll(void) {
+static void step(void) {
     char l[4096];
     if(hid_n > 0) hid_n--;
     if(pad_n > 0) pad_n--;
-    if(waiting > 0) { waiting--; return 0; }
+    if(waiting > 0) { waiting--; return; }
     while(!waiting) {
         if(!fgets(l, sizeof(l), script)) exit(0);
         l[strcspn(l, "\r\n")] = 0;
@@ -87,6 +87,13 @@ static int poll(void) {
         else if(!strcmp(l, "quit")) exit(0);
         else { printf("script: %s?\n", l); exit(1); }
     }
+}
+/* the script goes by the clock, 20 ms a step, however seldom the program looks at the keys: a tap can fall between two looks, or be seen by both */
+static int poll(void) {
+    static uint64_t at;
+    int n = at ? (int)((now_us - at + 10000) / 20000) : 1;
+    at = now_us;
+    do step(); while(--n > 0);
     return 0;
 }
 static int con_getc(void) { return typed_i < typed_n ? (unsigned char)typed[typed_i++] : -1; }

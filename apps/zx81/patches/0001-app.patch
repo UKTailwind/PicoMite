@@ -135,7 +135,7 @@ index 7e4ce66..7b1eef2 100644
      { HID_KEY_SLASH,       2, { {0, 0}, {0, 4} }},
      { HID_KEY_SEMICOLON,   2, { {0, 0}, {0, 2} }},
 diff --git a/src/menu.cpp b/src/menu.cpp
-index f7f755f..a6a50af 100644
+index f7f755f..e5dd340 100644
 --- a/src/menu.cpp
 +++ b/src/menu.cpp
 @@ -5,8 +5,12 @@
@@ -167,7 +167,15 @@ index f7f755f..a6a50af 100644
      PCENTRE = PNTSC + PINCF6,
      PVTOL = PCENTRE + PINCF6,
      PWRX = PVTOL + PINCF6,
-@@ -90,7 +100,9 @@ static bool getFile(char* inout, uint index, bool* direct);
+@@ -76,7 +86,6 @@ typedef struct
+ 
+ static bool buildMenu(bool clone);
+ static void endMenu(bool blank);
+-static void delay(void);
+ static void debounceExit(bool selected);
+ 
+ static void xorRow(uint row);
+@@ -90,7 +99,9 @@ static bool getFile(char* inout, uint index, bool* direct);
  
  static void showModify(PositionF6_T pos, ModifyF6_T* modify);
  static void showRestart(PositionF7_T pos, RestartF7_T* restart);
@@ -177,7 +185,52 @@ index f7f755f..a6a50af 100644
  static void showSave(const char* name, uint len, uint cursor, uint col, uint row);
  static void setConvert(bool zx80);
  static bool endsWithKnownExtension(const char* filename);
-@@ -497,6 +509,7 @@ bool statusMenu(void)
+@@ -124,6 +135,8 @@ bool loadMenu(void)
+     uint8_t key = 0;
+     uint8_t detected = 0;
+     uint row = 0;
++    uint8_t lastKey = 0;
++    int repeat = 0;
+     bool debounce = true;
+     bool exit = false;
+     bool change = false;
+@@ -180,6 +193,26 @@ bool loadMenu(void)
+                 debounce = false;
+             }
+ 
++            // A key acts once when it is pressed, however long the tap. An arrow
++            // that is held repeats: after half a second, then every 120 ms
++            if (!detected)
++            {
++                lastKey = 0;
++            }
++            else if (key != lastKey)
++            {
++                lastKey = key;
++                repeat = 25;
++            }
++            else if ((key == HID_KEY_ENTER) || (key == HID_KEY_A) || (key == HID_KEY_P) || (--repeat > 0))
++            {
++                detected = false;
++            }
++            else
++            {
++                repeat = 6;
++            }
++
+             if (detected)
+             {
+                 switch (key)
+@@ -291,7 +324,7 @@ bool loadMenu(void)
+                     break;
+                 }
+             }
+-            delay();
++            emu_WaitFor50HzTimer();
+         } while (!exit && (key != HID_KEY_ESCAPE));
+ 
+         change = (key == HID_KEY_ENTER);
+@@ -497,6 +530,7 @@ bool statusMenu(void)
      writeString("Extend File:",lhs, lcount);
      writeString(emu_ExtendFileRequested() ? "Yes" : "No", rhs, lcount++);
  
@@ -185,7 +238,7 @@ index f7f755f..a6a50af 100644
      writeString("Resolution:", lhs, ++lcount);
  #ifndef PICO_LCD_CS_PIN
      writeString((emu_576Requested() == OFF) ? "640x480x60" : (emu_576Requested() == MATCH) ? "720x568x50.6" : "720x568x50", rhs, lcount++);
-@@ -505,6 +518,7 @@ bool statusMenu(void)
+@@ -505,6 +539,7 @@ bool statusMenu(void)
  #endif
      writeString("Frame Sync:", lhs, lcount);
      writeString((emu_FrameSyncRequested() == SYNC_OFF) ? "Off" : (emu_FrameSyncRequested() == SYNC_ON) ? "On" : "On Int", rhs, lcount++);
@@ -193,7 +246,7 @@ index f7f755f..a6a50af 100644
  
      writeString("Em TV Type:", lhs, ++lcount);
      writeString(emu_NTSCRequested() ? "NTSC" : "PAL", rhs, lcount++);
-@@ -1098,6 +1112,36 @@ bool restartMenu(void)
+@@ -1098,6 +1133,36 @@ bool restartMenu(void)
      return update;
  }
  
@@ -230,7 +283,7 @@ index f7f755f..a6a50af 100644
  // Entries that will trigger an emulator reboot (f8)
  void rebootMenu(void)
  {
-@@ -1166,6 +1210,7 @@ void rebootMenu(void)
+@@ -1166,6 +1231,7 @@ void rebootMenu(void)
      }
      endMenu(false);
  }
@@ -238,7 +291,7 @@ index f7f755f..a6a50af 100644
  
  // Save a snapshot (f9)
  void snapMenu(void)
-@@ -1294,8 +1339,10 @@ static void showModify(PositionF6_T pos, ModifyF6_T* modify)
+@@ -1294,8 +1360,10 @@ static void showModify(PositionF6_T pos, ModifyF6_T* modify)
      writeString("Modify", lhs + 6, lcount);
      writeString("======", lhs + 6, lcount+1);
  
@@ -249,7 +302,7 @@ index f7f755f..a6a50af 100644
  
      writeInvertString("Em TV Type:", lhs, lcount + PositionF6_T::PNTSC, pos == PositionF6_T::PNTSC);
      writeString(modify->ntsc ? "NTSC" : "PAL ", rhs, lcount + PositionF6_T::PNTSC);
-@@ -1406,6 +1453,7 @@ static void showRestart(PositionF7_T pos, RestartF7_T* restart)
+@@ -1406,6 +1474,7 @@ static void showRestart(PositionF7_T pos, RestartF7_T* restart)
      writeString((restart->qsudg) ? "On " : "Off", rhs , lcount + PositionF7_T::PQSUDG);
  }
  
@@ -257,7 +310,7 @@ index f7f755f..a6a50af 100644
  static void showReboot(FiveSevenSix_T mode)
  {
      uint lcount = (disp.height >> 4) - 13;
-@@ -1436,6 +1484,8 @@ static void showReboot(FiveSevenSix_T mode)
+@@ -1436,6 +1505,8 @@ static void showReboot(FiveSevenSix_T mode)
  #endif
  }
  
@@ -266,6 +319,22 @@ index f7f755f..a6a50af 100644
  static void showSave(const char* name, uint len, uint cursor, uint col, uint row)
  {
  
+@@ -1452,15 +1523,6 @@ static void showSave(const char* name, uint len, uint cursor, uint col, uint row
+     writeChar(' ', col, row);
+ }
+ 
+-// Waits for 120 ms
+-static void delay(void)
+-{
+-    for (int i=0; i<6; ++i)
+-    {
+-        emu_WaitFor50HzTimer();
+-    }
+-}
+-
+ static void debounceExit(bool selected)
+ {
+     uint8_t key = 0;
 diff --git a/src/sound.c b/src/sound.c
 index be0f037..471a337 100644
 --- a/src/sound.c

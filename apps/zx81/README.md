@@ -56,7 +56,7 @@ Letters, digits, Shift, Enter (NEWLINE) and space are the ZX81's. Backspace or D
 | Key | What it does |
 |---|---|
 | F1 | Reset |
-| F2 | Load: the arrows choose, Enter loads, A shows every file |
+| F2 | Load: the arrows choose (one row a press; held, they repeat after half a second), Enter loads, A shows every file |
 | F3 | Shows the settings |
 | F4 | Pause. S there saves the screen in `screenshots` |
 | F5 | The keyboard's picture over the screen. Esc takes it away |
@@ -81,9 +81,10 @@ The ZX81 makes 50 pictures a second and the display shows 60 or 75, so smooth sc
 
 - Delete is RUBOUT too. The ROMs are read from files, there is no Pico to restart, and F8 leaves.
 - **A fault of picozx81's is mended**: with NTSC on, the ROM was still told 50 Hz except while it loaded a tape, so the picture rolled.
+- **And another**: the list of F2 looked at the keys only every 120 ms, and moved each time it found an arrow down, so a tap moved it by none, one or two rows (reported by two of the first testers). It moves once for a press, and repeats after half a second.
 - A snapshot that is not 67,312 bytes long is refused. Reading a wrong one crashed the board.
 - Messages for each file opened are gone.
 
 ## Testing on a PC
 
-`host/run.sh SCRIPT FOLDER [words]`, on Linux or in WSL, runs the real program against `host/host_cmm2.c`, which has the script's commands at its top. `SAN=-fsanitize=address,undefined` builds it with the checkers.
+`host/run.sh SCRIPT FOLDER [words]`, on Linux or in WSL, runs the real program against `host/host_cmm2.c`, which has the script's commands at its top. The script goes by the clock, not by how often the program looks at the keys. `SAN=-fsanitize=address,undefined` builds it with the checkers.

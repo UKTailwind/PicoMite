@@ -1,6 +1,10 @@
 A Sinclair ZX81 and ZX80 for the Colour Maximite 2 and the PicoMite
 ===================================================================
-TEST VERSION, 28 December 2026
+TEST VERSION 2, 28 December 2026
+
+New in version 2: the F2 list moves one file for each press of an arrow (it
+skipped files), and an arrow held down for half a second repeats. To update,
+copy the new zx81.app over the old one.
 
 It has been run on a Pico Computer 3 and a PicoCalc. The Colour Maximite 2's
 version has only been run in a simulation on a PC, so yours may be the first
@@ -85,7 +89,8 @@ too), and the arrows move the cursor.
 The keys
 --------
    F1    reset
-   F2    load: arrows to choose, Enter to load. LOAD "" does the same
+   F2    load: arrows to choose, Enter to load. LOAD "" does the same.
+         Left and right turn the page
    F3    show the settings
    F4    pause. S there saves the screen in the screenshots folder
    F5    the ZX81's keyboard, over the picture. Esc takes it away
