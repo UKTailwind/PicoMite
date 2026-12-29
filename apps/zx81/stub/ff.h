@@ -39,6 +39,7 @@ FRESULT f_mkdir(const TCHAR *path);
 FRESULT f_unlink(const TCHAR *path);
 TCHAR *f_gets(TCHAR *buf, int len, FIL *fp);
 const char *zx_path(const char *name, char *buf, int n);   /* the name on the card (ff_zx.c) */
+void zx_path_prune(char *path);                  /* ".." and "." taken out of a name, as far as they can be */
 #define f_tell(fp) ((long long)(fp)->pos)       /* (picozx81 prints it as %lli) */
 #define f_size(f) ((f)->size)
 #define f_eof(fp) ((fp)->pos >= (fp)->size)

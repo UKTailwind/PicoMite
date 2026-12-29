@@ -24,12 +24,35 @@ static void find_root(void) {
     else snprintf(root, sizeof(root), "%s/%.*s", cwd, (int)(slash - a), a);
 }
 
+/* "." and ".." (and a second slash) taken out of a name, in place. A ".." with nothing before it stays ("../games/", or "/../games/", which is the same
+   here: beside the program's folder), but not after a drive, whose root has nothing above it. As text, because FatFs has no ".." on an exFAT card: it
+   stays in the same folder */
+void zx_path_prune(char *path) {
+    char *first = path, *in, *out;
+    int drive = path[0] && path[1] == ':';
+    if(drive) first += 2;
+    if(first[0] == '/') first++;
+    for(in = out = first; *in;) {
+        size_t part = strcspn(in, "/"), l = part + (in[part] == '/');
+        if(part == 2 && in[0] == '.' && in[1] == '.') {
+            char *prev = out;                   /* (the start of the part before) */
+            if(prev > first) prev--;
+            while(prev > first && prev[-1] != '/') prev--;
+            if(prev < out && strncmp(prev, "../", 3) != 0) out = prev;
+            else if(!drive) { memmove(out, in, l); out += l; }
+        } else if(part > 1 || (part == 1 && in[0] != '.')) { memmove(out, in, l); out += l; }
+        in += l;
+    }
+    *out = 0;
+}
+
 /* the name on the card, without a slash at its end but a drive's root's: the PicoMite takes a name as a file's, the part after the last slash its
    name, so a folder's "B:/games/" was nothing */
 const char *zx_path(const char *name, char *buf, int n) {
     if(root[0] == 0) find_root();
     if(name[0] && name[1] == ':') snprintf(buf, n, "%s", name);
     else snprintf(buf, n, "%s/%s", root, name[0] == '/' ? name + 1 : name);
+    zx_path_prune(buf);
     size_t l = strlen(buf);
     while(l > 1 && buf[l - 1] == '/' && buf[l - 2] != ':') buf[--l] = 0;
     return buf;

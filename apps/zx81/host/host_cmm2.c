@@ -3,6 +3,7 @@
    host/run.sh builds it.
 
        zx81_host SCRIPT FOLDER [the words after RUN's comma]
+   APP=A:/zx81/zx81.app in the environment: the program in a folder of FOLDER, which is the root of the card.
    The script, a line at a time: wait N (steps of 20 ms), type TEXT (\r NEWLINE, \e Esc, \xNN), key HID N (that USB key held N steps; HID+SHIFT as 1E+S), pad B N (the
    gamepad's bits), shot FILE (the page, as a .ppm), stats, quit; a line from # is a comment. */
 #include <dirent.h>
@@ -125,7 +126,11 @@ static int dma2d_copy(const void *s, uint32_t sp, void *d, uint32_t dp, uint32_t
 #endif
 
 /* files: a drive's letter is not used here: "A:" is the current folder */
-static const char *real(const char *n) { return n[0] && n[1] == ':' ? (n[2] == '/' && n[3] ? n + 3 : ".") : n; }
+static const char *real(const char *n) {
+    n = n[0] && n[1] == ':' ? (n[2] == '/' && n[3] ? n + 3 : ".") : n;
+    for(const char *p = n; (p = strstr(p, "..")) != NULL; p++) if((p == n || p[-1] == '/') && (p[2] == '/' || p[2] == 0)) return "no .. here";   /* (as on an exFAT card) */
+    return n;
+}
 static FILE *files[8];
 static DIR *dirs[4];
 static char dir_name[4][512];
@@ -195,7 +200,7 @@ int main(int argc, char **argv) {
     svc.dma2d_copy = dma2d_copy;
 #endif
     cmm2 = &svc;
-    argv[2] = "A:/zx81.app";
+    argv[2] = getenv("APP") ? getenv("APP") : "A:/zx81.app";
     start = (cmm2img_start){ .svc = &svc, .argc = argc - 2, .argv = argv + 2 };
     cmm2_start = &start;
     began = clock();

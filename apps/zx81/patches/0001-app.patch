@@ -1,5 +1,5 @@
 diff --git a/src/emuapi.cpp b/src/emuapi.cpp
-index be84c64..41af777 100644
+index be84c64..3189850 100644
 --- a/src/emuapi.cpp
 +++ b/src/emuapi.cpp
 @@ -38,7 +38,6 @@ bool emu_FileOpen(const char *filepath, const char *mode)
@@ -36,15 +36,69 @@ index be84c64..41af777 100644
  }
  
  bool emu_lcdInvertColourRequested(void)
-@@ -645,7 +646,6 @@ static bool setDirectory(const char* dir)
-             updir[0] = updir[2];
-           } while (updir++[2]);
- 
+@@ -569,7 +570,7 @@ static bool setDirectory(const char* dir)
+       // Append a final forward slash if necessary
+       if (dir[strlen(dir) - 1] != '/')
+       {
+-        if (strncasecmp(dirPath, dir, strlen(dir) - 1) ||
++        if (strncasecmp(dirPath, dir, strlen(dir)) ||
+             (strlen(dir) != (strlen(dirPath) - 1)))
+         {
+           strncpy(dirPath, dir, MAX_DIRECTORY_LEN-2);
+@@ -603,51 +604,7 @@ static bool setDirectory(const char* dir)
+     // the copy, as the string passed in is const
+     if (retVal)
+     {
+-      char* updir = 0;
+-      do
+-      {
+-        // search for "../"
+-        // Note that if "../" is present then we know that the path is valid
+-        updir = strstr(dirPath, "../");
+-
+-        if (updir)
+-        {
+-          // manually search back for the previous directory separator
+-          // There will not be one for root
+-          char* start = updir-2;
+-
+-          while ((*start != '/') && (start != dirPath))
+-          {
+-            --start;
+-          }
+-
+-          // Start of path does not have '/'
+-          start += (start != dirPath) ? 1 : 0;
+-
+-          // Now close the gap, copying up to and including the null terminator
+-          do
+-          {
+-            *start++ = updir[3];
+-          } while (updir++[3]);
+-        }
+-      } while (updir != 0);   // In case moved up multiple directories
+-
+-      // Strip out all "./"
+-      do
+-      {
+-        updir = strstr(dirPath, "./");
+-
+-        if (updir)
+-        {
+-          // Close the gap
+-          do
+-          {
+-            updir[0] = updir[2];
+-          } while (updir++[2]);
+-
 -          printf("Modified . dir %s\n", dirPath);
-         }
-       } while (updir != 0);
+-        }
+-      } while (updir != 0);
++      zx_path_prune(dirPath);
      }
-@@ -781,6 +781,13 @@ void emu_SetCHR128(bool chr128)
+   }
+   return retVal;
+@@ -781,6 +738,13 @@ void emu_SetCHR128(bool chr128)
    specific.CHR128 = chr128;
  }
  
@@ -58,7 +112,7 @@ index be84c64..41af777 100644
  void emu_SetRebootMode(FiveSevenSix_T mode, const char* dirname, const char* filename)
  {
    char filepath[MAX_FULLPATH_LEN];
-@@ -824,6 +831,7 @@ void emu_SetRebootMode(FiveSevenSix_T mode, const char* dirname, const char* fil
+@@ -824,6 +788,7 @@ void emu_SetRebootMode(FiveSevenSix_T mode, const char* dirname, const char* fil
      EMU_UNLOCK_SDCARD
    }
  }
@@ -66,7 +120,7 @@ index be84c64..41af777 100644
  
  static char convert(const char *val)
  {
-@@ -1295,6 +1303,9 @@ void emu_ReadSpecificValues(const char *filename)
+@@ -1295,6 +1260,9 @@ void emu_ReadSpecificValues(const char *filename)
  /********************************
   * Snapshot
   ********************************/
@@ -76,7 +130,7 @@ index be84c64..41af777 100644
  #define SNAPSHOT_ID       0x50414E53          // Little endian 'SNAP'
  #define SUPPORTED_VERSION 0x00010001          // Major and minor versions
  #define SECOND_OFFSET     57                  // Start of second data section
-@@ -1317,7 +1328,6 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
+@@ -1317,7 +1285,6 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
  {
    bool ret = false;
    FiveSevenSix_T state;
@@ -84,7 +138,7 @@ index be84c64..41af777 100644
  
    EMU_LOCK_SDCARD
    if (!(f_open(&file, fullpathname, FA_READ)))
-@@ -1328,11 +1338,21 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
+@@ -1328,11 +1295,21 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
      {
        printf("emu_loadSnapshotSpecific wrong id\n");
      }
@@ -106,7 +160,7 @@ index be84c64..41af777 100644
      {
        printf("emu_loadSnapshotSpecific wrong display type - triggering reboot\n");
        emu_SetRebootMode(state, emu_GetDirectory(), filename);
-@@ -1362,7 +1382,6 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
+@@ -1362,7 +1339,6 @@ bool emu_loadSnapshotSpecific(const char* filename, const char* fullpathname)
  bool emu_loadSnapshotData(const char* fullpathname)
  {
    bool ret = false;
@@ -114,7 +168,7 @@ index be84c64..41af777 100644
  
    EMU_LOCK_SDCARD
    if (!(f_open(&file, fullpathname, FA_READ)))
-@@ -1418,7 +1437,6 @@ bool emu_saveSnapshot(const char* fullpathname)
+@@ -1418,7 +1394,6 @@ bool emu_saveSnapshot(const char* fullpathname)
    bool ret = false;
    FiveSevenSix_T state = emu_576Requested();
  
@@ -353,7 +407,7 @@ index be0f037..471a337 100644
  
  void __not_in_flash_func(sound_beeper)(int on)
 diff --git a/src/zx8x.c b/src/zx8x.c
-index d6eba51..f7924af 100644
+index d6eba51..ab86fc4 100644
 --- a/src/zx8x.c
 +++ b/src/zx8x.c
 @@ -1,9 +1,13 @@
@@ -379,7 +433,71 @@ index d6eba51..f7924af 100644
      LastInstruction=LASTINSTINFE;
  
      if (((sound_type == SOUND_TYPE_VSYNC) || ((sound_type == SOUND_TYPE_CHROMA) && frameNotSync)))
-@@ -456,7 +460,6 @@ bool load_p(int name_addr, bool defer_rom)
+@@ -226,6 +230,13 @@ char* z8x_getFilenameDirectory(void)
+     return fname;
+ }
+ 
++// Whether fname's last part has no extension: there can be dots in its folders
++static bool noExtension(void)
++{
++  const char* leaf = strrchr(fname, '/');
++  return !strchr(leaf ? leaf : fname, '.');
++}
++
+ bool load_p(int name_addr, bool defer_rom)
+ {
+   int max_read;
+@@ -299,7 +310,7 @@ bool load_p(int name_addr, bool defer_rom)
+     }
+ 
+     /* add '.p' if no extension given */
+-    if(!strrchr(fname, '.') && (start < 0))
++    if(noExtension() && (start < 0))
+     {
+       strcat(fname,".p");
+     }
+@@ -365,8 +376,14 @@ bool load_p(int name_addr, bool defer_rom)
+       // Set the directory,allowing for case when in root directory
+       emu_SetDirectory(nameStrt ? fname : "");
+ 
+-      // Restore the original full path and name
+-      if (nameStrt) *nameStrt = '/';
++      // The full path and name again, with the directory as it has been set:
++      // "../" may have gone from it, and the settings are found by its length
++      if (nameStrt)
++      {
++        const char* dir = emu_GetDirectory();
++        memmove(fname + strlen(dir), nameStrt + 1, strlen(nameStrt + 1) + 1);
++        memcpy(fname, dir, strlen(dir));
++      }
+     }
+     // Load the settings for this file
+     emu_ReadSpecificValues(fname);
+@@ -445,10 +462,21 @@ bool load_p(int name_addr, bool defer_rom)
+       {
+         char temp[1];
+         int pos = 0;
++        int got;
+         do
+         {
+-          emu_FileRead(temp, 1, pos++);
+-        } while (!(temp[0] & 0x80));    // Last character has bit 7 set
++          got = emu_FileRead(temp, 1, pos++);
++        } while (got && !(temp[0] & 0x80));    // Last character has bit 7 set
++
++        if (!got || (pos >= size))
++        {
++          // No end to the name, or nothing after it: report error D
++          printf("No program in the .p81 file. Generating error D\n");
++          ERROR_D();
++          emu_FileClose();
++          EMU_UNLOCK_SDCARD
++          return false;
++        }
+ 
+         offset += pos;
+       }
+@@ -456,7 +484,6 @@ bool load_p(int name_addr, bool defer_rom)
  
      // Finally load the file
      size  = (size < max_read) ? size : max_read;
@@ -387,7 +505,16 @@ index d6eba51..f7924af 100644
      if (!defer)
      {
        emu_FileRead(mem + start, size, offset);
-@@ -823,7 +826,7 @@ void z8x_Init(void)
+@@ -615,7 +642,7 @@ bool save_p(int name_addr, bool defer_rom)
+   else
+   {
+     // Saving a program, append suffix if needed
+-    if(!strrchr(fname, '.'))
++    if(noExtension())
+     {
+       strcat(fname, rom4k ? ".o" : ".p");
+     }
+@@ -823,7 +850,7 @@ void z8x_Init(void)
    {
        strcpy(fname, emu_GetDirectory());
        strcat(fname, tapename);
