@@ -25,6 +25,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "SDIO.h"
 #ifdef PICOMITEWEB
 #include "WiFi.h" // setwifi() — defined in net/WiFi.c
@@ -10118,6 +10119,10 @@ void MIPS16 fun_info(void)
             SyntaxError();
         ;
     }
+#ifdef LOADER
+    else if (TTFInfo(ep)) // (TEXT WIDTH and TEXT FIT)
+        return;
+#endif
 #ifndef PICOMITEVGA
     else if (checkstring(ep, (unsigned char *)"TOUCH"))
     {

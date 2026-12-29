@@ -37,6 +37,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include <math.h>
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "hardware/spi.h"
 #include "Memory.h"
 #include "DrawInternal.h"
@@ -277,6 +278,10 @@ bool LoadedFontRun = false; // a program loaded it
 // 'font' is font 8 from here on, or the built-in one is again (NULL).  The size is taken again if font 8 is selected
 void MIPS16 LoadedFontSet(unsigned char *font)
 {
+#ifdef LOADER
+    if (font)
+        TTFOff(LOADFONT_NBR); // (a TrueType font 8 goes)
+#endif
     LoadedFont = font;
     FontTable[LOADFONT_NBR - 1] = font ? font : (unsigned char *)TinyFont;
     if ((gui_font >> 4) == LOADFONT_NBR - 1)
@@ -2080,6 +2085,10 @@ void GUIPrintChar(int fnt, int fc, int bc, char c, int orientation)
 *****************************************************************************************/
 void GUIPrintString(int x, int y, int fnt, int jh, int jv, int jo, int fc, int bc, char *str)
 {
+#ifdef LOADER
+    if (TTFString(x, y, fnt, jh, jv, jo, fc, bc, str))
+        return;
+#endif
     CurrentX = x;
     CurrentY = y;
     if (jo == ORIENT_NORMAL)
@@ -2275,10 +2284,15 @@ void cmd_text(void)
     {
         if (*argv[8] == '#')
             argv[8]++;
-        font = getint(argv[8], 1, FONT_TABLE_SIZE);
+        font = FontArg(argv[8]);
     }
     if (FontTable[font - 1] == NULL)
         error("Invalid font #%", font);
+#ifdef LOADER
+    if (TTFONT(font - 1))
+        scale = TTFSize(font, argc > 9 ? argv[10] : NULL) << 8;
+    else
+#endif
     if (argc > 9 && *argv[10])
         scale = getint(argv[10], 1, 15);
     if (argc > 11 && *argv[12])
@@ -3972,15 +3986,21 @@ void fun_mmvres(void)
 
 void MIPS16 cmd_font(void)
 {
+#ifdef LOADER
+    if (TTFClose(cmdline))
+        return;
+#endif
     getcsargs(&cmdline, 3);
     if (argc < 1)
         StandardError(2);
     if (*argv[0] == '#')
         ++argv[0];
-    if (argc == 3)
-        SetFont(((getint(argv[0], 1, FONT_TABLE_SIZE) - 1) << 4) | getint(argv[2], 1, 15));
-    else
-        SetFont(((getint(argv[0], 1, FONT_TABLE_SIZE) - 1) << 4) | 1);
+    int font = FontArg(argv[0]);
+#ifdef LOADER
+    if (TTFSelect(font, argc == 3 ? argv[2] : NULL))
+        return;
+#endif
+    SetFont(((font - 1) << 4) | (argc == 3 ? getint(argv[2], 1, 15) : 1));
     if (Option.DISPLAY_CONSOLE && !CurrentLinePtr)
     { // if we are at the command prompt on the LCD
 #ifdef PICOMITEVGA
@@ -6702,6 +6722,10 @@ void DisplayPutC(char c)
 
     if (!Option.DISPLAY_CONSOLE)
         return;
+#ifdef LOADER
+    if (TTFPut(c))
+        return;
+#endif
     // if it is printable and it is going to take us off the right hand end of the screen do a CRLF
     if (c >= FontTable[gui_font >> 4][2] && c < FontTable[gui_font >> 4][2] + FontTable[gui_font >> 4][3])
     {

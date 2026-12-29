@@ -38,6 +38,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "Operators.h"
 #include "Custom.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "Turtle.h"
 #include "hardware/flash.h"
 #if !defined(PICOMITEWEB) || defined(PICOMITEPICOCALC) || defined(PICOMITEWEBUSB)
@@ -1570,13 +1571,19 @@ static void MIPS16 FontsChanged(unsigned char *selected)
 int MIPS16 PrepareProgram(int ErrAbort)
 {
     if (ErrAbort)
-        LoadedFontFree(); // a program starts: LOAD FONT's font was the last one's, or the prompt's
+    { // a program starts: LOAD FONT's fonts were the last one's, or the prompt's
+        LoadedFontFree();
+        TTFDrop();
+    }
     unsigned char *selected = FontTable[gui_font >> 4];
     SymPreparing = 1;
     int r = PrepareProgramWalk(ErrAbort);
     SymPreparing = 0;
     if (LoadedFont != NULL)
         FontTable[LOADFONT_NBR - 1] = LoadedFont; // the prompt: it was loaded over the program's DefineFont #8
+#ifdef LOADER
+    TTFBack(); // (and the TrueType ones)
+#endif
     FontsChanged(selected);
     return r;
 }
@@ -8180,6 +8187,7 @@ void MIPS16 ClearProgram(bool psram)
 {
     //    InitHeap(true);
     LoadedFontFree(); // (before m_alloc clears the heap it is in)
+    TTFDrop();
     unsigned char *selected = FontTable[gui_font >> 4];
     initFonts();
     FontsChanged(selected);

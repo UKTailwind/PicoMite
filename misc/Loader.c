@@ -1862,6 +1862,7 @@ int LoaderIsApp(const char *fname)
 typedef struct {
     char *fname;
     int module;                                                     // a module (USER's, SQL's...), not a program
+    void *(*get)(int size);                                         // and where its blocks come from
     uint32_t modheap;                                               // a module's C library's heap if not 0 (SQL's: its pool)
     pmimg_header h;
     unsigned char *area;                                            // the PSRAM borrowed (a module's block), or NULL
@@ -1925,6 +1926,8 @@ static int ld_get(int fnbr, void *dst, uint32_t n, unsigned char *buf)
     }
     return 1;
 }
+
+int LoaderGet(int fnbr, void *dst, uint32_t n) { return ld_get(fnbr, dst, n, GetTempMemory(LD_CHUNK)); }
 
 static bool ld_refuse(ldload_t *L, const char *msg)
 {
@@ -1997,7 +2000,7 @@ static bool ld_load(void *a)
     {   // a module: a block of the heap for the image, its .bss and the relocations, and one for its C library's heap.
         // A USER module has no stack of its own: its functions run on MMBasic's (SQL's, TTS's: LoaderOwnLoad gives them one)
         L->heapsize = ((L->modheap ? L->modheap : h->heap_min ? h->heap_min : LD_MOD_HEAP) + 7) & ~7u;
-        if ((L->area = GetMemoryNull(end + rel + align)) == NULL || (L->heap = GetMemoryNull(L->heapsize)) == NULL)
+        if ((L->area = L->get(end + rel + align)) == NULL || (L->heap = L->get(L->heapsize)) == NULL)
         {
             snprintf(L->msg, sizeof(L->msg), "Needs %u KB of the heap",
                      (unsigned)((end + rel + align + L->heapsize + 1023) / 1024));
@@ -2352,6 +2355,7 @@ const void *LoaderModuleLoad(int slot, char *fname, const void *basic)
     L = GetTempMemory(sizeof(ldload_t));
     L->fname = fname;
     L->module = 1;
+    L->get = GetMemoryNull;
     ldm[slot].st = GetMemory(sizeof(ldstate_t));
     if (!FileTry(ld_load, L))
     {
@@ -2387,7 +2391,8 @@ const void *LoaderModuleLoad(int slot, char *fname, const void *basic)
 
 /*******************************************************************************************
  the modules with a stack of their own (Loader.h's LOADER_OWN_*): SQL's (misc/SQL.c: SQLite, apps/sql's sql.mod, loaded by
- SQL OPEN) and PLAY TTS's (misc/TTS.c: apps/tts's tts.mod, by the first PLAY TTS), each in the heap beside the BASIC
+ SQL OPEN), PLAY TTS's (misc/TTS.c: apps/tts's tts.mod, by the first PLAY TTS) and the TrueType fonts' (misc/TTF.c: apps/ttf's
+ ttf.mod, by the first LOAD FONT of one; all of it in the PSRAM: TTF.c says why), each in the heap beside the BASIC
  program as a USER module is (its code and .bss one block, its C library's heap, SQLite's pool or the speech engine's
  memory in it, another, its SRAM part, if it has one, a third), and kept until its CLOSE or the heap's wipe. Unlike a USER
  module it has a stack of its own, its header's stack_size of the SRAM heap (SQL's 16 KB, SQLite's recursion, is not for
@@ -2470,6 +2475,17 @@ const void *LoaderOwnTable(int m) { return ldo[m].head; }
 // the bytes of module m's own heap (its C library's: SQLite's pool is in it)
 uint32_t LoaderOwnHeapSize(int m) { return ldo[m].head ? ldo[m].st->start.heap_size : 0; }
 
+// (TTFSave: no module of its has an SRAM part)
+uint32_t *LoaderOwnBlocks(int m, uint32_t *a)
+{
+    const struct ldown *o = &ldo[m];
+    *a++ = (uint32_t)o->area;
+    *a++ = (uint32_t)o->heap;
+    *a++ = (uint32_t)o->stack;
+    *a++ = (uint32_t)o->st;
+    return a;
+}
+
 // module m gone: its forget() called (SQL's database closed), its files closed, its memory freed
 void LoaderOwnDrop(int m)
 {
@@ -2513,7 +2529,9 @@ const void *LoaderOwnLoad(int m, const char *const files[2], uint32_t heap, uint
     L->fname = fname;
     L->module = 1;
     L->modheap = heap;
-    o->st = GetMemory(sizeof(ldstate_t));
+    L->get = m == LOADER_OWN_TTF ? GetPSMemoryNull : GetMemoryNull;
+    if ((o->st = L->get(sizeof(ldstate_t))) == NULL)
+        StandardError(29);
     if (!FileTry(ld_load, L))
     {
         char msg[MAXERRMSG];
@@ -2532,7 +2550,7 @@ const void *LoaderOwnLoad(int m, const char *const files[2], uint32_t heap, uint
     // its stack in the SRAM heap, or, as a program's, in the PSRAM if the BASIC program's variables have left no
     // block there (mmsql's arrays do): the services run on the main stack either way (ld_veneer), so a flash write
     // never has the stack in the PSRAM
-    if ((o->stack = GetSRAMMemoryNull(stacksize + 8)) == NULL && (o->stack = GetMemoryNull(stacksize + 8)) == NULL)
+    if ((m == LOADER_OWN_TTF || (o->stack = GetSRAMMemoryNull(stacksize + 8)) == NULL) && (o->stack = L->get(stacksize + 8)) == NULL)
     {
         LoaderOwnDrop(m);
         error("$ needs % KB of the heap for its stack", fname, (int)((stacksize + 1023) / 1024));

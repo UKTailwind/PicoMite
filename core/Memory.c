@@ -38,6 +38,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "hardware/dma.h"
 #include "hardware/pio_instructions.h"
 
@@ -2142,6 +2143,8 @@ void InitHeap(bool all)
     LoaderModuleForget(); /* (USER's and GIT's, and the sockets and TLS they had: their state is in this heap) */
     LoaderOwnDrop(0); /* (the SQL module's the same way: its database closed by its forget()) */
     TTSDrop();        /* (and PLAY TTS's: the speech stopped first) */
+    if (all)
+        TTFDrop();    /* (the TrueType fonts' is in the PSRAM: misc/TTF.c) */
 #endif
 #if defined(PICOMITEWEB) && defined(PICOMITEWEB_TLS)
     picomite_tls_heap_wipe(); /* (WEB's TLS: its config, a CA bundle and its sessions are mbedTLS's, in this heap) */

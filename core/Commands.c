@@ -35,6 +35,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "hardware/flash.h"
 #include "hardware/dma.h"
 #include "hardware/structs/watchdog.h"
@@ -4016,6 +4017,11 @@ extern bool g_TempMemoryIsChanged;
    it; HEAP_MEMORY_SIZE is therefore its ceiling.  Keep this list in step with
    the copies below. */
 #define CONTEXT_BYTES 0x60000 // (the 384 KB under RAM slot 1)
+#ifdef LOADER
+#define TTFSAVE_BYTES (TTFSAVE_WORDS * 4) // the TrueType fonts' note (misc/TTF.c), the last of the fixed part
+#else
+#define TTFSAVE_BYTES 0
+#endif
 #define CONTEXT_FIXED_BYTES(heap) (sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) +   \
 								   sizeof(g_StrTmp_main) + sizeof(g_StrTmpLocalIndex_main) +           \
 								   sizeof(g_LocalIndex) + sizeof(g_OptionBase) +             \
@@ -4027,7 +4033,8 @@ extern bool g_TempMemoryIsChanged;
 								   sizeof(struct s_dostack) * MAXDOLOOPS +                   \
 								   sizeof(g_slotrec) + sizeof(g_varmem) +                    \
 								   sizeof(g_hashlist_main) +                                      \
-								   ((heap) + 256) + sizeof(mmap) + sizeof(psmap) + sizeof(LoadedFont))
+								   ((heap) + 256) + sizeof(mmap) + sizeof(psmap) + sizeof(LoadedFont) + \
+								   TTFSAVE_BYTES)
 _Static_assert(CONTEXT_FIXED_BYTES(HEAP_MEMORY_SIZE) <= CONTEXT_BYTES,
 			   "the SaveContext image no longer fits below the RAM slots");
 /* A chunk of variables' records in PSRAM (GetVarMemory puts one there when
@@ -4126,6 +4133,12 @@ void SaveContext(void)
 		p += sizeof(psmap);
 		memcpy(p, &LoadedFont, sizeof(LoadedFont)); // (its block is in the heap)
 		p += sizeof(LoadedFont);
+#ifdef LOADER
+		uint32_t ttf[TTFSAVE_WORDS]; // (p is on no word's boundary)
+		TTFSave(ttf);
+		memcpy(p, ttf, TTFSAVE_BYTES);
+		p += TTFSAVE_BYTES;
+#endif
 		ContextPSChunks(&p, true); // (checked above to fit)
 	}
 	else
@@ -4187,6 +4200,11 @@ void RestoreContext(bool keep)
 	if (PSRAMsize)
 	{
 		uint8_t *p = (uint8_t *)PSRAMbase + PSRAMsize;
+#ifdef LOADER
+		uint32_t ttf[TTFSAVE_WORDS];
+		memcpy(ttf, p + CONTEXT_FIXED_BYTES(heap_memory_size) - TTFSAVE_BYTES, TTFSAVE_BYTES);
+		bool ttfsame = TTFSame(ttf);
+#endif
 		memcpy(&g_StrTmpIndex, p, sizeof(g_StrTmpIndex));
 		p += sizeof(g_StrTmpIndex);
 		memcpy(&g_TempMemoryIsChanged, p, sizeof(g_TempMemoryIsChanged));
@@ -4230,9 +4248,13 @@ void RestoreContext(bool keep)
 		memcpy(psmap, p, sizeof(psmap));
 		p += sizeof(psmap);
 		memcpy(&font, p, sizeof(font));
-		p += sizeof(font);
+		p += sizeof(font) + TTFSAVE_BYTES;
 		ContextPSChunks(&p, false); // (the chunks g_varmem, now put back, has in PSRAM)
 		HeapHintsReset(); /* the page map was replaced wholesale */
+#ifdef LOADER
+		if (!ttfsame)
+			TTFGone(ttf);
+#endif
 		/* the heap was rolled back: the stepper's retired-list links are stale */
 		extern void StepperForgetRetired(void);
 		StepperForgetRetired();

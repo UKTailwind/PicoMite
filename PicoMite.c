@@ -39,6 +39,7 @@ extern "C"
 #include "hardware/exception.h"
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "HDMI.h"
 #include "VGA.h"
 #include "WiFi.h"
@@ -1669,6 +1670,9 @@ int __not_in_flash_func(MMInkey)(void)
         int c, nbrchars = 0;
         char *tp;
         static int skip_console_lf = 0;
+#ifdef LOADER
+        int ttfont = filenbr == 0 ? TTFTyping(0) : 0; // (what is typed is in the prompt's font: TTF.c)
+#endif
 
 #ifdef MMBASIC_FM
         if (filenbr == 0 && fm_sanitize_next_console_input)
@@ -1746,6 +1750,10 @@ int __not_in_flash_func(MMInkey)(void)
                         MMPrintString(tp);
                         MMPrintString("\r\n");
                     }
+#ifdef LOADER
+                    if (ttfont)
+                        TTFTyping(ttfont);
+#endif
                     return;
                 }
             }
@@ -1820,6 +1828,10 @@ int __not_in_flash_func(MMInkey)(void)
                 error("Line is too long"); // stop collecting if maximum length
             *p++ = c;                      // save our char
         }
+#ifdef LOADER
+        if (ttfont)
+            TTFTyping(ttfont);
+#endif
         *p = 0;
     }
     // Insert a string into the lastcmd buffer
@@ -2439,6 +2451,10 @@ int __not_in_flash_func(MMInkey)(void)
     // print a string to the console interfaces
     void MMPrintString(char *s)
     {
+#ifdef LOADER
+        if (TTFPrint(s, strlen(s)))
+            return;
+#endif
         while (*s)
         {
             if (s[1])

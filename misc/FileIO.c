@@ -33,6 +33,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
  */
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
+#include "TTF.h"
 #include "ff.h"
 #include "Loader.h"
 #include "Lpt.h"
@@ -4899,6 +4900,7 @@ int FileLoadProgram(unsigned char *fname, bool chain, bool crunch)
         return false;
     //    ClearProgram(true); // clear any leftovers from the previous program
     LoadedFontFree(); // (before m_alloc clears the heap it is in)
+    TTFDrop();
     initFonts();
     m_alloc(chain ? M_LIMITED : M_PROG); // init the variables for program memory
     ClearRuntime(chain ? false : true);
@@ -5854,6 +5856,10 @@ void MIPS16 cmd_load(void)
     p = checkstring(cmdline, (unsigned char *)"FONT");
     if (p)
     {
+#ifdef LOADER
+        if (TTFLoad(p))
+            return;
+#endif
         LoadFont(p);
         return;
     }
@@ -6232,6 +6238,10 @@ void MMfputs(unsigned char *p, int filenbr)
     }
     else if (filenbr == 0)
     {
+#ifdef LOADER
+        if (TTFPrint((char *)p, i))
+            return;
+#endif
         while (i--)
         {
             MMputchar(*p++, i == 0 ? 1 : 0);
