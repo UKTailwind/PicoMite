@@ -20,6 +20,7 @@ These have printed with it so far:
 | Epson Expression Home XP-3100 | text and pictures |
 | HP Color LaserJet Pro M252n | the test prints |
 | Canon PIXMA TS8351a | text and pictures, by AirPrint; both sides |
+| Lexmark C431adw | text and pictures in colour; both sides |
 
 You need a Colour Maximite 2 with V8 firmware and Wi-Fi, or a PicoMite that runs programs and has Wi-Fi (the PC3), with
 the network set by `OPTION WIFI`.
