@@ -1297,6 +1297,7 @@ void MIPS16 HeapReleaseForBuffer(void)
     NameIndexFree();
     SymBindFree();
     IfTableFree();
+    LoadedFontFree();
     for (c = 0; c < g_varmem.chunks; c++)
         FreeMemorySafe((void **)&g_varmem.chunk[c]);
     for (c = 0; c < (int)(sizeof(g_varmem.lchunk) / sizeof(g_varmem.lchunk[0])); c++)
@@ -1568,10 +1569,14 @@ static void MIPS16 FontsChanged(unsigned char *selected)
 // discarded (error() clears it too, for an error that leaves through it)
 int MIPS16 PrepareProgram(int ErrAbort)
 {
+    if (ErrAbort)
+        LoadedFontFree(); // a program starts: LOAD FONT's font was the last one's, or the prompt's
     unsigned char *selected = FontTable[gui_font >> 4];
     SymPreparing = 1;
     int r = PrepareProgramWalk(ErrAbort);
     SymPreparing = 0;
+    if (LoadedFont != NULL)
+        FontTable[LOADFONT_NBR - 1] = LoadedFont; // the prompt: it was loaded over the program's DefineFont #8
     FontsChanged(selected);
     return r;
 }
@@ -8173,6 +8178,7 @@ void MIPS16 ClearRuntime(bool all)
 void MIPS16 ClearProgram(bool psram)
 {
     //    InitHeap(true);
+    LoadedFontFree(); // (before m_alloc clears the heap it is in)
     unsigned char *selected = FontTable[gui_font >> 4];
     initFonts();
     FontsChanged(selected);

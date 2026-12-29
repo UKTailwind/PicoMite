@@ -267,6 +267,29 @@ void DrawTriangle(int x0, int y0, int x1, int y1, int x2, int y2, int c, int fil
 // in the case of the MX170 this function is called directly by MMBasic when the GUI command is used
 // in the case of the MX470 it is called by MX470GUI in GUI.c
 const int colours[16] = {0x00, 0xFF, 0x4000, 0x40ff, 0x8000, 0x80ff, 0xff00, 0xffff, 0xff0000, 0xff00FF, 0xff4000, 0xff40ff, 0xff8000, 0xff80ff, 0xffff00, 0xffffff};
+#ifndef PICOMITEMIN
+/* LOAD FONT's font: font 8 while there is one, and a block of the BASIC heap.  Whatever empties that heap calls
+   LoadedFontSet(NULL) (InitHeap), so when this is not NULL its block can always be freed.  It goes when a program
+   starts (PrepareProgram) or is loaded, and stays at the prompt. */
+unsigned char *LoadedFont = NULL;
+
+// 'font' is font 8 from here on, or the built-in one is again (NULL).  The size is taken again if font 8 is selected
+void MIPS16 LoadedFontSet(unsigned char *font)
+{
+    LoadedFont = font;
+    FontTable[LOADFONT_NBR - 1] = font ? font : (unsigned char *)TinyFont;
+    if ((gui_font >> 4) == LOADFONT_NBR - 1)
+        SetFont(gui_font);
+}
+void MIPS16 LoadedFontFree(void)
+{
+    unsigned char *font = LoadedFont;
+    if (font == NULL)
+        return;
+    LoadedFontSet(NULL);
+    FreeMemory(font);
+}
+#endif
 void MIPS16 initFonts(void)
 {
     FontTable[0] = (unsigned char *)font1;
@@ -284,7 +307,7 @@ void MIPS16 initFonts(void)
     FontTable[4] = (unsigned char *)Inconsola;
     FontTable[5] = (unsigned char *)ArialNumFontPlus;
     FontTable[6] = (unsigned char *)F_6x8_LE;
-    FontTable[7] = (unsigned char *)TinyFont;
+    FontTable[7] = LoadedFont ? LoadedFont : (unsigned char *)TinyFont; // (LOADFONT_NBR)
     FontTable[8] = (unsigned char *)font8x10;
     FontTable[9] = NULL;
     FontTable[10] = NULL;

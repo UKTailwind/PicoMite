@@ -4898,6 +4898,7 @@ int FileLoadProgram(unsigned char *fname, bool chain, bool crunch)
     if (!InitSDCard())
         return false;
     //    ClearProgram(true); // clear any leftovers from the previous program
+    LoadedFontFree(); // (before m_alloc clears the heap it is in)
     initFonts();
     m_alloc(chain ? M_LIMITED : M_PROG); // init the variables for program memory
     ClearRuntime(chain ? false : true);
@@ -5661,6 +5662,102 @@ void LoadPNG(unsigned char *p)
         Display_Refresh();
 }
 #endif
+#ifndef PICOMITEMIN
+/* LOAD FONT file$: the font in a text file is font 8 from here on, as on the
+   CMM2, whose files it reads: a DefineFont #8 line, the font's words in hex (its
+   header, then the characters) and End DefineFont.  Blank lines, comments and any
+   number of words on a line are taken as well.  Words after the last character are
+   ignored, and characters that are not there are blank, as the CMM2 has it.  The
+   font loaded before stays until the new one has been read. */
+static void MIPS16 LoadFont(unsigned char *p)
+{
+    unsigned char *buff, *font = NULL;
+    const char *err = NULL;
+    uint32_t n, *dest = NULL;
+    int i, bits, fnbr, words = 0;
+    bool started = false;
+
+    getcsargs(&p, 1);
+    if (argc != 1)
+        StandardError(2);
+    if (!InitSDCard())
+        return;
+    p = getFstring(argv[0]);
+    AppendDefaultExtension((char *)p, ".fnt");
+    fnbr = FindFreeFileNbr();
+    if (!BasicFileOpen((char *)p, fnbr, FA_READ))
+        return;
+    buff = GetTempStrMemory();
+    while (err == NULL && !FileEOF(fnbr))
+    {
+        MMgetline(fnbr, (char *)buff);
+        p = buff;
+        skipspace(p);
+        if (*p == 0 || *p == '\'')
+            continue;
+        if (!started)
+        {
+            if (!mem_equal(p, (unsigned char *)"DefineFont", 10))
+                break; // (not a font: no header has been read)
+            p += 10;
+            skipspace(p);
+            if (*p == '#')
+                p++;
+            if (atoi((char *)p) != LOADFONT_NBR)
+                err = "Fonts load into #8";
+            started = true;
+            continue;
+        }
+        if (mem_equal(p, (unsigned char *)"End", 3))
+            break;
+        while (err == NULL && *p && *p != '\'')
+        {
+            for (n = i = 0; isxdigit(*p); i++, p++)
+                n = n << 4 | (*p <= '9' ? *p - '0' : mytoupper(*p) - 'A' + 10);
+            if (i == 0 || i > 8 || (*p > ' ' && *p != '\''))
+                err = "Invalid hex word";
+            else if (font != NULL)
+            {
+                if (words)
+                {
+                    *dest++ = n;
+                    words--;
+                }
+            }
+            else
+            { // the header: width, height, first character, number of characters
+                bits = (n & 0xff) * ((n >> 8) & 0xff);
+                words = (bits / 8 * (n >> 24) + 3) / 4;
+                if (((n >> 16) & 0xff) < 0x20)
+                    err = "Can't define non-printing characters";
+                else if (bits % 8)
+                    err = "Height x width not divisible by 8";
+                else if (words == 0)
+                    err = "Not a font file";
+                else if ((font = GetMemoryNull((words + 1) * 4)) == NULL)
+                    err = "Not enough memory";
+                else
+                {
+                    dest = (uint32_t *)font;
+                    *dest++ = n;
+                }
+            }
+            skipspace(p);
+        }
+    }
+    FileClose(fnbr);
+    if (err == NULL && font == NULL)
+        err = "Not a font file";
+    if (err)
+    {
+        if (font)
+            FreeMemory(font);
+        error((char *)err);
+    }
+    LoadedFontFree();
+    LoadedFontSet(font);
+}
+#endif
 void MIPS16 cmd_load(void)
 {
     int oldfont = PromptFont;
@@ -5724,6 +5821,14 @@ void MIPS16 cmd_load(void)
     {
         CheckDisplay();
         LoadPNG(p);
+        return;
+    }
+#endif
+#ifndef PICOMITEMIN
+    p = checkstring(cmdline, (unsigned char *)"FONT");
+    if (p)
+    {
+        LoadFont(p);
         return;
     }
 #endif

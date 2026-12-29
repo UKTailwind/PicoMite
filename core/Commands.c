@@ -4027,7 +4027,7 @@ extern bool g_TempMemoryIsChanged;
 								   sizeof(struct s_dostack) * MAXDOLOOPS +                   \
 								   sizeof(g_slotrec) + sizeof(g_varmem) +                    \
 								   sizeof(g_hashlist_main) +                                      \
-								   ((heap) + 256) + sizeof(mmap) + sizeof(psmap))
+								   ((heap) + 256) + sizeof(mmap) + sizeof(psmap) + sizeof(LoadedFont))
 _Static_assert(CONTEXT_FIXED_BYTES(HEAP_MEMORY_SIZE) <= CONTEXT_BYTES,
 			   "the SaveContext image no longer fits below the RAM slots");
 /* A chunk of variables' records in PSRAM (GetVarMemory puts one there when
@@ -4124,6 +4124,8 @@ void SaveContext(void)
 		p += sizeof(mmap);
 		memcpy(p, psmap, sizeof(psmap));
 		p += sizeof(psmap);
+		memcpy(p, &LoadedFont, sizeof(LoadedFont)); // (its block is in the heap)
+		p += sizeof(LoadedFont);
 		ContextPSChunks(&p, true); // (checked above to fit)
 	}
 	else
@@ -4137,7 +4139,7 @@ void SaveContext(void)
 		int sizeneeded = sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) + sizeof(g_StrTmp_main) + sizeof(g_StrTmpLocalIndex_main) +
 						 sizeof(g_LocalIndex) + sizeof(g_OptionBase) + sizeof(g_DimUsed) + sizeof(g_varcnt) + sizeof(g_Globalvarcnt) + sizeof(g_Localvarcnt) +
 						 sizeof(g_hashlistpointer) + sizeof(g_forindex) + sizeof(g_doindex) + sizeof(struct s_forstack) * MAXFORLOOPS + sizeof(struct s_dostack) * MAXDOLOOPS +
-						 sizeof(g_slotrec) + sizeof(g_varmem) + sizeof(g_hashlist_main) + heap_memory_size + 256 + sizeof(mmap);
+						 sizeof(g_slotrec) + sizeof(g_varmem) + sizeof(g_hashlist_main) + heap_memory_size + 256 + sizeof(mmap) + sizeof(LoadedFont);
 		if (sizeneeded >= Option.FlashSize - FlashStoreStart - lfs_fs_size(&lfs) * 4096)
 			error("Not enough free space on A: drive: % needed", sizeneeded);
 		lfs_file_open(&lfs, &lfs_file, ".vars", LFS_O_RDWR | LFS_O_CREAT);
@@ -4165,6 +4167,9 @@ void SaveContext(void)
 		lfs_file_write(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist_main));
 		lfs_file_write(&lfs, &lfs_file, MMHeap, heap_memory_size + 256);
 		lfs_file_write(&lfs, &lfs_file, mmap, sizeof(mmap));
+#ifndef PICOMITEMIN
+		lfs_file_write(&lfs, &lfs_file, &LoadedFont, sizeof(LoadedFont)); // (its block is in the heap)
+#endif
 		lfs_file_close(&lfs, &lfs_file);
 #if defined(rp2350)
 	}
@@ -4174,6 +4179,9 @@ void SaveContext(void)
 }
 void RestoreContext(bool keep)
 {
+#ifndef PICOMITEMIN
+	unsigned char *font = NULL; // LOAD FONT's, in the heap that is put back
+#endif
 	CloseAudio(1);
 #if defined(rp2350)
 	if (PSRAMsize)
@@ -4221,6 +4229,8 @@ void RestoreContext(bool keep)
 		p += sizeof(mmap);
 		memcpy(psmap, p, sizeof(psmap));
 		p += sizeof(psmap);
+		memcpy(&font, p, sizeof(font));
+		p += sizeof(font);
 		ContextPSChunks(&p, false); // (the chunks g_varmem, now put back, has in PSRAM)
 		HeapHintsReset(); /* the page map was replaced wholesale */
 		/* the heap was rolled back: the stepper's retired-list links are stale */
@@ -4256,6 +4266,9 @@ void RestoreContext(bool keep)
 		lfs_file_read(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist_main));
 		lfs_file_read(&lfs, &lfs_file, MMHeap, heap_memory_size + 256);
 		lfs_file_read(&lfs, &lfs_file, mmap, sizeof(mmap));
+#ifndef PICOMITEMIN
+		lfs_file_read(&lfs, &lfs_file, &font, sizeof(font)); // (NULL still if a firmware before LOAD FONT wrote the file)
+#endif
 		HeapHintsReset(); /* the page map was replaced wholesale */
 #if defined(rp2350)
 		{
@@ -4268,6 +4281,15 @@ void RestoreContext(bool keep)
 			lfs_remove(&lfs, "/.vars");
 #if defined(rp2350)
 	}
+#endif
+#ifndef PICOMITEMIN
+	/* LOAD FONT's font as it was; one loaded since is not in this heap */
+#ifdef rp2350
+	if (font != NULL && (font[0] == 0 || font[1] == 0))
+		font = NULL; // it was in the PSRAM, whose contents are not saved, and has gone
+#endif
+	if (font != NULL || LoadedFont != NULL)
+		LoadedFontSet(font);
 #endif
 	LocalTopRestore(); /* the local stack's height, from the restored list (P6 F2) */
 	/* The heap is the saved one now, so any bindings made since SaveContext

@@ -2160,6 +2160,14 @@ void InitHeap(bool all)
     extern void StepperForgetRetired(void);
     StepperForgetRetired();
 #endif
+    /* LOAD FONT's font too: the built-in font 8 is back.  With this heap full it
+       is in the PSRAM, whose blocks stay unless all is to go. */
+#ifdef rp2350
+    if (LoadedFont != NULL && (all || LoadedFont >= MMHeap))
+#else
+    if (LoadedFont != NULL)
+#endif
+        LoadedFontSet(NULL);
     memset(mmap, 0, sizeof(mmap));
     HeapHintsReset();
     memset(MMHeap, 0, heap_memory_size + 256);

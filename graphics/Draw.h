@@ -148,6 +148,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
  * ============================================================================ */
 #define FONT_BUILTIN_NBR 9
 #define FONT_TABLE_SIZE 16
+#define LOADFONT_NBR 8 // the font LOAD FONT loads, as on the CMM2
 
 /* ============================================================================
  * Hardware access macros
@@ -488,6 +489,15 @@ void SetFont(int fnt);
 int GetFontWidth(int fnt);
 int GetFontHeight(int fnt);
 void initFonts(void);
+#ifndef PICOMITEMIN
+extern unsigned char *LoadedFont;
+void LoadedFontSet(unsigned char *font);
+void LoadedFontFree(void);
+#else // (LOAD FONT is 880 bytes, and the MIN build has no room for it)
+#define LoadedFont ((unsigned char *)NULL)
+#define LoadedFontSet(font) ((void)0)
+#define LoadedFontFree() ((void)0)
+#endif
 
 /* ============================================================================
  * Function declarations - Text rendering
