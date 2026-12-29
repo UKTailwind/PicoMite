@@ -5663,18 +5663,32 @@ void LoadPNG(unsigned char *p)
 }
 #endif
 #ifndef PICOMITEMIN
+/* The next character of LOAD FONT's file, or 0 at its end or if it can't be read (FSerror) */
+static int MIPS16 LoadFontChar(int fnbr)
+{
+    int c;
+    if (FSerror || FileEOF(fnbr))
+        return 0;
+    c = (unsigned char)FileGetChar(fnbr);
+    if (FSerror)
+        return 0;
+    return c ? c : ' ';
+}
 /* LOAD FONT file$: the font in a text file is font 8 from here on, as on the
    CMM2, whose files it reads: a DefineFont #8 line, the font's words in hex (its
    header, then the characters) and End DefineFont.  Blank lines, comments and any
    number of words on a line are taken as well.  Words after the last character are
    ignored, and characters that are not there are blank, as the CMM2 has it.  The
-   font loaded before stays until the new one has been read. */
+   font loaded before stays until the new one has been read.
+   The file is read a character at a time, with no limit to a line, and its errors
+   come back here (OptionFileErrorAbort): MMgetline's "Line is too long" left by
+   error() with the file open and the new font's block allocated. */
 static void MIPS16 LoadFont(unsigned char *p)
 {
-    unsigned char *buff, *font = NULL;
+    unsigned char *font = NULL;
     const char *err = NULL;
     uint32_t n, *dest = NULL;
-    int i, bits, fnbr, words = 0;
+    int c, i, bits, fnbr, words = 0, oldabort = OptionFileErrorAbort;
     bool started = false;
 
     getcsargs(&p, 1);
@@ -5687,67 +5701,78 @@ static void MIPS16 LoadFont(unsigned char *p)
     fnbr = FindFreeFileNbr();
     if (!BasicFileOpen((char *)p, fnbr, FA_READ))
         return;
-    buff = GetTempStrMemory();
-    while (err == NULL && !FileEOF(fnbr))
+    OptionFileErrorAbort = 0;
+    FSerror = 0;
+    c = LoadFontChar(fnbr);
+    while (err == NULL && c)
     {
-        MMgetline(fnbr, (char *)buff);
-        p = buff;
-        skipspace(p);
-        if (*p == 0 || *p == '\'')
+        if (c <= ' ')
+        {
+            c = LoadFontChar(fnbr);
             continue;
+        }
+        if (c == '\'')
+        { // a comment
+            while (c && c != '\n')
+                c = LoadFontChar(fnbr);
+            continue;
+        }
         if (!started)
         {
-            if (!mem_equal(p, (unsigned char *)"DefineFont", 10))
+            for (i = 0; i < 10 && mytoupper(c) == "DEFINEFONT"[i]; i++)
+                c = LoadFontChar(fnbr);
+            if (i < 10)
                 break; // (not a font: no header has been read)
-            p += 10;
-            skipspace(p);
-            if (*p == '#')
-                p++;
-            if (atoi((char *)p) != LOADFONT_NBR)
+            while (c == ' ' || c == '\t' || c == '#')
+                c = LoadFontChar(fnbr);
+            for (n = 0; c >= '0' && c <= '9'; c = LoadFontChar(fnbr))
+                n = n * 10 + c - '0';
+            if (n != LOADFONT_NBR)
                 err = "Fonts load into #8";
             started = true;
+            while (c && c != '\n')
+                c = LoadFontChar(fnbr);
             continue;
         }
-        if (mem_equal(p, (unsigned char *)"End", 3))
-            break;
-        while (err == NULL && *p && *p != '\'')
+        for (n = i = 0; isxdigit(c); i++, c = LoadFontChar(fnbr))
+            n = n << 4 | (c <= '9' ? c - '0' : mytoupper(c) - 'A' + 10);
+        if (i == 1 && n == 0xE && mytoupper(c) == 'N')
+            break; // End DefineFont
+        if (i == 0 || i > 8 || (c > ' ' && c != '\''))
+            err = "Invalid hex word";
+        else if (font != NULL)
         {
-            for (n = i = 0; isxdigit(*p); i++, p++)
-                n = n << 4 | (*p <= '9' ? *p - '0' : mytoupper(*p) - 'A' + 10);
-            if (i == 0 || i > 8 || (*p > ' ' && *p != '\''))
-                err = "Invalid hex word";
-            else if (font != NULL)
+            if (words)
             {
-                if (words)
-                {
-                    *dest++ = n;
-                    words--;
-                }
+                *dest++ = n;
+                words--;
             }
+        }
+        else
+        { // the header: width, height, first character, number of characters
+            bits = (n & 0xff) * ((n >> 8) & 0xff);
+            words = (bits / 8 * (n >> 24) + 3) / 4;
+            if (((n >> 16) & 0xff) < 0x20)
+                err = "Can't define non-printing characters";
+            else if (bits % 8)
+                err = "Height x width not divisible by 8";
+            else if (words == 0)
+                err = "Not a font file";
+            else if ((font = GetMemoryNull((words + 1) * 4)) == NULL)
+                err = "Not enough memory";
             else
-            { // the header: width, height, first character, number of characters
-                bits = (n & 0xff) * ((n >> 8) & 0xff);
-                words = (bits / 8 * (n >> 24) + 3) / 4;
-                if (((n >> 16) & 0xff) < 0x20)
-                    err = "Can't define non-printing characters";
-                else if (bits % 8)
-                    err = "Height x width not divisible by 8";
-                else if (words == 0)
-                    err = "Not a font file";
-                else if ((font = GetMemoryNull((words + 1) * 4)) == NULL)
-                    err = "Not enough memory";
-                else
-                {
-                    dest = (uint32_t *)font;
-                    *dest++ = n;
-                }
+            {
+                dest = (uint32_t *)font;
+                *dest++ = n;
             }
-            skipspace(p);
         }
     }
-    FileClose(fnbr);
-    if (err == NULL && font == NULL)
+    if (FSerror)
+        err = MMErrMsg; // (the file could not be read: ErrorThrow's message)
+    else if (err == NULL && font == NULL)
         err = "Not a font file";
+    ForceFileClose(fnbr);
+    OptionFileErrorAbort = oldabort;
     if (err)
     {
         if (font)
@@ -5756,6 +5781,7 @@ static void MIPS16 LoadFont(unsigned char *p)
     }
     LoadedFontFree();
     LoadedFontSet(font);
+    LoadedFontRun = CurrentLinePtr != NULL;
 }
 #endif
 void MIPS16 cmd_load(void)

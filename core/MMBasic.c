@@ -7222,6 +7222,7 @@ void MIPS16 error(char *msg, ...)
             SetFont(Option.DefaultFont);
             PromptFont = Option.DefaultFont;
         }
+        LoadedFontEnd(); // the message is in the prompt's font 8, not the program's (Draw.c)
         if (CurrentX != 0)
             MMPrintString("\r\n"); // error message should be on a new line
     }

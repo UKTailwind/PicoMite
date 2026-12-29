@@ -493,10 +493,13 @@ void initFonts(void);
 extern unsigned char *LoadedFont;
 void LoadedFontSet(unsigned char *font);
 void LoadedFontFree(void);
+extern bool LoadedFontRun;
+void LoadedFontEnd(void);
 #else // (LOAD FONT is 880 bytes, and the MIN build has no room for it)
 #define LoadedFont ((unsigned char *)NULL)
 #define LoadedFontSet(font) ((void)0)
 #define LoadedFontFree() ((void)0)
+#define LoadedFontEnd() ((void)0)
 #endif
 
 /* ============================================================================

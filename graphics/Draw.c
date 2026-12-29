@@ -272,6 +272,7 @@ const int colours[16] = {0x00, 0xFF, 0x4000, 0x40ff, 0x8000, 0x80ff, 0xff00, 0xf
    LoadedFontSet(NULL) (InitHeap), so when this is not NULL its block can always be freed.  It goes when a program
    starts (PrepareProgram) or is loaded, and stays at the prompt. */
 unsigned char *LoadedFont = NULL;
+bool LoadedFontRun = false; // a program loaded it
 
 // 'font' is font 8 from here on, or the built-in one is again (NULL).  The size is taken again if font 8 is selected
 void MIPS16 LoadedFontSet(unsigned char *font)
@@ -288,6 +289,14 @@ void MIPS16 LoadedFontFree(void)
         return;
     LoadedFontSet(NULL);
     FreeMemory(font);
+}
+/* A program has ended: the font it loaded stays, as its DefineFonts do, but not where font 8 is the prompt's own (OPTION
+   LCDPANEL CONSOLE 8): it may have only digits, and the prompt and the program's error message could not be read. */
+void MIPS16 LoadedFontEnd(void)
+{
+    if (LoadedFontRun && (PromptFont >> 4) == LOADFONT_NBR - 1)
+        LoadedFontFree();
+    LoadedFontRun = false;
 }
 #endif
 void MIPS16 initFonts(void)

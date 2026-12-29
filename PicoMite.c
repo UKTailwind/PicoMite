@@ -5126,6 +5126,7 @@ uint32_t testPSRAM(void)
         }
         while (1)
         {
+            LoadedFontEnd(); // (LOAD FONT's font 8, if the prompt's own is 8: Draw.c)
 #ifdef MMBASIC_FM
             if (fm_program_launched_from_fm || fm_relaunch_status_valid)
             {
