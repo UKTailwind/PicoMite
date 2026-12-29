@@ -6871,6 +6871,24 @@ static void EdExport(unsigned char *from, unsigned char *to)
         EdFileMsg("EXPORT FAILED");
 }
 
+/* Edit mode: the whole screen drawn again, and the cursor put at txtp. Only the cursor's own line is ever scrolled
+   sideways, so the screen is drawn from the left edge and that line then scrolled if the cursor is past the right one.
+   With edx left set by End on a long line, printScreen() alone drew every line scrolled: the short ones blank, the
+   others without their start (Frank N. Furter, 29 December 2026). */
+static void EdRedraw(void)
+{
+    edx = 0;
+    printScreen();
+    PositionCursor(txtp); // (curx is now the cursor's column in its line)
+    if (curx > VWidth - 1)
+    {
+        edx = curx - (VWidth - 1 - SCROLLCHARS);
+        SCursor(0, cury);
+        printLine(edy + cury);
+        PositionCursor(txtp);
+    }
+}
+
 void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdfile)
 {
     edit_is_bas = (fname == NULL || fstrstr(fname, ".bas") != NULL);
@@ -7401,13 +7419,13 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                 TextChanged = true;
                 PositionCursor(txtp);
                 if (currdel == '/' && nextdel == '*' && Option.ColourCode)
-                    printScreen();
+                    EdRedraw();
                 if (currdel == '*' && nextdel == '/' && Option.ColourCode)
-                    printScreen();
+                    EdRedraw();
                 if (currdel == '/' && lastdel == '*' && Option.ColourCode)
-                    printScreen();
+                    EdRedraw();
                 if (currdel == '*' && lastdel == '/' && Option.ColourCode)
-                    printScreen();
+                    EdRedraw();
                 break;
 
             case CTRLKEY('N'):
@@ -7451,6 +7469,12 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                     break; // already at the end
                 if (lastkey == END || lastkey == CTRLKEY('K'))
                 { // jump to the end of the file
+                    if (edx != 0)
+                    { // the line being left goes back to its start, as Up and Down put it
+                        edx = 0;
+                        SCursor(0, cury);
+                        printLine(edy + cury);
+                    }
                     i = 0;
                     p = txtp = EdBuff;
                     while (*txtp != 0)
@@ -7535,8 +7559,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                     txtp++; // and position at the start of the line
                 for (i = 0; i < edx + curx && *txtp != 0 && *txtp != '\n'; i++, txtp++)
                     ; // move the cursor to the column
-                printScreen();
-                PositionCursor(txtp);
+                EdRedraw();
                 break;
 
             case CTRLKEY('L'):
@@ -7574,8 +7597,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                 for (i = 0; i < edx + curx && *txtp != 0 && *txtp != '\n'; i++, txtp++)
                     ; // move the cursor to the column
                 // y = cury;
-                printScreen();
-                PositionCursor(txtp);
+                EdRedraw();
                 break;
 
             // Abort without saving
@@ -7936,8 +7958,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                 txtp = saved_txtp;
                 if (im.count)
                     TextChanged = true;
-                printScreen();
-                PositionCursor(txtp);
+                EdRedraw();
                 if (!ok)
                     EdFileMsg("IMPORT FAILED"); // (after the characters read)
                 else if (im.status == 1)
@@ -8043,7 +8064,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                 // SCursor(x, cury);
                 tempx = cury; // used to track the preferred cursor position
                 if (multi && Option.ColourCode)
-                    printScreen();
+                    EdRedraw();
                 PrintStatus();
                 break;
             }
