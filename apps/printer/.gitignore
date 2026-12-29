@@ -1,0 +1,4 @@
+# the libraries' release archives, and the build (make.py)
+src/
+out/
+__pycache__/
