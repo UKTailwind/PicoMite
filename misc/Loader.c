@@ -2139,6 +2139,11 @@ static int ld_words(const char *text, int *len)
 
 void LoaderRun(char *fname, char *args)
 {
+    LoaderApp(fname, args, 1);
+}
+
+int LoaderApp(char *fname, char *args, int shown)
+{
     ldload_t *L;
     ldstate_t *was = ld;                                            // a USER module's, kept while the program runs
     char *p, *s, name[STRINGSIZE];
@@ -2206,7 +2211,7 @@ void LoaderRun(char *fname, char *args)
         ld = was;
         ScrewUpTimer = screwup;
         if (MMAbort)
-            return;
+            return 1;
         error("$", msg);
     }
     LoaderActive = 0;
@@ -2261,7 +2266,7 @@ void LoaderRun(char *fname, char *args)
     LoaderActive = 0;
     if (out)
         longjmp(out == 1 ? mark : ErrNext, 1);
-    if (code)
+    if (code && shown)
     {
         char b[STRINGSIZE + 40];
         snprintf(b, sizeof(b), "%s ended with code %d\r\n", name, code);
@@ -2273,6 +2278,7 @@ void LoaderRun(char *fname, char *args)
 #else
     (void)needpanel;
 #endif
+    return code;
 }
 
 /*******************************************************************************************

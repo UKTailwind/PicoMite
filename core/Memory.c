@@ -1710,6 +1710,7 @@ void MIPS16 cmd_memory(void)
     if (i && ProgramSize == 0)
         ProgramPercent = ProgramSize = 1; // adjust if it is zero and we have some lines
 
+    OutputRedirect(cmdline); // MEMORY #n
     MMPrintString("Program:\r\n");
     IntToStrPad((char *)inpbuf, ProgramSize, ' ', 4, 10);
     strcat((char *)inpbuf, "K (");
@@ -1876,6 +1877,7 @@ void MIPS16 cmd_memory(void)
         }
     }
 #endif
+    ConsoleRedirect = 0; // (MEMORY #n)
 }
 
 /*

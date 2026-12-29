@@ -4173,6 +4173,10 @@ unsigned char *getFstring(unsigned char *p)
                  q[3] >= '1' && q[3] <= '6' && q[4] == ':')
 #endif
             q += 5; // serial port spec COMn: (handled by OPEN, not a filename)
+#ifdef LOADER
+        else if (mem_equal(q, (unsigned char *)"LPT1:", 5))
+            return tp; // the printer: the rest is printer.app's options (misc/Lpt.c)
+#endif
         for (; *q; q++)
             if (*q == ':' || *q == '"' || *q == '<' || *q == '>' || *q == '|')
                 error("Invalid character in filename");

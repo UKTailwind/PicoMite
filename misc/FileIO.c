@@ -34,6 +34,8 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
 #include "ff.h"
+#include "Loader.h"
+#include "Lpt.h"
 #include "diskio.h"
 #include "pico/stdlib.h"
 #include "hardware/flash.h"
@@ -6015,6 +6017,10 @@ int ForceFileClose(int fnbr)
 {
     FatFSFileSystem = FatFSFileSystemSave;
     int type = NONEFILE;
+#ifdef LOADER
+    if (fnbr && fnbr == LptFnbr)
+        LptFnbr = 0; // (LPT1:'s: nothing is printed unless CLOSE does it)
+#endif
     if (fnbr && FileTable[fnbr].fptr != NULL && filesource[fnbr] == FATFSFILE)
     {
 
@@ -7846,6 +7852,14 @@ void cmd_open(void)
         ;
         fname = (char *)getFstring(argv[0]);
 
+#ifdef LOADER
+        if (argc < 7 && mem_equal((unsigned char *)fname, (unsigned char *)"LPT1:", 5))
+        { // the printer (Lpt.c), FOR OUTPUT or just AS #n
+            LptOpen(fname, argc == 5 ? (char *)argv[2] : "OUTPUT", (char *)argv[argc - 1]);
+            diskchecktimer = DISKCHECKRATE;
+            return;
+        }
+#endif
         // helper: check if this is a recognised COM port
         int is_comport = mem_equal((unsigned char *)fname, (unsigned char *)"COM1:", 5) || mem_equal((unsigned char *)fname, (unsigned char *)"COM2:", 5)
 #ifdef USBKEYBOARD
@@ -8138,6 +8152,13 @@ void cmd_close(void)
             fnbr = getint(argv[i], 1, MAXOPENFILES);
             if (FileTable[fnbr].com == 0)
                 StandardError(19);
+#ifdef LOADER
+            if (fnbr == LptFnbr)
+            { // LPT1:, printed now (Lpt.c)
+                LptClose();
+                continue;
+            }
+#endif
             while (SerialTxStatus(FileTable[fnbr].com)) // wait for anything in the buffer to be transmitted
                 CheckAbort();                           // (a Ctrl-C, from whichever console, ends the program at once)
             if (FileTable[fnbr].com > MAXCOMPORTS)

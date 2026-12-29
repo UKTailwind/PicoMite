@@ -172,7 +172,7 @@ CLOSE #1
 - Options go after the colon: `OPEN "LPT1:-d" FOR OUTPUT AS #1` prints on both sides of the paper.
 - The heading of each page has the program's name, or `MMBasic` if it is done at the prompt. `CHR$(12)` starts a new page.
 - `CLOSE` waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.
-- If it cannot be printed the reason is shown, `CLOSE` gives an error, and the text stays in `lpt1.txt`, beside
+- If it cannot be printed the reason is shown, `CLOSE` gives an error, and the text stays in `printout.txt`, beside
   `printer.app`.
 - Nothing is printed if the program ends without `CLOSE`.
 

@@ -1740,6 +1740,8 @@ void ListFilePaged(char *pp, int always_wait)
 void MIPS16 ListNewLine(int *ListCnt, int all)
 {
 	unsigned char noscroll = Option.NoScroll;
+	if (ConsoleRedirect)
+		all = 1; // (#n's output is not paged)
 	if (!all && (void *)ReadBuffer != (void *)DisplayNotSet)
 		Option.NoScroll = 0;
 	MMPrintString("\r\n");
@@ -2145,7 +2147,13 @@ static void ListPins(int all)
 		CheckAbort();
 	}
 }
+static void do_list(void);
 void MIPS16 cmd_list(void)
+{
+	do_list();
+	ConsoleRedirect = 0; // (what went to #n has gone)
+}
+static void MIPS16 do_list(void)
 {
 	THREAD_MAIN_ONLY(); // (it takes the console, and pages it: Thread.c)
 	unsigned char *p;
@@ -2178,10 +2186,10 @@ void MIPS16 cmd_list(void)
 			ListProgram(ProgMemory, true);
 			checkend(p);
 		}
-		ConsoleRedirect = 0;
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"OPTIONS")))
 	{
+		OutputRedirect(p); // LIST OPTIONS #n: and VARIABLES, COLLISIONS, TYPE, SYSTEM I2C, COMMANDS and FUNCTIONS (28 Dec 2026)
 		printoptions();
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"VARIABLES")))
@@ -2197,13 +2205,14 @@ void MIPS16 cmd_list(void)
 			all = 1;
 			p = q;
 		}
+		p = OutputRedirect(p); // LIST VARIABLES [ALL] [#n]
 		getcsargs(&p, 1);
 		if (argc)
 		{
 			j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8;
 			dest[0] = 0;
 		}
-		if (!all && dest == NULL && CurrentLinePtr)
+		if (!all && !ConsoleRedirect && dest == NULL && CurrentLinePtr)
 			StandardError(10); // a paged listing is the prompt's: LIST VARIABLES ALL in a program (Peter)
 		for (int i = 0; i < MAXVARS; i++)
 		{
@@ -2362,6 +2371,7 @@ void MIPS16 cmd_list(void)
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"COLLISIONS")))
 	{
+		p = OutputRedirect(p);
 		checkend(p);
 		int list_cnt = 2;
 		int local_slots = GetLocalVarHashSize();
@@ -2380,7 +2390,8 @@ void MIPS16 cmd_list(void)
 #ifdef STRUCTENABLED
 	else if ((p = checkstring(cmdline, (unsigned char *)"TYPE")))
 	{
-		// LIST TYPE [typename] - Display structure type definitions
+		// LIST TYPE [#n,] [typename] - Display structure type definitions
+		p = OutputRedirect(p);
 		int i, j;
 		unsigned char typename[MAXVARLEN + 1];
 		int found = -1;
@@ -2497,23 +2508,25 @@ void MIPS16 cmd_list(void)
 		if (!all && !ConsoleRedirect && CurrentLinePtr)
 			StandardError(10); // a paged listing is the prompt's: LIST PINS ALL in a program (Peter)
 		ListPins(all);
-		ConsoleRedirect = 0;
 		return;
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"SYSTEM I2C")))
 	{
+		p = OutputRedirect(p);
 		checkend(p);
 		ListSystemI2C(); // io/I2C.c
 		return;
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"COMMANDS")))
 	{
-		int all = checkstring(p, (unsigned char *)"ALL") != NULL; // LIST COMMANDS ALL: not paged
-		if (!all && CurrentLinePtr)
+		unsigned char *q = checkstring(p, (unsigned char *)"ALL");
+		int all = q != NULL; // LIST COMMANDS ALL: not paged
+		OutputRedirect(all ? q : p);
+		if (!all && !ConsoleRedirect && CurrentLinePtr)
 			StandardError(10); // a paged listing is the prompt's: LIST COMMANDS ALL in a program (Peter)
 		int ListCnt = 2;
-		step = Option.DISPLAY_CONSOLE ? HRes / gui_font_width / 20 : 5;
-		if (Option.DISPLAY_CONSOLE && (SPIREAD || Option.NoScroll))
+		step = ConsoleRedirect ? 4 : Option.DISPLAY_CONSOLE ? HRes / gui_font_width / 20 : 5; // (#n: four columns, 80 characters)
+		if (!ConsoleRedirect && Option.DISPLAY_CONSOLE && (SPIREAD || Option.NoScroll))
 		{
 			ClearScreen(gui_bcolour);
 			CurrentX = 0;
@@ -2540,7 +2553,7 @@ void MIPS16 cmd_list(void)
 				{
 					MMPrintString(c[i + k]);
 					if (k != (step - 1))
-						for (j = strlen(c[i + k]); j < 15; j++)
+						for (j = strlen(c[i + k]); j < (ConsoleRedirect ? 20 : 15); j++)
 							MMputchar(' ', 1);
 				}
 			}
@@ -2555,13 +2568,15 @@ void MIPS16 cmd_list(void)
 	}
 	else if ((p = checkstring(cmdline, (unsigned char *)"FUNCTIONS")))
 	{
-		int all = checkstring(p, (unsigned char *)"ALL") != NULL; // LIST FUNCTIONS ALL: not paged
-		if (!all && CurrentLinePtr)
+		unsigned char *q = checkstring(p, (unsigned char *)"ALL");
+		int all = q != NULL; // LIST FUNCTIONS ALL: not paged
+		OutputRedirect(all ? q : p);
+		if (!all && !ConsoleRedirect && CurrentLinePtr)
 			StandardError(10); // a paged listing is the prompt's: LIST FUNCTIONS ALL in a program (Peter)
 		m = 0;
 		int ListCnt = 2;
-		step = Option.DISPLAY_CONSOLE ? HRes / gui_font_width / 20 : 5;
-		if (Option.DISPLAY_CONSOLE && (SPIREAD || Option.NoScroll))
+		step = ConsoleRedirect ? 4 : Option.DISPLAY_CONSOLE ? HRes / gui_font_width / 20 : 5; // (#n: four columns, 80 characters)
+		if (!ConsoleRedirect && Option.DISPLAY_CONSOLE && (SPIREAD || Option.NoScroll))
 		{
 			ClearScreen(gui_bcolour);
 			CurrentX = 0;
@@ -2610,7 +2625,7 @@ void MIPS16 cmd_list(void)
 				{
 					MMPrintString(c[i + k]);
 					if (k != (step - 1))
-						for (j = strlen(c[i + k]); j < 15; j++)
+						for (j = strlen(c[i + k]); j < (ConsoleRedirect ? 20 : 15); j++)
 							MMputchar(' ', 1);
 				}
 			}
@@ -3763,7 +3778,7 @@ static void perf_print(const char *s, int *cnt)
 	for (const char *p = s; *p; p++)
 		if (*p == '\n')
 			(*cnt)++;
-	if (*cnt >= Option.Height - overlap)
+	if (!ConsoleRedirect && *cnt >= Option.Height - overlap)
 	{
 		clearrepeat();
 		MMPrintString("PRESS ANY KEY ...");

@@ -6,6 +6,7 @@
 extern volatile int LoaderActive;           // 1 while a program runs: CheckAbort leaves a Ctrl-C to it
 int LoaderIsApp(const char *fname);         // the name ends in .APP (any case)
 void LoaderRun(char *fname, char *args);    // runs it with args's words as argv[1] on; returns when it ends
+int LoaderApp(char *fname, char *args, int shown);  // the same: its exit code, printed if not 0 and shown
 #define LOADER_MOD_USER 0                   // the USER-style modules' slots (Loader.c): USER LOAD's,
 #define LOADER_MOD_GIT  1                   // and the GIT command's, A:/git/git.mod (User.c, as the CMM2's)
 #define LOADER_MODS     2
