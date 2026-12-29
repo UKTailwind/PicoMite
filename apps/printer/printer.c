@@ -90,7 +90,7 @@ static int cfg_write(const char *app) {
 /* ---- the program ---- */
 
 static void usage(void) {
-    printf("printer.app 1.8: prints text, .BAS listings and pictures (JPG, PNG, BMP)\n"
+    printf("printer.app 1.10: prints text, .BAS listings and pictures (JPG, PNG, BMP)\n"
            "  printer [options] files...\n"
            "  -a ADDRESS  the printer's address or name, kept for the next time\n"
            "              (ipp:ADDRESS for one that has AirPrint; lpr:ADDRESS or\n"

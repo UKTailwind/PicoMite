@@ -289,9 +289,17 @@ int net_failed(void) {
     return stopped ? 1 : error("%s", net_reason(failed ? failed : -104));
 }
 
-void net_close(void) {
-    uint64_t end;
-    if(sock >= 0) cmm2->sock_close(sock);
+/* wait: the seconds that the printer is given to close its side first, which it was asked to do when it has all of the job
+   and has answered. What it may still have said is read: closed with it unread, the connection would be reset */
+void net_close(int wait) {
+    uint8_t b[64];
+    uint64_t end = cmm2->micros() + wait * 1000000ull;
+    int r;
+    if(sock >= 0) {
+        while(((r = cmm2->sock_recv(sock, b, sizeof(b), NULL, NULL)) > 0 || r == -11) && !stopped &&
+              cmm2->micros() < end + (r > 0 ? 3000000 : 0)) pump();         /* (3 s more for one that goes on talking) */
+        cmm2->sock_close(sock);
+    }
     sock = -1;
     on = chunked = 0;
     for(end = cmm2->micros() + 100000; cmm2->micros() < end;) pump();
@@ -300,15 +308,22 @@ void net_close(void) {
 /* ---- opened and closed ---- */
 
 /* closed as soon as everything is sent, which is what makes the printer let the last sheet go. What the printer may have
-   said is read first: closed with it unread, the connection would be reset, and the end of the job lost */
-static void close_printer(void) {
+   said is read first: closed with it unread, the connection would be reset, and the end of the job lost.
+   watch: the job went to the printer's own port, where nothing answers for it, and its end (up to 11 KB, or all of a short
+   job) is only on its way when it is all sent: so the connection is watched for a moment, and 1 is returned if the printer
+   broke it. A printer that is switched off then is not noticed: only the firmware knows what has been acknowledged */
+static int close_printer(int watch) {
     uint8_t b[64];
     uint64_t end;
-    if(sock < 0) return;
+    int r = 0;
+    if(sock < 0) return 0;
+    for(end = cmm2->micros() + 1500000; watch && !stopped && cmm2->micros() < end; pump())
+        if((r = cmm2->sock_recv(sock, b, sizeof(b), NULL, NULL)) <= 0 && r != -11) break;      /* (0: closed in the ordinary way) */
     while(cmm2->sock_recv(sock, b, sizeof(b), NULL, NULL) > 0) {}
     cmm2->sock_close(sock);
     sock = -1;
-    for(end = cmm2->micros() + 1500000; cmm2->micros() < end;) pump();   /* (the last of it on its way) */
+    for(end = cmm2->micros() + (watch ? 500000 : 1500000); cmm2->micros() < end;) pump();     /* (the last of it on its way) */
+    return watch && !stopped && r < 0 && r != -11;
 }
 
 /* the way out opened: the file name, or the printer at address. size: the job's length, if out_is_lpr. 0, or 1 with the
@@ -329,10 +344,10 @@ int out_open(const char *name, const char *address, int port, uint32_t size) {
 }
 
 int out_close(void) {
-    int r = 0;
+    int r = 0, watch = sent > 0 && !promised && !chunked && !broken;     /* (LPR and IPP have the printer's own answer) */
     if(outfile && fclose(outfile)) r = error("the file could not be written");
     outfile = NULL;
     if(promised && lpr_end()) r = 1;
-    close_printer();
+    if(close_printer(watch)) r = error("the printer broke the connection at the end of the job: look whether the last page is there");
     return r;
 }

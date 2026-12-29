@@ -242,6 +242,12 @@ RUN "A:/printer/printer.app", "-q -w 150 A:/screen.bmp"
 | it did not answer as an AirPrint printer does | leave out `ipp:`, or try `lpr:` |
 | will not take a job for a queue called lp | the printer's queue has another name: `-a lpr:ADDRESS/NAME` |
 | the printer has taken nothing for a minute | look at the printer: paper, ink or a jam. It goes on when that is put right |
+| it took the job, but did not finish its answer | most likely everything is printed: look whether the last page is there |
+| it took the job, but broke the connection | the last part may be missing: look at the paper, and print it again if so |
+| the printer broke the connection at the end of the job | the last part may be missing, or all of a short job: look at the paper, and print it again if so |
+
+With a plain address (port 9100) the printer does not say that it has the job. If it is switched off, or loses its network, just as
+the last part is sent, the program cannot tell, and says that the job was sent. With `ipp:` or `lpr:` the printer answers for it.
 
 The font is DejaVu Sans Mono (`licences/DejaVu-LICENSE.txt`). This software is based in part on the work of the Independent JPEG
 Group (`licences/libjpeg-README.txt`), and uses libpng and zlib (`licences/libpng-LICENSE.txt`, `licences/zlib-LICENSE.txt`).

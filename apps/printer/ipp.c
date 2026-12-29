@@ -64,10 +64,16 @@ static int request(int operation) {
 
 static int left;                                /* the body's bytes still to come (in this chunk): -1 until they are known */
 static int inchunks;
+static int ended;                               /* its end has been read */
+static int said;                                /* net_get's last: a byte, or why there was none */
+
+static int get(void) {
+    return said = net_get(patience);
+}
 
 static int line(char *s, int size) {
     int n = 0, c;
-    while((c = net_get(patience)) >= 0 && c != '\n')
+    while((c = get()) >= 0 && c != '\n')
         if(c != '\r' && n < size - 1) s[n++] = c;
     s[n] = 0;
     return c < 0 ? -1 : n;
@@ -78,7 +84,7 @@ static int head(void) {
     char s[160];
     if(line(s, sizeof(s)) < 0 || strncmp(s, "HTTP/1.", 7)) return -1;
     http = atoi(s + 8);
-    inchunks = 0;
+    inchunks = ended = 0;
     left = -1;
     while(line(s, sizeof(s)) > 0) {
         if(!strncasecmp(s, "Content-Length:", 15)) left = atoi(s + 15);
@@ -98,14 +104,34 @@ int ipp_early(void) {
 
 static int body(void) {
     char s[24];
+    int c;
     if(inchunks && left == 0) {
         if(line(s, sizeof(s)) < 0) return -1;
         if(s[0] == 0 && line(s, sizeof(s)) < 0) return -1;      /* (the new line after the last chunk) */
-        if((left = (int)strtol(s, NULL, 16)) <= 0) return -1;
+        if((left = (int)strtol(s, NULL, 16)) <= 0) {
+            while((c = line(s, sizeof(s))) > 0) {}              /* (what may follow the 0, and an empty line) */
+            ended = c == 0;
+            return -1;
+        }
     }
-    if(left == 0) return -1;
+    if(left == 0) {
+        ended = 1;
+        return -1;
+    }
+    c = get();
     if(left > 0) left--;
-    return net_get(patience);
+    else if(c == -1) ended = 1;                                 /* (it goes on until the connection is closed) */
+    return c;
+}
+
+/* what follows IPP's own end in the answer to a job, read. A printer may answer before it has taken in all of the job, and end
+   its answer only when it has: closed before that, the connection is reset, and the end of the job is lost. 0, or if the end
+   does not come net_get's reason. Only a connection that breaks (-3) is an error: a printer that leaves its answer
+   unfinished may have printed everything */
+static int rest(void) {
+    patience = 30;
+    while(body() >= 0) {}
+    return ended ? 0 : said;
 }
 
 static int number(int n) {
@@ -236,7 +262,7 @@ int ipp_ask(void) {
         if(r == 0) r = put("\003", 1) || net_end();
         if(answer()) r = r ? net_failed() : -1;
         else r = 0;
-        net_close();
+        net_close(0);
         if(stopped || r > 0) return 1;
         if(r) return error("%s: it did not answer as an AirPrint printer does", host);
         if(status == 0x0503 && version == 2) version = 1;
@@ -272,7 +298,12 @@ int ipp_close(int r) {
         if(answer()) r = stopped ? 1 : r < 0 ? net_failed() : error("%s did not say whether it took the job", host);
         else if(http != 200 || status < 0 || status > 0xFF) r = wrong("the job");
         else if(r < 0) r = net_failed();
+        else if((r = rest()) == -3) r = error("%s took the job, but broke the connection: look whether the last page is there", host);
+        else {
+            if(r && !stopped) printf("%s took the job, but did not finish its answer: look whether the last page is there\n", host);
+            r = 0;
+        }
     }
-    net_close();
+    net_close(!stopped && r == 0 ? 2 : 0);
     return stopped || r;
 }

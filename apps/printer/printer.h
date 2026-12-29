@@ -39,7 +39,7 @@ int net_send(const void *p, int n);             /* at once, and not in a chunk: 
 int net_get(int seconds);                       /* the next byte; -1 the connection is closed, -2 none in time, -3 it failed */
 int net_end(void);                              /* the last chunk sent: 0 or -1 */
 int net_failed(void);                           /* why one of those, or a put, did not: printed */
-void net_close(void);
+void net_close(int wait);
 extern int chunked;                             /* 1: put() sends in HTTP's chunks */
 int out_close(void);
 
