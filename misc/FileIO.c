@@ -6375,7 +6375,16 @@ int BasicFileOpen(char *fname, int fnbr, int mode)
         FileTable[fnbr].fptr = GetMemory(sizeof(FIL)); // allocate the file descriptor
         SDbuffer[fnbr] = GetMemory(SDbufferSize);
         FSerror = f_open(FileTable[fnbr].fptr, q, mode); // open it
-        ErrorCheck(fnbr);
+        if (FSerror)
+        { // Not open, so its memory is freed here: ForceFileClose knows a file of B: or C: by filesource, which is not set yet.
+          // It took this one for a file of A:, had LittleFS close it, and left the read buffer: 512 bytes for each failed OPEN.
+          // (Set earlier, filesource would tell FatFsErrorType to look for the drive in a file that has none.)
+            FreeMemorySafe((void **)&SDbuffer[fnbr]);
+            FreeMemorySafe((void **)&FileTable[fnbr].fptr);
+            ErrorCheck(fnbr);
+            clearrepeat();
+            return false;
+        }
         filesource[fnbr] = FATFSFILE;
         buffpointer[fnbr] = 0;
         lastfptr[fnbr] = -1;
