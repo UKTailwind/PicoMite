@@ -1026,9 +1026,12 @@ static int __not_in_flash_func(rcvr_datablock)(			   /* 1:OK, 0:Failed */
 {
 	BYTE token;
 
-	Timer1 = 100;
+	/* It was 100ms: a card that pauses longer failed the read, and FatFs keeps that error on the open file (what homa's
+	   PC3 showed on 8.00.00RC9, 28 December 2026).  Wait longer rather than ask again: a CMD12 sent before the first
+	   block has come made a card answer the next reads with blocks from elsewhere, their CRCs good. */
+	Timer1 = 1000;
 	do
-	{ /* Wait for data packet in timeout of 100ms */
+	{ /* Wait for data packet in timeout of 1000ms */
 		token = xchg_byte(0xFF);
 	} while ((token == 0xFF) && Timer1);
 
