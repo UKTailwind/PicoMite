@@ -396,6 +396,14 @@ static err_t tcp_server_accept(void *arg, struct tcp_pcb *client_pcb, err_t err)
                 }
         }
         if (pcb == MaxPcb)
+        { // none free: the one given up longest ago (ProcessWeb, WiFi.c), kept only so that a late answer finds nobody
+                for (int i = 0; i < MaxPcb; i++)
+                        if (state->client_pcb[i] == PCB_TIMED_OUT && (pcb == MaxPcb || state->pcbopentime[i] < state->pcbopentime[pcb]))
+                                pcb = i;
+                if (pcb != MaxPcb)
+                        state->client_pcb[pcb] = client_pcb;
+        }
+        if (pcb == MaxPcb)
         {
                 /* Table full. The warning used to be issued from an extra loop
                    iteration that then went on to index client_pcb[MaxPcb] - one past
@@ -742,6 +750,7 @@ void cmd_transmit(unsigned char *cmd)
                 else
                 {
                         state->to_send[pcb] = state->total_sent[pcb] = strlen(httpheadersfail);
+                        state->sent_len[pcb] = 0; // (what the connection's last answer left: checksent waited 5 s)
                         state->buffer_sent[pcb] = (unsigned char *)httpheadersfail;
                         tcp_server_send_data(state, state->client_pcb[pcb], pcb);
                         checksent(state, 0, pcb);

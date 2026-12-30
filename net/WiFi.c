@@ -670,7 +670,7 @@
             }
             else if (state->client_pcb[i] == PCB_TIMED_OUT)
             {
-                if (timenow - state->pcbopentime[i] > 1000 * (uint32_t)Option.ServerResponceTime + 20000000 && !state->keepalive[i])
+                if ((int64_t)(timenow - state->pcbopentime[i]) > 1000 * (int64_t)Option.ServerResponceTime + 20000000 && !state->keepalive[i])
                 {
                     state->client_pcb[i] = NULL;
                     //                    printf("PCB %d should be closed by now\r\n", i);
@@ -678,7 +678,7 @@
             }
             else
             {
-                if (timenow - state->pcbopentime[i] > 1000 * (uint32_t)Option.ServerResponceTime && !state->keepalive[i])
+                if ((int64_t)(timenow - state->pcbopentime[i]) > 1000 * (int64_t)Option.ServerResponceTime && !state->keepalive[i])
                 {
                     bool noanswer = state->buffer_recv[i] && !LoaderActive; /* (one that came before a loadable program
                                                                                was run is only closed: BASIC cannot answer it) */
