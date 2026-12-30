@@ -22,6 +22,11 @@
 *libgcc.a:_muldc3.o(.text*)
 *libgcc.a:_divsc3.o(.text*)
 *libgcc.a:_mulsc3.o(.text*)
+/* And its exception unwinder (3.8 KB), which the C library's pieces refer to
+   and nothing here ever runs. */
+*libgcc.a:unwind-arm.o(.text*)
+*libgcc.a:pr-support.o(.text*)
+*libgcc.a:libunwind.o(.text*)
 /* The RP2040's double-precision wrappers (add, subtract, multiply, divide,
    compare, convert) and the 64-bit multiply run in nearly every BASIC
    expression and were the hottest code left in FLASH in a PC-sample profile
