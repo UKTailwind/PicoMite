@@ -320,10 +320,14 @@
         uint8_t wait_s;    // the wait before the next join
         uint8_t refusals;  // joins one after another that were refused
         uint8_t waited;    // WifiJoinWait is waiting: 1 silently, 2 saying what it comes to
+        uint8_t ours;      // OPTION WIFI's network has been joined: kept so (wj_watch)
+        uint8_t again;     // the join under way is wj_watch's
+        uint64_t lost;     // when it was first seen gone; 0: it is there
     } wj;
 #define WJ_JOIN_US 30000000u   // a join's time
 #define WJ_REFUSED_US 3000000u // how long a refusal must stand to end a join
 #define WJ_WAIT_MAX_S 30
+#define WJ_LOST_US 10000000u // the network gone for this long is joined again
 #ifndef WJ_FIRST_US // the first try (a test build's may be shorter: -DWJ_FIRST_US=1000000)
 #define WJ_FIRST_US 30000000u
 #endif
@@ -367,7 +371,7 @@
                 wj.refused = now;
             else if (now - wj.refused >= WJ_REFUSED_US)
             {
-                if (++wj.refusals >= 3)
+                if (++wj.refusals >= 3 && !wj.again)
                 {
                     LastWifiErr = CYW43_LINK_BADAUTH;
                     return -1;
@@ -439,8 +443,15 @@
             if (r)
             {
                 WifiJoining = 0;
-                if (r > 0)
+                if (r > 0 && wj.again)
+                { // (wj_watch's: the servers are still there, and nothing is said)
+                    wj.again = 0;
+                    LastWifiErr = 0;
+                    cyw43_wifi_pm(&cyw43_state, CYW43_NO_POWERSAVE_MODE);
+                }
+                else if (r > 0)
                 {
+                    wj.ours = 1;
                     WebJoined(wj.waited == 2 ? "Connected %s\r\n" : notice ? "\r\nWiFi connected %s\r\n" : NULL);
                     if (notice)
                         MMPrintString("> "); // (after the servers' lines)
@@ -461,6 +472,30 @@
             }
         }
         busy = 0;
+    }
+
+    /* The network gone after it had been joined: a router that restarts, as many do at night, or a USB Wi-Fi adapter whose
+       join after it came back failed (it is asked for one: net/USBWiFi.c, adapter_back). Until 30 December 2026 nothing
+       joined it again but WEB CONNECT, and a program such as the radio app waited for it for ever. It is joined as at the
+       boot, for as long as it takes, but nothing waits for it or is told of it, a refusal does not end it (a router that
+       is starting may refuse), and the servers go on. A program that joins or leaves a network itself ends it
+       (WifiJoinStop). From ProcessWeb, every ms. */
+    static void __attribute__((noinline)) wj_watch(uint64_t now) // (not in ProcessWeb, which is in RAM)
+    {
+        if (!wj.ours || WifiJoining || WebScanActive || cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP)
+            wj.lost = 0;
+        else if (!wj.lost)
+            wj.lost = now;
+        else if (now - wj.lost > WJ_LOST_US)
+        {
+            wj.lost = 0;
+            wj.first = 0;
+            wj.wait_s = 1;
+            wj.refusals = 0;
+            wj.again = 1;
+            wj_start();
+            WifiJoining = 1;
+        }
     }
 
     // the first try is going on: the PC3's Bluetooth, on the same radio, leaves it the air (bluetooth/BTController.c)
@@ -509,12 +544,14 @@
             cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA); // (the join under way)
         WifiJoining = 0;
         WifiJoinNTP = 0;
+        wj.ours = wj.again = 0;
     }
 
     // the join started, and not waited for (say: "connecting to WiFi..." is printed)
     static void wj_connect(int say)
     {
         WifiJoining = 0; // (one going on is started again here)
+        wj.ours = wj.again = 0;
         WifiJoinNTP = 0;
         if (*Option.SSID)
         {
@@ -655,6 +692,7 @@
         if (timenow < nexthousekeeping)
             return;
         nexthousekeeping = timenow + 1000;
+        wj_watch(timenow);
         timenow = time_us_64(); /* again: the poll's callbacks (accept, sent) stamp pcbopentime later than the
                                    time taken above, and timenow - pcbopentime would wrap, closing that connection */
         TCP_SERVER_T *state = (TCP_SERVER_T *)TCPstate;
