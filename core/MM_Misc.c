@@ -9490,11 +9490,11 @@ void MIPS16 fun_info(void)
         //		int i,j;
         DIR djd;
         FILINFO fnod;
-        sret = GetTempStrMemory(); // this will last for the life of the command
-        targ = T_STR;
         memset(&djd, 0, sizeof(DIR));
         memset(&fnod, 0, sizeof(FILINFO));
         char *p = (char *)getFstring(tp);
+        sret = GetTempStrMemory(); // after the name, which sets sret and targ if it is a join or a function: a missing
+        targ = T_STR;              // file gave the name back, not ""
         char q[FF_MAX_LFN] = {0};
         int waste = 0, t = FatFSFileSystem + 1;
         t = drivecheck(p, &waste);
@@ -11157,10 +11157,11 @@ void fun_format(void)
     }
     if (inspec != 2)
         error("Format specification not found");
+    MMFLOAT v = getnumber(argv[0]);           // before sret is set: a string function, a join or MM.INFO in the number sets it too
     sret = GetTempMainMemory(2 * STRINGSIZE); // literal text (up to 253) + the field (up to 250): CtoM then refuses over 255
     // Render the value with the in-built FloatToStr rather than pico printf,
     // whose float conversions are broken (wrong normalisation at powers of ten).
-    format_float((char *)sret, fmt, getnumber(argv[0]));
+    format_float((char *)sret, fmt, v);
     CtoM(sret);
     targ = T_STR;
 }
