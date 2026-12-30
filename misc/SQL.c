@@ -473,11 +473,11 @@ static void sqlput(void *st, int c, int t, char *v, int size)
     }
 }
 
-// the row of st into the structure of TYPE sti at d, by the columns' names; members without a column cleared
-static void sqlrowstruct(void *st, char *d, int sti)
+// the row of st into the structure of TYPE sti at d, by the columns' names; members without a column cleared. f is the
+// TYPE's nf members (sqlfields), made once for all the rows: a list for each ran out of memory
+static void sqlrowstruct(void *st, char *d, int sti, sqlfield *f, int nf)
 {
-    sqlfield *f = (sqlfield *)GetTempMemory(SQL_FIELDS * sizeof(sqlfield));
-    int nf = sqlfields(sti, 0, "", f, 0), nc = CALL(int (*)(void *), sq->columns)(st), c, j;
+    int nc = CALL(int (*)(void *), sq->columns)(st), c, j;
     memset(d, 0, g_structtbl[sti]->total_size);
     for (c = 0; c < nc; c++)
     {
@@ -814,8 +814,10 @@ void fun_sql(void)
         char *d = sqlstruct(p, &sti, &count, NULL);
         if (d == NULL || count != 1)
             error("SQL(FETCH): a structure");
+        sqlfield *f = (sqlfield *)GetTempMemory(SQL_FIELDS * sizeof(sqlfield));
+        int nf = sqlfields(sti, 0, "", f, 0);
         if ((iret = sqlnext()))
-            sqlrowstruct(sqlcur, d, sti);
+            sqlrowstruct(sqlcur, d, sti, f, nf);
     }
     else if ((p = checkstring(ep, U("SELECT"))))
     {
@@ -826,8 +828,9 @@ void fun_sql(void)
         char *sql = sqltext(argv[0]), *a;
         unsigned char *v[SQL_VALUES];
         const char *tail = NULL;
-        int i, n = argc / 2 - 1, rc = SQLMOD_DONE, rows, cols = 1, sti = 0, count, idx, t, size, nr = 0;
+        int i, n = argc / 2 - 1, rc = SQLMOD_DONE, rows, cols = 1, sti = 0, count, idx, t, size, nr = 0, nf = 0;
         void *st = NULL;
+        sqlfield *f = NULL;
         for (i = 0; i < n; i++)
             v[i] = argv[4 + 2 * i];
         sqlargs *x = sqlvalues(v, n);
@@ -839,6 +842,8 @@ void fun_sql(void)
             rows = count;
             t = T_STRUCT;
             size = g_structtbl[sti]->total_size;
+            f = (sqlfield *)GetTempMemory(SQL_FIELDS * sizeof(sqlfield));
+            nf = sqlfields(sti, 0, "", f, 0);
         }
         else
         {
@@ -866,7 +871,7 @@ void fun_sql(void)
         while (nr < rows && (rc = CALL(int (*)(void *), sq->step)(st)) == SQLMOD_ROW)
         {
             if (t == T_STRUCT)
-                sqlrowstruct(st, a + nr * size, sti);
+                sqlrowstruct(st, a + nr * size, sti, f, nf);
             else
                 for (i = 0; i < cols && i < nc; i++)
                     sqlput(st, i, t, a + (nr + i * rows) * size, size - 1); // (a(row, col): the first index fastest)
