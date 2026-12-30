@@ -209,23 +209,14 @@ static void sprite_closeall(void)
 }
 
 /* Read 'count' integer values from DATA statements starting at 'label' into
- * a uint16_t array allocated via GetMemory.  Saves and restores the global
- * NextDataLine / NextData state so the user's own READ position is not
- * disturbed. */
+ * a uint16_t array.  The program's own READ position is neither used nor changed (an item
+ * that ended in an error left it moved).  The array is temporary memory, which such an
+ * error gives back: its caller keeps it (KeepTempMemory). */
 static uint16_t *tilemap_read_data(unsigned char *label, int count)
 {
-    /* Save the user's DATA read position */
-    unsigned char *save_line = NextDataLine;
-    int save_data = NextData;
-
-    /* Point to the label */
-    NextDataLine = findlabel(label);
-    NextData = 0;
-
-    uint16_t *buf = (uint16_t *)GetMemory(count * sizeof(uint16_t));
-
+    unsigned char *p = findlabel(label);
+    uint16_t *buf = (uint16_t *)GetTempMainMemory(count * sizeof(uint16_t));
     int datatoken = GetCommandValue((unsigned char *)"Data");
-    unsigned char *p = NextDataLine;
     int idx = 0;
 
     while (idx < count)
@@ -236,12 +227,7 @@ static uint16_t *tilemap_read_data(unsigned char *label, int count)
             if (*p == 0)
                 p++;
             if (*p == 0)
-            {
-                FreeMemory((unsigned char *)buf);
-                NextDataLine = save_line;
-                NextData = save_data;
                 error("Not enough DATA for tilemap (need %, found %)", count, idx);
-            }
             if (*p == T_NEWLINE)
                 p += T_NEWLINE_HDR; // skip newline + skip byte
             if (*p == T_LINENBR)
@@ -273,9 +259,6 @@ static uint16_t *tilemap_read_data(unsigned char *label, int count)
         }
     }
 
-    /* Restore the user's DATA read position */
-    NextDataLine = save_line;
-    NextData = save_data;
     return buf;
 }
 
@@ -383,10 +366,11 @@ static void tilemap_cmd_create(unsigned char *p)
     int fw, fh;
     uint8_t *base = tilemap_flash_image(slot, &fw, &fh);
 
-    /* Free previous allocation if re-creating, then read the map from DATA */
-    tilemap_t *tm = &tilemaps[id];
-    tilemap_release(tm);
+    /* The map, and only then is what the slot held given back (as TILEMAP LOAD: an item can end in an error) */
     uint16_t *map = tilemap_read_data(label, cols * rows);
+    tilemap_t *tm = &tilemaps[id];
+    KeepTempMemory(map);
+    tilemap_release(tm);
     tilemap_install(tm, base, fw, fh, tw, th, tpr, cols, rows, map);
 }
 
@@ -537,11 +521,14 @@ static void tilemap_cmd_attr(unsigned char *p)
 
     int num = getint(argv[2], 1, 65535);
 
-    /* Free previous attribute table if any */
+    /* The new table before the old one is given back: an error in it left that one's address, to be given back again */
+    uint16_t *attrs = tilemap_read_data(label, num);
+    if (!tm->active)
+        error("Tilemap % not created", id + 1); // (a FUNCTION in the DATA)
+    KeepTempMemory(attrs);
     if (tm->attrs)
         FreeMemory((unsigned char *)tm->attrs);
-
-    tm->attrs = tilemap_read_data(label, num);
+    tm->attrs = attrs;
     tm->num_attrs = num;
 }
 
