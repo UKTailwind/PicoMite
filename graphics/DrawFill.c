@@ -204,6 +204,10 @@ void polygon(unsigned char *p, int close)
     int xstride = sizeof(MMFLOAT), ystride = sizeof(MMFLOAT);
     int n = 0, nx = 0, ny = 0, nc = 0, nf = 0;
     getcsargs(&p, 9);
+    if (!(argc & 1))
+        argc--; // nothing after the last comma: as if it were not there (argv[] is not set for it)
+    if (argc < 5)
+        StandardError(2);
     CheckDisplay();
     getargaddress(argv[0], &polycount, &polycountf, &n, NULL);
     if (n == 1)
@@ -234,9 +238,9 @@ void polygon(unsigned char *p, int close)
             c = getint(argv[6], 0, WHITE);
         if (argc > 7 && *argv[8])
         {
-            main_fill_polyX = (TFLOAT *)GetTempMainMemory((xtot + 1) * sizeof(TFLOAT));
+            f = getint(argv[8], 0, WHITE); // (first: a FUNCTION in it can draw a POLYGON too)
+            main_fill_polyX = (TFLOAT *)GetTempMainMemory((xtot + 1) * sizeof(TFLOAT)); // (+1: the first point again, to close it)
             main_fill_polyY = (TFLOAT *)GetTempMainMemory((xtot + 1) * sizeof(TFLOAT));
-            f = getint(argv[8], 0, WHITE);
             fill_set_fill_color((f >> 16) & 0xFF, (f >> 8) & 0xFF, f & 0xFF);
             fill_set_pen_color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
             fill_begin_fill();
@@ -332,8 +336,6 @@ void polygon(unsigned char *p, int close)
         getargaddress(argv[4], &yptr, &yfptr, &ny, &ystride);
         if (ny < xtot)
             error("Y Dimensions %", ny);
-        main_fill_polyX = (TFLOAT *)GetTempMainMemory(xmax * sizeof(TFLOAT));
-        main_fill_polyY = (TFLOAT *)GetTempMainMemory(xmax * sizeof(TFLOAT));
         if (argc > 5 && *argv[6])
         { // foreground colour specified
             getargaddress(argv[6], &cptr, &cfptr, &nc, NULL);
@@ -374,6 +376,8 @@ void polygon(unsigned char *p, int close)
             }
         }
         xstart = 0;
+        main_fill_polyX = (TFLOAT *)GetTempMainMemory((xmax + 1) * sizeof(TFLOAT)); // (after the colours: a FUNCTION in them
+        main_fill_polyY = (TFLOAT *)GetTempMainMemory((xmax + 1) * sizeof(TFLOAT)); // can draw a POLYGON too; +1: to close it)
         idx = 0;
         for (i = 0; i < n; i++)
         {

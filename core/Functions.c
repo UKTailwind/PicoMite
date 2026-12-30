@@ -474,7 +474,6 @@ void fun_bin2str(void)
 	if (argc == 5 && !(checkstring(argv[4], (unsigned char *)"BIG")))
 		SyntaxError();
 	;
-	sret = GetTempStrMemory(); // this will last for the life of the command
 	if (checkstring(argv[0], (unsigned char *)"DOUBLE"))
 	{
 		len = 8;
@@ -545,6 +544,7 @@ void fun_bin2str(void)
 		;
 	}
 
+	sret = GetTempStrMemory(); // after the argument, which changes sret
 	for (j = 0; j < len; j++)
 		sret[j] = map.c[j];
 
@@ -578,15 +578,16 @@ void fun_abs(void)
 	unsigned char *s;
 	MMFLOAT f;
 	long long int i64;
+	int t = T_NOTYPE; // not T_INT: that converts a float to an integer, "Number too large" from 2^63
 
-	targ = T_NOTYPE; // not T_INT: that converts a float to an integer, "Number too large" from 2^63
-	evaluate(ep, &f, &i64, &s, &targ, false); // get the value and type of the argument
-	if (targ & T_STR)
+	evaluate(ep, &f, &i64, &s, &t, false); // get the value and type of the argument (not into targ: the
+	if (t & T_STR)						   // argument changes it, and evaluate() reads the type again)
 		StandardError(20);
-	if (targ & T_NBR)
+	if (t & T_NBR)
 		fret = fabs(f);
 	else
 		iret = FnAbsI(i64);
+	targ = t;
 }
 
 // ABS of an integer (Route B's RC_FN calls it too)
@@ -1059,6 +1060,12 @@ void fun_bin(void)
 	DoHexOctBin(2);
 }*/
 
+// FloatToInt64, once: with three callers here the compiler put a copy in each of them (400 bytes)
+static __attribute__((noinline)) long long int ToInt64(MMFLOAT x)
+{
+	return FloatToInt64(x);
+}
+
 // syntax:  nbr = INSTR([start,] string1, string2)
 //          find the position of string2 in string1 starting at start chars in string1
 // returns an integer
@@ -1075,15 +1082,14 @@ void fun_instr(void)
 	;
 	t = T_NOTYPE;
 	evaluate(argv[0], &f, &i64, &ss, &t, false); // get the value and type of the argument
-	if (t & T_NBR)
-	{
+	if (t & (T_NBR | T_INT))
+	{ // the value itself is used: evaluated again, INKEY$ or INPUT$(10, #1) there read twice
 		n = 2;
-		start = getint(argv[0], 0, 255) - 1;
-	}
-	else if (t & T_INT)
-	{
-		n = 2;
-		start = getint(argv[0], 0, 255) - 1;
+		if (t & T_NBR)
+			i64 = ToInt64(f);
+		if (i64 < 0 || i64 > 255)
+			error("~ is invalid (valid is ~ to ~)", i64, 0LL, 255LL);
+		start = i64 - 1;
 	}
 	else if (t & T_STR)
 	{
@@ -1094,7 +1100,7 @@ void fun_instr(void)
 	;
 	if (argc < (n == 2 ? 7 : 5))
 	{
-		s1 = getstring(argv[0 + n]);
+		s1 = n ? getstring(argv[2]) : ss;
 		s2 = getstring(argv[2 + n]);
 		targ = T_INT;
 		iret = StrInstr(s1, s2, start);
@@ -1112,7 +1118,8 @@ void fun_instr(void)
 		int64_t *tempi = NULL;
 		MMFLOAT *tempf = NULL;
 		char *s = GetTempMemory(STRINGSIZE), *p = GetTempMemory(STRINGSIZE);
-		strcpy(s, (char *)getCstring(argv[0 + n]));
+		Mstrcpy((unsigned char *)s, n ? getstring(argv[2]) : ss);
+		MtoC((unsigned char *)s);
 		int tmp = OptionEscape;
 		OptionEscape = 0;
 		strcpy(p, (char *)getCstring(argv[2 + n]));
@@ -1171,7 +1178,7 @@ void fun_instr(void)
 // Truncate an expression to the next whole number less than or equal to the argument.
 long long int FnInt(MMFLOAT x)
 {
-	return FloatToInt64(floor(x)); // range-checked: a plain cast turned NaN, INF and 1e30 into 9223372036854775807
+	return ToInt64(floor(x)); // range-checked: a plain cast turned NaN, INF and 1e30 into 9223372036854775807
 }
 
 void fun_int(void)
@@ -1184,7 +1191,7 @@ void fun_int(void)
 // to the right of the decimal point.
 long long int FnFix(MMFLOAT x)
 {
-	return FloatToInt64(trunc(x)); // range-checked, as INT
+	return ToInt64(trunc(x)); // range-checked, as INT
 }
 
 void fun_fix(void)

@@ -1209,6 +1209,7 @@ void MIPS16 cmd_rtc(void)
     if (argc != 3)
       StandardError(2);
 
+    uint8_t reg = getint(argv[0], 0, 255); // (before findvar: the number can be a variable, whose type was then used)
     ptr = findvar(argv[2], V_FIND);
     if (VREC(g_VarIndex)->type & T_CONST)
       StandardError(22);
@@ -1220,7 +1221,6 @@ void MIPS16 cmd_rtc(void)
       StandardError(30);
 
     // Read register
-    uint8_t reg = getint(argv[0], 0, 255);
     uint8_t value = 0;
     if (!RtcReadRegister(reg, &value))
       StandardError(30);
@@ -1327,13 +1327,13 @@ void i2cSend(unsigned char *p)
   i2c_options = getinteger(argv[2]);
   if (i2c_options < 0 || i2c_options > 3)
     StandardError(21);
-  I2C_Status = 0;
-  if (i2c_options & 0x01)
-    I2C_Status = I2C_Status_BusHold;
-  I2C_Addr = addr;
   sendlen = getint(argv[4], 1, 256);
 
   GetCommsTxData(argv, argc, 6, sendlen, buf);
+  I2C_Status = 0; // (after the data: a FUNCTION in it can use the bus)
+  if (i2c_options & 0x01)
+    I2C_Status = I2C_Status_BusHold;
+  I2C_Addr = addr;
   for (i = 0; i < sendlen; i++)
     I2C_Send_Buffer[i] = (unsigned char)buf[i];
 
@@ -1393,13 +1393,13 @@ void i2c2Send(unsigned char *p)
   i2c2_options = getinteger(argv[2]);
   if (i2c2_options < 0 || i2c2_options > 3)
     StandardError(21);
-  I2C2_Status = 0;
-  if (i2c2_options & 0x01)
-    I2C2_Status = I2C_Status_BusHold;
-  I2C2_Addr = addr;
   sendlen = getint(argv[4], 1, 256);
 
   GetCommsTxData(argv, argc, 6, sendlen, buf);
+  I2C2_Status = 0; // (after the data: a FUNCTION in it can use the bus)
+  if (i2c2_options & 0x01)
+    I2C2_Status = I2C_Status_BusHold;
+  I2C2_Addr = addr;
   for (i = 0; i < sendlen; i++)
     I2C_Send_Buffer[i] = (unsigned char)buf[i];
 
@@ -1504,17 +1504,17 @@ void i2cReceive(unsigned char *p)
     error("I2C not open");
   addr = getinteger(argv[0]);
   i2c_options = getint(argv[2], 0, 1);
-  I2C_Status = 0;
+  rcvlen = getinteger(argv[4]);
+  if (rcvlen < 1)
+    StandardError(21);
+  GetCommsRxDest(argv, argc, 6, rcvlen, &dest);
+  I2C_Status = 0; // (after the arguments: a FUNCTION in them can use the bus)
   I2C_Rcvbuf_Float = NULL;
   I2C_Rcvbuf_Int = NULL;
   I2C_Rcvbuf_String = NULL;
   if (i2c_options & 0x01)
     I2C_Status = I2C_Status_BusHold;
   I2C_Addr = addr;
-  rcvlen = getinteger(argv[4]);
-  if (rcvlen < 1)
-    StandardError(21);
-  GetCommsRxDest(argv, argc, 6, rcvlen, &dest);
   I2C_Rcvlen = rcvlen;
   I2C_Sendlen = 0;
   // Receive the raw bytes into a temp buffer (the static I2C_Rcvbuf_* pointers are left NULL so
@@ -1606,17 +1606,17 @@ void i2c2Receive(unsigned char *p)
     error("I2C not open");
   addr = getinteger(argv[0]);
   i2c2_options = getint(argv[2], 0, 1);
-  I2C2_Status = 0;
+  rcvlen = getinteger(argv[4]);
+  if (rcvlen < 1)
+    StandardError(21);
+  GetCommsRxDest(argv, argc, 6, rcvlen, &dest);
+  I2C2_Status = 0; // (after the arguments: a FUNCTION in them can use the bus)
   if (i2c2_options & 0x01)
     I2C2_Status = I2C_Status_BusHold;
   I2C2_Addr = addr;
   I2C2_Rcvbuf_Float = NULL;
   I2C2_Rcvbuf_Int = NULL;
   I2C2_Rcvbuf_String = NULL;
-  rcvlen = getinteger(argv[4]);
-  if (rcvlen < 1)
-    StandardError(21);
-  GetCommsRxDest(argv, argc, 6, rcvlen, &dest);
   I2C2_Rcvlen = rcvlen;
   I2C2_Sendlen = 0;
   // Receive the raw bytes into a temp buffer (the static I2C2_Rcvbuf_* pointers are left NULL so

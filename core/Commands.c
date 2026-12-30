@@ -8426,6 +8426,13 @@ void cmd_on(void)
 		if (r == 0 || r > argc / 2)
 			return; // microsoft say that we just go on to the next line
 
+		unsigned char *target; // found before anything is pushed, as in cmd_gosub: a LOCAL in it was looked for a level
+							   // too deep, and one that is not there left the return stack one too high
+		if (isnamestart(*argv[r * 2]))
+			target = findlabel(argv[r * 2]); // must be a label
+		else
+			target = findline(getinteger(argv[r * 2]), true); // try for a line number
+
 		if (*argv[1] == ss[1])
 		{
 			// this is a GOSUB, same as a GOTO but we need to first push the return pointer
@@ -8439,11 +8446,7 @@ void cmd_on(void)
 			EnterLocalFrame(); // RETURN closes a profiling frame, as for GOSUB
 #endif
 		}
-
-		if (isnamestart(*argv[r * 2]))
-			nextstmt = findlabel(argv[r * 2]); // must be a label
-		else
-			nextstmt = findline(getinteger(argv[r * 2]), true); // try for a line number
+		nextstmt = target;
 	}
 	//    IgnorePIN = false;
 }

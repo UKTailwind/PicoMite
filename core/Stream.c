@@ -848,6 +848,7 @@ typedef struct
     int lk; // 1 + where the last RC_LK's constant starts, 0: none (see RBCvif)
     int calls, ncall; // a FUNCTION call may compile here (LET, IF, INC); how many did (see RBFcall), RND's
                       // too: no SHADOW check of a statement with one, which the text would make again
+#define RB_NFCALL 0x10000 // (in ncall: a FUNCTION call among them)
     int gbits;        // what the calls need of OPTION DEFAULT: RBFinish's guard (see RBFcall)
     unsigned used;    // the binds met since it was cleared (bit j: bind j), and
     unsigned opt;     // those that may be unbound at the start (RBPartCheck)
@@ -2157,7 +2158,7 @@ static int RBFcall(rbcx_t *x, unsigned char **pp, int *op)
     RBOp(x, (fn + symbolsize(*fn) + (suf ? 1 : 0) - fn) | ((fn - def) << 8), 0); // the result's name, for findvar
     RBOp(x, astype, 0);
     RBParamOps(x, &pr);
-    x->ncall++;
+    x->ncall |= RB_NFCALL;
     *pp = RBNextOp(q, op);
     return ftype;
 }
@@ -2943,6 +2944,9 @@ static int RBCompileIf(unsigned char *entry, unsigned char *base, uint32_t libbi
             c2 = q;
             if ((t2 = RBEvaluate(&x, &q)) == 0)
                 return 0;
+            if (x.ncall & RB_NFCALL)
+                return 0; // a FUNCTION called in the chain can give ON ERROR SKIP: an error then goes on at the arm
+                          // whose condition it was in, which only cmd_if knows (RBCallFun's nextstmt: the first arm)
             skipspace(q);
             if (*q != tokenTHEN)
                 return 0; // "IF without THEN": the text path's
@@ -3853,9 +3857,10 @@ static void RBCompile(rbheader_t *h)
    (the statement after THEN, say), one outside the images, and the END of an
    image go back to the text loop, after the pending tail.
 
-   The executor's position is in locals.  ON ERROR SKIP's setjmp is armed in
-   RBExecSkip's own frame, so its longjmp returns there and RunStream's
-   registers come back through an ordinary return.  A FUNCTION called in a
+   The executor's position is in locals.  An error under ON ERROR SKIP goes to
+   the setjmp of the ExecuteProgram that called RunStream (30 December 2026:
+   it was RBExecSkip's own, and an error in the tail went to a frame that
+   had returned), which runs the tail and comes in again at nextstmt.  A FUNCTION called in a
    statement runs its body in a nested ExecuteProgram and so a nested
    RunStream, with a frame of its own.
    --------------------------------------------------------------------------- */
@@ -3894,6 +3899,7 @@ extern int TraceBuffIndex;
 extern uint32_t g_perf_usercmd_count;
 extern uint32_t DefinedSubFunMem;       // MMBasic.c: a call's arguments are being processed
 extern int DefinedSubFunLocalIndex;     // MMBasic.c: g_LocalIndex when it started
+extern int SkipLevels;                  // MMBasic.c: what an error that is skipped puts back
 #define PERF_CMDTOKEN_MAX 1024 // as in MMBasic.c
 
 /* V4: the record a loop's body starts at, so that its NEXT or LOOP goes back
@@ -4327,10 +4333,10 @@ static __attribute__((noinline)) int RBCallFun(const uint16_t *pc, int np, union
     g_current_sub_idx = idx;
 #endif
     RBMakeParams(def, pc + 5, np, slot, val, callers);
-    DefinedSubFunMem = 0;
     memcpy(nm, def + (pc[3] >> 8), pc[3] & 0xFF);
     nm[pc[3] & 0xFF] = 0;
     tp = findvar(nm, pc[4] | V_FIND | V_DIM_VAR | V_LOCAL | V_EMPTY_OK | V_FUNCT); // the result
+    DefinedSubFunMem = 0; // (only here: findvar's error must unwind the call too)
     ftype = VREC(g_VarIndex)->type;
     savenext = nextstmt; // the globals the command that made the call uses
     savetoken = cmdtoken;
@@ -4339,7 +4345,11 @@ static __attribute__((noinline)) int RBCallFun(const uint16_t *pc, int np, union
     CurrentLinePtr = callers;
     cmdline = savecmdline;
     cmdtoken = savetoken;
-    nextstmt = savenext;
+    // Under ON ERROR SKIP, which the body can have given, an error in the rest of the statement goes on from nextstmt
+    // (ExecuteProgram): the statement's end.  A compiled statement leaves nextstmt at its start, or not set at all by
+    // the first one after RunStream was entered, and it ran again, or the caller's program ran in this one's place.
+    // A statement that is not in error does not read it (L_END and jumped: in RBRun).
+    nextstmt = OptionErrorSkip ? RBImage(RBKeyAt(r)) + (r[RB_HDR(r) - 1] >> 8) : savenext;
     if (ftype & T_NBR)
         res->f = *(MMFLOAT *)tp;
     else
@@ -4867,7 +4877,7 @@ static inline __attribute__((always_inline)) int RBBindAll(const uint16_t *c, un
    the text evaluator would find them after the call.  One that no longer
    holds cannot go to the fallback, which would make the call again. */
 static __attribute__((noinline)) void RBRebind(const uint16_t *r, union cell **slot)
-{ // (slot may be the record's bind cache: its stamp is then already out of date)
+{
     const uint16_t *c = r + RB_HDR(r) + 1;
     unsigned int nb = *c++, j, had = 0;
     for (j = 0; j < nb; j++)
@@ -5281,10 +5291,12 @@ again:
             RBNEXT();
     L_LOCAL: // cmd_dim for LOCAL (RBLocal)
             RBCALLOUT();
+            nextstmt = e + (nw >> 8); // (a FUNCTION in a dimension can give ON ERROR SKIP: see RBCallFun)
             pc = RBLocal(e, pc, w);
             RBNEXT();
     L_LOCALV: // one LOCAL name with a value: made, its data and type pushed (RBLocalV)
             RBCALLOUT();
+            nextstmt = e + (nw >> 8);
             RBLocalV(e, pc, sp);
             sp += 2;
             pc += 2;
@@ -5296,6 +5308,7 @@ again:
             RBNEXT();
     L_STATIC: // cmd_dim for STATIC once its globals exist (RBStatic)
             RBCALLOUT();
+            nextstmt = e + (nw >> 8);
             if ((pc = RBStatic(e, nw, pc, w)) == NULL)
                 goto fail;
             RBNEXT();
@@ -5441,6 +5454,11 @@ again:
     L_FCALL: // DefinedSubFun for a FUNCTION (RBCallFun): its value replaces the arguments
         {
             union cell res;
+            if (slotp != slot)
+            { // the call can reach this statement again a level deeper, which binds the record's cache to its own variables
+                memcpy(slot, slotp, r[RB_HDR(r) + 1] * sizeof(slot[0])); // (nb of them)
+                slotp = slot;
+            }
             RBCALLOUT();
             if (!RBCallFun(pc, w >> 8, slotp, sp - pc[1], &res, r))
                 goto fail;
@@ -5579,22 +5597,6 @@ fail:
 #undef RBCALLOUT
 }
 
-// RBExec while ON ERROR SKIP/IGNORE is in force: an error in the statement
-// comes back here, as it does to the text loop's setjmp, and the statement
-// counts as run.  Its own frame holds the jmp_buf's registers.  In flash:
-// RBExec is folded into RunStream, which saves a frame on every FUNCTION
-// level the text path nests, and this is its copy for the rare case.
-static __attribute__((noinline)) unsigned char *RBExecSkip(const uint16_t *r, unsigned char *e)
-{
-    int save = g_LocalIndex, depth = ExecDepth;
-    if (setjmp(ErrNext) == 0)
-        return RBExec(r, e);
-    g_LocalIndex = save; // clean up after the error, as the text loop does
-    ExecDepth = depth;
-    ClearTempMemory();
-    return e + ((r[3] & 0xFF) == RB_OP_CMD ? r[5] >> 8 : r[4] >> 8);
-}
-
 unsigned char *RBRAM(RunStream)(unsigned char *p)
 {
     const uint16_t *r, *t;
@@ -5657,7 +5659,11 @@ unsigned char *RBRAM(RunStream)(unsigned char *p)
             }
             goto leave;
         }
-        end = OptionErrorSkip == 0 ? RBExec(r, entry) : RBExecSkip(r, entry);
+        // an error that is skipped goes to ExecuteProgram, which carries on from nextstmt
+        // (the levels at every statement: a FUNCTION in it can give the ON ERROR)
+        SkipLevels = g_LocalIndex | (gosubindex << 16);
+        end = RBExec(r, entry);
+        SkipLevels = -1; // it is over: an error in its tail undoes nothing
         // where next: the next record, the record of a jump's target, or the text loop
         if (nextstmt == end)
         { // the next record, past any IF parts (reached only by cmd_if's jump)

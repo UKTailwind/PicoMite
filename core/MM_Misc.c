@@ -632,9 +632,10 @@ static bool WordUTC(unsigned char *p)
 }
 void fun_datetime(void)
 {
-    sret = GetTempStrMemory(); // this will last for the life of the command
-    bool utc = false;
-    if (checkstring(ep, (unsigned char *)"NOW") || (utc = WordUTC(ep)))
+    bool utc = false, now = checkstring(ep, (unsigned char *)"NOW") || (utc = WordUTC(ep));
+    time_t timestamp = now ? 0 : getinteger(ep);
+    sret = GetTempStrMemory(); // (after the argument, which changes sret)
+    if (now)
     {
         int year, month, day, hour, minute, second;
         if (utc)
@@ -658,7 +659,6 @@ void fun_datetime(void)
         struct tm *tm;
         struct tm tma;
         tm = &tma;
-        time_t timestamp = getinteger(ep); /* See README.md if your system lacks timegm(). */
         tm = gmtime(&timestamp);
         IntToStrPad((char *)sret, tm->tm_mday, '0', 2, 10);
         sret[2] = '-';
@@ -844,6 +844,12 @@ void cmd_pause(void)
 }
 #endif
 
+// a LONGSTRING's position or count, 1 to max: checked after all the arguments, as a FUNCTION in one can change the array
+static void LongCheck(long long int i, long long int max)
+{
+    if (i < 1 || i > max)
+        error("~ is invalid (valid is ~ to ~)", i, 1LL, max);
+}
 #ifdef rp2350
 void cmd_longString(void)
 #else
@@ -879,10 +885,10 @@ void MIPS16 cmd_longString(void)
         getcsargs(&tp, 3);
         if (argc != 3)
             StandardError(2);
+        p = (char *)getstring(argv[2]); // (first: a FUNCTION in it can add to the same array)
         j = parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1;
         q = (char *)&dest[1];
         q += dest[0];
-        p = (char *)getstring(argv[2]);
         nbr = i = *p++;
         if (j * 8 < dest[0] + i)
             error("Integer array too small");
@@ -895,15 +901,16 @@ void MIPS16 cmd_longString(void)
     if (tp)
     {
         int64_t *dest = NULL;
-        uint32_t trim;
+        long long int trim;
         char *p, *q = NULL;
         int i;
         getcsargs(&tp, 3);
         if (argc != 3)
             StandardError(2);
+        trim = getinteger(argv[2]);
         parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL);
+        LongCheck(trim, dest[0]);
         q = (char *)&dest[1];
-        trim = getint(argv[2], 1, dest[0]);
         i = dest[0] - trim;
         p = q + trim;
         while (i--)
@@ -917,14 +924,16 @@ void MIPS16 cmd_longString(void)
         int64_t *dest = NULL;
         char *p = NULL;
         char *q = NULL;
-        int i, nbr;
+        int i;
+        long long int nbr;
         getcsargs(&tp, 5);
         if (argc != 5)
             StandardError(2);
-        parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL);
+        nbr = getinteger(argv[4]);             // (first: a FUNCTION in it can change the text's variable, which
+        p = (char *)getstring(argv[2]);        // getstring() does not copy, and one in either can change the
+        parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL); // array: so the position is checked last)
+        LongCheck(nbr, dest[0] - *p + 1);
         q = (char *)&dest[1];
-        p = (char *)getstring(argv[2]);
-        nbr = getint(argv[4], 1, dest[0] - *p + 1);
         q += nbr - 1;
         i = *p++;
         while (i--)
@@ -942,10 +951,10 @@ void MIPS16 cmd_longString(void)
         if (argc != 5)
             StandardError(2);
         int64_t nbr = getint(argv[2], 0, 0x7FFFFFFF);
+        p = (char *)getstring(argv[4]); // (before the array is emptied: it can be in the text)
         j = parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1;
         q = (char *)&dest[1];
         dest[0] = 0;
-        p = (char *)getstring(argv[4]);
         if (nbr > *p)
             nbr = *p;
         i = nbr; // the count cut to the string's length
@@ -1015,19 +1024,19 @@ void MIPS16 cmd_longString(void)
         int64_t *dest = NULL, *src = NULL;
         char *p = NULL;
         char *q = NULL;
-        int i, j, nbr, start;
+        int i, j, nbr = 0x7FFFFFFF;
+        long long int start;
         getcsargs(&tp, 7);
         if (argc < 5)
             StandardError(2);
+        start = getinteger(argv[4]);
+        if (argc == 7)
+            nbr = getint(argv[6], 0, 0x7FFFFFFF);
         j = parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1;
         q = (char *)&dest[1];
         parseintegerarray(argv[2], &src, 2, 1, NULL, false, NULL);
+        LongCheck(start, src[0]);
         p = (char *)&src[1];
-        start = getint(argv[4], 1, src[0]);
-        if (argc == 7)
-            nbr = getint(argv[6], 0, 0x7FFFFFFF);
-        else
-            nbr = src[0];
         p += start - 1;
         if (nbr > src[0] - start + 1) // (nbr + start could overflow)
         {
@@ -1852,7 +1861,6 @@ void fun_day(void)
     tm = &tma;
     time_t time_of_day;
     int i;
-    sret = GetTempStrMemory(); // this will last for the life of the command
     int d, m, y;
     if (!checkstring(ep, (unsigned char *)"NOW"))
     {
@@ -1885,7 +1893,6 @@ void fun_day(void)
         i = tm->tm_wday;
         if (i == 0)
             i = 7;
-        strcpy((char *)sret, daystrings[i]);
     }
     else
     {
@@ -1902,8 +1909,9 @@ void fun_day(void)
         i = tm->tm_wday;
         if (i == 0)
             i = 7;
-        strcpy((char *)sret, daystrings[i]);
     }
+    sret = GetTempStrMemory(); // (after the argument, which changes sret)
+    strcpy((char *)sret, daystrings[i]);
     CtoM(sret);
     targ = T_STR;
 }
@@ -9909,26 +9917,10 @@ void MIPS16 fun_info(void)
         }
         else if ((tp = checkstring(ep, (unsigned char *)"PIN")))
         {
-            int pin;
-            {
-                // Wrap getpinarg in OptionErrorSkip so that invalid pins
-                // (e.g. HDMI-reserved, CYW43-reserved, or genuinely invalid)
-                // are caught here instead of aborting. The raw pin number is
-                // preserved in g_pinarg_result for subsequent range checks.
-                int saved = OptionErrorSkip, depth = ExecDepth;
-                OptionErrorSkip = 1;
-                if (setjmp(ErrNext) == 0)
-                {
-                    pin = getpinarg(tp);
-                }
-                else
-                {
-                    pin = g_pinarg_result; // retrieve the raw pin before validation failed
-                    MMerrno = 0;           // clear the error since we handled it
-                    ExecDepth = depth;     // (the error may have come from a FUNCTION in the expression)
-                }
-                OptionErrorSkip = saved;
-            }
+            // a pin that is not there, or is reserved, has a status too: only an error in the argument itself is one
+            // (every error was caught here, which hid those of a FUNCTION in it and lost ON ERROR SKIP's place)
+            int pin = pinnumber(tp, false);
+            sret = GetTempStrMemory(); // (the argument has changed it)
             PinStatusText(pin, (char *)sret);
             CtoM(sret);
             targ = T_STR;
@@ -10155,7 +10147,9 @@ void MIPS16 fun_info(void)
         }
         if (ap)
         {
-            targ = ThreadArg(getinteger(ap), &iret, &fret, (char *)sret);
+            int n = getinteger(ap);
+            sret = GetTempStrMemory(); // (the number has changed it)
+            targ = ThreadArg(n, &iret, &fret, (char *)sret);
             return;
         }
         if (lp)
@@ -10246,11 +10240,9 @@ void MIPS16 fun_info(void)
         }
         else if ((tp = checkstring(ep, (unsigned char *)"VALID CPUSPEED")))
         {
-            iret = 1;
             uint32_t speed = getint(tp, MIN_CPU, MAX_CPU);
             uint vco, postdiv1, postdiv2;
-            if (!check_sys_clock_khz(speed, &vco, &postdiv1, &postdiv2))
-                iret = 0;
+            iret = check_sys_clock_khz(speed, &vco, &postdiv1, &postdiv2) ? 1 : 0; // (after getint, which changes iret)
             targ = T_INT;
             return;
         }

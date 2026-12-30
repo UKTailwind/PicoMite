@@ -48,7 +48,7 @@ the machine demands changed. Built only with USE_THREADS. The differences:
 
 extern int g_localtop, g_hashlistpointer;                             // (MMBasic.c: the next local slot, the locals' list's top)
 extern uint32_t DefinedSubFunMem;                                   // (a call whose arguments are being read)
-extern int DefinedSubFunLocalIndex;
+extern int DefinedSubFunLocalIndex, SkipLevels;
 extern int g_StrTmpIndex;
 #ifdef SUBPROFILE
 extern uint64_t *g_subchild_us;                                     // (OPTION PROFILING's frame times: MMBasic.c)
@@ -115,7 +115,7 @@ struct s_thread {
     int gosubindex, g_forindex, g_doindex, g_hashlistpointer, g_localtop, g_Localvarcnt, g_StrTmpIndex, g_TempMemoryIsChanged;
     int OptionErrorSkip, ErrorSkipDepth, MMerrno, MMerrline;
     uint32_t DefinedSubFunMem;
-    int DefinedSubFunLocalIndex, g_FunReturnArrayCount;
+    int DefinedSubFunLocalIndex, SkipLevels, g_FunReturnArrayCount;
     int NextData, restorepointer, SymTextLocals;
     char *NextDataLine;
     unsigned int screwup;                                           // EXECUTE's time left (ScrewUpTimer), stopped while it waits
@@ -438,6 +438,7 @@ static void ContextSave(struct s_thread *t) {
     t->errmsg[MAXERRMSG - 1] = 0;
     memcpy(t->ErrNext, ErrNext, sizeof(jmp_buf));
     t->DefinedSubFunMem = DefinedSubFunMem; t->DefinedSubFunLocalIndex = DefinedSubFunLocalIndex;
+    t->SkipLevels = SkipLevels;
 #ifdef rp2350
     t->splice = RBSplice;                                           // (a command that waits may be a spliced one: Stage 4)
 #endif
@@ -528,6 +529,7 @@ static void ContextLoad(struct s_thread *t) {
     strcpy(MMErrMsg, t->errmsg);
     memcpy(ErrNext, t->ErrNext, sizeof(jmp_buf));
     DefinedSubFunMem = t->DefinedSubFunMem; DefinedSubFunLocalIndex = t->DefinedSubFunLocalIndex;
+    SkipLevels = t->SkipLevels;
 #ifdef rp2350
     RBSplice = t->splice;
 #endif
