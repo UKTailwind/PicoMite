@@ -27,7 +27,7 @@ CLOSE #1
 
 The loadable program printer.app does the printing, so it must be in the folder printer of the A: or the B: drive, with the
 printer's address set in it once as its guide describes. 'options' are words for printer.app: "LPT1:-d" prints on both sides of
-the paper.
+the paper, and "LPT1:-t My results" puts My results in the heading instead of the program's name.
 
 A page has 62 lines of 80 characters (58 lines on US letter paper) under a heading with the program's name, the date and time if
 the clock has been set, and the page number. CHR$(12) starts a new page. Only text can be printed. To print a picture, or the

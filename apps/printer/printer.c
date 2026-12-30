@@ -4,7 +4,8 @@
        RUN "printer.app", "listing.bas"
        RUN "printer.app", "photo.jpg"
 
-   The Colour Maximite 2's firmware runs it as well, with -q and -t, for a program's OPEN "LPT1:" (Src/Lpt.c).
+   Both firmwares run it as well, for a program's OPEN "LPT1:options" (the Colour Maximite 2's Src/Lpt.c, the PicoMite's misc/Lpt.c),
+   with -q, -t and the BASIC program's name, then the options, then the file.
 
    This is the command line, the printer's address, and the job from its first page to its last: printer.h says what is in the
    other files. */
@@ -90,7 +91,7 @@ static int cfg_write(const char *app) {
 /* ---- the program ---- */
 
 static void usage(void) {
-    printf("printer.app 1.10: prints text, .BAS listings and pictures (JPG, PNG, BMP)\n"
+    printf("printer.app 1.11: prints text, .BAS listings and pictures (JPG, PNG, BMP)\n"
            "  printer [options] files...\n"
            "  -a ADDRESS  the printer's address or name, kept for the next time\n"
            "              (ipp:ADDRESS for one that has AirPrint; lpr:ADDRESS or\n"
@@ -120,6 +121,20 @@ static const char *base(const char *path) {
 }
 
 static const char *title;                       /* -t's, or NULL: the file's own name */
+
+/* a second -t is from OPEN "LPT1:-t My results", after the firmware's own: its title is all the words from word[i] up to the
+   next option or word[end], as only the file comes after them. The index of its last word */
+static int long_title(char **word, int i, int end) {
+    static char all[COLS + 1];
+    size_t k = 0;
+    for(;; i++) {
+        const char *next = i + 1 < end ? word[i + 1] : NULL;
+        if(k < sizeof(all)) k += snprintf(all + k, sizeof(all) - k, "%s%s", k ? " " : "", word[i]);
+        if(next == NULL || (next[0] == '-' && (next[1] | 32) >= 'a' && (next[1] | 32) <= 'z')) break;
+    }
+    title = all;
+    return i;
+}
 
 static void make_heading(uint8_t *h, const char *path, const int t[6], int n, int of) {
     static const char mon[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
@@ -310,8 +325,11 @@ int main(int argc, char **argv) {
             outname = next;
             i++;
         } else if(!strcasecmp(w, "-t") && next) {
-            title = next;
+            const int end = nfiles ? n : n - 1;
             i++;
+            if(title == NULL) title = next;
+            else if(i >= end) return error("-t: the title goes after that");
+            else i = long_title(word, i, end);
         } else if(!strcasecmp(w, "-l")) o.turn = 1;
         else if(!strcasecmp(w, "-b")) black = 1;
         else if(!strcasecmp(w, "-d")) sides = LONG_EDGE;
