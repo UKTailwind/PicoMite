@@ -100,8 +100,14 @@ char *DMAinterruptRX = NULL;
 char *DMAinterruptTX = NULL;
 uint32_t dma_rx_chan = PIO_RX_DMA;
 uint32_t dma_tx_chan = PIO_TX_DMA;
+static uint32_t *dma_rx_array, *dma_tx_array; // PIO DMA RX and TX: the array of the program (a ring reads its address from here)
 uint32_t dma_rx_chan2 = PIO_RX_DMA2;
 uint32_t dma_tx_chan2 = PIO_TX_DMA2;
+bool MIPS16 DmaKeeps(void) // (Kept, MMBasic.c)
+{
+        return ((dma_channel_is_busy(dma_rx_chan) || dma_channel_is_busy(dma_rx_chan2)) && Kept(dma_rx_array)) ||
+               ((dma_channel_is_busy(dma_tx_chan) || dma_channel_is_busy(dma_tx_chan2)) && Kept(dma_tx_array));
+}
 uint32_t dma_tx_chan3 = PIO_TX_DMA3;
 int dma_tx_pio;
 int dma_tx_sm;
@@ -1022,11 +1028,10 @@ void MIPS16 cmd_pio(void)
                         error("Count must be up to @H\\, or @H\\", '&', (int64_t)0x0FFFFFFF, '&', (int64_t)0xFFFFFFFF); // (& is a float in error())
 #endif
                 uint32_t s_nbr = nbr;
-                static uint32_t *a1int = NULL;
                 int64_t *aint = NULL;
                 int toarraysize = parseintegerarray(argv[6], &aint, 4, 1, dims, true, NULL);
                 RequireGlobal(aint); // DMA uses it after the command returns
-                a1int = (uint32_t *)aint;
+                dma_rx_array = (uint32_t *)aint;
                 if (argc >= 9 && *argv[8])
                 {
                         if (nbr == 0)
@@ -1062,7 +1067,7 @@ void MIPS16 cmd_pio(void)
                         if (size != 1)
                         {
                                 int i = 0, j = size;
-                                if (((uint32_t)a1int & (j - 1)) && nbr == 0)
+                                if (((uint32_t)dma_rx_array & (j - 1)) && nbr == 0)
                                         error("Data alignment error");
                                 while (j >>= 1)
                                         i++;
@@ -1074,7 +1079,7 @@ void MIPS16 cmd_pio(void)
                                    in whatever was there. Arrays are on 256-byte heap pages, so a ring over 256 bytes
                                    needs PIO MAKE RING BUFFER, as the manual says. (A count of 0 restarts the DMA at
                                    the array each time instead.) */
-                                if (s_nbr != 0 && ((uint32_t)a1int & ((1u << i) - 1)))
+                                if (s_nbr != 0 && ((uint32_t)dma_rx_array & ((1u << i) - 1)))
                                         error("Data alignment error");
                                 if (nbr == 0)
                                 {
@@ -1087,7 +1092,7 @@ void MIPS16 cmd_pio(void)
                                         dma_channel_configure(dma_rx_chan2,
                                                               &c2,
                                                               &dma_hw->ch[dma_rx_chan].al2_write_addr_trig,
-                                                              &a1int,
+                                                              &dma_rx_array,
                                                               1,
                                                               false); // Configure control channel
                                 }
@@ -1108,7 +1113,7 @@ void MIPS16 cmd_pio(void)
                         channel_config_set_chain_to(&c, dma_rx_chan2); // When this channel completes, it will trigger the channel indicated by chain_to
                 dma_channel_configure(dma_rx_chan,
                                       &c,
-                                      a1int,                      // Destination pointer
+                                      dma_rx_array,                      // Destination pointer
                                       &pio->rxf[sm],              // Source pointer
                                       nbr,                        // Number of transfers
                                       (s_nbr == 0 ? false : true) // Start immediately
@@ -1159,11 +1164,10 @@ void MIPS16 cmd_pio(void)
                         error("Count must be up to @H\\, or @H\\", '&', (int64_t)0x0FFFFFFF, '&', (int64_t)0xFFFFFFFF); // (& is a float in error())
 #endif
 
-                static uint32_t *a1int = NULL;
                 int64_t *aint = NULL;
                 int toarraysize = parseintegerarray(argv[6], &aint, 4, 1, dims, true, NULL);
                 RequireGlobal(aint); // DMA uses it after the command returns
-                a1int = (uint32_t *)aint;
+                dma_tx_array = (uint32_t *)aint;
 
                 // Get optional size parameter (argc == 13)
                 uint32_t size = 0;
@@ -1239,7 +1243,7 @@ void MIPS16 cmd_pio(void)
                 {
                         // Check alignment based on transfer size
                         uint32_t alignment = (1 << dmasize); // 1, 2, or 4 bytes
-                        if ((uint32_t)a1int & (alignment - 1))
+                        if ((uint32_t)dma_tx_array & (alignment - 1))
                                 error("Data alignment error");
 
                         // Validate buffer is large enough
@@ -1250,7 +1254,7 @@ void MIPS16 cmd_pio(void)
                 {
                         // Check ring buffer alignment - must align to ring size
                         uint32_t ring_bytes = size << dmasize;
-                        if ((uint32_t)a1int & (ring_bytes - 1))
+                        if ((uint32_t)dma_tx_array & (ring_bytes - 1))
                                 error("Data alignment error");
 
                         // Validate buffer is large enough for ring
@@ -1298,7 +1302,7 @@ void MIPS16 cmd_pio(void)
                         dma_channel_configure(dma_tx_chan2,
                                               &c2,
                                               &dma_hw->ch[dma_tx_chan].al3_read_addr_trig,
-                                              &a1int,
+                                              &dma_tx_array,
                                               1,
                                               false);
 
@@ -1306,7 +1310,7 @@ void MIPS16 cmd_pio(void)
                         dma_channel_configure(dma_tx_chan,
                                               &c,
                                               &pio->txf[sm],
-                                              a1int,
+                                              dma_tx_array,
                                               nbr,
                                               false); // Don't start yet
 
@@ -1329,7 +1333,7 @@ void MIPS16 cmd_pio(void)
                         dma_channel_configure(dma_tx_chan2,
                                               &c2,
                                               &dma_hw->ch[dma_tx_chan].al3_read_addr_trig,
-                                              &a1int,
+                                              &dma_tx_array,
                                               1,
                                               false);
 
@@ -1337,7 +1341,7 @@ void MIPS16 cmd_pio(void)
                         dma_channel_configure(dma_tx_chan,
                                               &c,
                                               &pio->txf[sm],
-                                              a1int,
+                                              dma_tx_array,
                                               nbr,
                                               false); // Don't start yet
 
@@ -1352,7 +1356,7 @@ void MIPS16 cmd_pio(void)
                         dma_channel_configure(dma_tx_chan,
                                               &c,
                                               &pio->txf[sm],
-                                              a1int,
+                                              dma_tx_array,
                                               nbr,
                                               true); // Start immediately
                 }

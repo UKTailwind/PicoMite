@@ -1285,7 +1285,7 @@ extern "C"
    /* ============================================================================
     * External variables
     * ============================================================================ */
-   extern const char *overlaid_functions[];
+   extern const char *const overlaid_functions[];
 
 #ifdef __cplusplus
 }

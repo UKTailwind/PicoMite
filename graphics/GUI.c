@@ -110,6 +110,14 @@ struct s_ListBoxS
     unsigned char arrows; // 1 if scroll-arrow rows are drawn above/below the data
 };
 
+bool MIPS16 GuiKeeps(void) // (Kept, MMBasic.c)
+{
+    for (int r = 1; r < Option.MaxCtrls; r++)
+        if (Ctrl[r].type == CTRL_LISTBOX && Ctrl[r].s != NULL && Kept(((struct s_ListBoxS *)Ctrl[r].s)->items))
+            return true;
+    return false;
+}
+
 int SetupPage;
 unsigned int CurrentPages;
 
@@ -232,6 +240,9 @@ void DrawKeyboard(int mode);
 void DrawControl(int r);
 void UpdateControl(int r);
 void SetCtrlState(int r, int state, int err);
+static bool PopUpShown;    // the keyboard, the keypad or the list of InvokingCtrl is on the screen
+static void PopUpClose(void);
+static void PopUpOver(int r);
 void DoCallback(int InvokingCtrl, char *key);
 void DrawFmtBox(int mode);
 void DrawListBox(int r);
@@ -664,9 +675,8 @@ void cmd_gui(void)
         {
             if (!Option.MaxCtrls)
                 StandardError(13);
-            if (!InvokingCtrl)
-                return;
-            DrawKeyboard(KEY_KEY_CANCEL);
+            if (InvokingCtrl && Ctrl[InvokingCtrl].type != CTRL_LISTBOX)
+                PopUpClose();
         }
         else
             r = GetCtrlParams(CTRL_NBRBOX, p);
@@ -679,9 +689,8 @@ void cmd_gui(void)
         {
             if (!Option.MaxCtrls)
                 StandardError(13);
-            if (!InvokingCtrl)
-                return;
-            DrawKeyboard(KEY_KEY_CANCEL);
+            if (InvokingCtrl && Ctrl[InvokingCtrl].type != CTRL_LISTBOX)
+                PopUpClose();
         }
         else
             r = GetCtrlParams(CTRL_TEXTBOX, p);
@@ -694,9 +703,8 @@ void cmd_gui(void)
         {
             if (!Option.MaxCtrls)
                 StandardError(13);
-            if (!InvokingCtrl)
-                return;
-            DrawFmtBox(KEY_KEY_CANCEL);
+            if (InvokingCtrl && Ctrl[InvokingCtrl].type != CTRL_LISTBOX)
+                PopUpClose();
         }
         else
             r = GetCtrlParams(CTRL_FMTBOX, p);
@@ -731,7 +739,7 @@ void cmd_gui(void)
                 StandardError(13);
             if (!InvokingCtrl || Ctrl[InvokingCtrl].type != CTRL_LISTBOX)
                 return;
-            DrawListBoxPopup(KEY_KEY_CANCEL);
+            PopUpClose();
         }
         else
         {
@@ -1054,21 +1062,23 @@ void cmd_gui(void)
 
 void cmd_GUIpage(unsigned char *p)
 {
-    int i, r, OldPages;
+    int i, r, OldPages, pages = 0;
 
     getcsargs(&p, MAX_ARG_COUNT);
     if (!(argc & 1))
         StandardError(2);
     if (!Option.MaxCtrls)
         StandardError(13);
-    OldPages = CurrentPages;
-    CurrentPages = 0;
     for (i = 0; i < argc; i += 2)
-    { // get the new set of pages
+    { // get the new set of pages (all of them first: the controls are drawn and touched meanwhile)
         if (*argv[i] == '#')
             argv[i]++;
-        CurrentPages |= (1 << (getint(argv[i], 1, MAX_PAGES) - 1));
+        pages |= (1 << (getint(argv[i], 1, MAX_PAGES) - 1));
     }
+    if (InvokingCtrl && !(pages & (1 << Ctrl[InvokingCtrl].page)))
+        PopUpClose();
+    OldPages = CurrentPages;
+    CurrentPages = pages;
 
     // hide any that are showing but not on the new pages
     for (r = 0; r < Option.MaxCtrls; r++)
@@ -2116,6 +2126,7 @@ static void ListBoxClose(int r)
     DrawBox(lb->pop_x1, lb->pop_y1, lb->pop_x2, lb->pop_y2, 0, 0, gui_bcolour);
     lb->pend = -1;
     ListBoxArrowRepeat = false;
+    PopUpShown = false;
     InvokingCtrl = 0;
     LastRef = r;
     PopUpRedrawAll(0, false); // re-enable and redraw all controls
@@ -2185,6 +2196,7 @@ void DrawListBoxPopup(int mode)
             lb->top = sel - lb->vis_rows + 1;
         ListBoxClampTop(lb);
         lb->pend = -2; // sentinel: no pen-down seen inside the popup yet
+        PopUpShown = true;
         ListBoxDrawPopup(r);
         return;
     }
@@ -2424,6 +2436,7 @@ void DrawKeyboard(int mode)
     {
         //        DoCallback(InvokingCtrl, "Open");
         KeyPadErase(Ctrl[InvokingCtrl].type == CTRL_TEXTBOX); // erase the background
+        PopUpShown = true;
         mode = KEY_DRAW_ALL;
     }
 
@@ -2538,6 +2551,7 @@ void DrawKeyboard(int mode)
             }
             FloatToStr((char *)Ctrl[InvokingCtrl].s, Ctrl[InvokingCtrl].value = atof((char *)Ctrl[InvokingCtrl].s), 1, t, ' '); // convert to a float and put back on the display
         }
+        PopUpShown = false;
         KeyPadErase(is_alpha);                      // hide the keypad
         Ctrl[InvokingCtrl].state &= ~CTRL_SELECTED; // deselect the text box
         PopUpRedrawAll(0, false);                   // redraw all the controls
@@ -2755,11 +2769,18 @@ void DrawFmtBox(int mode)
     if (mode == KEY_OPEN)
     {
         KeyPadErase(false); // erase the background
+        PopUpShown = true;
         pfmt = Ctrl[InvokingCtrl].fmt;
         p = Ctrl[InvokingCtrl].s;
         DrawFmtKeypad(*pfmt, 0, 99); // just draw all the buttons
         DrawFmtControl(InvokingCtrl, (char *)pfmt);
         GUIKeyDown = -1; // no key to be down
+        return;
+    }
+
+    if (mode == KEY_DRAW_ALL) // (PopUpOver: as it was)
+    {
+        DrawFmtKeypad(*pfmt, pfmt == Ctrl[InvokingCtrl].fmt ? 0 : *(p - 1), GUIKeyDown < 0 ? 99 : GUIKeyDown);
         return;
     }
 
@@ -2841,6 +2862,7 @@ void DrawFmtBox(int mode)
     {
         if (mode == KEY_KEY_CANCEL)
             strcpy((char *)Ctrl[InvokingCtrl].s, CancelValue); // if we are cancelling first restore the current value
+        PopUpShown = false;
         KeyPadErase(false);                                    // hide the keypad
         DrawControl(InvokingCtrl);
         Ctrl[InvokingCtrl].state &= ~CTRL_SELECTED; // deselect the text box
@@ -2930,12 +2952,66 @@ void DrawControl(int r)
         break;
     }
     SetFont(fnt);
+    if (PopUpShown && r != InvokingCtrl)
+        PopUpOver(r);
 #ifdef GUICONTROLS
     /* Control is fully drawn: let CursorRefresh run again. cursor_painted
        is false (CursorHide above), so the next tick repaints the cursor
        and takes a fresh save of the finished image. */
     CursorSuspend = false;
 #endif
+}
+
+// The control r was drawn while a pop-up is open (an LED's time ran out, the program set a value): where it lies under the
+// pop-up it was drawn over it, so that is drawn again (issue #194)
+static void PopUpOver(int r)
+{
+    int x1, y1, x2, y2, j, k, key = GUIKeyDown;
+    if (Ctrl[InvokingCtrl].type == CTRL_LISTBOX)
+    {
+        struct s_ListBoxS *lb = (struct s_ListBoxS *)Ctrl[InvokingCtrl].s;
+        x1 = lb->pop_x1;
+        y1 = lb->pop_y1;
+        x2 = lb->pop_x2;
+        y2 = lb->pop_y2;
+    }
+    else
+    {
+        int is_alpha = Ctrl[InvokingCtrl].type == CTRL_TEXTBOX;
+        GetSingleKeyCoord(is_alpha ? 22 : 9, is_alpha, &x1, &y1, &j, &k); // the key at the top left and the one at the bottom right
+        GetSingleKeyCoord(is_alpha ? 10 : 2, is_alpha, &j, &k, &x2, &y2);
+    }
+    if (Ctrl[r].type != CTRL_GAUGE && (Ctrl[r].x1 > x2 || Ctrl[r].x2 < x1 || Ctrl[r].y1 > y2 || Ctrl[r].y2 < y1)) // (a gauge's x2 and y2 are not its corner)
+        return;
+    if (Ctrl[InvokingCtrl].type == CTRL_LISTBOX)
+        DrawListBoxPopup(KEY_DRAW_ALL);
+    else
+    {
+        KeyPadErase(Ctrl[InvokingCtrl].type == CTRL_TEXTBOX); // (what shows between the keys)
+        GUIKeyDown = key;
+        if (Ctrl[InvokingCtrl].type == CTRL_FMTBOX)
+            DrawFmtBox(KEY_DRAW_ALL);
+        else
+            DrawKeyboard(KEY_DRAW_ALL);
+        GUIKeyDown = key;
+    }
+}
+
+// Close the pop-up that is open, or that waits for the end of the pen-down interrupt, as its Cancel does: its control goes, is
+// hidden or disabled, or its page is left. InvokingCtrl named that control for ever, and every touch went to it (issue #194)
+static void PopUpClose(void)
+{
+    if (InvokingCtrl == 0)
+        return;
+    if (DelayedDrawListbox)
+        DrawListBoxPopup(KEY_OPEN); // (its place is worked out there)
+    DelayedDrawKeyboard = DelayedDrawFmtBox = DelayedDrawListbox = false;
+    if (Ctrl[InvokingCtrl].type == CTRL_FMTBOX)
+        DrawFmtBox(KEY_KEY_CANCEL);
+    else if (Ctrl[InvokingCtrl].type == CTRL_LISTBOX)
+        DrawListBoxPopup(KEY_KEY_CANCEL);
+    else
+        DrawKeyboard(KEY_KEY_CANCEL);
 }
 
 // similar to DrawControl() but it will only redraw the control if it is in the current
@@ -4480,6 +4556,8 @@ void SetCtrlState(int r, int state, int err)
     }
     else
     {
+        if (r == InvokingCtrl && (state & (CTRL_HIDDEN | CTRL_DISABLED)))
+            PopUpClose();
         if (r == CurrentRef)
         {
             if (Ctrl[r].type == CTRL_BUTTON)
@@ -4620,6 +4698,7 @@ void fun_msgbox(void)
        No-op on builds without an active cursor. */
     CursorHide();
 #endif
+    PopUpClose(); // (a keypad that is open: its controls are drawn and enabled again after the box)
     PopUpRedrawAll(0, true);
     SpecialDrawRBox(x1, y1, x2, y2, 25, gui_fcolour, gui_bcolour, CTRL_NORMAL);
 
@@ -4714,7 +4793,7 @@ void fun_ctrlval(void)
         StandardError(13);
     if (*ep == '#')
         ep++;
-    r = getint(ep, 1, Option.MaxCtrls);
+    r = getint(ep, 1, Option.MaxCtrls - 1);
     if (Ctrl[r].type == 0)
         error("Control #% does not exist", r);
     if (Ctrl[r].type == CTRL_NBRBOX)
@@ -4768,7 +4847,7 @@ void cmd_ctrlval(void)
         StandardError(13);
     if (*cmdline == '#')
         cmdline++;
-    r = getint(cmdline, 1, Option.MaxCtrls);
+    r = getint(cmdline, 1, Option.MaxCtrls - 1);
     if (Ctrl[r].type == 0)
         error("Control #% does not exist", r);
     cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
@@ -4919,6 +4998,7 @@ void ResetGUI(void)
 {
     int i;
     InvokingCtrl = CurrentRef = LastRef = 0;
+    PopUpShown = false;
     LastX = LastY = TOUCH_ERROR;
     gui_int_down = gui_int_up = false;
     GuiIntDownVector = GuiIntUpVector = NULL;

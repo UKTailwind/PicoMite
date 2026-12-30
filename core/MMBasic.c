@@ -124,6 +124,17 @@ int g_Localvarcnt;                                                      // numbe
 int g_Globalvarcnt;                                                     // number of GLOBAL variables
 int g_LocalIndex;                                                       // used to track the level of local variables
 unsigned char OptionExplicit, OptionEscape, OptionConsole;              // used to force the declaration of variables before their use
+/* OPTION ESCAPE and OPTION EXPLICIT off for one argument (a regular expression, an {expression} in a web page): a bit for
+   each level (g_LocalIndex) with such an argument being evaluated, so that a FUNCTION in it runs with the option as the
+   program set it. An error that is skipped takes its own level's bit and the deeper ones' away (error). */
+uint64_t EscapeOff;
+#ifdef PICOMITEWEB
+uint64_t ExplicitOff;
+#endif
+static bool __attribute__((noinline)) OffHere(const uint64_t *off) // (in flash: asked only while the option is on)
+{
+    return (*off & LEVELBIT) != 0;
+}
 bool OptionNoCheck = false;
 unsigned char DefaultType; // the default type if a variable is not specifically typed
 int emptyarray = 0;
@@ -3393,6 +3404,43 @@ static __attribute__((noinline)) void ByValArrayCheck(unsigned char *arg, int vi
         error("Array as BYVAL not allowed $", arg);
 }
 
+/* The parameter l is an array: it becomes the caller's v, whose data is at data. For an element, p a(3), that is the rest of
+   the array from there on: its bounds were the whole one's, and the last of them were past its end (issue #194). With more
+   than one dimension it is the last that is less; an element so far on that no whole row is left is an array of one
+   dimension. */
+static void __attribute__((noinline)) MIPS16 ArrayParam(struct s_vartbl *l, const struct s_vartbl *v, unsigned char *data)
+{
+    int off = data - v->val.s, size = 8, n = 1, row = 1, last = 0;
+    l->val.s = data;
+    l->type |= T_PTR;  // (so that its memory is not freed)
+    l->size = v->size; // a string's length
+    for (int j = 0; j < MAXDIM; j++)
+        RAW_DIM((*l), j) = RAW_DIM((*v), j);
+    if (off == 0)
+        return;
+#ifdef STRUCTENABLED
+    if (v->type & T_STRUCT)
+        size = g_structtbl[v->size]->total_size;
+    else
+#endif
+        if (v->type & T_STR)
+        size = v->size + 1;
+    for (int j = 0; j < MAXDIM && !DimIsEnd(RAW_DIM((*v), j)); j++)
+    {
+        row = n;
+        last = j;
+        n *= DimElements(RAW_DIM((*v), j));
+    }
+    n -= off / size; // the elements left
+    if (n < row)
+    {
+        for (int j = 1; j < MAXDIM; j++)
+            RAW_DIM((*l), j) = 0;
+        last = 0;
+        row = 1;
+    }
+    RAW_DIM((*l), last) = DimEncode(n / row - 1 + g_OptionBase);
+}
 #if LOWRAM
 /* (in RAM on the LOWRAM builds too since the RAM review of 2026-10-02 freed
    the room: every SUB and FUNCTION call runs it) */
@@ -3722,7 +3770,6 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
         // if the definition called for an array, special processing and checking will be required
         if (DimIsEmptyParam(RAW_DIM((*VREC(g_VarIndex)), 0)))
         {
-            int j;
             // no argument for an array parameter: argtype, argVarIndex and argv1 are not set for it (the first loop
             // fills them only for what the caller gave), and argv1 can still hold an earlier call's text (#131)
             if (i >= argc1 || !*argv1[i])
@@ -3746,12 +3793,8 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
                     error("Structure type mismatch: $", argv1[i]);
             }
 #endif
-            VREC(g_VarIndex)->val.s = argval[i].s; // Point to caller's array data (uses element offset if specified, e.g. array(3) -> &array[3])
-            VREC(g_VarIndex)->type |= T_PTR;       // Mark as pointer so we don't free caller's memory
-            for (j = 0; j < MAXDIM; j++)           // copy the dimensions of the supplied variable into our local variable
-                RAW_DIM((*VREC(g_VarIndex)), j) = RAW_DIM((*VREC(argVarIndex[i])), j);
-            VREC(g_VarIndex)->size = VREC(argVarIndex[i])->size; // copy string length for string arrays
-            continue;                                            // Skip the rest of parameter handling
+            ArrayParam(VREC(g_VarIndex), VREC(argVarIndex[i]), argval[i].s);
+            continue; // Skip the rest of parameter handling
         }
 
 #ifdef STRUCTENABLED
@@ -4200,6 +4243,16 @@ unsigned char __not_in_flash_func (*getCstring)(unsigned char *p)
     Mstrcpy(tp, getstring(p)); // get the string and save in a temp place
     MtoC(tp);                  // convert to a C style string
     return tp;
+}
+// a string whose text's backslashes are its own (a regular expression): OPTION ESCAPE does not apply to it, but does in a
+// FUNCTION that it calls
+unsigned char *RawString(unsigned char *p)
+{
+    uint64_t was = EscapeOff;
+    EscapeOff |= LEVELBIT;
+    p = getstring(p);
+    EscapeOff = was;
+    return p;
 }
 unsigned char *getFstring(unsigned char *p)
 {
@@ -4812,7 +4865,7 @@ unsigned char MIPS16 __not_in_flash_func (*getvalue)(unsigned char *p, MMFLOAT *
             p1 = s = GetTempStrMemory();
             tp = (unsigned char *)strchr((char *)p, '"');
 
-            if (OptionEscape)
+            if (OptionEscape && !OffHere(&EscapeOff))
             {
                 int toggle = 0;
                 while (p != tp)
@@ -6583,7 +6636,11 @@ findvar_found:
         error("Cannot find $", name);
     if (action & V_NOFIND_NULL)
         return NULL;
+#ifdef PICOMITEWEB
+    if (((OptionExplicit && !OffHere(&ExplicitOff)) || dnbr != 0) && !(action & V_DIM_VAR))
+#else
     if ((OptionExplicit || dnbr != 0) && !(action & V_DIM_VAR))
+#endif
         error("$ is not declared", name);
     if (vtype == 0)
     {
@@ -7347,6 +7404,10 @@ void MIPS16 error(char *msg, ...)
     { // if OPTION ERROR SKIP/IGNORE is in force
         if (calls)
             g_LocalIndex = level; // the level of the statement that made them
+        EscapeOff &= LEVELBIT - 1; // (its own argument's and deeper ones': RawString)
+#ifdef PICOMITEWEB
+        ExplicitOff &= LEVELBIT - 1;
+#endif
         longjmp(ErrNext, 1);
     }
 #ifdef PICOMITE
@@ -7719,7 +7780,7 @@ void MIPS16 IntToStrPad(char *p, long long int nbr, signed char padch, int maxch
     char sign, buf[IntToStrBufSize];
 
     sign = 0;
-    if ((nbr < 0 && radix == 10 && nbr != 0x8000000000000000) || padch < 0)
+    if ((nbr < 0 && radix == 10) || padch < 0)
     {               // if the number is negative or we are forced to use a - symbol
         sign = '-'; // set the sign
         nbr *= -1;  // convert to a positive nbr
@@ -7732,6 +7793,8 @@ void MIPS16 IntToStrPad(char *p, long long int nbr, signed char padch, int maxch
     }
 
     IntToStr(buf, nbr, radix);
+    if (sign == '-' && *buf == '-') // (-2^63, which has no positive: its sign is put in below, before any zeros)
+        memmove(buf, buf + 1, strlen(buf));
     j = abs(maxch) - strlen(buf); // calc padding required
     if (j <= 0)
         j = 0;
@@ -7773,10 +7836,16 @@ void MIPS16 FloatToStr(char *p, MMFLOAT f, int m, int n, unsigned char ch)
     else
         exp = floor(log10(fabs(f))); // get the exponent part
     if (((fabs(f) < 0.0001 || fabs(f) >= 1000000) && f != 0 && (n == STR_AUTO_PRECISION || n == STR_FLOAT_PRECISION)) || n < 0 ||
-        fabs(f) >= 9223372036854775808.0) // (2^63: the digits before the point go through a 64 bit integer, issue #186)
+        f >= 9223372036854775808.0 || f < -9223372036854775808.0) // (2^63: the digits before the point go through a 64 bit integer, issue #186)
     {
         // we must use scientific notation
-        f /= pow(10, exp); // scale the number to 1.2345
+        if (exp < -300) // (10 ^ -308 is the smallest that has all its digits: in two steps below that)
+        {
+            f *= 1e300;
+            f /= pow(10, exp + 300);
+        }
+        else
+            f /= pow(10, exp); // scale the number to 1.2345
         if (f >= 10)
         {
             f /= 10;
@@ -8139,7 +8208,7 @@ static bool MIPS16 VarInUse(int slot, int from) // a global's slot: does a runni
 }
 // the FORs that count in the n bytes at p, which are to be given back, are over. They stay on the stack with no variable:
 // their NEXT is an error, and EXIT FOR still leaves that loop and not the one around it. One left by a GOTO goes when its FOR
-// is run again (ForDrop, Commands.c)
+// is run again (ForPush, Commands.c)
 static void MIPS16 ForsEnd(const unsigned char *p, int n)
 {
     for (int i = 0; i < g_forindex; i++)
@@ -8158,6 +8227,51 @@ static void MIPS16 VarLoopsEnd(int slot)
     size = VarBlock(VREC(slot), &data);
     if (size)
         ForsEnd(data, size);
+}
+/* ERASE, REDIM and CLEAR: what goes on after its command with the address of a variable of the program (see RequireGlobal)
+   went on in the memory given back, which could be another variable's by then: refused until that has ended. Each asks Kept
+   of the addresses it has. */
+static uint32_t KeptAt, KeptSize;
+bool Kept(const volatile void *q)
+{
+    return (uint32_t)q - KeptAt < KeptSize;
+}
+static const char *MIPS16 KeptBy(void)
+{
+    for (int i = 0; i <= MAXPID; i++)
+        if (PIDchannels[i].interrupt != NULL && Kept(PIDchannels[i].PIDparams))
+            return "PID";
+    if (AudioKeeps())
+        return "PLAY";
+#ifdef GUICONTROLS
+    if (GuiKeeps())
+        return "GUI LISTBOX";
+#endif
+#ifdef PICOMITEWEB
+    if (TCPClientKeeps())
+        return "WEB TCP CLIENT";
+#endif
+    return ExtKeeps() ? ExtKeeps() : DmaKeeps() ? "PIO DMA" : NULL;
+}
+static void MIPS16 NotKept(int slot, const char *name) // (slot -1: any of them, CLEAR)
+{
+    const char *by;
+    KeptAt = slot < 0 ? 1 : (uint32_t)VREC(slot);
+    KeptSize = slot < 0 ? 0xFFFFFFFF : sizeof(struct s_vartbl);
+    by = KeptBy();
+    if (by == NULL && slot >= 0)
+    {
+        unsigned char *data = NULL;
+        KeptSize = VarBlock(VREC(slot), &data);
+        KeptAt = (uint32_t)data;
+        by = KeptBy();
+    }
+    if (by)
+        error("$ is in use by $", name, by);
+}
+void MIPS16 NoneKept(void)
+{
+    NotKept(-1, "A variable");
 }
 /***********************************************************************************************
  * FUNCTION: erase(char *p) - Erase named global variables
@@ -8200,6 +8314,7 @@ uint32_t erase(char *p, bool nofree)
         // found the variable
         if (VarInUse(j, LiveLocals))
             error("$ is in use by a subroutine", p); // (one still running was given it as an argument)
+        NotKept(j, p);
         if (ContinuePoint && VarInUse(j, 0))
             ContinuePoint = NULL; // (typed at the prompt: that SUB cannot go on)
         VarLoopsEnd(j);
@@ -8261,6 +8376,7 @@ void MIPS16 ClearStack(void)
     g_TempMemoryIsChanged = true; // signal that temporary memory should be checked
     InterruptReturn = NULL;
     PauseInterrupted = false; // a PAUSE whose interrupt ended in an error is never resumed
+    IfResume = NULL;
 }
 
 // clear the runtime (eg, variables, external I/O, etc) includes ClearStack() and ClearVars()

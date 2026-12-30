@@ -4759,18 +4759,6 @@ static __attribute__((noinline)) int RBReturn(void)
 
 /* FOR's and DO's stack work, once a loop: in flash, as RBRun's RAM is the
    stack's (see the design's notes on the stack). */
-// RC_FORP: cmd_for's stack work before its values, for the variable at vptr
-static __attribute__((noinline)) void RBForPush(void *vptr, int vartype, const unsigned char *forptr)
-{
-    ForDrop(vptr, forptr); // (the loop variable can be in the stack already)
-    if (g_forindex == ForLimit)
-        error("Too many nested FOR loops");
-    g_forstack[g_forindex].var = vptr;
-    g_forstack[g_forindex].vartype = vartype; // the loop variable's type
-    g_forstack[g_forindex].level = g_LocalIndex;
-    g_forindex++; // incase functions use for loops
-}
-
 // RC_FORT: cmd_for after its values, TO at v[0] and STEP at v[1]; forptr is
 // the FOR's nextstmt + 1 and pc the keys of its NEXT and after it.  True if
 // the loop is done before it starts (nextstmt is then after its NEXT).
@@ -4784,6 +4772,8 @@ static __attribute__((noinline)) int RBForStart(union cell *v, unsigned char *fo
     memcpy(&fs->tovalue, &v[0], 8);
     fs->forptr = forptr;
     fs->nextptr = RBImage(pc[0] | ((uint32_t)pc[1] << 16));
+    ForSettle();
+    fs = &g_forstack[g_forindex];
     if (fs->vartype & T_INT)
         test = (fs->stepvalue.i >= 0 && *(long long int *)fs->var > fs->tovalue.i) || (fs->stepvalue.i < 0 && *(long long int *)fs->var < fs->tovalue.i);
     else
@@ -5213,12 +5203,12 @@ again:
             RBNEXT();
         }
     L_EXITFOR: // cmd_exitfor
-            if (g_forindex == 0)
-                goto fail; // "No FOR loop is in effect": the fallback raises it
+            if (g_forindex == 0 || g_forstack[g_forindex - 1].level != g_LocalIndex || g_forstack[g_forindex - 1].forptr == ForHalf)
+                goto fail; // "No FOR loop is in effect": the fallback raises it (or a GOSUB's, or a FOR whose values failed: ForTop)
             nextstmt = g_forstack[--g_forindex].nextptr;
             goto exited;
     L_EXITDO: // cmd_exit
-            if (g_doindex == 0)
+            if (g_doindex == 0 || g_dostack[g_doindex - 1].level != g_LocalIndex)
                 goto fail;
             nextstmt = g_dostack[--g_doindex].loopptr;
     exited: // past the NEXT or LOOP
@@ -5375,8 +5365,8 @@ again:
             t = (const uint16_t *)(pc[0] | ((uint32_t)pc[1] << 16)); // its record.  nextstmt is
             RBCode++;                                                 // left: the chain sets it from
             goto jumped;                                              // the record, RBTail too
-    L_FORP: // cmd_for before its values (RBForPush)
-            RBForPush(slotp[w >> 8], *pc++, e + (nw >> 8) + 1);
+    L_FORP: // cmd_for before its values
+            ForPush(slotp[w >> 8], *pc++, e + (nw >> 8) + 1);
             RBNEXT();
     L_FORT: // cmd_for after its values (RBForStart)
             sp -= 2;
@@ -5474,8 +5464,8 @@ again:
                 goto fail;
             goto done;
     L_CONTFOR: // cmd_continue sends nextstmt to the loop's NEXT, whose cmd_next runs here
-            if (g_forindex == 0)
-                goto fail; // "No FOR loop is in effect"
+            if (g_forindex == 0 || g_forstack[g_forindex - 1].level != g_LocalIndex || g_forstack[g_forindex - 1].forptr == ForHalf)
+                goto fail; // "No FOR loop is in effect" (see L_EXITFOR)
             nxcl = g_forstack[g_forindex - 1].nextptr + sizeof(CommandToken);
             skipspace(nxcl);
             nxend = g_forstack[g_forindex - 1].nextptr;

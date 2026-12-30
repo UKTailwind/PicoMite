@@ -56,6 +56,9 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #ifdef rp2350
 #include "pico/rand.h"
 #include "stepper.h"
+#ifdef LOADER
+#include "Loader.h"
+#endif
 extern bool stepper_query_position_mm(char axis, float *pos_mm);
 extern int stepper_query_active(void);
 #endif
@@ -194,7 +197,7 @@ unsigned char *TickInt[NBRSETTICKS] = {NULL};
 volatile unsigned char TickActive[NBRSETTICKS] = {0};
 unsigned char *OnKeyGOSUB = NULL;
 unsigned char *OnPS2GOSUB = NULL;
-const char *daystrings[] = {"dummy", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
+const char *const daystrings[] = {"dummy", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 const char *CaseList[] = {"", "LOWER", "UPPER"};
 int OptionErrorCheck;
 unsigned char EchoOption = true;
@@ -689,6 +692,12 @@ time_t get_epoch(int year, int month, int day, int hour, int minute, int second)
     return timegm(tm);
 }
 
+bool DateOK(int d, int m, int y) // is there such a day
+{
+    int days = m == 2 ? 28 + (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) : 30 + ((m + (m >> 3)) & 1);
+    return m >= 1 && m <= 12 && d >= 1 && d <= days;
+}
+
 void fun_epoch(void)
 {
     unsigned char *arg;
@@ -717,7 +726,7 @@ void fun_epoch(void)
         }
         if (y >= 0 && y < 100)
             y += 2000;
-        if (d < 1 || d > 31 || m < 1 || m > 12 || y < 1902 || y > 2999)
+        if (!DateOK(d, m, y) || y < 1902 || y > 2999)
             error("Invalid date");
         h = atoi((char *)argv[6]);
         min = atoi((char *)argv[8]);
@@ -1152,22 +1161,15 @@ void MIPS16 cmd_longString(void)
     if (tp)
     {
         int64_t *dest = NULL, *src = NULL;
-        char *p = NULL;
-        char *q = NULL;
-        int i = 0, j;
+        int j;
         getcsargs(&tp, 3);
         if (argc != 3)
             StandardError(2);
         j = parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1; // element 0 holds the length
-        q = (char *)&dest[1];
-        dest[0] = 0;
         parseintegerarray(argv[2], &src, 2, 1, NULL, false, NULL);
-        p = (char *)&src[1];
         if (j * 8 < src[0])
-            StandardError(23);
-        i = src[0];
-        while (i--)
-            *q++ = *p++;
+            StandardError(23); // (the destination is as it was: it can be the source)
+        memmove(&dest[1], &src[1], src[0]);
         dest[0] = src[0];
         return;
     }
@@ -1214,11 +1216,12 @@ void MIPS16 cmd_longString(void)
             parselongAES(p, 16, &keyx[0], &iv[0], &src, &dest);
             qq = (char *)&src[1];
             q = (char *)&dest[1];
-            dest[0] = src[0] + 16;
-            memcpy(&q[16], qq, src[0]);
+            int64_t len = src[0]; // (src can be dest)
+            dest[0] = len + 16;
+            memmove(&q[16], qq, len);
             memcpy(q, iv, 16);
             AES_init_ctx_iv(&ctx, keyx, iv);
-            AES_CBC_encrypt_buffer(&ctx, (unsigned char *)&q[16], src[0]);
+            AES_CBC_encrypt_buffer(&ctx, (unsigned char *)&q[16], len);
             return;
         }
         else if ((p = checkstring(tp, (unsigned char *)"DECRYPT CBC")))
@@ -1229,7 +1232,7 @@ void MIPS16 cmd_longString(void)
             qq = (char *)&src[1];
             q = (char *)&dest[1];
             memcpy(iv, qq, 16); // restore the IV
-            memcpy(q, &qq[16], dest[0]);
+            memmove(q, &qq[16], dest[0]);
             AES_init_ctx_iv(&ctx, keyx, iv);
             AES_CBC_decrypt_buffer(&ctx, (unsigned char *)q, dest[0]);
             return;
@@ -1274,11 +1277,12 @@ void MIPS16 cmd_longString(void)
             parselongAES(p, 16, &keyx[0], &iv[0], &src, &dest);
             qq = (char *)&src[1];
             q = (char *)&dest[1];
-            dest[0] = src[0] + 16;
-            memcpy(&q[16], qq, src[0]);
+            int64_t len = src[0]; // (src can be dest)
+            dest[0] = len + 16;
+            memmove(&q[16], qq, len);
             memcpy(q, iv, 16);
             AES_init_ctx_iv(&ctx, keyx, iv);
-            AES_CTR_xcrypt_buffer(&ctx, (unsigned char *)&q[16], src[0]);
+            AES_CTR_xcrypt_buffer(&ctx, (unsigned char *)&q[16], len);
             return;
         }
         else if ((p = checkstring(tp, (unsigned char *)"DECRYPT CTR")))
@@ -1289,7 +1293,7 @@ void MIPS16 cmd_longString(void)
             qq = (char *)&src[1];
             q = (char *)&dest[1];
             memcpy(iv, qq, 16); // restore the IV
-            memcpy(q, &qq[16], dest[0]);
+            memmove(q, &qq[16], dest[0]);
             AES_init_ctx_iv(&ctx, keyx, iv);
             AES_CTR_xcrypt_buffer(&ctx, (unsigned char *)q, dest[0]);
             return;
@@ -1563,11 +1567,8 @@ void fun_LInstr(void)
     if (argc < 3 || argc > 7)
         StandardError(2);
     int64_t start;
-    int tmp = OptionEscape;
-    if (argc == 7)
-        OptionEscape = 0; // (a regular expression's own backslashes)
-    Mstrcpy((unsigned char *)srch, (unsigned char *)getstring(argv[2])); // (first: a FUNCTION in the start can change it)
-    OptionEscape = tmp;
+    // (first: a FUNCTION in the start can change it; a regular expression's backslashes are its own)
+    Mstrcpy((unsigned char *)srch, argc == 7 ? RawString(argv[2]) : getstring(argv[2]));
     if (argc >= 5 && *argv[4])
         start = getinteger(argv[4]) - 1;
     else
@@ -1787,19 +1788,7 @@ void cmd_date(void)
             if (mm >= 1 && mm <= 12)
             {
                 // check days
-                if ((dd >= 1 && dd <= 31) && (mm == 1 || mm == 3 || mm == 5 || mm == 7 || mm == 8 || mm == 10 || mm == 12))
-                {
-                }
-                else if ((dd >= 1 && dd <= 30) && (mm == 4 || mm == 6 || mm == 9 || mm == 11))
-                {
-                }
-                else if ((dd >= 1 && dd <= 28) && (mm == 2))
-                {
-                }
-                else if (dd == 29 && mm == 2 && (yy % 400 == 0 || (yy % 4 == 0 && yy % 100 != 0)))
-                {
-                }
-                else
+                if (!DateOK(dd, mm, yy))
                     error("Day is invalid");
             }
             else
@@ -1877,7 +1866,7 @@ void fun_day(void)
         }
         if (y >= 0 && y < 100)
             y += 2000;
-        if (d < 1 || d > 31 || m < 1 || m > 12 || y < 1902 || y > 2999)
+        if (!DateOK(d, m, y) || y < 1902 || y > 2999)
             error("Invalid date");
         tm->tm_year = y - 1900;
         tm->tm_mon = m - 1;
@@ -10553,14 +10542,18 @@ void cmd_poke(void)
             error("VARTBL has been removed: use PEEK(VARHEADER var) and POKE VAR"); // (there is no one table now)
         if ((p = checkstring(argv[0], (unsigned char *)"VAR")))
         {
+            unsigned int offset = getinteger(argv[2]); // (first: a FUNCTION in them can ERASE the variable)
+            int value = getinteger(argv[4]);
             pp = findvar(p, V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
             if (VREC(g_VarIndex)->type & T_CONST)
                 StandardError(22);
-            *((char *)pp + (unsigned int)getinteger(argv[2])) = getinteger(argv[4]);
+            *((char *)pp + offset) = value;
             return;
         }
         // the default is the old syntax of:   POKE hiaddr, loaddr, byte
-        *(char *)(((int)getinteger(argv[0]) << 16) + (int)getinteger(argv[2])) = getinteger(argv[4]);
+        int address = (int)getinteger(argv[0]) << 16;
+        address += (int)getinteger(argv[2]);
+        *(char *)address = getinteger(argv[4]);
     }
 }
 
@@ -11498,6 +11491,14 @@ int checkdetailinterrupts(void)
         intaddr = I2C2_Slave_Send_IntLine;         // set the next stmt to the interrupt location
         goto GotAnInterrupt;
     }
+#ifdef LOADER
+    if (TTSDue() != NULL && INTMAY(TTSDue()))
+    {
+        intaddr = TTSDue();
+        TTSTaken();
+        goto GotAnInterrupt;
+    }
+#endif
     if (WAVInterrupt != NULL && WAVcomplete && INTMAY(WAVInterrupt))
     {
         WAVcomplete = false;

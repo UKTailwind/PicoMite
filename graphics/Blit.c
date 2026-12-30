@@ -695,12 +695,9 @@ int blitother(void)
         int i = getint(argv[0], 1, MAXIMAGESLOTS);
         s = ImageSlotAddress(i); /* flash slot, or a RAM slot in PSRAM on the RP2350 */
         uint32_t *x = (uint32_t *)s;
-        HResS = x[0];
-        VResS = x[1];
-        if (HResS < 1 || HResS > 3840 || VResS < 1 || VResS > 2160)
+        int ws = x[0], hs = x[1]; // (set for blit121 after the arguments: a FUNCTION in them can BLIT)
+        if (ws < 1 || ws > 3840 || hs < 1 || hs > 2160)
             error("Invalid Image");
-        HResD = HRes;
-        VResD = VRes;
         s += 8;
         if (checkstring(argv[2], (unsigned char *)"L"))
             d = LayerBuf;
@@ -731,10 +728,14 @@ int blitother(void)
         y2 = getinteger(argv[10]);
         w = getinteger(argv[12]);
         h = getinteger(argv[14]);
-        if (x1 < 0 || y1 < 0 || x1 + w > HResS || y1 + h > VResS)
+        if (x1 < 0 || y1 < 0 || x1 + w > ws || y1 + h > hs)
             StandardError(21);
         if (argc == 17)
             blank = getint(argv[16], -1, 15);
+        HResS = ws;
+        VResS = hs;
+        HResD = HRes;
+        VResD = VRes;
 #ifdef PICOMITEVGA
         if (DISPLAY_TYPE == SCREENMODE1) // the image is written 4 bits a pixel; MODE 1's buffers are 1 bit a pixel
             error("Not available in mode 1");

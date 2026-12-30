@@ -33,6 +33,9 @@ uint32_t *LoaderOwnBlocks(int m, uint32_t *a);  // its blocks of the heap into a
 int LoaderGet(int fnbr, void *dst, uint32_t n); // the open file's next n bytes into dst, in the PSRAM or not: 0 if not all read
 void cmd_tts(unsigned char *p);             // PLAY TTS (TTS.c)
 void TTSCheck(void);                        // the housekeeping's part: more speech made, the end seen
+char *TTSDue(void);                         // the SUB of a text that has ended, still to be called, or NULL
+void TTSTaken(void);                        // (it is called now)
+void TTSNoneDue(void);
 void TTSStopped(void);                      // the speech's sound is off (Audio.c)
 void TTSDrop(void);                         // the speech stopped, and its module gone
 void cmd_sql(void);                         // SQL and SQL( (SQL.c)

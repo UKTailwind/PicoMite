@@ -186,7 +186,7 @@ unsigned long genRandLong(MTRand *rand)
 	return y;
 }
 
-unsigned char b64_chr[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static const unsigned char b64_chr[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 unsigned int b64_int(unsigned int ch)
 {
@@ -232,42 +232,32 @@ unsigned int b64d_size(unsigned int in_size)
 	return ((3 * in_size) / 4);
 }
 
+// From the last three bytes to the first, so that out can be in itself (a LONGSTRING encoded into itself was written over
+// before it was read); and with no zero after the text, which went past an array that the text just fills
 unsigned int b64_encode(const unsigned char *in, unsigned int in_len, unsigned char *out)
 {
-
-	unsigned int i = 0, j = 0, k = 0, s[3];
-
-	for (i = 0; i < in_len; i++)
-	{
-		s[j++] = *(in + i);
-		if (j == 3)
-		{
-			out[k + 0] = b64_chr[(s[0] & 255) >> 2];
-			out[k + 1] = b64_chr[((s[0] & 0x03) << 4) + ((s[1] & 0xF0) >> 4)];
-			out[k + 2] = b64_chr[((s[1] & 0x0F) << 2) + ((s[2] & 0xC0) >> 6)];
-			out[k + 3] = b64_chr[s[2] & 0x3F];
-			j = 0;
-			k += 4;
-		}
-	}
+	unsigned int n = in_len / 3, j = in_len % 3, size = 4 * (n + (j != 0)), s0, s1, s2;
 
 	if (j)
 	{
-		if (j == 1)
-			s[1] = 0;
-		out[k + 0] = b64_chr[(s[0] & 255) >> 2];
-		out[k + 1] = b64_chr[((s[0] & 0x03) << 4) + ((s[1] & 0xF0) >> 4)];
-		if (j == 2)
-			out[k + 2] = b64_chr[((s[1] & 0x0F) << 2)];
-		else
-			out[k + 2] = '=';
-		out[k + 3] = '=';
-		k += 4;
+		s0 = in[3 * n];
+		s1 = j == 2 ? in[3 * n + 1] : 0;
+		out[4 * n + 0] = b64_chr[s0 >> 2];
+		out[4 * n + 1] = b64_chr[((s0 & 0x03) << 4) + (s1 >> 4)];
+		out[4 * n + 2] = j == 2 ? b64_chr[(s1 & 0x0F) << 2] : '=';
+		out[4 * n + 3] = '=';
 	}
-
-	out[k] = '\0';
-
-	return k;
+	while (n--)
+	{
+		s0 = in[3 * n];
+		s1 = in[3 * n + 1];
+		s2 = in[3 * n + 2];
+		out[4 * n + 0] = b64_chr[s0 >> 2];
+		out[4 * n + 1] = b64_chr[((s0 & 0x03) << 4) + (s1 >> 4)];
+		out[4 * n + 2] = b64_chr[((s1 & 0x0F) << 2) + (s2 >> 6)];
+		out[4 * n + 3] = b64_chr[s2 & 0x3F];
+	}
+	return size;
 }
 
 unsigned int b64_decode(const unsigned char *in, unsigned int in_len, unsigned char *out)
@@ -277,6 +267,8 @@ unsigned int b64_decode(const unsigned char *in, unsigned int in_len, unsigned c
 
 	for (i = 0; i < in_len; i++)
 	{
+		if (in[i] == '\r' || in[i] == '\n')
+			continue; // (the line ends of encoded text: MIME's lines are 76 characters)
 		s[j++] = b64_int(*(in + i));
 		if (j == 4)
 		{
@@ -4309,6 +4301,7 @@ static void StoreQuaternion(MMFLOAT *q1, MMFLOAT *q2, MMFLOAT *q3, MMFLOAT *q4)
 	MMFLOAT norm = sqrt(*q1 * *q1 + *q2 * *q2 + *q3 * *q3 + *q4 * *q4);
 	if (!isfinite(norm) || norm == 0.0)
 	{
+		eInt[0] = eInt[1] = eInt[2] = 0.0; // (MAHONY's integral error too: a NaN in it went into every sample after)
 		*q1 = 1.0;
 		*q2 = 0.0;
 		*q3 = 0.0;

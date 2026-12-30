@@ -40,6 +40,11 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #endif
 #define DEBUG_printf
 TCP_CLIENT_T *TCP_CLIENT = NULL;
+bool TCPClientKeeps(void) // (Kept, MMBasic.c)
+{
+    TCP_CLIENT_T *s = TCP_CLIENT;
+    return s != NULL && s->buffer != NULL && (Kept(s->buffer) || Kept(s->buffer_read) || Kept(s->buffer_write));
+}
 int streampointer = 0;
 // Perform initialisation
 TCP_CLIENT_T *tcp_client_init(void)

@@ -3662,20 +3662,15 @@ void MIPS16 fun_at(void)
         error("Invalid function");
     //	if((argc == 3 || argc == 5)) StandardError(2);
     //	AutoLineWrap = false;
-    CurrentX = getinteger(argv[0]);
+    int x = getinteger(argv[0]), y = 0, mode = 0; // (all of them first: a FUNCTION in one can print)
     if (argc >= 3 && *argv[2])
-        CurrentY = getinteger(argv[2]);
+        y = getinteger(argv[2]);
     if (argc == 5)
-    {
-        PrintPixelMode = getinteger(argv[4]);
-        if (PrintPixelMode < 0 || PrintPixelMode > 7)
-        {
-            PrintPixelMode = 0;
-            StandardError(21);
-        }
-    }
-    else
-        PrintPixelMode = 0;
+        mode = getint(argv[4], 0, 7);
+    CurrentX = x;
+    if (argc >= 3 && *argv[2])
+        CurrentY = y;
+    PrintPixelMode = mode;
 
     // BJR: VT100 set cursor location: <esc>[y;xf
     //      where x and y are ASCII string integers.

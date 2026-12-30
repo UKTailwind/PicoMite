@@ -2808,6 +2808,8 @@ void fun_dir(void)
         if (!(*path))
             *path = '/';
         djd.pat = pp;
+        sret = GetTempStrMemory(); // ("" if the card does not start)
+        targ = T_STR;
         if (!InitSDCard())
             return; // setup the SD card
         if (FSsave)

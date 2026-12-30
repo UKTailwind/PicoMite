@@ -310,19 +310,11 @@ void cmd_i2c(void)
     i2cDisable(p);
   else if ((p = checkstring(cmdline, (unsigned char *)"WRITE")) != NULL)
   {
-    if (I2C0SDApin == Option.SYSTEM_I2C_SDA)
-      I2C_Timeout = 1000;
     i2cSend(p);
-    if (I2C0SDApin == Option.SYSTEM_I2C_SDA)
-      I2C_Timeout = SystemI2CTimeout;
   }
   else if ((p = checkstring(cmdline, (unsigned char *)"READ")) != NULL)
   {
-    if (I2C0SDApin == Option.SYSTEM_I2C_SDA)
-      I2C_Timeout = 1000;
     i2cReceive(p);
-    if (I2C0SDApin == Option.SYSTEM_I2C_SDA)
-      I2C_Timeout = SystemI2CTimeout;
   }
   else if ((p = checkstring(cmdline, (unsigned char *)"CHECK")) != NULL)
     i2cCheck(p);
@@ -349,19 +341,11 @@ void cmd_i2c2(void)
     i2c2Disable(p);
   else if ((p = checkstring(cmdline, (unsigned char *)"WRITE")) != NULL)
   {
-    if (I2C1SDApin == Option.SYSTEM_I2C_SDA)
-      I2C2_Timeout = 1000;
     i2c2Send(p);
-    if (I2C1SDApin == Option.SYSTEM_I2C_SDA)
-      I2C2_Timeout = SystemI2CTimeout;
   }
   else if ((p = checkstring(cmdline, (unsigned char *)"READ")) != NULL)
   {
-    if (I2C1SDApin == Option.SYSTEM_I2C_SDA)
-      I2C2_Timeout = 1000;
     i2c2Receive(p);
-    if (I2C1SDApin == Option.SYSTEM_I2C_SDA)
-      I2C2_Timeout = SystemI2CTimeout;
   }
   else if ((p = checkstring(cmdline, (unsigned char *)"CHECK")) != NULL)
     i2c2Check(p);
@@ -1312,6 +1296,26 @@ void i2c2Disable(unsigned char *p)
     error("Allocated to System I2C");
 }
 
+// I2C WRITE and READ on the system's bus have a second, not the system's own time limit: from here on only, after the
+// arguments, in which a FUNCTION can use the bus. Foreground - update mmI2Cvalue
+static void I2CLong(unsigned char *raw)
+{
+  bool system = I2C0SDApin == Option.SYSTEM_I2C_SDA;
+  if (system)
+    I2C_Timeout = 1000;
+  i2c_masterCommand(1, raw, 1);
+  if (system)
+    I2C_Timeout = SystemI2CTimeout;
+}
+static void I2C2Long(unsigned char *raw)
+{
+  bool system = I2C1SDApin == Option.SYSTEM_I2C_SDA;
+  if (system)
+    I2C2_Timeout = 1000;
+  i2c2_masterCommand(1, raw, 1);
+  if (system)
+    I2C2_Timeout = SystemI2CTimeout;
+}
 // send data to an I2C slave - master mode
 void i2cSend(unsigned char *p)
 {
@@ -1340,7 +1344,7 @@ void i2cSend(unsigned char *p)
   I2C_Sendlen = sendlen;
   I2C_Rcvlen = 0;
 
-  i2c_masterCommand(1, NULL, 1); // Foreground - update mmI2Cvalue
+  I2CLong(NULL);
 }
 // send data to an I2C slave - master mode
 void i2cSendSlave(unsigned char *p, int channel)
@@ -1406,7 +1410,7 @@ void i2c2Send(unsigned char *p)
   I2C2_Sendlen = sendlen;
   I2C2_Rcvlen = 0;
 
-  i2c2_masterCommand(1, NULL, 1); // Foreground - update mmI2Cvalue
+  I2C2Long(NULL);
 }
 
 void i2cCheck(unsigned char *p)
@@ -1521,7 +1525,7 @@ void i2cReceive(unsigned char *p)
   // i2c_masterCommand fills only the supplied buffer), then distribute via PutCommsRxData.
   unsigned char *raw = GetTempMainMemory(rcvlen);
   unsigned int *buf = GetTempMainMemory(rcvlen * sizeof(unsigned int));
-  i2c_masterCommand(1, raw, 1); // Foreground - update mmI2Cvalue
+  I2CLong(raw);
   for (i = 0; i < rcvlen; i++)
     buf[i] = raw[i];
   PutCommsRxData(&dest, buf);
@@ -1623,7 +1627,7 @@ void i2c2Receive(unsigned char *p)
   // i2c2_masterCommand fills only the supplied buffer), then distribute via PutCommsRxData.
   unsigned char *raw = GetTempMainMemory(rcvlen);
   unsigned int *buf = GetTempMainMemory(rcvlen * sizeof(unsigned int));
-  i2c2_masterCommand(1, raw, 1); // Foreground - update mmI2Cvalue
+  I2C2Long(raw);
   for (i = 0; i < rcvlen; i++)
     buf[i] = raw[i];
   PutCommsRxData(&dest, buf);

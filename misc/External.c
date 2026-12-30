@@ -47,6 +47,9 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "hardware/dma.h"
 #include <hardware/structs/ioqspi.h>
 #include <hardware/sync.h>
+#ifdef LOADER
+#include "Loader.h"
+#endif
 #define ANA_AVERAGE 10
 #define ANA_DISCARD 2
 
@@ -3526,6 +3529,22 @@ void cmd_keypad(void)
  * The following section will be excluded from the documentation.
  */
 
+const char *MIPS16 ExtKeeps(void) // (Kept, MMBasic.c)
+{
+    if (KeypadInterrupt != NULL && Kept(KeypadVar))
+        return "KEYPAD";
+#ifdef rp2350
+    if (KeypadInterrupt != NULL && Kept(PadLookup))
+        return "KEYPAD";
+#endif
+    if (IrState != IR_CLOSED && (Kept(IrDev) || Kept(IrCmd)))
+        return "IR";
+    if (ADCDualBuffering && (Kept(adcint1) || Kept(adcint2)))
+        return "ADC";
+    if (dmarunning && (Kept(a1float) || Kept(a2float) || Kept(a3float) || Kept(a4float)))
+        return "ADC";
+    return NULL;
+}
 void KeypadClose(void)
 {
     int i;
@@ -6199,6 +6218,9 @@ void MIPS16 ClearExternalIO(void)
     DMAinterruptRX = NULL;
     DMAinterruptTX = NULL;
     WAVInterrupt = NULL;
+#ifdef LOADER
+    TTSNoneDue();
+#endif
     dma_hw->abort = ((1u << dma_rx_chan2) | (1u << dma_rx_chan));
     if (dma_channel_is_busy(dma_rx_chan))
         dma_channel_abort(dma_rx_chan);

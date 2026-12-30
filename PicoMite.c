@@ -1744,6 +1744,8 @@ int __not_in_flash_func(MMInkey)(void)
                     tp = (char *)Option.F9key;
                 if (tp)
                 {
+                    if (nbrchars + strlen(tp) > MAXSTRLEN) // (after what is typed already: as a typed line)
+                        error("Line is too long");
                     strcpy(p, tp);
                     if (EchoOption)
                     {
@@ -1856,7 +1858,21 @@ int __not_in_flash_func(MMInkey)(void)
             lastcmd[i] = 0;
     }
 
-    void MIPS16 EditInputLine(void)
+    /* The prompt again, with a line in inpbuf already (F5, a recalled line on a cleared screen). A number that
+      MM.PROMPT prints is made in inpbuf, and its INPUT and EVAL use it too: the line is kept meanwhile. */
+   static void MIPS16 __attribute__((noinline)) PromptAgain(void)
+    {
+        char line[STRINGSIZE];
+        if (FindSubFun((unsigned char *)"MM.PROMPT", 0) < 0)
+        {
+            MMPrintString("> ");
+            return;
+        }
+        strcpy(line, (char *)inpbuf);
+        ExecuteProgram((unsigned char *)"MM.PROMPT\0");
+        strcpy((char *)inpbuf, line);
+    }
+   void MIPS16 EditInputLine(void)
     {
         char *p;
         char buf[MAXKEYLEN + 3];
@@ -2237,18 +2253,9 @@ int __not_in_flash_func(MMInkey)(void)
                             ClearScreen(gui_bcolour);
                             CurrentX = CurrentY = 0;
                         }
-                        if (FindSubFun((unsigned char *)"MM.PROMPT", 0) >= 0)
-                        {
-                            ExecuteProgram((unsigned char *)"MM.PROMPT\0");
-                        }
-                        else
-                        {
-                            MMPrintString("> ");
-                        }
-#ifndef USBKEYBOARD
-                        // fflush(stdout);
-                        tud_cdc_write_flush();
-#endif
+                        PromptAgain();
+                        len = strlen((const char *)inpbuf);
+                        goto show_line; // (what was typed is still in the line: shown again)
                     }
                     break;
 
@@ -2298,16 +2305,8 @@ int __not_in_flash_func(MMInkey)(void)
                     {
                         ClearScreen(gui_bcolour);
                         CurrentX = CurrentY = 0;
-                        if (FindSubFun((unsigned char *)"MM.PROMPT", 0) >= 0)
-                        {
-                            SSPrintString("\r");
-                            ExecuteProgram((unsigned char *)"MM.PROMPT\0");
-                        }
-                        else
-                        {
-                            SSPrintString("\r");
-                            MMPrintString("> ");
-                        }
+                        SSPrintString("\r");
+                        PromptAgain();
                     }
                     else
                     {
@@ -2334,6 +2333,7 @@ int __not_in_flash_func(MMInkey)(void)
                         SSPrintString("\033[0J");
                     }
 
+                show_line:
                     CharIndex = len;
                     MMPrintString((char *)inpbuf);
                     if (CharIndex == l4 || CharIndex == l3 || CharIndex == l2)
@@ -5264,6 +5264,11 @@ uint32_t testPSRAM(void)
                 MMPromptPos = 2;     // Save length of prompt
             }
             ErrorInPrompt = false;
+            *inpbuf = 0; // (a number MM.PROMPT printed, or the PIN: the line begins empty)
+            EscapeOff = 0;
+#ifdef PICOMITEWEB
+            ExplicitOff = 0;
+#endif
             EditInputLine();
             // InsertLastcmd(inpbuf);                                  // save in case we want to edit it later
             if (!*inpbuf)

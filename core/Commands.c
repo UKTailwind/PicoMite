@@ -2820,19 +2820,40 @@ void MIPS16 cmd_RunCMM2(void)
 	do_run(cmdline, true);
 }
 
+/* Is a loop that began at this level the running SUB's, for EXIT and CONTINUE: its own, or the one that a GOSUB in it was
+   made in (a GOSUB is a level too). A caller's is not: EXIT FOR in a SUB ended the loop that called it, and the program
+   went on after that loop with the SUB still running. */
+static bool LoopOurs(int level)
+{
+	for (int k = gosubindex, n = g_LocalIndex; n > level; n--)
+		if (--k < 0 || substack[k] != NULL)
+			return false;
+	return true;
+}
+// the loop that EXIT FOR and CONTINUE FOR are in: the top of the stack, without a FOR whose values failed (ForPush)
+static struct s_forstack *ForTop(void)
+{
+	while (g_forindex > 0 && g_forstack[g_forindex - 1].forptr == ForHalf && LoopOurs(g_forstack[g_forindex - 1].level))
+		g_forindex--;
+	if (g_forindex == 0 || !LoopOurs(g_forstack[g_forindex - 1].level))
+		error("No FOR loop is in effect");
+	return &g_forstack[g_forindex - 1];
+}
+static void NeedDo(void)
+{
+	if (g_doindex == 0 || !LoopOurs(g_dostack[g_doindex - 1].level))
+		error("No DO loop is in effect");
+}
 void MIPS16 cmd_continue(void)
 {
 	if (*cmdline == tokenFOR)
 	{
-		if (g_forindex == 0)
-			error("No FOR loop is in effect");
-		nextstmt = g_forstack[g_forindex - 1].nextptr;
+		nextstmt = ForTop()->nextptr;
 		return;
 	}
 	if (checkstring(cmdline, (unsigned char *)"DO"))
 	{
-		if (g_doindex == 0)
-			error("No DO loop is in effect");
+		NeedDo();
 		nextstmt = g_dostack[g_doindex - 1].loopptr;
 		return;
 	}
@@ -2876,6 +2897,7 @@ void MIPS16 cmd_clear(void)
 	checkend(cmdline);
 	if (g_LocalIndex)
 		error("Invalid in a subroutine");
+	NoneKept();
 	ClearVars(0, true);
 }
 
@@ -3326,6 +3348,28 @@ static inline unsigned char *CmdTokenBefore(unsigned char *p)
 	return p - sizeof(CommandToken);
 }
 
+// The THEN statement of a single-line IF with an ELSE is run by cmd_if itself, and PAUSE, THREAD WAIT and the others that
+// an interrupt cuts short run again after the routine: from this IF, which is kept here (each thread has its own:
+// Thread.c), and its condition, known to be true, is not worked out again
+unsigned char *IfResume = NULL;
+static __attribute__((noinline)) bool IfGoesOn(const unsigned char *token)
+{
+	bool again;
+	if (InterruptReturn != NULL)
+		return false; // (an IF in the interrupt's routine)
+	again = IfResume == token;
+	IfResume = NULL;
+	return again;
+}
+static __attribute__((noinline)) void IfThenElse(unsigned char *stmt, unsigned char *token)
+{
+	bool routine = InterruptReturn != NULL;
+	CmdTokenPtr = token; // (a FUNCTION in the condition left its own: the statement went on at that one's END FUNCTION)
+	execute_one_command(stmt);
+	if (!routine && InterruptReturn == token)
+		IfResume = token;
+}
+
 #if LOWRAM
 void MIPS16 __not_in_flash_func(cmd_if)(void) // (in RAM on LOWRAM too since the RAM review of 2026-10-02)
 {
@@ -3381,7 +3425,7 @@ retest_an_if:
 		SyntaxError();
 	;
 
-	r = (getnumber(argv[0]) != 0); // evaluate the expression controlling the if statement
+	r = (IfResume != NULL && IfGoesOn(if_token_addr)) || getnumber(argv[0]) != 0; // evaluate the expression controlling the if statement
 
 	if (r)
 	{
@@ -3412,7 +3456,7 @@ retest_an_if:
 				{
 					// this is a full IF THEN ELSE and the statement we want to execute is between the THEN & ELSE
 					// this is handled by a special routine
-					execute_one_command(argv[2]);
+					IfThenElse(argv[2], if_token_addr);
 				}
 				else
 				{
@@ -4986,22 +5030,67 @@ unsigned char *ForFindNext(unsigned char *p, unsigned char *vname, int vlen, uns
 	}
 }
 
-// the FOR of variable var whose loop starts at forptr is run: what is on the stack of it goes, as the program can have jumped
-// out of the loop without its NEXT, and it would fill the stack. So does an entry of this FOR whose variable was erased
-// since (ForsEnd, MMBasic.c), and any such entry if the stack is full
-void __attribute__((noinline)) ForDrop(void *var, const unsigned char *forptr)
+// where the loop and the NEXT of a FOR's entry are while its values are worked out: nowhere. If they end in an error that
+// ON ERROR SKIP steps over, the entry is left so (it kept the last loop's that had its place, whose NEXT then ran it too)
+static const unsigned char ForNowhere[4];
+unsigned char *const ForHalf = (unsigned char *)ForNowhere;
+
+// the FOR of the variable at var, whose loop starts at forptr, is run: its entry on the stack, before its values. What the
+// stack has of that variable or of this FOR goes first, as the program can have jumped out of the loop without its NEXT,
+// which would find that too, and it would fill the stack: the variable can be another by now (it was erased: ForsEnd,
+// MMBasic.c; or FOR a(k)). So does one whose values failed, and, if the stack is full, any whose variable was erased
+void __attribute__((noinline)) ForPush(void *var, int vartype, const unsigned char *forptr)
 {
+	struct s_forstack *f;
 	int i, k;
 	for (i = k = 0; i < g_forindex; i++)
 	{
-		struct s_forstack *f = &g_forstack[i];
-		if (f->level == g_LocalIndex && (f->var == var || (f->var == NULL && (f->forptr == forptr || g_forindex == ForLimit))))
+		f = &g_forstack[i];
+		if (f->level == g_LocalIndex && (f->var == var || f->forptr == forptr || f->forptr == ForHalf || (f->var == NULL && g_forindex == ForLimit)))
 			continue;
 		if (i != k)
 			g_forstack[k] = *f;
 		k++;
 	}
 	g_forindex = k;
+	if (g_forindex == ForLimit)
+		error("Too many nested FOR loops");
+	f = &g_forstack[g_forindex++]; // (counted now in case functions use for loops)
+	f->var = var;
+	f->vartype = vartype;	 // the type of the variable
+	f->level = g_LocalIndex; // and its level in terms of sub/funs
+	f->forptr = f->nextptr = ForHalf;
+}
+
+// does the NEXT whose token is at p name more than one loop
+static int NextOfMany(const unsigned char *p)
+{
+	int depth = 0;
+	for (p += sizeof(CommandToken); *p; p++)
+	{
+		if (*p == ',' && depth == 0)
+			return 1;
+		if (*p == ')')
+			depth--;
+		if (*p == '(' || (tokentype(*p) & T_FUN))
+			depth++;
+	}
+	return 0;
+}
+
+// the FOR whose entry is next above the stack's top has its values and its NEXT: a loop whose variable was erased, and
+// that has the same NEXT, is over, if that NEXT closes one loop only (FOR i ... ERASE i: DIM i: FOR i ... NEXT i, or the
+// NEXT would find it when this one has ended)
+void __attribute__((noinline)) ForSettle(void)
+{
+	int i;
+	for (i = 0; i < g_forindex; i++)
+		if (g_forstack[i].var == NULL && g_forstack[i].level == g_LocalIndex && g_forstack[i].nextptr == g_forstack[g_forindex].nextptr && !NextOfMany(g_forstack[i].nextptr))
+		{
+			memmove(&g_forstack[i], &g_forstack[i + 1], (g_forindex - i) * sizeof(g_forstack[0]));
+			g_forindex--;
+			i--;
+		}
 }
 
 // FOR command
@@ -5054,14 +5143,7 @@ void __not_in_flash_func(cmd_for)(void)
 		if (vtype & T_STR)
 			StandardError(6); // sanity check
 
-		ForDrop(vptr, nextstmt + 1); // (the variable can be in the stack already)
-		if (g_forindex == ForLimit)
-			error("Too many nested FOR loops");
-
-		g_forstack[g_forindex].var = vptr;			 // save the variable index
-		g_forstack[g_forindex].vartype = vtype;		 // save the type of the variable
-		g_forstack[g_forindex].level = g_LocalIndex; // save the level of the variable in terms of sub/funs
-		g_forindex++;								 // incase functions use for loops
+		ForPush(vptr, vtype, nextstmt + 1); // save the variable, its type and its level
 		if (vtype & T_NBR)
 		{
 			*(MMFLOAT *)vptr = getnumber(argv[2]);					   // get the starting value for a float and save
@@ -5087,6 +5169,7 @@ void __not_in_flash_func(cmd_for)(void)
 		// now find the matching NEXT command
 		p = ForFindNext(nextstmt, vname, vlen, (unsigned char *)"No matching NEXT");
 		g_forstack[g_forindex].nextptr = p; // pointer to the start of the NEXT command
+		ForSettle();
 
 		// test the loop value at the start
 		if (g_forstack[g_forindex].vartype & T_INT)
@@ -5609,17 +5692,15 @@ void MIPS16 __not_in_flash_func(cmd_loop)(void)
 
 void cmd_exitfor(void)
 {
-	if (g_forindex == 0)
-		error("No FOR loop is in effect");
-	nextstmt = g_forstack[--g_forindex].nextptr;
+	nextstmt = ForTop()->nextptr;
+	g_forindex--;
 	checkend(cmdline);
 	skipelement(nextstmt);
 }
 
 void cmd_exit(void)
 {
-	if (g_doindex == 0)
-		error("No DO loop is in effect");
+	NeedDo();
 	nextstmt = g_dostack[--g_doindex].loopptr;
 	checkend(cmdline);
 	skipelement(nextstmt);
@@ -8109,15 +8190,17 @@ search_again:
 				goto search_again;
 			}
 			CurrentLinePtr = lineptr;
+			int item = NextData; // (a FUNCTION in the item can READ and RESTORE: this READ goes on from its own place)
 			if (vtype[vidx] & T_STR)
-				ReadString(argv[NextData], (unsigned char *)vtbl[vidx], vsize[vidx]);
+				ReadString(argv[item], (unsigned char *)vtbl[vidx], vsize[vidx]);
 			else if (vtype[vidx] & T_INT)
-				*((long long int *)vtbl[vidx]) = getinteger(argv[NextData]); // much easier if integer variable
+				*((long long int *)vtbl[vidx]) = getinteger(argv[item]); // much easier if integer variable
 			else
-				*((MMFLOAT *)vtbl[vidx]) = getnumber(argv[NextData]); // same for numeric variable
+				*((MMFLOAT *)vtbl[vidx]) = getnumber(argv[item]); // same for numeric variable
 
 			vidx++;
-			NextData += 2;
+			NextDataLine = lineptr;
+			NextData = item + 2;
 		}
 	}
 }
@@ -10618,10 +10701,7 @@ void MIPS16 fun_struct(void)
 					memcpy(pattern_cstr, s + 1, *s);
 					pattern_cstr[*s] = '\0';
 
-					int tmp = OptionEscape;
-					OptionEscape = 0;
 					int match_idx = re_match(pattern_cstr, text_cstr, &match_length);
-					OptionEscape = tmp;
 
 					if (match_idx != -1)
 					{
@@ -10850,7 +10930,7 @@ int format_string(char *c, int n)
 	return count;
 }
 /* the MM. names back in place of the ~(A) codes tokenise() made of them: false, and the line as it was, if it would not fit */
-static bool MIPS16 replaceAlpha(char *str, const char *replacements[MMEND])
+static bool MIPS16 replaceAlpha(char *str, const char *const replacements[MMEND])
 {
 	char buffer[STRINGSIZE]; // Buffer to store the modified string
 	int bufferIndex = 0;

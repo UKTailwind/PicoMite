@@ -508,6 +508,23 @@ extern "C"
      * ============================================================================ */
     extern int g_OptionBase;
     extern unsigned char OptionExplicit, OptionEscape, OptionConsole;
+    extern uint64_t EscapeOff;
+#ifdef PICOMITEWEB
+    extern uint64_t ExplicitOff;
+#endif
+#define LEVELBIT (1ull << (g_LocalIndex & 63))
+    unsigned char *RawString(unsigned char *p);
+    /* is q in the variable that is to go; and what each has of the program's variables while its command goes on */
+    bool Kept(const volatile void *q);
+    void NoneKept(void);
+    bool AudioKeeps(void), DmaKeeps(void);
+#ifdef GUICONTROLS
+    bool GuiKeeps(void);
+#endif
+#ifdef PICOMITEWEB
+    bool TCPClientKeeps(void);
+#endif
+    const char *ExtKeeps(void);
     extern bool OptionNoCheck;
     extern unsigned char DefaultType;
     extern int OptionErrorSkip;

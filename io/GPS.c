@@ -2043,7 +2043,7 @@ void cmd_locate(void)
     }
     if (y >= 0 && y < 100)
       y += 2000;
-    if (d < 1 || d > 31 || m < 1 || m > 12 || y < 1902 || y > 2999)
+    if (!DateOK(d, m, y) || y < 1902 || y > 2999)
       error("Invalid date");
     int h = atoi((char *)argv[6]);
     int min = atoi((char *)argv[8]);

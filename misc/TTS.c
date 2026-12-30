@@ -89,10 +89,6 @@ void cmd_tts(unsigned char *tp)
         getcsargs(&tp, 3);
         if (argc != 1 && argc != 3)
             StandardError(2);
-        if (CurrentlyPlaying == P_WAVOPEN)
-            CloseAudio(1);
-        if (CurrentlyPlaying != P_NOTHING && !SPEAKING)
-            error("Sound output in use for $", PlayingStr[CurrentlyPlaying]);
         if (argc == 3)
         {
             if (!CurrentLinePtr)
@@ -105,6 +101,10 @@ void cmd_tts(unsigned char *tp)
             text = (char *)(a + 1), n = (int)a[0];
         else
             text = (char *)getstring(argv[0]), n = *text++;
+        if (CurrentlyPlaying == P_WAVOPEN)          // (after the text: a FUNCTION in it can play a sound)
+            CloseAudio(1);
+        if (CurrentlyPlaying != P_NOTHING && !SPEAKING)
+            error("Sound output in use for $", PlayingStr[CurrentlyPlaying]);
         ttsneed();
         m = CALL(const char *(*)(const char *, int, uint32_t), tts->say)(text, n, id);
         if (m == NULL && !SPEAKING)
@@ -122,24 +122,56 @@ void cmd_tts(unsigned char *tp)
         error("$", m);
 }
 
+// The SUBs of texts that have ended, still to be called, in their order; n texts one after another with the same SUB are one
+// of them. One place, WAVInterrupt, was not enough: while a SUB waited for MM.INFO(SOUND) to be OFF the next text's end took
+// it, and the last one's was never told, so that the sound stayed on (issue #193)
+#define TTSENDS 6
+static struct
+{
+    char *sub;
+    int n;
+} ended[TTSENDS];
+static int nended;
+char *TTSDue(void)
+{
+    return nended ? ended[0].sub : NULL;
+}
+void TTSTaken(void) // the first of them is called now
+{
+    if (--ended[0].n == 0)
+        memmove(&ended[0], &ended[1], --nended * sizeof(ended[0]));
+}
+void TTSNoneDue(void)
+{
+    nended = 0;
+}
+
 // while it speaks, from routinechecks: more of the speech made if the module's time for that has come, a text's end told
 void TTSCheck(void)
 {
     static bool within;                         // (its files' reads come here too)
+    char *sub;
     int r;
     if (within || LoaderActive || tts == NULL || time_us_32() - tts->sh->at < tts->sh->wait)
         return;
     within = true;
-    r = CALL(int (*)(int), tts->step)(!(WAVInterrupt != NULL && WAVcomplete));   // (an interrupt still to be taken: no other yet)
+    r = CALL(int (*)(int), tts->step)(nended < TTSENDS); // (no room: no other end yet)
     within = false;
     if (r == 0)
         return;
+    sub = (char *)tts->sh->ended;
     if (r == TTSMOD_QUIET)
         AppSoundEnd();
-    WAVInterrupt = (char *)tts->sh->ended;
-    WAVcomplete = true;
-    if (WAVInterrupt != NULL)
-        IntSignal();
+    if (sub == NULL)
+        return;
+    if (nended && ended[nended - 1].sub == sub)
+        ended[nended - 1].n++;
+    else
+    {
+        ended[nended].sub = sub;
+        ended[nended++].n = 1;
+    }
+    IntSignal();
 }
 
 // the sound has gone off, at its end or for PLAY STOP: what was left to say is given up

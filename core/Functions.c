@@ -46,7 +46,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "pico/rand.h"
 #endif
 extern long long int llabs(long long int n);
-const char *overlaid_functions[] = {
+const char *const overlaid_functions[] = {
 	"MM.HRES",
 	"MM.VRES",
 	"MM.VER",
@@ -1120,10 +1120,8 @@ void fun_instr(void)
 		char *s = GetTempMemory(STRINGSIZE), *p = GetTempMemory(STRINGSIZE);
 		Mstrcpy((unsigned char *)s, n ? getstring(argv[2]) : ss);
 		MtoC((unsigned char *)s);
-		int tmp = OptionEscape;
-		OptionEscape = 0;
-		strcpy(p, (char *)getCstring(argv[2 + n]));
-		OptionEscape = tmp;
+		Mstrcpy((unsigned char *)p, RawString(argv[2 + n]));
+		MtoC((unsigned char *)p);
 		if (argc == 5 + n)
 		{ // This is the passed variable to return the match length
 			int regex_vtype;

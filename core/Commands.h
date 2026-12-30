@@ -179,7 +179,10 @@ extern struct sa_data *datastore, datastore_main[MAXRESTORE];
 extern struct sa_data datastore[MAXRESTORE];
 #define datastore_main datastore
 #endif
-extern void ForDrop(void *var, const unsigned char *forptr);
+extern void ForPush(void *var, int vartype, const unsigned char *forptr); // FOR's stack, before its values and after them
+extern void ForSettle(void);                                              // (cmd_for and Stream.c)
+extern unsigned char *const ForHalf;                                      // an entry whose values are not known: its forptr
+extern unsigned char *IfResume;                                           // the IF whose THEN statement an interrupt cut short
 #define STATICNAMELEN ((MAXVARLEN * 2) + 33) // STATIC's hidden name, with its bounds
 extern int restorepointer;
 extern unsigned short *frame, *outframe;
