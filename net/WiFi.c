@@ -661,6 +661,7 @@
         if (!state)
             return;
         int t = 0;
+        uint32_t unanswered = 0; // bit i: the request on connection i + 1 was given up
         for (int i = 0; i < MaxPcb; i++)
         {
             if (state->client_pcb[i] == NULL)
@@ -679,17 +680,25 @@
             {
                 if (timenow - state->pcbopentime[i] > 1000 * (uint32_t)Option.ServerResponceTime && !state->keepalive[i])
                 {
-                    //                    printf("Warning PCB %d still open\r\n", i);
-                    if (state->buffer_recv[i] && !LoaderActive) /* (one that came before a loadable program was
-                                                                   run is only closed: BASIC cannot answer it) */
-                    {
-                        tcp_server_close(state, i);
-                        error("No response to request from connection no. %", i + 1);
-                        //                            printf("Warning: No response to request from connection no. %d\r\n",i+1);
-                    }
+                    bool noanswer = state->buffer_recv[i] && !LoaderActive; /* (one that came before a loadable program
+                                                                               was run is only closed: BASIC cannot answer it) */
                     tcp_server_close(state, i);
                     state->client_pcb[i] = PCB_TIMED_OUT; // kept from reuse for a while (tcp_server_close clears it)
+                    if (noanswer)
+                        unanswered |= 1u << i;
                 }
+            }
+        }
+        /* A warning, not an error: an error ended the program, and with it the server, for one request (28 December
+           2026). Printed only now: printing polls the network (SerialConsolePutC), and a connection accepted meanwhile
+           is stamped later than timenow, so the loop above would have closed it at once. */
+        for (int i = 0; unanswered; i++, unanswered >>= 1)
+        {
+            if (unanswered & 1)
+            {
+                char w[64];
+                snprintf(w, sizeof(w), "Warning: No response to request from connection no. %d\r\n", i + 1);
+                MMPrintString(w);
             }
         }
         if (!mode)

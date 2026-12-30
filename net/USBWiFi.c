@@ -1023,7 +1023,16 @@ err_t tcp_close(struct tcp_pcb *pcb)
     uw_tcp_t *t = (uw_tcp_t *)pcb;
     if (t->sock)
     {
-        recved_flush(t);
+        /* What the program has taken is told first, and waited for (not recved_flush, which leaves it for the next poll if
+           the last message has not gone): the adapter's lwIP answers a close with data it thinks unread by resetting the
+           connection, and what it had not sent yet was lost. A WEB TCP SEND of 6,000 bytes and then WEB TCP CLOSE lost its
+           end about half the time (30 December 2026). */
+        if (t->recved)
+        {
+            uint8_t b[2] = {(uint8_t)t->recved, (uint8_t)(t->recved >> 8)};
+            uw_send(UW_TCP_RECVED, t->sock, b, 2, NULL, 0, NULL, 0);
+            t->recved = 0;
+        }
         uw_send(UW_TCP_CLOSE, t->sock, NULL, 0, NULL, 0, NULL, 0);
     }
     tcp_free(t); // (the adapter finishes sending: nothing more is said about it here)
