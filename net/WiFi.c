@@ -482,7 +482,9 @@
        (WifiJoinStop). From ProcessWeb, every ms. */
     static void __attribute__((noinline)) wj_watch(uint64_t now) // (not in ProcessWeb, which is in RAM)
     {
-        if (!wj.ours || WifiJoining || WebScanActive || cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP)
+        // (the radio chip's own try to join again that is refused leaves the link up and the address as they were: its status, < 0, tells)
+        if (!wj.ours || WifiJoining || WebScanActive ||
+            (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP && cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA) >= 0))
             wj.lost = 0;
         else if (!wj.lost)
             wj.lost = now;
