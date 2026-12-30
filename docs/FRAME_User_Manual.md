@@ -225,6 +225,10 @@ FRAME PRINT 1, CHR$(10) + " Normal Item"
 FRAME WRITE
 ```
 
+---
+
+### FRAME PRINT
+
 ```
 FRAME PRINT panel_id, text$ [, fc [, WRAP]]
 ```

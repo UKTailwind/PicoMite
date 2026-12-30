@@ -32,20 +32,20 @@ COPY "B:/help.txt" TO "A:/help.txt"
 or send it over the serial link with `XMODEM RECEIVE "A:/help.txt"`, or, on a
 WiFi build with TFTP enabled, push it from a PC with any TFTP client.
 
-Check the room you have first — the full reference file is about 570 KB:
+Check the room you have first — the full reference file is about 700 KB:
 
 ```basic
 PRINT MM.INFO(DISK SIZE), MM.INFO$(FREE SPACE)
 ```
 
-Three files are supplied, all with the same 1151 topics. Copy whichever one fits
+Three files are supplied, all with the same 1582 topics. Copy whichever one fits
 and rename it to `help.txt` on the drive:
 
 | File | Size | What each topic gives you |
 |---|---|---|
-| `help.txt` | 569 KB | the full description from the manual |
-| `helpmin.txt` | 250 KB | the syntax and a one or two sentence summary |
-| `helptiny.txt` | 108 KB | the syntax only |
+| `help.txt` | 694 KB | the full description from the manual |
+| `helpmin.txt` | 326 KB | the syntax and a one or two sentence summary |
+| `helptiny.txt` | 150 KB | the syntax only |
 
 `helptiny.txt` is the one to use if you mostly want reminding of an argument
 order and have the manual to hand for everything else.

@@ -6,7 +6,7 @@ The commands are the same as on the Colour Maximite 2, so a program that uses th
 
 ## Which PicoMites
 
-SQL is in the builds that run loadable programs: the **PicoMitePC3** and the **PicoMiteHDMIUSB**, with PSRAM enabled.
+SQL is in the builds that run loadable programs: the **PicoMitePC3**, **PicoMiteHDMIUSB**, **PicoMiteHDMIUSBWEB**, **PicoMitePicoCalc** and **WebMiteRP2350USB**, with PSRAM enabled.
 
 SQLite is not part of the firmware. It is a module, the file sql.mod, which MMBasic loads when a program opens a database and unloads when it closes it. It is in the sql folder of the PicoMite programs zip that comes with the firmware: copy that folder to the root of the A: drive (A:/sql/sql.mod) or of the SD card (B:/sql/sql.mod). SQL OPEN looks in A:/sql first, then in B:/sql.
 
@@ -212,4 +212,4 @@ Indexes make the difference: put one on the columns a program searches, sorts or
 - One database open at a time (ATTACH reaches more through it), on B: or C:.
 - A statement in a string has at most 255 characters (a longer one can be a LONGSTRING); up to 20 values after it.
 - A structure used with SQL can have at most 64 columns, counting nested members and array elements; a string from the database longer than the variable or member it goes into is an error (SQL(LONGSTRING) reads text of any length).
-- During a large sort the engine writes temporary files to the root of the database's drive (sqlite_....tmp), and removes them after.
+- A large sort writes temporary files to the root of the database's drive (sqlite_....tmp), and removes them after.

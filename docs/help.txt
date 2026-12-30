@@ -26,639 +26,806 @@ description of every entry along with the tutorial chapters.
 ~COMMANDS
 MMBasic commands
 
-'                          MATH FFT INVERSE
-*FILE                      MATH FFT MAGNITUDE
-/*                         MATH FFT PHASE
-?                          MATH INSERT
-A:                         MATH INTERPOLATE
-ADC                        MATH PID INIT
-ADC CLOSE                  MATH PID START
-ADC FREQUENCY              MATH PID STOP
-ADC OPEN                   MATH POOL
-ADC RUN                    MATH POWER
-ADC START                  MATH RANDOMIZE
-AND                        MATH SCALE
-ARC                        MATH SENSORFUSION
-ARRAY                      MATH SET
-ARRAY ADD                  MATH SHIFT
-ARRAY INSERT               MATH SIGMOID
-ARRAY SET                  MATH SINC
-ARRAY SLICE                MATH SLICE
-AS                         MATH WINDOW
-ASTRO                      MEMORY
-AUTOSAVE                   MEMORY COPY
-BACKLIGHT                  MEMORY COPY FLOAT
-BEZIER                     MEMORY COPY INTEGER
-BIT                        MEMORY INPUT
-BITBANG                    MEMORY PACK
-BITSTREAM                  MEMORY PRINT
-BLIT                       MEMORY SET
-BLIT CLOSE                 MEMORY SET BYTE
-BLIT COMPRESSED            MEMORY SET FLOAT
-BLIT FLASH                 MEMORY SET INTEGER
-BLIT FRAMEBUFFER           MEMORY SET SHORT
-BLIT LOAD                  MEMORY SET WORD
-BLIT MEMORY                MEMORY SHARE CLIENT
-BLIT MEMORY332             MEMORY SHARE HOST
-BLIT MERGE                 MEMORY SHARE STOP
-BLIT READ                  MEMORY SHARE STOP CLIENT
-BLIT RESIZE                MEMORY SHARE STOP HOST
-BLIT WRITE                 MEMORY UNPACK
-BLUETOOTH                  MID$
-BLUETOOTH CONNECT          MIN
-BLUETOOTH DISCONNECT       MKDIR
-BLUETOOTH FORGET           MOD
-BLUETOOTH SCAN             MODE
-BLUETOOTH STATUS           MOUSE
-BOX                        MOUSE CLOSE
-BYTE                       MOUSE INTERRUPT DISABLE
-CALL                       MOUSE INTERRUPT ENABLE
-CAMERA                     MOUSE OPEN
-CAMERA CAPTURE             MOUSE SET
-CAMERA CAPTURE JPEG        MSGBOX
-CAMERA CHANGE              NEW
-CAMERA CLOSE               NEXT
-CAMERA OPEN                NOT
-CAMERA REGISTER            ON ERROR ABORT
-CAMERA TEST                ON KEY
-CAMERA(OV2640)             ON PS2
-CAMERA(OV5640)             ONESHOT
-CASE                       ONESHOT DISABLE
-CASE ELSE                  ONESHOT R
-CAT                        ONEWIRE
-CHAIN                      ONEWIRE RESET
-CHDIR                      OPEN
-CIRCLE                     OPERATORS
-CLEAR                      OPTION PROFILING
-CLICK                      OR
-CLOSE                      PAUSE
-CLS                        PEEK
-CMM2 LOAD                  PIN
-CMM2 RUN                   PIO
-COLOR                      PIO CLEAR
-COLOR AS INTEGER           PIO CONFIGURE
-COLOUR                     PIO DMA RX
-COLOUR MAP                 PIO DMA RX OFF
-CONFIGURE                  PIO EXECUTE
-CONFIGURE LIST             PIO INIT MACHINE
-CONST                      PIO INTERRUPT
-CONST SOLID                PIO PROGRAM
-CONTINUE                   PIO PROGRAM LINE
-CONTINUE DO                PIO READ
-COPY                       PIO SET BASE
-COPY A2A                   PIO START
-CPU                        PIO STOP
-CPU RESTART                PIO SYNC
-CPU SLEEP                  PIO WRITE
-CPU SPEED                  PIO WRITEFIFO
-CSUB                       PIXEL
-CTRLVAL                    PLAY
-DATA                       PLAY ARRAY
-DATA COLLECT               PLAY BBC ENVELOPE
-DATA DAMAGE                PLAY BBC SOUND
-DATA LADDER                PLAY CONTINUE
-DATA SOLID                 PLAY FLAC
-DATE$                      PLAY HALT
-DEFINEFONT                 PLAY LOAD SOUND
-DEVICE                     PLAY MIDI
-DEVICE BITSTREAM           PLAY MIDI CMD
-DEVICE CAMERA              PLAY MIDI TEST
-DEVICE GAMEPAD             PLAY MIDIFILE
-DEVICE HUMID               PLAY MODFILE
-DEVICE KEYPAD              PLAY MODSAMPLE
-DEVICE LCD                 PLAY MODSAMPLE CHANGE
-DEVICE MOUSE               PLAY MODSAMPLE STOP
-DEVICE SERIALRX            PLAY MP3
-DEVICE SERIALTX            PLAY NEXT
-DEVICE WII                 PLAY NOTE OFF
-DEVICE WS2812              PLAY NOTE ON
-DIM                        PLAY PAUSE
-DO                         PLAY PREVIOUS
-DO UNTIL                   PLAY RELEASE
-DO WHILE                   PLAY SAMPLE
-DRAW3D                     PLAY SOUND
-DRAW3D CAMERA              PLAY STOP
-DRAW3D CLOSE               PLAY STREAM
-DRAW3D CLOSE ALL           PLAY TONE
-DRAW3D CREATE              PLAY TTS
-DRAW3D DIAGNOSE            PLAY TTS CLOSE
-DRAW3D HIDE                PLAY TTS VOICE
-DRAW3D HIDE ALL            PLAY VOLUME
-DRAW3D LIGHT               PLAY WAV
-DRAW3D RESET               POKE
-DRAW3D RESTORE             POKE BYTE
-DRAW3D ROTATE              POKE DISPLAY
-DRAW3D SET FLAGS           POKE DISPLAY HRES
-DRAW3D SHOW                POKE FLOAT
-DRAW3D WRITE               POKE INTEGER
-DRIVE                      POKE SHORT
-EDIT                       POKE VAR
-EDIT FILE                  POKE WORD
-ELSE                       POLYGON
-ELSE IF                    PORT
-ELSEIF                     PRINT
-END                        PULSE
-END CSUB                   PWM
-END DEFINEFONT             PWM SYNC
-END FUNCTION               RAM
-END IF                     RAM CHAIN
-END SELECT                 RAM ERASE
-END SUB                    RAM ERASE ALL
-END TYPE                   RAM FILE LOAD
-ENDIF                      RAM LIST
-EPOCH                      RAM LOAD
-ERASE                      RAM OVERWRITE
-ERROR                      RAM RUN
-ESCAPE CODES               RAM SAVE
-EXECUTE                    RANDOMIZE
-EXIT                       RAY
-EXIT DO                    RAY CAMERA
-EXIT FOR                   RAY CAST
-EXIT FUNCTION              RAY CELL
-EXIT SUB                   RAY CLOSE
-FILES                      RAY COLOUR
-FILL                       RAY DEFINE
-FLAG                       RAY DOOR
-FLAGS                      RAY DOOR CLEAR
-FLASH                      RAY DOOR CLOSE
-FLASH CHAIN                RAY MAP
-FLASH DISK LOAD            RAY MINIMAP
-FLASH ERASE                RAY MOVE
-FLASH ERASE ALL            RAY RENDER
-FLASH LIST                 RAY SPRITE
-FLASH LOAD                 RAY SPRITE CLEAR
-FLASH LOAD IMAGE           RAY SPRITE REMOVE
-FLASH MODBUFF LOAD         RAY TURN
-FLASH OVERWRITE            RBOX
-FLASH RUN                  READ
-FLASH SAVE                 READ SAVE
-FLASH UF2                  REDIM
-FLUSH                      REFRESH
-FM                         REM
-FONT                       RENAME
-FOR                        RESOLUTION
-FRAME                      RESTORE
-FRAME BOX                  RETURN
-FRAME CLEAR                RMDIR
-FRAME CLOSE                RTC
-FRAME CLS                  RTC GETTIME
-FRAME COLOUR               RTC SETREG
-FRAME CREATE               RTC SETTIME
-FRAME CURSOR               RTC SETTIME MID$
-FRAME DESTROY              RUN
-FRAME HIDE                 SAVE
-FRAME HLINE                SAVE CONTEXT
-FRAME INPUT                SAVE DATA
-FRAME OVERLAY              SAVE IMAGE
-FRAME PANEL                SAVE PERSISTENT
-FRAME SCROLL               SAVE PNG
-FRAME SHOW                 SEEK
-FRAME TITLE                SELECT
-FRAME VBUF                 SELECT CASE
-FRAME WRITE                SERVO
-FRAMEBUFFER                SETPIN
-FRAMEBUFFER AFFINE         SETTICK
-FRAMEBUFFER CLOSE          SETTICK PAUSE
-FRAMEBUFFER COPY           SETTICK RESUME
-FRAMEBUFFER CREATE         SLEW
-FRAMEBUFFER LAYER          SORT
-FRAMEBUFFER LAYER TOP      SPI OPEN
-FRAMEBUFFER MERGE          SPI2
-FRAMEBUFFER SPAN           SPRITE
-FRAMEBUFFER SYNC           SPRITE CLOSE
-FRAMEBUFFER WAIT           SPRITE CLOSE ALL
-FRAMEBUFFER WARPH          SPRITE COPY
-FRAMEBUFFER WARPV          SPRITE HIDE
-FRAMEBUFFER WRITE          SPRITE HIDE ALL
-FUNCTION                   SPRITE HIDE SAFE
-GAMEPAD                    SPRITE INTERRUPT
-GAMEPAD COLOUR             SPRITE LOAD
-GAMEPAD CONFIGURE          SPRITE LOADARRAY
-GAMEPAD HAPTIC             SPRITE LOADBMP
-GAMEPAD INTERRUPT DISABLE  SPRITE LOADPNG
-GAMEPAD INTERRUPT ENABLE   SPRITE MOVE
-GAMEPAD MONITOR            SPRITE NEXT
-GIT                        SPRITE NOINTERRUPT
-GIT CLONE                  SPRITE NOSTINTERRUPT
-GOSUB                      SPRITE READ
-GOTO                       SPRITE RESTORE
-GUI                        SPRITE SCROLL
-GUI AREA                   SPRITE SET TRANSPARENT
-GUI BARGAUGE               SPRITE SHOW
-GUI BCOLOUR                SPRITE SHOW SAFE
-GUI BEEP                   SPRITE STATIC
-GUI BITMAP                 SPRITE STATIC CLEAR
-GUI BUTTON                 SPRITE STINTERRUPT
-GUI CALIBRATE              SPRITE SWAP
-GUI CAPTION                SPRITE WRITE
-GUI CHECKBOX               SQL
-GUI CLICK                  SQL CREATE
-GUI CLICK DOWN             SQL EXEC
-GUI CLICK PIN              SQL INSERT
-GUI CURSOR                 SQL OPEN
-GUI CURSOR COLOUR          SQL QUERY
-GUI CURSOR HIDE            STAR
-GUI CURSOR LINK MOUSE      STATIC
-GUI CURSOR LOAD            STEP
-GUI CURSOR OFF             STEPPER
-GUI CURSOR ON              STEPPER ARC
-GUI CURSOR SHOW            STEPPER AXIS
-GUI DELETE                 STEPPER BUFFER
-GUI DISABLE                STEPPER CLEAR
-GUI DISPLAYBOX             STEPPER CLOSE
-GUI ENABLE                 STEPPER ENABLE
-GUI FCOLOUR                STEPPER ESTOP
-GUI FORMATBOX              STEPPER GC
-GUI FORMATBOX CANCEL       STEPPER GC G28
-GUI FRAME                  STEPPER GCODE
-GUI GAUGE                  STEPPER GS
-GUI HIDE                   STEPPER HWLIMITS
-GUI INTERRUPT              STEPPER INIT
-GUI LED                    STEPPER INVERT
-GUI LISTBOX                STEPPER JERK
-GUI LISTBOX CANCEL         STEPPER LIMITS
-GUI NUMBERBOX              STEPPER POSITION
-GUI NUMBERBOX CANCEL       STEPPER POSITION HOME
-GUI PAGE                   STEPPER RECOVER
-GUI RADIO                  STEPPER RESET
-GUI REDRAW                 STEPPER RUN
-GUI RESET LCDPANEL         STEPPER SCURVE
-GUI SETUP                  STEPPER SPINDLE
-GUI SHOW                   STEPPER STATUS
-GUI SLIDER                 STEPPER TUNE
-GUI SPINBOX                STRUCT
-GUI SWITCH                 STRUCT COPY
-GUI TEST LCDPANEL          STRUCT LOAD
-GUI TEST TOUCH             STRUCT SAVE
-GUI TEXTBOX                SUB
-GUI TEXTBOX CANCEL         SYNC
-HELP                       TEMPR START
-HUMID                      TEXT
-I2C                        THEN
-I2C CHECK                  THREAD
-I2C CLOSE                  THREAD EXIT
-I2C OPEN                   THREAD HOLD
-I2C READ                   THREAD LIST
-I2C SLAVE                  THREAD LOCK
-I2C WRITE                  THREAD PAUSE
-I2C2                       THREAD PRIORITY
-I2CLCD                     THREAD SIZE
-I2CLCD CLOSE               THREAD SLICE
-I2CLCD CREATECHAR          THREAD START
-I2CLCD INIT                THREAD STOP
-IF                         THREAD WAIT
-IF ALARM THEN              THREAD YIELD
-IF ASC                     TILE
-IN                         TILE HEIGHT
-INC                        TILEMAP
-INPUT                      TILEMAP ATTR
-INTERRUPT                  TILEMAP CLOSE
-INV                        TILEMAP CREATE
-IR                         TILEMAP DESTROY
-IR SEND                    TILEMAP DRAW
-IRETURN                    TILEMAP LOAD
-KEYBOARD                   TILEMAP SCROLL
-KEYBOARD OFF               TILEMAP SET
-KEYBOARD ON                TILEMAP SPRITE CLOSE
-KEYPAD                     TILEMAP SPRITE CREATE
-KILL                       TILEMAP SPRITE DESTROY
-LCD                        TILEMAP SPRITE DRAW
-LCD CMD                    TILEMAP SPRITE MOVE
-LCD INIT                   TILEMAP SPRITE SET
-LET                        TILEMAP VIEW
-LIBRARY                    TIME$
-LIBRARY DELETE             TIMER
-LIBRARY DISK SAVE          TMC22XX
-LIBRARY LIST               TO
-LIBRARY LOAD               TOUCH
-LIBRARY SAVE               TRACE
-LINE                       TRACE ON
-LINE AA                    TRIANGLE
-LINE GRAPH                 TRIANGLE RESTORE
-LINE INPUT                 TRIANGLE SAVE
-LINE PLOT                  TURTLE
-LIST                       TYPE
-LIST COLLISIONS            UNTIL
-LIST COMMANDS              UPDATE FIRMWARE
-LIST PINS                  USER
-LIST SYSTEM I2C            VAR SAVE
-LIST TYPE                  WATCHDOG
-LIST VARIABLES             WEB
-LMID                       WEB CLOSE TCP CLIENT
-LOAD                       WEB CONNECT
-LOAD CONTEXT               WEB MQTT CLOSE
-LOAD DATA                  WEB MQTT CONNECT
-LOAD JPG                   WEB MQTT PUBLISH
-LOAD PNG                   WEB MQTT SUBSCRIBE
-LOCAL                      WEB MQTT UNSUBSCRIBE
-LOCATION                   WEB NTP
-LONGSTRING                 WEB OPEN TCP CLIENT
-LONGSTRING AES128          WEB OPEN TCP STREAM
-LONGSTRING APPEND          WEB OPEN TLS CLIENT
-LONGSTRING BASE64          WEB OPEN TLS STREAM
-LONGSTRING CLEAR           WEB PING
-LONGSTRING CONCAT          WEB SCAN
-LONGSTRING COPY            WEB TCP CLIENT READ
-LONGSTRING LCASE           WEB TCP CLIENT REQUEST
-LONGSTRING LEFT            WEB TCP CLIENT STREAM
-LONGSTRING LOAD            WEB TCP CLIENT WRITE
-LONGSTRING MID             WEB TCP INTERRUPT
-LONGSTRING PRINT           WEB TCP READ
-LONGSTRING REPLACE         WEB TCP SEND
-LONGSTRING RESIZE          WEB TFTP GET
-LONGSTRING RIGHT           WEB TLS
-LONGSTRING SETBYTE         WEB TLS CA
-LONGSTRING TRIM            WEB TLS NOVERIFY
-LONGSTRING UCASE           WEB TRANSMIT CODE
-LOOP                       WEB TRANSMIT FILE
-MANDELBROT                 WEB TRANSMIT PAGE
-MANDELBROT CENTRE          WEB UDP INTERRUPT
-MANDELBROT DRAW            WEB UDP SEND
-MANDELBROT PAN             WHILE
-MANDELBROT RESET           WII
-MANDELBROT ZOOM            WII CLASSIC
-MAP                        WII CLASSIC OPEN
-MAP GREYSCALE              WII NUNCHUCK
-MAP MAXIMITE               WII NUNCHUCK CLOSE
-MAP RESET                  WII NUNCHUCK OPEN
-MAP SET                    WS2812
-MATH                       XMODEM
-MATH ADD                   XMODEM SEND
-MATH AES128                XOR
-MATH CLAMP                 YMODEM
-MATH CONV2D                ZMODEM
-MATH FFT                   ZMODEM SEND
+'                            MKDIR
+*FILE                        MOD
+/*                           MODE
+?                            MOUSE
+A:                           MOUSE CLOSE
+ADC                          MOUSE INTERRUPT
+ADC CLOSE                    MOUSE INTERRUPT DISABLE
+ADC FREQUENCY                MOUSE INTERRUPT ENABLE
+ADC OPEN                     MOUSE OPEN
+ADC RUN                      MOUSE SET
+ADC START                    MSGBOX
+AND                          NEW
+ARC                          NEXT
+ARRAY                        NOT
+ARRAY ADD                    ON ERROR
+ARRAY INSERT                 ON ERROR ABORT
+ARRAY SET                    ON ERROR CLEAR
+ARRAY SLICE                  ON ERROR IGNORE
+AS                           ON ERROR RESTART
+ASTRO                        ON ERROR SKIP
+AUTOSAVE                     ON KEY
+AUTOSAVE APPEND              ON PS2
+AUTOSAVE CRUNCH              ONESHOT
+AUTOSAVE N                   ONESHOT DISABLE
+BACKLIGHT                    ONESHOT R
+BEZIER                       ONEWIRE
+BIT                          ONEWIRE READ
+BITBANG                      ONEWIRE RESET
+BITSTREAM                    ONEWIRE WRITE
+BLIT                         OPEN
+BLIT CLOSE                   OPERATORS
+BLIT COMPRESSED              OPTION PROFILING
+BLIT FLASH                   OR
+BLIT FRAMEBUFFER             PAUSE
+BLIT LOAD                    PEEK
+BLIT MEMORY                  PIN
+BLIT MEMORY332               PIO
+BLIT MERGE                   PIO CLEAR
+BLIT READ                    PIO CONFIGURE
+BLIT RESIZE                  PIO DMA
+BLIT WRITE                   PIO DMA RX
+BLUETOOTH                    PIO DMA RX OFF
+BLUETOOTH CONNECT            PIO DMA TX
+BLUETOOTH DISCONNECT         PIO DMA TX OFF
+BLUETOOTH DISCONNECT SERIAL  PIO EXECUTE
+BLUETOOTH FORGET             PIO INIT
+BLUETOOTH SCAN               PIO INIT MACHINE
+BLUETOOTH STATUS             PIO INTERRUPT
+BLUETOOTH TEST               PIO PROGRAM
+BLUETOOTH TEST STOP          PIO PROGRAM LINE
+BOX                          PIO READ
+BYTE                         PIO SET
+CALL                         PIO SET BASE
+CAMERA                       PIO START
+CAMERA CAPTURE               PIO STOP
+CAMERA CAPTURE JPEG          PIO SYNC
+CAMERA CHANGE                PIO WRITE
+CAMERA CLOSE                 PIO WRITEFIFO
+CAMERA OPEN                  PIXEL
+CAMERA REGISTER              PLAY
+CAMERA TEST                  PLAY ARRAY
+CAMERA(OV2640)               PLAY BBC
+CAMERA(OV5640)               PLAY BBC ENVELOPE
+CASE                         PLAY BBC SOUND
+CASE ELSE                    PLAY CONTINUE
+CAT                          PLAY FLAC
+CHAIN                        PLAY HALT
+CHDIR                        PLAY LOAD
+CIRCLE                       PLAY LOAD SOUND
+CLEAR                        PLAY MIDI
+CLICK                        PLAY MIDI CMD
+CLOSE                        PLAY MIDI TEST
+CLS                          PLAY MIDIFILE
+CMM2                         PLAY MODFILE
+CMM2 LOAD                    PLAY MODSAMPLE
+CMM2 RUN                     PLAY MODSAMPLE CHANGE
+COLOR                        PLAY MODSAMPLE STOP
+COLOR AS INTEGER             PLAY MP3
+COLOUR                       PLAY NEXT
+COLOUR MAP                   PLAY NOTE
+CONFIGURE                    PLAY NOTE OFF
+CONFIGURE LIST               PLAY NOTE ON
+CONST                        PLAY PAUSE
+CONST SOLID                  PLAY PREVIOUS
+CONTINUE                     PLAY RELEASE
+CONTINUE DO                  PLAY RESUME
+CONTINUE FOR                 PLAY SAMPLE
+COPY                         PLAY SOUND
+COPY A2A                     PLAY STOP
+CPU                          PLAY STREAM
+CPU RESTART                  PLAY TONE
+CPU SLEEP                    PLAY TTS
+CPU SPEED                    PLAY TTS CLOSE
+CSUB                         PLAY TTS FILE
+CTRLVAL                      PLAY TTS VOICE
+DATA                         PLAY VOLUME
+DATA COLLECT                 PLAY WAV
+DATA DAMAGE                  POKE
+DATA LADDER                  POKE BYTE
+DATA SOLID                   POKE DISPLAY
+DATE$                        POKE DISPLAY HRES
+DEFINEFONT                   POKE DISPLAY VRES
+DEVICE                       POKE FLOAT
+DEVICE BITSTREAM             POKE INTEGER
+DEVICE CAMERA                POKE SHORT
+DEVICE GAMEPAD               POKE VAR
+DEVICE HUMID                 POKE WORD
+DEVICE KEYPAD                POLYGON
+DEVICE LCD                   PORT
+DEVICE MOUSE                 PRINT
+DEVICE SERIALRX              PULSE
+DEVICE SERIALTX              PWM
+DEVICE WII                   PWM SYNC
+DEVICE WS2812                RAM
+DIM                          RAM CHAIN
+DIM INTEGER                  RAM ERASE
+DIM STRING                   RAM ERASE ALL
+DO                           RAM FILE
+DO UNTIL                     RAM FILE LOAD
+DO WHILE                     RAM LIST
+DRAW3D                       RAM LOAD
+DRAW3D CAMERA                RAM OVERWRITE
+DRAW3D CLOSE                 RAM RUN
+DRAW3D CLOSE ALL             RAM SAVE
+DRAW3D CREATE                RANDOMIZE
+DRAW3D DIAGNOSE              RAY
+DRAW3D HIDE                  RAY CAMERA
+DRAW3D HIDE ALL              RAY CAST
+DRAW3D LIGHT                 RAY CELL
+DRAW3D RESET                 RAY CLOSE
+DRAW3D RESTORE               RAY COLOUR
+DRAW3D ROTATE                RAY DEFINE
+DRAW3D SET FLAGS             RAY DOOR
+DRAW3D SHOW                  RAY DOOR CLEAR
+DRAW3D WRITE                 RAY DOOR CLOSE
+DRIVE                        RAY MAP
+EDIT                         RAY MINIMAP
+EDIT FILE                    RAY MOVE
+ELSE                         RAY RENDER
+ELSE IF                      RAY SPRITE
+ELSEIF                       RAY SPRITE CLEAR
+END                          RAY SPRITE REMOVE
+END CSUB                     RAY TURN
+END DEFINEFONT               RBOX
+END FUNCTION                 READ
+END IF                       READ RESTORE
+END SELECT                   READ SAVE
+END SUB                      REDIM
+END TYPE                     REFRESH
+ENDIF                        REM
+EPOCH                        RENAME
+ERASE                        RESOLUTION
+ERROR                        RESTORE
+ESCAPE CODES                 RETURN
+EXECUTE                      RMDIR
+EXIT                         RTC
+EXIT DO                      RTC GETREG
+EXIT FOR                     RTC GETTIME
+EXIT FUNCTION                RTC SETREG
+EXIT SUB                     RTC SETTIME
+FILES                        RTC SETTIME MID$
+FILL                         RUN
+FLAG                         SAVE
+FLAGS                        SAVE COMPRESSED
+FLASH                        SAVE COMPRESSED IMAGE
+FLASH CHAIN                  SAVE CONTEXT
+FLASH DISK                   SAVE DATA
+FLASH DISK LOAD              SAVE IMAGE
+FLASH ERASE                  SAVE PERSISTENT
+FLASH ERASE ALL              SAVE PNG
+FLASH LIST                   SEEK
+FLASH LOAD                   SELECT
+FLASH LOAD IMAGE             SELECT CASE
+FLASH MODBUFF                SERVO
+FLASH MODBUFF LOAD           SETPIN
+FLASH OVERWRITE              SETTICK
+FLASH RUN                    SETTICK PAUSE
+FLASH SAVE                   SETTICK RESUME
+FLASH UF2                    SLEW
+FLUSH                        SORT
+FM                           SPI CLOSE
+FONT                         SPI OPEN
+FONT CLOSE                   SPI READ
+FONT CLOSE ALL               SPI WRITE
+FOR                          SPI2
+FRAME                        SPRITE
+FRAME BOX                    SPRITE CLOSE
+FRAME CLEAR                  SPRITE CLOSE ALL
+FRAME CLOSE                  SPRITE COPY
+FRAME CLS                    SPRITE HIDE
+FRAME COLOUR                 SPRITE HIDE ALL
+FRAME CREATE                 SPRITE HIDE SAFE
+FRAME CURSOR                 SPRITE INTERRUPT
+FRAME DESTROY                SPRITE LOAD
+FRAME HIDE                   SPRITE LOADARRAY
+FRAME HLINE                  SPRITE LOADBMP
+FRAME INPUT                  SPRITE LOADPNG
+FRAME OVERLAY                SPRITE MOVE
+FRAME PANEL                  SPRITE NEXT
+FRAME PRINT                  SPRITE NOINTERRUPT
+FRAME SCROLL                 SPRITE NOSTINTERRUPT
+FRAME SHOW                   SPRITE READ
+FRAME TITLE                  SPRITE RESTORE
+FRAME VBUF                   SPRITE SCROLL
+FRAME WRITE                  SPRITE SET TRANSPARENT
+FRAMEBUFFER                  SPRITE SHOW
+FRAMEBUFFER AFFINE           SPRITE SHOW SAFE
+FRAMEBUFFER CLOSE            SPRITE STATIC
+FRAMEBUFFER COPY             SPRITE STATIC CLEAR
+FRAMEBUFFER CREATE           SPRITE STINTERRUPT
+FRAMEBUFFER LAYER            SPRITE SWAP
+FRAMEBUFFER LAYER TOP        SPRITE WRITE
+FRAMEBUFFER MERGE            SQL
+FRAMEBUFFER SPAN             SQL CLOSE
+FRAMEBUFFER SYNC             SQL CREATE
+FRAMEBUFFER WAIT             SQL EXEC
+FRAMEBUFFER WARPH            SQL INSERT
+FRAMEBUFFER WARPV            SQL OPEN
+FRAMEBUFFER WRITE            SQL QUERY
+FUNCTION                     STAR
+GAMEPAD                      STATIC
+GAMEPAD COLOUR               STEP
+GAMEPAD CONFIGURE            STEPPER
+GAMEPAD HAPTIC               STEPPER ARC
+GAMEPAD INTERRUPT            STEPPER AXIS
+GAMEPAD INTERRUPT DISABLE    STEPPER BUFFER
+GAMEPAD INTERRUPT ENABLE     STEPPER CLEAR
+GAMEPAD MONITOR              STEPPER CLOSE
+GIT                          STEPPER ENABLE
+GIT CLONE                    STEPPER ESTOP
+GIT CLOSE                    STEPPER GC
+GIT LOG                      STEPPER GC G28
+GIT PULL                     STEPPER GCODE
+GIT PUSH                     STEPPER GS
+GIT STATUS                   STEPPER HWLIMITS
+GOSUB                        STEPPER INIT
+GOTO                         STEPPER INVERT
+GUI                          STEPPER JERK
+GUI AREA                     STEPPER LIMITS
+GUI BARGAUGE                 STEPPER POSITION
+GUI BCOLOUR                  STEPPER POSITION HOME
+GUI BEEP                     STEPPER RECOVER
+GUI BITMAP                   STEPPER RESET
+GUI BUTTON                   STEPPER RUN
+GUI CALIBRATE                STEPPER SCURVE
+GUI CAPTION                  STEPPER SPINDLE
+GUI CHECKBOX                 STEPPER STATUS
+GUI CLICK                    STEPPER TUNE
+GUI CLICK DOWN               STRUCT
+GUI CLICK PIN                STRUCT CLEAR
+GUI CLICK PIN OFF            STRUCT COPY
+GUI CLICK UP                 STRUCT EXTRACT
+GUI CURSOR                   STRUCT INSERT
+GUI CURSOR COLOUR            STRUCT LOAD
+GUI CURSOR HIDE              STRUCT PRINT
+GUI CURSOR LINK              STRUCT SAVE
+GUI CURSOR LINK MOUSE        STRUCT SORT
+GUI CURSOR LOAD              STRUCT SWAP
+GUI CURSOR OFF               SUB
+GUI CURSOR ON                SYNC
+GUI CURSOR SHOW              TEMPR START
+GUI CURSOR UNLINK            TEXT
+GUI CURSOR UNLINK MOUSE      THEN
+GUI DELETE                   THREAD
+GUI DISABLE                  THREAD EXIT
+GUI DISPLAYBOX               THREAD HOLD
+GUI ENABLE                   THREAD LIST
+GUI FCOLOUR                  THREAD LOCK
+GUI FORMATBOX                THREAD PAUSE
+GUI FORMATBOX CANCEL         THREAD PRIORITY
+GUI FRAME                    THREAD RELEASE
+GUI GAUGE                    THREAD RESUME
+GUI HIDE                     THREAD SIZE
+GUI INTERRUPT                THREAD SLICE
+GUI LED                      THREAD START
+GUI LISTBOX                  THREAD STOP
+GUI LISTBOX CANCEL           THREAD UNLOCK
+GUI NUMBERBOX                THREAD WAIT
+GUI NUMBERBOX CANCEL         THREAD WAIT FLAG
+GUI PAGE                     THREAD YIELD
+GUI RADIO                    TILE
+GUI REDRAW                   TILE HEIGHT
+GUI RESET                    TILEMAP
+GUI RESET LCDPANEL           TILEMAP ATTR
+GUI SETUP                    TILEMAP CLOSE
+GUI SHOW                     TILEMAP CREATE
+GUI SLIDER                   TILEMAP DESTROY
+GUI SPINBOX                  TILEMAP DRAW
+GUI SWITCH                   TILEMAP LOAD
+GUI TEST                     TILEMAP SCROLL
+GUI TEST LCDPANEL            TILEMAP SET
+GUI TEST TOUCH               TILEMAP SPRITE
+GUI TEXTBOX                  TILEMAP SPRITE CLOSE
+GUI TEXTBOX CANCEL           TILEMAP SPRITE CREATE
+HELP                         TILEMAP SPRITE DESTROY
+HUMID                        TILEMAP SPRITE DRAW
+I2C                          TILEMAP SPRITE MOVE
+I2C CHECK                    TILEMAP SPRITE SET
+I2C CLOSE                    TILEMAP VIEW
+I2C OPEN                     TIME$
+I2C READ                     TIMER
+I2C SLAVE                    TMC22XX
+I2C SLAVE CLOSE              TO
+I2C SLAVE OPEN               TOUCH
+I2C SLAVE READ               TRACE
+I2C SLAVE WRITE              TRACE LIST
+I2C WRITE                    TRACE OFF
+I2C2                         TRACE ON
+I2CLCD                       TRIANGLE
+I2CLCD BACKLIGHT             TRIANGLE RESTORE
+I2CLCD CLEAR                 TRIANGLE SAVE
+I2CLCD CLOSE                 TURTLE
+I2CLCD CMD                   TURTLE ARC
+I2CLCD CREATECHAR            TURTLE ARCL
+I2CLCD CURSOR                TURTLE ARCLEFT
+I2CLCD DATA                  TURTLE ARCR
+I2CLCD INIT                  TURTLE ARCRIGHT
+IF                           TURTLE ARECT
+IF ALARM THEN                TURTLE ARECTANGLE
+IF ASC                       TURTLE BACK
+IN                           TURTLE BEGIN
+INC                          TURTLE BEGIN FILL
+INPUT                        TURTLE BEZIER
+INTERRUPT                    TURTLE BF
+INV                          TURTLE BK
+IR                           TURTLE CC
+IR CLOSE                     TURTLE CIRCLE
+IR SEND                      TURTLE CS
+IRETURN                      TURTLE CURSOR
+KEYBOARD                     TURTLE CURSOR COLOUR
+KEYBOARD OFF                 TURTLE CURSOR SIZE
+KEYBOARD ON                  TURTLE DOT
+KEYPAD                       TURTLE EF
+KEYPAD CLOSE                 TURTLE END
+KILL                         TURTLE END FILL
+LCD                          TURTLE FC
+LCD CLEAR                    TURTLE FCIRCLE
+LCD CLOSE                    TURTLE FD
+LCD CMD                      TURTLE FILL
+LCD DATA                     TURTLE FILL COLOUR
+LCD INIT                     TURTLE FILL PATTERN
+LET                          TURTLE FORWARD
+LIBRARY                      TURTLE FP
+LIBRARY DELETE               TURTLE FRECT
+LIBRARY DISK                 TURTLE FRECTANGLE
+LIBRARY DISK LOAD            TURTLE HIDE
+LIBRARY DISK SAVE            TURTLE HIDE TURTLE
+LIBRARY LIST                 TURTLE HOME
+LIBRARY LIST ALL             TURTLE HT
+LIBRARY LOAD                 TURTLE LEFT
+LIBRARY SAVE                 TURTLE LT
+LINE                         TURTLE NO
+LINE AA                      TURTLE NO FILL
+LINE GRAPH                   TURTLE PC
+LINE INPUT                   TURTLE PD
+LINE PLOT                    TURTLE PEN
+LIST                         TURTLE PEN COLOUR
+LIST ALL                     TURTLE PEN DOWN
+LIST COLLISIONS              TURTLE PEN UP
+LIST COMMANDS                TURTLE PEN WIDTH
+LIST FUNCTIONS               TURTLE POP
+LIST OPTIONS                 TURTLE PU
+LIST PINS                    TURTLE PUSH
+LIST SYSTEM                  TURTLE PW
+LIST SYSTEM I2C              TURTLE RESET
+LIST TYPE                    TURTLE RIGHT
+LIST VARIABLES               TURTLE RT
+LMID                         TURTLE SET
+LOAD                         TURTLE SET HEADING
+LOAD CONTEXT                 TURTLE SET X
+LOAD DATA                    TURTLE SET XY
+LOAD FONT                    TURTLE SET Y
+LOAD JPG                     TURTLE SETH
+LOAD PNG                     TURTLE SHOW
+LOCAL                        TURTLE SHOW TURTLE
+LOCATION                     TURTLE ST
+LONGSTRING                   TURTLE STAMP
+LONGSTRING AES128            TURTLE WEDGE
+LONGSTRING APPEND            TYPE
+LONGSTRING BASE64            UNTIL
+LONGSTRING CLEAR             UPDATE
+LONGSTRING CONCAT            UPDATE FIRMWARE
+LONGSTRING COPY              USER
+LONGSTRING LCASE             VAR
+LONGSTRING LEFT              VAR CLEAR
+LONGSTRING LOAD              VAR RESTORE
+LONGSTRING MID               VAR SAVE
+LONGSTRING PRINT             WATCHDOG
+LONGSTRING REPLACE           WATCHDOG HW
+LONGSTRING RESIZE            WATCHDOG HW OFF
+LONGSTRING RIGHT             WATCHDOG OFF
+LONGSTRING SETBYTE           WEB
+LONGSTRING TRIM              WEB CLOSE
+LONGSTRING UCASE             WEB CLOSE TCP
+LOOP                         WEB CLOSE TCP CLIENT
+MANDELBROT                   WEB CONNECT
+MANDELBROT CENTRE            WEB MQTT
+MANDELBROT DRAW              WEB MQTT CLOSE
+MANDELBROT PAN               WEB MQTT CONNECT
+MANDELBROT RESET             WEB MQTT PUBLISH
+MANDELBROT ZOOM              WEB MQTT SUBSCRIBE
+MAP                          WEB MQTT UNSUBSCRIBE
+MAP GREYSCALE                WEB NTP
+MAP MAXIMITE                 WEB OPEN
+MAP RESET                    WEB OPEN TCP
+MAP SET                      WEB OPEN TCP CLIENT
+MATH                         WEB OPEN TCP STREAM
+MATH ADD                     WEB OPEN TLS
+MATH AES128                  WEB OPEN TLS CLIENT
+MATH AES128 DECRYPT          WEB OPEN TLS STREAM
+MATH AES128 ENCRYPT          WEB PING
+MATH CLAMP                   WEB SCAN
+MATH CONV2D                  WEB TCP
+MATH FFT                     WEB TCP CLIENT
+MATH FFT INVERSE             WEB TCP CLIENT READ
+MATH FFT MAGNITUDE           WEB TCP CLIENT REQUEST
+MATH FFT PHASE               WEB TCP CLIENT STREAM
+MATH INSERT                  WEB TCP CLIENT WRITE
+MATH INTERPOLATE             WEB TCP CLOSE
+MATH PID                     WEB TCP INTERRUPT
+MATH PID INIT                WEB TCP READ
+MATH PID START               WEB TCP SEND
+MATH PID STOP                WEB TFTP
+MATH POOL                    WEB TFTP GET
+MATH POWER                   WEB TFTP PUT
+MATH RANDOMIZE               WEB TLS
+MATH SCALE                   WEB TLS CA
+MATH SENSORFUSION            WEB TLS NOVERIFY
+MATH SET                     WEB TRANSMIT
+MATH SHIFT                   WEB TRANSMIT CODE
+MATH SIGMOID                 WEB TRANSMIT FILE
+MATH SINC                    WEB TRANSMIT PAGE
+MATH SLICE                   WEB UDP
+MATH SOFTMAX                 WEB UDP INTERRUPT
+MATH TANH                    WEB UDP SEND
+MATH WINDOW                  WHILE
+MEMORY                       WII
+MEMORY COPY                  WII CLASSIC
+MEMORY COPY FLOAT            WII CLASSIC CLOSE
+MEMORY COPY INTEGER          WII CLASSIC OPEN
+MEMORY INPUT                 WII CLOSE
+MEMORY PACK                  WII NUNCHUCK
+MEMORY PRINT                 WII NUNCHUCK CLOSE
+MEMORY SET                   WII NUNCHUCK OPEN
+MEMORY SET BYTE              WII OPEN
+MEMORY SET FLOAT             WS2812
+MEMORY SET INTEGER           XMODEM
+MEMORY SET SHORT             XMODEM CRUNCH
+MEMORY SET WORD              XMODEM RECEIVE
+MEMORY SHARE                 XMODEM SEND
+MEMORY SHARE CLIENT          XOR
+MEMORY SHARE HOST            YMODEM
+MEMORY SHARE STOP            ZMODEM
+MEMORY SHARE STOP CLIENT     ZMODEM CRUNCH
+MEMORY SHARE STOP HOST       ZMODEM RECEIVE
+MEMORY UNPACK                ZMODEM SEND
+MID$
 
 ~FUNCTIONS
 MMBasic functions
 
-ABS                         PEEK(BYTE)
-ACOS                        PEEK(CFUNADDR)
-ASC                         PEEK(FLOAT)
-ASIN                        PEEK(INTEGER)
-ATAN2                       PEEK(PROGMEM)
-ATN                         PEEK(SHORT)
-BASE$                       PEEK(SP)
-BIN$                        PEEK(STEPPER A)
-BIN2STR$                    PEEK(STEPPER ACTIVE)
-BOUND                       PEEK(STEPPER BUFFER)
-CHOICE                      PEEK(STEPPER STATUS)
-CHR$                        PEEK(STEPPER X)
-CINT                        PEEK(STEPPER Y)
-CLICK(DOWN)                 PEEK(STEPPER Z)
-CLICK(LASTREF)              PEEK(VAR)
-CLICK(LASTX)                PEEK(VARADDR)
-CLICK(LASTY)                PEEK(VARHEADER)
-CLICK(REF)                  PEEK(VARTBL)
-CLICK(UP)                   PEEK(WORD)
-COS                         PEEK(WP)
-CWD$                        PI
-DATETIME$                   PIN(BOOTSEL)
-DAY$                        PIN(TEMP)
-DEG                         PIO(.WRAP)
-DEVICE(GAMEPAD)             PIO(DMA RX POINTER)
-DEVICE(MOUSE)               PIO(EXECCTRL)
-DEVICE(NUNCHUCK)            PIO(FDEBUG)
-DEVICE(WII)                 PIO(FLEVEL)
-DIR$                        PIO(FSTAT)
-DISTANCE                    PIO(NEXT LINE)
-DO WHILE SQL(FETCH)         PIO(PINCTRL)
-DRAW3D(DISTANCE)            PIO(READFIFO)
-DRAW3D(X)                   PIO(SHIFTCTRL)
-DRAW3D(XMAX)                PRINT TOUCH(X)
-DRAW3D(XMIN)                PULSIN
-DRAW3D(Y)                   RAD
-DRAW3D(YMAX)                RAY(CAMA)
-DRAW3D(YMIN)                RAY(CAMX)
-DRAW3D(Z)                   RAY(CAMY)
-EOF                         RAY(CASTDIST)
-EPOCH(DATETIME$)            RAY(CASTSIDE)
-EVAL                        RAY(CASTWALL)
-EXP                         RAY(CASTX)
-FIELD$                      RAY(CASTY)
-FIX                         RAY(CELL)
-FORMAT$                     RAY(DEFINE)
-FRAME(ACTIVE)               RAY(DIST)
-FRAME(BC)                   RAY(DOOR)
-FRAME(CELL)                 RAY(MAPH)
-FRAME(FC)                   RAY(MAPW)
-FRAME(HEIGHT)               RAY(SPRITES)
-FRAME(INKEY)                RAY(SPRITEX)
-FRAME(OVERLAYS)             RAY(SPRITEY)
-FRAME(PANELS)               RAY(WALL)
-FRAME(PCELL)                RGB
-FRAME(PH)                   RIGHT$
-FRAME(PW)                   RND
-FRAME(PX)                   SELECT CASE TOUCH(LASTREF)
-FRAME(PY)                   SELECT CASE TOUCH(REF)
-FRAME(SX)                   SGN
-FRAME(SY)                   SIN
-FRAME(VH)                   SPACE$
-FRAME(VISIBLE)              SPI
-FRAME(VW)                   SPRITE(A)
-FRAME(WIDTH)                SPRITE(B)
-GETSCANLINE                 SPRITE(C)
-GPS                         SPRITE(D)
-GUI FCOLOUR RGB(RED)        SPRITE(E)
-GUI FCOLOUR RGB(WHITE)      SPRITE(H)
-HEX$                        SPRITE(L)
-IF PIN(GP2)                 SPRITE(N)
-INKEY$                      SPRITE(S)
-INPUT$                      SPRITE(ST COLLISION)
-INSTR                       SPRITE(ST OBJECT)
-INT                         SPRITE(ST)
-JSON$                       SPRITE(T)
-KEYBOARD(INKEY$)            SPRITE(V)
-KEYBOARD(KEYDOWN)           SPRITE(W)
-KEYDOWN                     SPRITE(X)
-LCASE$                      SPRITE(Y)
-LCOMPARE                    SQR
-LEFT$                       STR$
-LEN                         STR2BIN
-LGETBYTE                    STRING$
-LGETSTR$                    STRUCT(FIND)
-LINPUT                      STRUCT(OFFSET)
-LINSTR                      STRUCT(SIZEOF)
-LLEN                        STRUCT(TYPE)
-LOC                         TAB
-LOF                         TAN
-LOG                         TEMPR
-MATH(ATAN3)                 TILEMAP(ATTR)
-MATH(BASE64)                TILEMAP(COLLISION)
-MATH(CHI)                   TILEMAP(COLS)
-MATH(CORREL)                TILEMAP(SPRITE HIT)
-MATH(COSH)                  TILEMAP(SPRITE TILE)
-MATH(CROSSING)              TILEMAP(SPRITE W)
-MATH(DOTPRODUCT)            TILEMAP(SPRITE X)
-MATH(LOG10)                 TILEMAP(TILE)
-MATH(MAGNITUDE)             TILEMAP(VIEWX)
-MATH(MAX)                   TOUCH(CW)
-MATH(MEAN)                  TOUCH(DTAP)
-MATH(MEDIAN)                TOUCH(EXPAND)
-MATH(MIN)                   TOUCH(HOLD)
-MATH(PID)                   TOUCH(PINCH)
-MATH(RAND)                  TOUCH(ROTATE)
-MATH(SD)                    TOUCH(SWIPE)
-MATH(SINH)                  TOUCH(SWL)
-MATH(SUM)                   TOUCH(TAP)
-MATH(TANH)                  TOUCH(TTAP)
-MAX                         TOUCH(X)
-MM.INFO(KEYBOARD)           TRIM$
-OCT$                        UCASE$
-PEEK(BP)                    VAL
+ABS                         MATH(PID)
+ACOS                        MATH(RAND)
+ASC                         MATH(SD)
+ASIN                        MATH(SINH)
+ATAN2                       MATH(SUM)
+ATN                         MATH(TANH)
+BASE$                       MAX
+BIN$                        MIN
+BIN2STR$                    MM.INFO(KEYBOARD)
+BOUND                       OCT$
+CHOICE                      PEEK(BP)
+CHR$                        PEEK(BYTE)
+CINT                        PEEK(CFUNADDR)
+CLICK(DOWN)                 PEEK(FLOAT)
+CLICK(LASTREF)              PEEK(INTEGER)
+CLICK(LASTX)                PEEK(PROGMEM)
+CLICK(LASTY)                PEEK(SHORT)
+CLICK(REF)                  PEEK(SP)
+CLICK(UP)                   PEEK(STEPPER A)
+CLICK(X)                    PEEK(STEPPER ACTIVE)
+CLICK(Y)                    PEEK(STEPPER BUFFER)
+COS                         PEEK(STEPPER STATUS)
+CWD$                        PEEK(STEPPER X)
+DATETIME$                   PEEK(STEPPER Y)
+DAY$                        PEEK(STEPPER Z)
+DEG                         PEEK(VAR)
+DEVICE(GAMEPAD)             PEEK(VARADDR)
+DEVICE(MOUSE)               PEEK(VARHEADER)
+DEVICE(NUNCHUCK)            PEEK(VARTBL)
+DEVICE(WII)                 PEEK(WORD)
+DIR$                        PEEK(WP)
+DISTANCE                    PI
+DO WHILE SQL(FETCH)         PIN(BOOTSEL)
+DRAW3D(DISTANCE)            PIN(TEMP)
+DRAW3D(X)                   PIO(.WRAP TARGET)
+DRAW3D(XMAX)                PIO(.WRAP)
+DRAW3D(XMIN)                PIO(DMA RX POINTER)
+DRAW3D(Y)                   PIO(DMA TX POINTER)
+DRAW3D(YMAX)                PIO(EXECCTRL)
+DRAW3D(YMIN)                PIO(FDEBUG)
+DRAW3D(Z)                   PIO(FLEVEL)
+EOF                         PIO(FSTAT)
+EPOCH(DATETIME$)            PIO(NEXT LINE)
+EVAL                        PIO(PINCTRL)
+EXP                         PIO(READFIFO)
+FIELD$                      PIO(SHIFTCTRL)
+FIX                         PRINT TOUCH(X)
+FORMAT$                     PULSIN
+FRAME(ACTIVE)               RAD
+FRAME(BC)                   RAY(CAMA)
+FRAME(CELL)                 RAY(CAMX)
+FRAME(FC)                   RAY(CAMY)
+FRAME(HEIGHT)               RAY(CASTDIST)
+FRAME(INKEY)                RAY(CASTSIDE)
+FRAME(OVERLAYS)             RAY(CASTWALL)
+FRAME(PANELS)               RAY(CASTX)
+FRAME(PCELL)                RAY(CASTY)
+FRAME(PH)                   RAY(CELL)
+FRAME(PW)                   RAY(DEFINE)
+FRAME(PX)                   RAY(DIST)
+FRAME(PY)                   RAY(DOOR)
+FRAME(SX)                   RAY(MAPH)
+FRAME(SY)                   RAY(MAPW)
+FRAME(VH)                   RAY(SPRITES)
+FRAME(VISIBLE)              RAY(SPRITEX)
+FRAME(VW)                   RAY(SPRITEY)
+FRAME(WIDTH)                RAY(WALL)
+GETSCANLINE                 RGB
+GPS                         RIGHT$
+GPS(ALTITUDE)               RND
+GPS(DATE)                   SELECT CASE TOUCH(LASTREF)
+GPS(DOP)                    SELECT CASE TOUCH(REF)
+GPS(FIX)                    SGN
+GPS(GEOID)                  SIN
+GPS(JULIAN)                 SPACE$
+GPS(LATITUDE)               SPI
+GPS(LONGITUDE)              SPRITE(A)
+GPS(SATELLITES)             SPRITE(B)
+GPS(SIDEREAL)               SPRITE(C)
+GPS(SPEED)                  SPRITE(D)
+GPS(TIME)                   SPRITE(E)
+GPS(TRACK)                  SPRITE(H)
+GPS(VALID)                  SPRITE(L)
+GUI FCOLOUR RGB(RED)        SPRITE(N)
+GUI FCOLOUR RGB(WHITE)      SPRITE(S)
+HEX$                        SPRITE(ST COLLISION)
+IF PIN(GP2)                 SPRITE(ST OBJECT)
+INKEY$                      SPRITE(ST)
+INPUT$                      SPRITE(T)
+INSTR                       SPRITE(V)
+INT                         SPRITE(W)
+JSON$                       SPRITE(X)
+KEYBOARD(INKEY$)            SPRITE(Y)
+KEYBOARD(KEYDOWN)           SQL(COLUMNS)
+KEYDOWN                     SQL(FETCH)
+LCASE$                      SQL(ID)
+LCOMPARE                    SQL(ISNULL)
+LEFT$                       SQL(LONGSTRING)
+LEN                         SQL(NAME)
+LGETBYTE                    SQL(NEXT)
+LGETSTR$                    SQL(ROWS)
+LINPUT                      SQL(SELECT)
+LINSTR                      SQL(TYPE)
+LLEN                        SQR
+LOC                         STR$
+LOF                         STR2BIN
+LOG                         STRING$
+MATH(ATAN3)                 STRUCT(FIND)
+MATH(BASE64)                STRUCT(OFFSET)
+MATH(CHI)                   STRUCT(SIZEOF)
+MATH(CORREL)                STRUCT(TYPE)
+MATH(COSH)                  TAB
+MATH(CROSSING)              TAN
+MATH(C_ACOS)                TEMPR
+MATH(C_ACOSH)               TILEMAP(ATTR)
+MATH(C_ADD)                 TILEMAP(COLLISION)
+MATH(C_AND)                 TILEMAP(COLS)
+MATH(C_ARG)                 TILEMAP(SPRITE HIT)
+MATH(C_ASIN)                TILEMAP(SPRITE TILE)
+MATH(C_ASINH)               TILEMAP(SPRITE W)
+MATH(C_ATAN)                TILEMAP(SPRITE X)
+MATH(C_ATANH)               TILEMAP(TILE)
+MATH(C_CONJ)                TILEMAP(VIEWX)
+MATH(C_COS)                 TOUCH(CCW)
+MATH(C_COSH)                TOUCH(CONTRACT)
+MATH(C_CPLX)                TOUCH(CW)
+MATH(C_DIV)                 TOUCH(DOWN)
+MATH(C_IMAG)                TOUCH(DTAP)
+MATH(C_MOD)                 TOUCH(EXPAND)
+MATH(C_MUL)                 TOUCH(HOLD)
+MATH(C_OR)                  TOUCH(PINCH)
+MATH(C_PHASE)               TOUCH(ROTATE)
+MATH(C_POLAR)               TOUCH(SWD)
+MATH(C_POW)                 TOUCH(SWIPE)
+MATH(C_PROJ)                TOUCH(SWL)
+MATH(C_REAL)                TOUCH(SWR)
+MATH(C_SIN)                 TOUCH(SWU)
+MATH(C_SINH)                TOUCH(TAP)
+MATH(C_SUB)                 TOUCH(TTAP)
+MATH(C_TAN)                 TOUCH(UP)
+MATH(C_TANH)                TOUCH(X)
+MATH(C_XOR)                 TOUCH(X2)
+MATH(DOTPRODUCT)            TOUCH(XN)
+MATH(LOG10)                 TOUCH(Y)
+MATH(MAGNITUDE)             TOUCH(Y2)
+MATH(MAX)                   TOUCH(YN)
+MATH(MEAN)                  TRIM$
+MATH(MEDIAN)                UCASE$
+MATH(MIN)                   VAL
 
 ~OPTIONS
 OPTION settings
 
-OPTION                         OPTION LOCAL KEYBOARD ON
-OPTION ANGLE                   OPTION LOCAL VARIABLES
-OPTION AUDIO                   OPTION LOGGING ON
-OPTION AUDIO BLUETOOTH         OPTION MILLISECONDS
-OPTION AUDIO I2S               OPTION MODBUFF
-OPTION AUDIO SPI               OPTION MOUSE
-OPTION AUDIO VS1053            OPTION MOUSE DISABLE
-OPTION AUTOREFRESH             OPTION MOUSE SENSITIVITY
-OPTION AUTORUN ON              OPTION NOCHECK
+OPTION                         OPTION LOCAL
+OPTION ANGLE                   OPTION LOCAL KEYBOARD
+OPTION AUDIO                   OPTION LOCAL KEYBOARD ON
+OPTION AUDIO BLUETOOTH         OPTION LOCAL VARIABLES
+OPTION AUDIO DISABLE           OPTION LOGGING
+OPTION AUDIO I2S               OPTION LOGGING OFF
+OPTION AUDIO SPI               OPTION LOGGING ON
+OPTION AUDIO VS1053            OPTION MILLISECONDS
+OPTION AUTOREFRESH             OPTION MODBUFF
+OPTION AUTORUN                 OPTION MOUSE
+OPTION AUTORUN OFF             OPTION MOUSE DISABLE
+OPTION AUTORUN ON              OPTION MOUSE SENSITIVITY
+OPTION BACKLIGHT               OPTION NOCHECK
 OPTION BACKLIGHT KBD           OPTION PICO
-OPTION BASE                    OPTION PICO PLUS
-OPTION BAUDRATE                OPTION PICOMITE
-OPTION BREAK                   OPTION PIN
-OPTION CASE                    OPTION PLATFORM
-OPTION CDC POLL RATE           OPTION POWER
-OPTION COLOURCODE ON           OPTION PRINTSCREEN
-OPTION COMPILE ON              OPTION PRINTSCREEN FORMAT
-OPTION CONSOLE                 OPTION PROFILING ON
-OPTION CONTINUATION LINES      OPTION PS2 PINS
-OPTION COUNT                   OPTION PSRAM PIN
-OPTION CPUSPEED                OPTION RADIO
-OPTION CYW43 PINS              OPTION RESET
-OPTION DEFAULT                 OPTION RESOLUTION
-OPTION DEFAULT COLOURS         OPTION RTC AUTO
-OPTION DEFAULT MODE            OPTION SCREEN KEYBOARD
-OPTION DISK SAVE               OPTION SDCARD
-OPTION DISPLAY                 OPTION SDCARD COMBINED CS
-OPTION ESCAPE                  OPTION SDCARD SDIO
-OPTION EXPLICIT                OPTION SERIAL CONSOLE
-OPTION FAST AUDIO              OPTION SERIAL CONSOLE DISABLE
-OPTION GPS                     OPTION SYMBOLS OFF
-OPTION GUI CONTROLS            OPTION SYSTEM I2C
-OPTION HDMI PINS               OPTION SYSTEM SPI
-OPTION HEARTBEAT               OPTION TAB
+OPTION BACKLIGHT LCD           OPTION PICO PLUS
+OPTION BASE                    OPTION PICOMITE
+OPTION BAUDRATE                OPTION PIN
+OPTION BREAK                   OPTION PLATFORM
+OPTION CASE                    OPTION POWER
+OPTION CDC                     OPTION PRINTSCREEN
+OPTION CDC POLL                OPTION PRINTSCREEN FORMAT
+OPTION CDC POLL RATE           OPTION PROFILING OFF
+OPTION COLOURCODE              OPTION PROFILING ON
+OPTION COLOURCODE OFF          OPTION PS2
+OPTION COLOURCODE ON           OPTION PS2 PINS
+OPTION COMPILE                 OPTION PSRAM
+OPTION COMPILE OFF             OPTION PSRAM PIN
+OPTION COMPILE ON              OPTION PSRAM PIN DISABLE
+OPTION COMPILE SHADOW          OPTION RADIO
+OPTION CONSOLE                 OPTION RESET
+OPTION CONTINUATION            OPTION RESET LIST
+OPTION CONTINUATION LINES      OPTION RESOLUTION
+OPTION COUNT                   OPTION RTC
+OPTION CPUSPEED                OPTION RTC AUTO
+OPTION CYW43                   OPTION SCREEN
+OPTION CYW43 PINS              OPTION SCREEN KEYBOARD
+OPTION CYW43 PINS DEFAULT      OPTION SDCARD
+OPTION DEFAULT                 OPTION SDCARD COMBINED
+OPTION DEFAULT COLOURS         OPTION SDCARD COMBINED CS
+OPTION DEFAULT MODE            OPTION SDCARD DISABLE
+OPTION DISK                    OPTION SDCARD SDIO
+OPTION DISK SAVE               OPTION SERIAL
+OPTION DISPLAY                 OPTION SERIAL CONSOLE
+OPTION ESCAPE                  OPTION SERIAL CONSOLE DISABLE
+OPTION EXPLICIT                OPTION SYMBOLS
+OPTION FAST                    OPTION SYMBOLS OFF
+OPTION FAST AUDIO              OPTION SYSTEM
+OPTION GPS                     OPTION SYSTEM I2C
+OPTION GUI                     OPTION SYSTEM SPI
+OPTION GUI CONTROLS            OPTION SYSTEM SPI DISABLE
+OPTION HDMI                    OPTION TAB
+OPTION HDMI PINS               OPTION TCP
+OPTION HEARTBEAT               OPTION TCP SERVER
 OPTION KEYBOARD                OPTION TCP SERVER PORT
+OPTION KEYBOARD DISABLE        OPTION TELNET
 OPTION KEYBOARD I2C            OPTION TELNET CONSOLE
 OPTION KEYBOARD PINS           OPTION TFTP
 OPTION KEYBOARD REPEAT         OPTION TIMEZONE
-OPTION LCD SPI                 OPTION TOUCH
-OPTION LCD320                  OPTION TOUCH FT6336
-OPTION LCDPANEL                OPTION UDP SERVER PORT
-OPTION LCDPANEL CONSOLE        OPTION VCC
-OPTION LCDPANEL NOCONSOLE      OPTION VGA PINS
-OPTION LCDPANEL USER           OPTION WEB MESSAGES
-OPTION LEGACY ON               OPTION WIFI
-OPTION LIST
+OPTION LCD                     OPTION TOUCH
+OPTION LCD SPI                 OPTION TOUCH DISABLE
+OPTION LCD SPI DISABLE         OPTION TOUCH FT6336
+OPTION LCD320                  OPTION TOUCH GT911
+OPTION LCDPANEL                OPTION UDP
+OPTION LCDPANEL CONSOLE        OPTION UDP SERVER
+OPTION LCDPANEL DISABLE        OPTION UDP SERVER PORT
+OPTION LCDPANEL NOCONSOLE      OPTION VCC
+OPTION LCDPANEL USER           OPTION VGA
+OPTION LEGACY                  OPTION VGA PINS
+OPTION LEGACY OFF              OPTION WEB
+OPTION LEGACY ON               OPTION WEB MESSAGES
+OPTION LIST                    OPTION WIFI
 
 ~VARIABLES
 Predefined read-only variables
 
-MM.ADDRESS$                MM.INFO$(VERSION)
-MM.CMDLINE$                MM.INFO$(WRITEBUFF)
-MM.CODE                    MM.INFO(ADC DMA)
-MM.DEVICE$                 MM.INFO(ADC)
-MM.DISPLAY                 MM.INFO(AUTORUN)
-MM.ERRNO                   MM.INFO(BATTERY)
-MM.FLAGS                   MM.INFO(BBC BUFFER)
-MM.FONTHEIGHT              MM.INFO(BCOLOUR)
-MM.HEIGHT                  MM.INFO(BIOS)
-MM.HPOS                    MM.INFO(BLUETOOTH)
-MM.HRES                    MM.INFO(BOOT COUNT)
-MM.I2C                     MM.INFO(BOOT)
-MM.INFO                    MM.INFO(CALLTABLE)
-MM.INFO$(ADC DMA)          MM.INFO(CHARGING)
-MM.INFO$(ADC)              MM.INFO(COMPILE)
-MM.INFO$(AUTORUN)          MM.INFO(CPUSPEED)
-MM.INFO$(BATTERY)          MM.INFO(CURRENT)
-MM.INFO$(BBC BUFFER)       MM.INFO(DISK SIZE)
-MM.INFO$(BCOLOUR)          MM.INFO(DRIVE)
-MM.INFO$(BIOS)             MM.INFO(EXISTS DIR)
-MM.INFO$(BLUETOOTH)        MM.INFO(EXISTS FILE)
-MM.INFO$(BOOT COUNT)       MM.INFO(FCOLOUR)
-MM.INFO$(BOOT)             MM.INFO(FILESIZE)
-MM.INFO$(CALLTABLE)        MM.INFO(FLASH ADDRESS)
-MM.INFO$(CHARGING)         MM.INFO(FLASH)
-MM.INFO$(COMPILE)          MM.INFO(FLASHTOP)
-MM.INFO$(CPUSPEED)         MM.INFO(FONT ADDRESS)
-MM.INFO$(CURRENT)          MM.INFO(FONT POINTER)
-MM.INFO$(DISK SIZE)        MM.INFO(FONT)
-MM.INFO$(DRIVE)            MM.INFO(FONTHEIGHT)
-MM.INFO$(EXISTS DIR)       MM.INFO(FREE SPACE)
-MM.INFO$(EXISTS FILE)      MM.INFO(GIT STATUS)
-MM.INFO$(FCOLOUR)          MM.INFO(HEAP)
-MM.INFO$(FILESIZE)         MM.INFO(HEAPEND)
-MM.INFO$(FLASH ADDRESS)    MM.INFO(HPOS)
-MM.INFO$(FLASH)            MM.INFO(ID)
-MM.INFO$(FLASHTOP)         MM.INFO(IP ADDRESS)
-MM.INFO$(FONT ADDRESS)     MM.INFO(LCD320)
-MM.INFO$(FONT POINTER)     MM.INFO(LCDPANEL)
-MM.INFO$(FONT)             MM.INFO(LINE)
-MM.INFO$(FONTHEIGHT)       MM.INFO(MAX CONNECTIONS)
+MM.ADDRESS$                MM.INFO$(VPOS)
+MM.CMDLINE$                MM.INFO$(WIFI STATUS)
+MM.CODE                    MM.INFO$(WRITEBUFF)
+MM.DEVICE$                 MM.INFO(ADC DMA)
+MM.DISPLAY                 MM.INFO(ADC)
+MM.ERRLINE                 MM.INFO(AUTORUN)
+MM.ERRMSG$                 MM.INFO(BATTERY)
+MM.ERRNO                   MM.INFO(BBC BUFFER)
+MM.FLAGS                   MM.INFO(BCOLOUR)
+MM.FONTHEIGHT              MM.INFO(BIOS)
+MM.FONTWIDTH               MM.INFO(BLUETOOTH)
+MM.HEIGHT                  MM.INFO(BOOT COUNT)
+MM.HPOS                    MM.INFO(BOOT)
+MM.HRES                    MM.INFO(CALLTABLE)
+MM.I2C                     MM.INFO(CHARGING)
+MM.INFO                    MM.INFO(COMPILE)
+MM.INFO$                   MM.INFO(CPUSPEED)
+MM.INFO$(ADC DMA)          MM.INFO(CURRENT)
+MM.INFO$(ADC)              MM.INFO(DISK SIZE)
+MM.INFO$(AUTORUN)          MM.INFO(DRIVE)
+MM.INFO$(BATTERY)          MM.INFO(EXISTS DIR)
+MM.INFO$(BBC BUFFER)       MM.INFO(EXISTS FILE)
+MM.INFO$(BCOLOUR)          MM.INFO(FCOLOUR)
+MM.INFO$(BIOS)             MM.INFO(FILESIZE)
+MM.INFO$(BLUETOOTH)        MM.INFO(FLASH ADDRESS)
+MM.INFO$(BOOT COUNT)       MM.INFO(FLASH)
+MM.INFO$(BOOT)             MM.INFO(FLASHTOP)
+MM.INFO$(CALLTABLE)        MM.INFO(FONT ADDRESS)
+MM.INFO$(CHARGING)         MM.INFO(FONT POINTER)
+MM.INFO$(COMPILE)          MM.INFO(FONT)
+MM.INFO$(CPUSPEED)         MM.INFO(FONTHEIGHT)
+MM.INFO$(CURRENT)          MM.INFO(FONTWIDTH)
+MM.INFO$(DISK SIZE)        MM.INFO(FREE SPACE)
+MM.INFO$(DRIVE)            MM.INFO(GIT BRANCH)
+MM.INFO$(EXISTS DIR)       MM.INFO(GIT COMMIT)
+MM.INFO$(EXISTS FILE)      MM.INFO(GIT REPO)
+MM.INFO$(FCOLOUR)          MM.INFO(GIT STATUS)
+MM.INFO$(FILESIZE)         MM.INFO(HEAP)
+MM.INFO$(FLASH ADDRESS)    MM.INFO(HEAPEND)
+MM.INFO$(FLASH)            MM.INFO(HPOS)
+MM.INFO$(FLASHTOP)         MM.INFO(ID)
+MM.INFO$(FONT ADDRESS)     MM.INFO(IP ADDRESS)
+MM.INFO$(FONT POINTER)     MM.INFO(LCD320)
+MM.INFO$(FONT)             MM.INFO(LCDPANEL)
+MM.INFO$(FONTHEIGHT)       MM.INFO(LINE)
+MM.INFO$(FONTWIDTH)        MM.INFO(MAX CONNECTIONS)
 MM.INFO$(FREE SPACE)       MM.INFO(MAX GP)
-MM.INFO$(GIT STATUS)       MM.INFO(MAX VARS)
-MM.INFO$(HEAP)             MM.INFO(MODBUFF ADDRESS)
-MM.INFO$(HEAPEND)          MM.INFO(MODIFIED)
-MM.INFO$(HPOS)             MM.INFO(OPTION TIMEZONE)
-MM.INFO$(ID)               MM.INFO(OPTION)
-MM.INFO$(IP ADDRESS)       MM.INFO(PATH)
-MM.INFO$(KEYBOARD)         MM.INFO(PIN)
-MM.INFO$(LCD320)           MM.INFO(PINNO)
-MM.INFO$(LCDPANEL)         MM.INFO(PIO RX DMA)
-MM.INFO$(LINE)             MM.INFO(PIO TX DMA)
-MM.INFO$(MAX CONNECTIONS)  MM.INFO(PLATFORM)
-MM.INFO$(MAX GP)           MM.INFO(PROGRAM)
-MM.INFO$(MAX VARS)         MM.INFO(PS2)
-MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PSRAM SIZE)
-MM.INFO$(MODIFIED)         MM.INFO(PWM COUNT)
-MM.INFO$(OPTION TIMEZONE)  MM.INFO(PWM DUTY)
-MM.INFO$(OPTION)           MM.INFO(PWM SLICE)
-MM.INFO$(PATH)             MM.INFO(SCREENBUFF)
-MM.INFO$(PIN)              MM.INFO(SCROLL)
-MM.INFO$(PINNO)            MM.INFO(SDCARD)
-MM.INFO$(PIO RX DMA)       MM.INFO(SOUND)
-MM.INFO$(PIO TX DMA)       MM.INFO(SPI SPEED)
-MM.INFO$(PLATFORM)         MM.INFO(STACK FREE)
-MM.INFO$(PROGRAM)          MM.INFO(STACK)
-MM.INFO$(PS2)              MM.INFO(SYSTEM HEAP)
-MM.INFO$(PSRAM SIZE)       MM.INFO(SYSTEM I2C)
-MM.INFO$(PWM COUNT)        MM.INFO(SYSTICK)
-MM.INFO$(PWM DUTY)         MM.INFO(TCP PORT)
-MM.INFO$(PWM SLICE)        MM.INFO(TCP REQUEST)
-MM.INFO$(SCREENBUFF)       MM.INFO(TCPIP STATUS)
-MM.INFO$(SCROLL)           MM.INFO(TELNET)
-MM.INFO$(SDCARD)           MM.INFO(THREAD FREE)
-MM.INFO$(SOUND)            MM.INFO(THREAD LOCK)
-MM.INFO$(SPI SPEED)        MM.INFO(THREAD)
-MM.INFO$(STACK FREE)       MM.INFO(TILE HEIGHT)
-MM.INFO$(STACK)            MM.INFO(TIMEZONE)
-MM.INFO$(SYSTEM HEAP)      MM.INFO(TOUCH)
-MM.INFO$(SYSTEM I2C)       MM.INFO(TRACK)
+MM.INFO$(GIT BRANCH)       MM.INFO(MAX VARS)
+MM.INFO$(GIT COMMIT)       MM.INFO(MODBUFF ADDRESS)
+MM.INFO$(GIT REPO)         MM.INFO(MODIFIED)
+MM.INFO$(GIT STATUS)       MM.INFO(OPTION TIMEZONE)
+MM.INFO$(HEAP)             MM.INFO(OPTION)
+MM.INFO$(HEAPEND)          MM.INFO(PATH)
+MM.INFO$(HPOS)             MM.INFO(PIN)
+MM.INFO$(ID)               MM.INFO(PINNO)
+MM.INFO$(IP ADDRESS)       MM.INFO(PIO RX DMA)
+MM.INFO$(KEYBOARD)         MM.INFO(PIO TX DMA)
+MM.INFO$(LCD320)           MM.INFO(PLATFORM)
+MM.INFO$(LCDPANEL)         MM.INFO(PROGRAM)
+MM.INFO$(LINE)             MM.INFO(PS2)
+MM.INFO$(MAX CONNECTIONS)  MM.INFO(PSRAM SIZE)
+MM.INFO$(MAX GP)           MM.INFO(PWM COUNT)
+MM.INFO$(MAX VARS)         MM.INFO(PWM DUTY)
+MM.INFO$(MODBUFF ADDRESS)  MM.INFO(PWM SLICE)
+MM.INFO$(MODIFIED)         MM.INFO(SCREENBUFF)
+MM.INFO$(OPTION TIMEZONE)  MM.INFO(SCROLL)
+MM.INFO$(OPTION)           MM.INFO(SDCARD)
+MM.INFO$(PATH)             MM.INFO(SOUND)
+MM.INFO$(PIN)              MM.INFO(SPI SPEED)
+MM.INFO$(PINNO)            MM.INFO(STACK FREE)
+MM.INFO$(PIO RX DMA)       MM.INFO(STACK)
+MM.INFO$(PIO TX DMA)       MM.INFO(SYSTEM HEAP)
+MM.INFO$(PLATFORM)         MM.INFO(SYSTEM I2C)
+MM.INFO$(PROGRAM)          MM.INFO(SYSTICK)
+MM.INFO$(PS2)              MM.INFO(TCP PORT)
+MM.INFO$(PSRAM SIZE)       MM.INFO(TCP REQUEST)
+MM.INFO$(PWM COUNT)        MM.INFO(TCPIP STATUS)
+MM.INFO$(PWM DUTY)         MM.INFO(TELNET)
+MM.INFO$(PWM SLICE)        MM.INFO(TEXT FIT)
+MM.INFO$(SCREENBUFF)       MM.INFO(TEXT WIDTH)
+MM.INFO$(SCROLL)           MM.INFO(THREAD FREE)
+MM.INFO$(SDCARD)           MM.INFO(THREAD LOCK)
+MM.INFO$(SOUND)            MM.INFO(THREAD)
+MM.INFO$(SPI SPEED)        MM.INFO(TILE HEIGHT)
+MM.INFO$(STACK FREE)       MM.INFO(TIMEZONE)
+MM.INFO$(STACK)            MM.INFO(TOUCH)
+MM.INFO$(SYSTEM HEAP)      MM.INFO(TRACK)
+MM.INFO$(SYSTEM I2C)       MM.INFO(UDP PORT)
 MM.INFO$(SYSTICK)          MM.INFO(UPTIME)
 MM.INFO$(TCP PORT)         MM.INFO(USB PID)
 MM.INFO$(TCP REQUEST)      MM.INFO(USB VID)
 MM.INFO$(TCPIP STATUS)     MM.INFO(USB)
 MM.INFO$(TELNET)           MM.INFO(USBDRIVE)
-MM.INFO$(THREAD FREE)      MM.INFO(VALID CPUSPEED)
-MM.INFO$(THREAD LOCK)      MM.INFO(VARCNT)
-MM.INFO$(THREAD)           MM.INFO(VERSION)
+MM.INFO$(TEXT FIT)         MM.INFO(VALID CPUSPEED)
+MM.INFO$(TEXT WIDTH)       MM.INFO(VARCNT)
+MM.INFO$(THREAD FREE)      MM.INFO(VERSION)
+MM.INFO$(THREAD LOCK)      MM.INFO(VPOS)
+MM.INFO$(THREAD)           MM.INFO(WIFI STATUS)
 MM.INFO$(TILE HEIGHT)      MM.INFO(WRITEBUFF)
 MM.INFO$(TIMEZONE)         MM.MESSAGE$
 MM.INFO$(TOUCH)            MM.ONEWIRE
 MM.INFO$(TRACK)            MM.PERSISTENT
-MM.INFO$(UPTIME)           MM.PS2
-MM.INFO$(USB PID)          MM.SUPPLY
-MM.INFO$(USB VID)          MM.TOPIC$
-MM.INFO$(USB)              MM.USB
-MM.INFO$(USBDRIVE)         MM.VER
-MM.INFO$(VALID CPUSPEED)   MM.WATCHDOG
-MM.INFO$(VARCNT)
+MM.INFO$(UDP PORT)         MM.PS2
+MM.INFO$(UPTIME)           MM.SUPPLY
+MM.INFO$(USB PID)          MM.TOPIC$
+MM.INFO$(USB VID)          MM.USB
+MM.INFO$(USB)              MM.VER
+MM.INFO$(USBDRIVE)         MM.VPOS
+MM.INFO$(VALID CPUSPEED)   MM.VRES
+MM.INFO$(VARCNT)           MM.WATCHDOG
+MM.INFO$(VERSION)          MM.WIDTH
 
 ~OBSOLETE
 Obsolete commands and functions - do not use in new programs
@@ -871,10 +1038,19 @@ ASIN( number )
 Returns the inverse sine value of the argument 'number' in radians.
 
 ~ASTRO
-ASTRO
+ASTRO object alt, az [, ra_out, dec_out]
+or
+ASTRO name$, alt, az [, ra_out, dec_out]
+or
+ASTRO alt, az, ra, dec [, pm_ra, pm_dec] [, ra_out, dec_out]
 
 RP2350 VERSIONS ONLY Calculates the position of a celestial object using the
 manual time and location set by the LOCATION command.
+'object' is the name of a planet, of the Sun or the Moon, or of a star, as it
+is (STAR MOON alt, az) or as a string.  The altitude and azimuth in degrees
+are put in the variables 'alt' and 'az', and the right ascension (hours) and
+declination (degrees) in 'ra_out' and 'dec_out'.  The third form is for any
+position 'ra', 'dec', with its proper motion if it is given.
 This is one of a set of commands that performs high-precision astronomical
 calculations suitable for telescope pointing or navigation and is described in
 detail in the file GPS_Astro_Reference.pdf included in the firmware download
@@ -932,6 +1108,21 @@ ctrl-Z, F1, or F2 to exit" You can then type additional characters to be saved
 or use one of the normal exits.
 At any time, this command can be aborted by Control-C which will leave program
 memory untouched.
+
+~AUTOSAVE APPEND
+AUTOSAVE APPEND
+
+Described with the rest of its family:  HELP AUTOSAVE
+
+~AUTOSAVE CRUNCH
+AUTOSAVE CRUNCH
+
+Described with the rest of its family:  HELP AUTOSAVE
+
+~AUTOSAVE N
+AUTOSAVE N
+
+Described with the rest of its family:  HELP AUTOSAVE
 
 ~BACKLIGHT
 BACKLIGHT n [,DEFAULT]
@@ -1265,10 +1456,12 @@ values:
   &B100 = don't copy transparent pixels
 
 ~BLUETOOTH
-BLUETOOTH is the first word of several entries:
+Several entries begin with BLUETOOTH:
 
-BLUETOOTH CONNECT     BLUETOOTH FORGET      BLUETOOTH STATUS
-BLUETOOTH DISCONNECT  BLUETOOTH SCAN
+BLUETOOTH CONNECT            BLUETOOTH SCAN
+BLUETOOTH DISCONNECT         BLUETOOTH STATUS
+BLUETOOTH DISCONNECT SERIAL  BLUETOOTH TEST
+BLUETOOTH FORGET             BLUETOOTH TEST STOP
 
 List them all with:  HELP BLUETOOTH*
 
@@ -1330,6 +1523,11 @@ BLUETOOTH DISCONNECT SERIAL disconnects the serial device on COM7 instead.  It
 is not reconnected automatically until COM7 is opened again or the next
 BLUETOOTH CONNECT, and its pairing is kept.
 
+~BLUETOOTH DISCONNECT SERIAL
+BLUETOOTH DISCONNECT SERIAL
+
+Described with the rest of its family:  HELP BLUETOOTH DISCONNECT
+
 ~BLUETOOTH FORGET
 BLUETOOTH FORGET [addr$]
 
@@ -1376,6 +1574,21 @@ The lines that follow are diagnostic information which may be useful when
 reporting a problem.
 BLUETOOTH STATUS #nbr sends the list to the serial port or file opened as
 'nbr'.
+
+~BLUETOOTH TEST
+BLUETOOTH TEST frequency
+or
+BLUETOOTH TEST STOP
+
+BLUETOOTH HOST VERSIONS ONLY Plays a steady tone through the Bluetooth speaker
+that is connected, to test the connection without any other sound.
+'frequency' is in Hz, up to 20000, and 0 is silence.  BLUETOOTH TEST STOP ends
+the test.
+
+~BLUETOOTH TEST STOP
+BLUETOOTH TEST STOP
+
+Described with the rest of its family:  HELP BLUETOOTH TEST
 
 ~BOUND
 BOUND(array() [,dimension]
@@ -1747,10 +1960,10 @@ See ERASE for deleting specific array variables.
 See also: ERASE
 
 ~CLICK
-CLICK is the first word of several entries:
+Several entries begin with CLICK:
 
-CLICK(DOWN)     CLICK(LASTX)    CLICK(REF)
-CLICK(LASTREF)  CLICK(LASTY)    CLICK(UP)
+CLICK(DOWN)     CLICK(LASTX)    CLICK(REF)      CLICK(X)
+CLICK(LASTREF)  CLICK(LASTY)    CLICK(UP)       CLICK(Y)
 
 List them all with:  HELP CLICK*
 
@@ -1827,17 +2040,35 @@ Will return true if the screen is currently NOT being clicked on.
 
 Full details: Advanced Graphics Functions.pdf
 
+~CLICK(X)
+CLICK(X)
+
+Described with the rest of its family:  HELP CLICK(DOWN)
+
+~CLICK(Y)
+CLICK(Y)
+
+Described with the rest of its family:  HELP CLICK(DOWN)
+
 ~CLOSE
 CLOSE [#]fnbr [,[#]fnbr] ...
 
 Close the file(s) previously opened with the file number '#fnbr'.  The # is
 optional.  Also see the OPEN command.
+Closing LPT1: prints what has been written to it (see OPEN "LPT1:").
 
 ~CLS
 CLS [colour]
 
 Clears the LCD panel's screen.  Optionally 'colour' can be specified which
 will be used for the background colour when clearing the screen.
+
+~CMM2
+Several entries begin with CMM2:
+
+CMM2 LOAD  CMM2 RUN
+
+List them all with:  HELP CMM2*
 
 ~CMM2 LOAD
 CMM2 LOAD
@@ -1951,6 +2182,11 @@ CONTINUE FOR
 
 Skip to the end of a DO/LOOP or a FOR/NEXT loop.  The loop condition will then
 be tested and if still valid the loop will continue with the next iteration.
+
+~CONTINUE FOR
+CONTINUE FOR
+
+Described with the rest of its family:  HELP CONTINUE DO
 
 ~COPY
 COPY fname1$ TO fname2$
@@ -2203,7 +2439,7 @@ DEG( radians )
 Converts 'radians' to degrees.
 
 ~DEVICE
-DEVICE is the first word of several entries:
+Several entries begin with DEVICE:
 
 DEVICE BITSTREAM  DEVICE KEYPAD     DEVICE SERIALTX   DEVICE(MOUSE)
 DEVICE CAMERA     DEVICE LCD        DEVICE WII        DEVICE(NUNCHUCK)
@@ -2550,6 +2786,17 @@ dimensioned array is initialised then the first dimension will be initialised
 first followed by the second, etc.
 Also note that the initialising values must be after the LENGTH qualifier (if
 used) and after the type declaration (if used).
+
+~DIM INTEGER
+DIM INTEGER nbr(50)
+
+Described with the rest of its family:  HELP DIM
+
+~DIM STRING
+DIM STRING strn(200) LENGTH 20
+DIM STRING strn = "text"
+
+Described with the rest of its family:  HELP DIM
 
 ~DIR$
 DIR$( fspec, type ) or DIR$( fspec ) or DIR$(  )
@@ -3187,7 +3434,7 @@ PSRAM and the A: drive is not used.
 See the chapter Full Screen Editor for details of how to use the editor.
 
 ~EDIT FILE
-EDIT FILE
+EDIT FILE fname$
 
 Described with the rest of its family:  HELP EDIT
 
@@ -3198,7 +3445,7 @@ Introduces an optional default condition in a multiline IF statement.
 See the multiline IF statement for more details.
 
 ~ELSE IF
-ELSE IF
+ELSE IF expression THEN
 
 Described with the rest of its family:  HELP ELSEIF
 
@@ -3226,6 +3473,8 @@ prompt after the program finishes. Note: if "END cmd$" is used but a
 subroutine MM.END exists it will be executed and cmd$ ignored.
 
 ~END CSUB
+END CSUB
+
 END CSUB
 
 Marks the end of a C subroutine.  See the CSUB command.
@@ -3292,7 +3541,7 @@ The # is optional.  Also see the OPEN, INPUT and LINE INPUT commands and the
 INPUT$ function.
 
 ~EPOCH
-EPOCH is the first word of several entries:
+Several entries begin with EPOCH:
 
 EPOCH(DATETIME$)
 
@@ -3318,6 +3567,9 @@ work with arrayed variables and normal (non array) variables.  Arrays can be
 specified using empty brackets (eg, dat()) or just by specifying the
 variable's name (eg, dat).
 Use CLEAR to delete all variables at the same time (including arrays).
+ERASE cannot be used in a FUNCTION, or in a SUB that a FUNCTION calls.  A SUB
+cannot erase a variable that was given to it, or to a SUB that called it, as
+an argument.
 
 ~ERROR
 ERROR [error_msg$]
@@ -3372,9 +3624,9 @@ RUN is a special case and will cancel the timer allowing you to use the
 command to chain programs if required.
 
 ~EXIT
-EXIT is the first word of several entries:
+Several entries begin with EXIT:
 
-EXIT DO
+EXIT DO        EXIT FOR       EXIT FUNCTION  EXIT SUB
 
 List them all with:  HELP EXIT*
 
@@ -3516,6 +3768,11 @@ a program that is much bigger than the program memory).  Does not change the
 program memory. NB: if the chained program uses the READ command it must call
 RESTORE before the first read.
 
+~FLASH DISK
+FLASH DISK
+
+Described with the rest of its family:  HELP FLASH DISK LOAD
+
 ~FLASH DISK LOAD
 FLASH DISK LOAD n, fname$ [,O[VERWRITE]]
 
@@ -3568,6 +3825,11 @@ parameter O or OVERWRITE will force an erase.  Note that the firmware will set
 the first two words in the slot to the width of the saved image and the height
 of the saved image.  The image size need not be the same dimensions as the
 current display.
+
+~FLASH MODBUFF
+FLASH MODBUFF
+
+Described with the rest of its family:  HELP FLASH MODBUFF LOAD
 
 ~FLASH MODBUFF LOAD
 FLASH MODBUFF LOAD fname$
@@ -3634,6 +3896,30 @@ fonts.
 'scaling' can range from 1 to 15 and will multiply the size of the pixels
 making the displayed character correspondingly wider and higher.  Eg, a scale
 of 2 will double the height and width.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY For a TrueType font (see LOAD FONT) 'scaling' is its
+size: 1 to 5 multiply the size it was loaded with, and 6 to 250 are the height
+of its lines in pixels.  It can be left out.  The font's name in quotes can be
+given in place of its number, as in FONT "DejaVuSerif", 24: the font is loaded
+if it is not there yet, as the first free number from 10 to 16.  At the
+command prompt FONT takes only the built-in fonts.
+
+~FONT CLOSE
+FONT CLOSE [#]font
+or
+FONT CLOSE name$
+or
+FONT CLOSE ALL
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Gives back the memory of a TrueType font (see LOAD
+FONT), or of all of them.  The built-in font that had the same number, if
+there was one, is there again.
+
+~FONT CLOSE ALL
+FONT CLOSE ALL
+
+Described with the rest of its family:  HELP FONT CLOSE
 
 ~FOR
 FOR counter = start TO finish [STEP increment]
@@ -3833,58 +4119,6 @@ FRAME PRINT 1, CHR$(10) + " Selected Item  "
 FRAME COLOUR 1, RGB(WHITE), RGB(BLUE)
 FRAME PRINT 1, CHR$(10) + " Normal Item"
 FRAME WRITE
-
-FRAME PRINT panel_id, text$ [, fc [, WRAP]]
-
-Writes text into the specified panel, starting at the panel's current cursor
-position.
-
-  Parameter  Description
-  panel_id  Panel number (1-based, as assigned by FRAME BOX or FRAME PANEL)
-  text$  String to write
-  fc  Foreground colour (default: panel's default foreground, set by FRAME
-  COLOUR)
-  WRAP  If specified, text wraps to the next line at the panel edge. If
-  omitted, text beyond the panel width is clipped (discarded).
-
-The panel cursor advances with each character written and persists between
-calls. This
-means successive FRAME PRINT calls continue where the previous one left off.
-
-Each character is written with the specified foreground colour and the panel's
-default
-background colour. Use FRAME COLOUR to change the background colour before
-printing.
-
-Newline characters (CHR$(10)) move the cursor to the beginning of the next
-line within
-the panel. Carriage return (CHR$(13)) moves to the beginning of the current
-line.
-
-Text that reaches the bottom of the panel is discarded unless WRAP is
-specified.
-When WRAP is enabled and the cursor moves past the last line, the panel
-contents
-automatically scroll up by one line and writing continues on the newly cleared
-bottom
-line. This makes panels behave like a scrolling terminal window.
-
-Examples:
-' Simple text output
-FRAME PRINT 1, "Hello World"
-
-' Coloured text
-FRAME PRINT 1, "Warning!", RGB(RED)
-
-' Wrapping text
-FRAME PRINT 1, "This long message will wrap within the panel.", , WRAP
-
-' Cursor persistence - outputs "AB" on the same line
-FRAME PRINT 1, "A"
-FRAME PRINT 1, "B"
-
-' Newline
-FRAME PRINT 1, "Line 1" + CHR$(10) + "Line 2"
 
 ---
 
@@ -4189,6 +4423,63 @@ FRAME PANEL 1, 1, 1, 4, 2
 ' Now use it
 FRAME PRINT 1, "Hi"
 FRAME WRITE
+
+---
+
+Full details: FRAME_User_Manual.pdf
+
+~FRAME PRINT
+FRAME PRINT panel_id, text$ [, fc [, WRAP]]
+
+Writes text into the specified panel, starting at the panel's current cursor
+position.
+
+  Parameter  Description
+  panel_id  Panel number (1-based, as assigned by FRAME BOX or FRAME PANEL)
+  text$  String to write
+  fc  Foreground colour (default: panel's default foreground, set by FRAME
+  COLOUR)
+  WRAP  If specified, text wraps to the next line at the panel edge. If
+  omitted, text beyond the panel width is clipped (discarded).
+
+The panel cursor advances with each character written and persists between
+calls. This
+means successive FRAME PRINT calls continue where the previous one left off.
+
+Each character is written with the specified foreground colour and the panel's
+default
+background colour. Use FRAME COLOUR to change the background colour before
+printing.
+
+Newline characters (CHR$(10)) move the cursor to the beginning of the next
+line within
+the panel. Carriage return (CHR$(13)) moves to the beginning of the current
+line.
+
+Text that reaches the bottom of the panel is discarded unless WRAP is
+specified.
+When WRAP is enabled and the cursor moves past the last line, the panel
+contents
+automatically scroll up by one line and writing continues on the newly cleared
+bottom
+line. This makes panels behave like a scrolling terminal window.
+
+Examples:
+' Simple text output
+FRAME PRINT 1, "Hello World"
+
+' Coloured text
+FRAME PRINT 1, "Warning!", RGB(RED)
+
+' Wrapping text
+FRAME PRINT 1, "This long message will wrap within the panel.", , WRAP
+
+' Cursor persistence - outputs "AB" on the same line
+FRAME PRINT 1, "A"
+FRAME PRINT 1, "B"
+
+' Newline
+FRAME PRINT 1, "Line 1" + CHR$(10) + "Line 2"
 
 ---
 
@@ -4804,7 +5095,7 @@ given:
   DIM a(3,3), b(3,3) : b() = Invr(a())
 
 ~GAMEPAD
-GAMEPAD is the first word of several entries:
+Several entries begin with GAMEPAD:
 
 GAMEPAD COLOUR             GAMEPAD INTERRUPT DISABLE
 GAMEPAD CONFIGURE          GAMEPAD INTERRUPT ENABLE
@@ -4842,6 +5133,13 @@ USB VERSIONS ONLY Causes the left and right vibration motors to operate on a
 PS4 controller or a wired Xbox controller on USB  channel 'channel'.  'left'
 and 'right' must be a number between 0 (off) and 255 (maximum).
 
+~GAMEPAD INTERRUPT
+Several entries begin with GAMEPAD INTERRUPT:
+
+GAMEPAD INTERRUPT DISABLE  GAMEPAD INTERRUPT ENABLE
+
+List them all with:  HELP GAMEPAD INTERRUPT*
+
 ~GAMEPAD INTERRUPT DISABLE
 GAMEPAD INTERRUPT DISABLE channel
 
@@ -4877,9 +5175,9 @@ The first visible line will return a value of 0. Any line number above 479 is
 in the frame blanking period.
 
 ~GIT
-GIT is the first word of several entries:
+Several entries begin with GIT:
 
-GIT CLONE
+GIT CLONE   GIT CLOSE   GIT LOG     GIT PULL    GIT PUSH    GIT STATUS
 
 List them all with:  HELP GIT*
 
@@ -4917,6 +5215,31 @@ MM.INFO(GIT STATUS).
 
 See also: MM.INFO
 
+~GIT CLOSE
+GIT CLOSE
+
+Described with the rest of its family:  HELP GIT CLONE
+
+~GIT LOG
+GIT LOG [n]
+
+Described with the rest of its family:  HELP GIT CLONE
+
+~GIT PULL
+GIT PULL
+
+Described with the rest of its family:  HELP GIT CLONE
+
+~GIT PUSH
+GIT PUSH message$
+
+Described with the rest of its family:  HELP GIT CLONE
+
+~GIT STATUS
+GIT STATUS
+
+Described with the rest of its family:  HELP GIT CLONE
+
 ~GOSUB
 GOSUB target
 
@@ -4939,16 +5262,108 @@ Branches program execution to the target, which can be a line number or a
 label.
 
 ~GPS
-GPS()
+GPS( item )
+GPS(VALID)
+GPS(LATITUDE)
+GPS(LONGITUDE)
+GPS(ALTITUDE)
+GPS(SPEED)
+GPS(TRACK)
+GPS(TIME)
+GPS(DATE)
+GPS(SATELLITES)
+GPS(FIX)
+GPS(DOP)
+GPS(GEOID)
+GPS(SIDEREAL)
+GPS(JULIAN)
 
 The GPS function will return data from a serial communications channel opened
 as GPS using OPEN GPS or the OPTION GPS commands.
+'item' is one of the words listed.  VALID is 1 if there is a valid position,
+otherwise 0.  LATITUDE and LONGITUDE are in degrees, negative for south and
+west, ALTITUDE and GEOID (the geoidal separation) in metres, SPEED in knots
+and TRACK in degrees from true north.  SATELLITES is their number, FIX the
+quality of the position (0 none, 1 GPS, 2 DGPS) and DOP its dilution of
+precision.
+RP2350 VERSIONS ONLY SIDEREAL is the local sidereal time in hours, and JULIAN
+the Julian date.
 This function is described in detail in the file Option_GPS_User_Manual.pdf
 included in the firmware download zip file.
 The function GPS(VALID) should be checked before the data is accessed to
 ensure that the returned value is valid.
 GPS(TIME) and GPS(DATE) return local time in the time zone set with OPTION
 TIMEZONE (UTC if that is 0 or OFF).
+
+~GPS(ALTITUDE)
+GPS(ALTITUDE)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(DATE)
+GPS(DATE)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(DOP)
+GPS(DOP)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(FIX)
+GPS(FIX)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(GEOID)
+GPS(GEOID)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(JULIAN)
+GPS(JULIAN)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(LATITUDE)
+GPS(LATITUDE)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(LONGITUDE)
+GPS(LONGITUDE)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(SATELLITES)
+GPS(SATELLITES)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(SIDEREAL)
+GPS(SIDEREAL)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(SPEED)
+GPS(SPEED)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(TIME)
+GPS(TIME)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(TRACK)
+GPS(TRACK)
+
+Described with the rest of its family:  HELP GPS
+
+~GPS(VALID)
+GPS(VALID)
+
+Described with the rest of its family:  HELP GPS
 
 ~GUI
 GUI Caption #1, "Flow Rate", 20, 170,, RGB(brown),0
@@ -5155,6 +5570,16 @@ mouse button.  The pin is polled in the background so it works even while the
 program is blocked in a modal control (eg, a message box).  GUI CLICK PIN OFF
 releases the pin.
 
+~GUI CLICK PIN OFF
+GUI CLICK PIN OFF
+
+Described with the rest of its family:  HELP GUI CLICK PIN
+
+~GUI CLICK UP
+GUI CLICK UP
+
+Described with the rest of its family:  HELP GUI CLICK DOWN
+
 ~GUI CURSOR
 GUI CURSOR x, y
 
@@ -5178,6 +5603,11 @@ designer.
 GUI CURSOR HIDE
 
 Described with the rest of its family:  HELP GUI CURSOR
+
+~GUI CURSOR LINK
+GUI CURSOR LINK
+
+Described with the rest of its family:  HELP GUI CURSOR LINK MOUSE
 
 ~GUI CURSOR LINK MOUSE
 GUI CURSOR LINK MOUSE
@@ -5224,6 +5654,16 @@ otherwise an error will be generated.
 GUI CURSOR SHOW
 
 Described with the rest of its family:  HELP GUI CURSOR
+
+~GUI CURSOR UNLINK
+GUI CURSOR UNLINK
+
+Described with the rest of its family:  HELP GUI CURSOR LINK MOUSE
+
+~GUI CURSOR UNLINK MOUSE
+GUI CURSOR UNLINK MOUSE
+
+Described with the rest of its family:  HELP GUI CURSOR LINK MOUSE
 
 ~GUI DELETE
 GUI  DELETE #ref1 [, #ref2, #ref3, etc]
@@ -5573,6 +6013,11 @@ is useful if the whole screen needs to be refreshed.
 
 Full details: Advanced Graphics Functions.pdf
 
+~GUI RESET
+GUI RESET
+
+Described with the rest of its family:  HELP GUI RESET LCDPANEL
+
 ~GUI RESET LCDPANEL
 GUI RESET LCDPANEL
 
@@ -5693,6 +6138,13 @@ switch will appear to be a toggle switch with each half of the caption used to
 label each half of the toggle switch.
 
 Full details: Advanced Graphics Functions.pdf
+
+~GUI TEST
+Several entries begin with GUI TEST:
+
+GUI TEST LCDPANEL  GUI TEST TOUCH
+
+List them all with:  HELP GUI TEST*
 
 ~GUI TEST LCDPANEL
 GUI TEST LCDPANEL
@@ -5831,6 +6283,52 @@ I2C SLAVE
 
 See Appendix B
 
+~I2C SLAVE CLOSE
+I2C SLAVE CLOSE
+
+Disables the slave I2C module and returns the external I/O pins to a "not
+configured" state.  They can then be configured using SETPIN.
+
+~I2C SLAVE OPEN
+I2C SLAVE OPEN addr, send_int, rcv_int
+
+Enables the I2C module in slave mode.  The I2C command refers to channel 1
+while the command I2C2 refers to channel 2 using the same syntax.
+'addr' is the slave I2C address.
+'send_int' is the subroutine to be invoked when the module has detected that
+the master is expecting data.
+'rcv_int is the subroutine to be called when the module has received data from
+the master.  Note that this is triggered on the first byte received so your
+program might need to wait until all the data is received.
+
+~I2C SLAVE READ
+I2C SLAVE READ rcvlen, rcvbuf, rcvd
+
+Receive data from the I2C master device.  The I2C command refers to channel 1
+while the command I2C2 refers to channel 2 using the same syntax.
+This command should be used in the receive interrupt (ie in the 'rcv_int'
+subroutine when the master has sent some data). Alternatively a flag can be
+set in the receive interrupt subroutine and the command invoked from the main
+program loop when the flag is set.
+'rcvlen' is the maximum number of bytes to receive.
+'rcvbuf' is the variable to receive the data.  This can be specified in
+various ways, see the I2C READ commands for details.
+'rcvd' is a variable that, at the completion of the command, will contain the
+actual number of bytes received (which might differ from 'rcvlen').
+
+~I2C SLAVE WRITE
+I2C SLAVE WRITE sendlen, senddata [,senddata ..]
+
+Send the data to the I2C master.  The I2C command refers to channel 1 while
+the command I2C2 refers to channel 2 using the same syntax.
+This command should be used in the send interrupt (ie in the 'send_int'
+subroutine when the master has requested data).  Alternatively, a flag can be
+set in the interrupt subroutine and the command invoked from the main program
+loop when the flag is set.
+'sendlen is the number of bytes to send.
+'senddata' is the data to be sent.  This can be specified in various ways, see
+the I2C WRITE commands for details.
+
 ~I2C WRITE
 I2C WRITE addr, option, sendlen, senddata [,senddata ..]
 
@@ -5910,6 +6408,16 @@ P7 = D7 This is the default wiring used by virtually all LCD I2C backpack
 modules. Prerequisites: The SYSTEM I2C interface must be configured before
 using this command: OPTION SYSTEM I2C sda_pin, scl_pin
 
+~I2CLCD BACKLIGHT
+ I2CLCD BACKLIGHT state
+
+Described with the rest of its family:  HELP I2CLCD
+
+~I2CLCD CLEAR
+ I2CLCD CLEAR
+
+Described with the rest of its family:  HELP I2CLCD
+
 ~I2CLCD CLOSE
 I2CLCD CLOSE
  I2CLCD CLEAR
@@ -5919,12 +6427,27 @@ I2CLCD CLOSE
 
 Described with the rest of its family:  HELP I2CLCD
 
+~I2CLCD CMD
+ I2CLCD CMD byte [, byte ...]
+
+Described with the rest of its family:  HELP I2CLCD
+
 ~I2CLCD CREATECHAR
  I2CLCD CREATECHAR code, d0, d1, d2, d3, d4, d5, d6, d7
  I2CLCD CMD byte [, byte ...]
  I2CLCD DATA byte [, byte ...]
  I2CLCD line, position, string$
  I2CLCD line, Cn, string$
+
+Described with the rest of its family:  HELP I2CLCD
+
+~I2CLCD CURSOR
+ I2CLCD CURSOR state
+
+Described with the rest of its family:  HELP I2CLCD
+
+~I2CLCD DATA
+ I2CLCD DATA byte [, byte ...]
 
 Described with the rest of its family:  HELP I2CLCD
 
@@ -6189,6 +6712,11 @@ how to do it:
 background.
 See the chapter Special Hardware Devices for more details.
 
+~IR CLOSE
+IR CLOSE
+
+Described with the rest of its family:  HELP IR
+
 ~IR SEND
 IR SEND pin, dev, key
 
@@ -6371,6 +6899,11 @@ The program could be:
   PRINT keyret
   END SUB
 
+~KEYPAD CLOSE
+KEYPAD  CLOSE
+
+Described with the rest of its family:  HELP KEYPAD
+
 ~KILL
 KILL file$ [,all]
 
@@ -6385,11 +6918,19 @@ LCASE$( string$ )
 Returns 'string$' converted to lowercase characters.
 
 ~LCD
-LCD is the first word of several entries:
+LCD line, pos, text$
 
-LCD CMD   LCD INIT
+Described with the rest of its family:  HELP LCD INIT
 
-List them all with:  HELP LCD*
+~LCD CLEAR
+LCD CLEAR
+
+Described with the rest of its family:  HELP LCD INIT
+
+~LCD CLOSE
+LCD CLOSE
+
+Described with the rest of its family:  HELP LCD INIT
 
 ~LCD CMD
 LCD CMD d1 [, d2 [, etc]]
@@ -6404,6 +6945,11 @@ These commands can be used to drive a non standard LCD in "raw mode" or they
 can be used to enable specialised features such as scrolling, cursors and
 custom character sets. You will need to refer to the data sheet for your LCD
 to find the necessary command and data values.
+
+~LCD DATA
+LCD DATA d1 [, d2 [, etc]]
+
+Described with the rest of its family:  HELP LCD CMD
 
 ~LCD INIT
 LCD INIT d4, d5, d6, d7, rs, en
@@ -6497,10 +7043,10 @@ position 1) regardless of the OPTION BASE setting, and so matches the position
 returned by LINSTR. Unlike LGETBYTE, LGETSTR$ does not honour OPTION BASE.
 
 ~LIBRARY
-LIBRARY is the first word of several entries:
+Several entries begin with LIBRARY:
 
-LIBRARY DELETE     LIBRARY LIST       LIBRARY SAVE
-LIBRARY DISK SAVE  LIBRARY LOAD
+LIBRARY DELETE     LIBRARY DISK SAVE  LIBRARY LIST ALL   LIBRARY SAVE
+LIBRARY DISK LOAD  LIBRARY LIST       LIBRARY LOAD
 
 List them all with:  HELP LIBRARY*
 
@@ -6510,6 +7056,18 @@ or
 
 LIBRARY DELETE will remove the library and return Flash Slot 3 for normal use
 (OPTION RESET will do the same).
+
+~LIBRARY DISK
+Several entries begin with LIBRARY DISK:
+
+LIBRARY DISK LOAD  LIBRARY DISK SAVE
+
+List them all with:  HELP LIBRARY DISK*
+
+~LIBRARY DISK LOAD
+LIBRARY DISK LOAD fname$
+
+Described with the rest of its family:  HELP LIBRARY DISK SAVE
 
 ~LIBRARY DISK SAVE
 LIBRARY DISK SAVE fname$
@@ -6535,6 +7093,11 @@ page confirmations. LIBRARY LIST without ALL can only be used at the command
 prompt.
 NOT PICOMITEMIN LIBRARY LIST ALL #nbr sends the listing to the serial port or
 file opened as 'nbr'.
+
+~LIBRARY LIST ALL
+LIBRARY LIST ALL [#nbr]
+
+Described with the rest of its family:  HELP LIBRARY LIST
 
 ~LIBRARY LOAD
 LIBRARY LOAD fname$ [, fname$ ...] [, O] [, RAM]
@@ -6703,28 +7266,46 @@ OPEN "COM1:9600" AS #1
 LIST ALL #1, "test.bas"
 CLOSE #1
 
+~LIST ALL
+LIST ALL [#nbr,] [fname$]
+
+Described with the rest of its family:  HELP LIST
+
 ~LIST COLLISIONS
-LIST COLLISIONS
+LIST COLLISIONS [#nbr]
 
-List Collisions
-
-Diagnostic that reports any variable name groups that hash to the same bucket
-in the current LOCAL or GLOBAL domain. Use this after a representative run to
-decide whether OPTION LOCAL VARIABLES n should be retuned, or whether a
-particular variable should be renamed to break a collision. A program with no
-reported collisions is already at the lookup-speed floor for that hash
-configuration.
-
-Full details: option-profiling-cache.pdf
+Lists the global variables whose names MMBasic keeps in the same place in its
+table, which makes them a little slower to find.  It is for making a large
+program as fast as it can be: giving one of them another name cures it.  This
+is described in the file option-profiling-cache.pdf included in the firmware
+download zip file.
+NOT PICOMITEMIN LIST COLLISIONS #nbr sends the list to the serial port, file
+or printer opened as 'nbr', without pausing.
 
 ~LIST COMMANDS
-LIST COMMANDS [ALL]
+LIST COMMANDS [ALL] [#nbr]
 or
-LIST FUNCTIONS [ALL]
+LIST FUNCTIONS [ALL] [#nbr]
 
 Lists all valid commands or functions, pausing at every screen full.  With ALL
 they are listed without pausing.  Without ALL they can only be used at the
 command prompt.
+NOT PICOMITEMIN LIST COMMANDS or LIST FUNCTIONS #nbr sends the list to the
+serial port, file or printer opened as 'nbr', without pausing.  They are then
+in four columns.
+
+~LIST FUNCTIONS
+LIST FUNCTIONS [ALL] [#nbr]
+
+Described with the rest of its family:  HELP LIST COMMANDS
+
+~LIST OPTIONS
+LIST OPTIONS [#nbr]
+
+Lists the settings of the options that have been changed from their defaults,
+as OPTION LIST does.  Unlike OPTION LIST it can also be used in a program.
+NOT PICOMITEMIN LIST OPTIONS #nbr sends the list to the serial port, file or
+printer opened as 'nbr', without pausing.
 
 ~LIST PINS
 LIST PINS [ALL] [#nbr]
@@ -6735,36 +7316,40 @@ full.  LIST PINS ALL lists them without pausing.  LIST PINS without ALL or
 NOT PICOMITEMIN LIST PINS #nbr sends the list to the serial port or file
 opened as 'nbr', without clearing the screen or pausing at each screen full.
 
+~LIST SYSTEM
+LIST SYSTEM
+
+Described with the rest of its family:  HELP LIST SYSTEM I2C
+
 ~LIST SYSTEM I2C
-LIST SYSTEM I2C
+LIST SYSTEM I2C [#nbr]
 
 Lists a map of all I2C devices connected to the system I2C bus
+NOT PICOMITEMIN LIST SYSTEM I2C #nbr sends the list to the serial port, file
+or printer opened as 'nbr', without pausing.
 
 ~LIST TYPE
-LIST TYPE with Nested Structures
+LIST TYPE [#nbr,] [typename]
 
-The LIST TYPE command shows nested structure types by name:
-
->LIST TYPE Line
-TYPE LINE
-    START AS Point  ' offset=0
-    FINISH AS Point  ' offset=16
-    COLOR AS INTEGER  ' offset=32
-END TYPE  ' size=40 bytes
-
-Full details: MMBasic_Structures_Manual.pdf
+NOT PICOMITEMIN Lists the structures defined with TYPE: each one's members,
+with the place of each in the structure and the size of the whole in bytes.
+With 'typename' only that one is listed.  See TYPE.
+LIST TYPE #nbr sends the list to the serial port, file or printer opened as
+'nbr'.
 
 ~LIST VARIABLES
-LIST VARIABLES [ALL]
+LIST VARIABLES [ALL] [#nbr]
 or
 LIST VARIABLES s%()
 
 Lists all global variables and constants and, if invoked in a subroutine, the
 variable used by that subroutine and any subroutines that called it. If the
-optional parameter s$() is used the variables will be listed to s%() treated
+optional parameter s%() is used the variables will be listed to s%() treated
 as a longstring (see LONGSTRING command).  Listed on the console it pauses at
 every screen full: LIST VARIABLES ALL lists without pausing.  Without ALL or
 s%() it can only be used at the command prompt.
+NOT PICOMITEMIN LIST VARIABLES #nbr sends the list to the serial port, file or
+printer opened as 'nbr', without pausing.
 
 ~LLEN
 LLEN(array%())
@@ -6819,6 +7404,7 @@ LOAD CONTEXT [KEEP]
 
 Restores the variable space to the previously saved state and optionally
 preserves the stored variables to allow a second LOAD if required.
+LOAD CONTEXT cannot be used in a FUNCTION, or in a SUB that a FUNCTION calls.
 See also SAVE CONTEXT
 
 See also: SAVE CONTEXT
@@ -6830,6 +7416,42 @@ Loads the file 'fname$ as binary data and writes it to the memory address
 specified.
 Note that there is no validation of the address so the command must be used
 with care.
+
+~LOAD FONT
+LOAD FONT file$
+
+NOT PICOMITEMIN Loads the font in 'file$' and makes it font 8, in place of the
+built-in font 8 (or the program's own) and of any font loaded before.  If an
+extension is not specified ".fnt" will be added to the file name.
+The file is text, in the form DEFINEFONT uses in a program: a line DefineFont
+#8, the font's data in hex, and a line End DefineFont.  The font number must
+be 8.  Font files made for the Colour Maximite 2 can be used as they are.  For
+example:
+LOAD FONT "B:/fonts/gothic"
+TEXT 10, 10, "Hello", LT, 8
+The font is held in general memory (see MEMORY), so it takes no program
+memory.  Loading another gives back the memory of the one before.  Font 8 is
+the built-in font again when a program is run, loaded or chained to, and after
+NEW, or FILES or EDIT at the command prompt.  If the file cannot be used there
+is an error, and the font that was there stays.
+
+LOAD FONT file$ [, [#]font [, size [, smooth]]]
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Loads a TrueType font, a .ttf file as a PC uses.  It
+needs PSRAM, and the folder ttf of the programs zip on the A: or the B: drive.
+'file$' is the font's file, for example "DejaVuSans".  A name with no folder
+is looked for in the current folder, then in A:/ttf, then in B:/ttf.  The .ttf
+can be left out.
+'font' is its number, 2 to 5 or 8 to 16 (8 if it is not given).  'size' is the
+height of its lines in pixels, 6 to 250 (20 if it is not given).  'smooth' is
+1 for smooth edges, the default, or 0 for sharp ones.  For example:
+LOAD FONT "DejaVuSans"
+TEXT 160, 100, "Hello", "CM", 8, 60, RGB(yellow), -1
+The font stays loaded until FONT CLOSE, the next RUN, CHAIN or NEW, or EDIT or
+FILES at the command prompt.  TEXT, FONT and PRINT then use it: see TEXT,
+FONT, FONT CLOSE and MM.INFO(TEXT WIDTH).  The PicoMite App User Guide
+describes TrueType fonts in full.
 
 ~LOAD JPG
 LOAD JPG file$ [, x] [, y] [,mode] [,ximage] [,yimage] [,scale]
@@ -6895,10 +7517,13 @@ that will only be visible within the subroutine or function.  They will be
 automatically discarded when the subroutine or function exits.
 
 ~LOCATION
-LOCATION
+LOCATION date$, latitude, longitude [, sidereal]
 
 RP2350 VERSIONS ONLY Sets a manual location (latitude/longitude) and time
 (UTC, not local time) for use with the ASTRO command.
+'date$' is the date and time as "dd/mm/yyyy hh:mm:ss".  'latitude' and
+'longitude' are in degrees, negative for south and west.  'sidereal' is a
+variable for the local sidereal time in hours.
 This is one of a set of commands that performs high-precision astronomical
 calculations suitable for telescope pointing or navigation and is described in
 detail in the file GPS_Astro_Reference.pdf included in the firmware download
@@ -7420,11 +8045,25 @@ See ARRAY ADD
 See also: ARRAY ADD
 
 ~MATH AES128
-MATH AES128 ENCRYPT/DECRYPT CBC/ECB/CTR key$/key(), in$/in(), out$/out()
-[,iv$/iv()]
+Several entries begin with MATH AES128:
+
+MATH AES128 DECRYPT  MATH AES128 ENCRYPT
+
+List them all with:  HELP MATH AES128*
+
+~MATH AES128 DECRYPT
+MATH AES128 DECRYPT mode key$/key(), in$/in(), out$/out()
+
+Described with the rest of its family:  HELP MATH AES128 ENCRYPT
+
+~MATH AES128 ENCRYPT
+MATH AES128 ENCRYPT mode key$/key(), in$/in(), out$/out() [,iv$/iv()]
+or
+MATH AES128 DECRYPT mode key$/key(), in$/in(), out$/out()
 
 This command encrypts or decrypts the data in 'in' and puts the answer in
 'out' using the AES128 encryption method specified
+'mode' is CBC, ECB or CTR.
 The parameters can each be either a string, integer array, or float array with
 any mix possible
 The key must be 16 elements long (16*8=128bits), in and out must be a multiple
@@ -7540,6 +8179,13 @@ This command implements the following equation on every array element: out =
 (in2 - in1) * ratio + in1 Arrays can have any number of dimensions and must be
 distinct and have the same number of total elements. The command works with
 both integer and floating point arrays in any mixture
+
+~MATH PID
+Several entries begin with MATH PID:
+
+MATH PID INIT   MATH PID START  MATH PID STOP
+
+List them all with:  HELP MATH PID*
 
 ~MATH PID INIT
 MATH PID INIT channel, pid_params!(), callback
@@ -7703,6 +8349,16 @@ See ARRAY SLICE
 
 See also: ARRAY SLICE
 
+~MATH SOFTMAX
+MATH SOFTMAX in(), out()
+
+Described with the rest of its family:  HELP MATH SIGMOID
+
+~MATH TANH
+MATH TANH in(), out()
+
+Described with the rest of its family:  HELP MATH SIGMOID
+
 ~MATH WINDOW
 MATH WINDOW in(), minout, maxout, out() [,minin!, maxin!]
 
@@ -7757,6 +8413,151 @@ greater than 1 reject brief noise spikes by requiring that many consecutive
 samples to remain past the level. Returns -1 if no qualifying crossing is
 found; a crossing within the final (confirm-1) samples cannot be confirmed and
 is not reported.
+
+~MATH(C_ACOS)
+complex1% = MATH(C_ACOS complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ACOSH)
+complex1% = MATH(C_ACOSH complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ADD)
+complex1% = MATH(C_ADD complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_AND)
+complex1% = MATH(C_AND complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ARG)
+arg! = MATH(C_ARG complex%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ASIN)
+complex1% = MATH(C_ASIN complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ASINH)
+complex1% = MATH(C_ASINH complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ATAN)
+complex1% = MATH(C_ATAN complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_ATANH)
+complex1% = MATH(C_ATANH complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_CONJ)
+complex1% = MATH(C_CONJ complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_COS)
+complex1% = MATH(C_COS complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_COSH)
+complex1% = MATH(C_COSH complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_CPLX)
+complex% = MATH(C_CPLX r!, i!)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_DIV)
+complex1% = MATH(C_DIV complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_IMAG)
+imag! = MATH(C_IMAG complex%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_MOD)
+mod! = MATH(C_MOD complex%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_MUL)
+complex1% = MATH(C_MUL complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_OR)
+complex1% = MATH(C_OR complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_PHASE)
+phase! = MATH(C_PHASE complex%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_POLAR)
+complex% = MATH(C_POLAR radius!, angle!)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_POW)
+complex1% = MATH(C_POW complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_PROJ)
+complex1% = MATH(C_PROJ complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_REAL)
+real! = MATH(C_REAL complex%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_SIN)
+complex1% = MATH(C_SIN complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_SINH)
+complex1% = MATH(C_SINH complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_SUB)
+complex1% = MATH(C_SUB complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_TAN)
+complex1% = MATH(C_TAN complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_TANH)
+complex1% = MATH(C_TANH complex2%)
+
+Described with the rest of its family:  HELP MATH
+
+~MATH(C_XOR)
+complex1% = MATH(C_XOR complex2%,complex3%)
+
+Described with the rest of its family:  HELP MATH
 
 ~MATH(DOTPRODUCT)
 MATH(DOTPRODUCT v1(), v2())
@@ -7853,9 +8654,9 @@ Note that the comparison is a floating point comparison (integer arguments are
 converted to floats) and a float is returned.
 
 ~MEMORY
-MEMORY
+MEMORY [#nbr]
 
-List the amount of memory currently in use.  For example:
+Lists the amount of memory currently in use.  For example:
   Program:
   0K ( 0%) Program (0 lines)
   180K (100%) Free
@@ -7869,6 +8670,8 @@ List the amount of memory currently in use.  For example:
 Notes:
   Memory usage is rounded to the nearest 1K byte.
   General memory (RAM)  is used by arrays, strings, serial I/O buffers, etc.
+NOT PICOMITEMIN MEMORY #nbr sends the list to the serial port, file or printer
+opened as 'nbr'.
 
 MEMORY PRINT #]fnbr , nbr, address%/array()
 MEMORY INPUT [#]fnbr , nbr, address%/array()
@@ -7980,6 +8783,14 @@ MEMORY SET WORD address, word, numberofwords
 
 Described with the rest of its family:  HELP MEMORY SET
 
+~MEMORY SHARE
+Several entries begin with MEMORY SHARE:
+
+MEMORY SHARE CLIENT       MEMORY SHARE STOP         MEMORY SHARE STOP HOST
+MEMORY SHARE HOST         MEMORY SHARE STOP CLIENT
+
+List them all with:  HELP MEMORY SHARE*
+
 ~MEMORY SHARE CLIENT
 MEMORY SHARE CLIENT pio, sm, data_pin, clock_pin, address, count [, bus_width]
 
@@ -8035,7 +8846,7 @@ characters.  The first character in the string is number 1.
 If 'nbr' is omitted the returned string will extend to the end of 'string$'
 
 ~MIN
-MIN
+MIN( arg1 [, arg2 [, ...]] )
 
 Described with the rest of its family:  HELP MAX
 
@@ -8077,6 +8888,16 @@ MM.DISPLAY
 
 Returns 1 if a physical display is configured, otherwise 0
 
+~MM.ERRLINE
+MM.ERRLINE
+
+Described with the rest of its family:  HELP MM.ERRNO
+
+~MM.ERRMSG$
+MM.ERRMSG$
+
+Described with the rest of its family:  HELP MM.ERRNO
+
 ~MM.ERRNO
 MM.ERRNO
 MM.ERRMSG$
@@ -8101,6 +8922,11 @@ MM.FONTHEIGHT
 MM.FONTWIDTH
 
 Returns the height or width of the current font in pixels
+
+~MM.FONTWIDTH
+MM.FONTWIDTH
+
+Described with the rest of its family:  HELP MM.FONTHEIGHT
 
 ~MM.HEIGHT
 MM.HEIGHT
@@ -8138,6 +8964,11 @@ MM.INFO$()
 
 These two versions can be used interchangeably but good programming practice
 would require that you use the one corresponding to the returned datatype.
+
+~MM.INFO$
+MM.INFO$()
+
+Described with the rest of its family:  HELP MM.INFO
 
 ~MM.INFO$(ADC DMA)
 MM.INFO$(ADC DMA)
@@ -8293,10 +9124,30 @@ MM.INFO$(FONTHEIGHT)
 
 Described with the rest of its family:  HELP MM.INFO(FONTHEIGHT)
 
+~MM.INFO$(FONTWIDTH)
+MM.INFO$(FONTWIDTH)
+
+Described with the rest of its family:  HELP MM.INFO(FONTWIDTH)
+
 ~MM.INFO$(FREE SPACE)
 MM.INFO$(FREE SPACE)
 
 Described with the rest of its family:  HELP MM.INFO(FREE SPACE)
+
+~MM.INFO$(GIT BRANCH)
+MM.INFO$(GIT BRANCH)
+
+Described with the rest of its family:  HELP MM.INFO(GIT STATUS)
+
+~MM.INFO$(GIT COMMIT)
+MM.INFO$(GIT COMMIT)
+
+Described with the rest of its family:  HELP MM.INFO(GIT STATUS)
+
+~MM.INFO$(GIT REPO)
+MM.INFO$(GIT REPO)
+
+Described with the rest of its family:  HELP MM.INFO(GIT STATUS)
 
 ~MM.INFO$(GIT STATUS)
 MM.INFO$(GIT STATUS)
@@ -8534,6 +9385,16 @@ MM.INFO$(TELNET)
 
 Described with the rest of its family:  HELP MM.INFO(TELNET)
 
+~MM.INFO$(TEXT FIT)
+MM.INFO$(TEXT FIT)
+
+Described with the rest of its family:  HELP MM.INFO(TEXT FIT)
+
+~MM.INFO$(TEXT WIDTH)
+MM.INFO$(TEXT WIDTH)
+
+Described with the rest of its family:  HELP MM.INFO(TEXT WIDTH)
+
 ~MM.INFO$(THREAD FREE)
 MM.INFO$(THREAD FREE)
 
@@ -8569,6 +9430,11 @@ Returns the status of the Touch controller. Valid returns are:
 MM.INFO$(TRACK)
 
 Described with the rest of its family:  HELP MM.INFO(TRACK)
+
+~MM.INFO$(UDP PORT)
+MM.INFO$(UDP PORT)
+
+Described with the rest of its family:  HELP MM.INFO(UDP PORT)
 
 ~MM.INFO$(UPTIME)
 MM.INFO$(UPTIME)
@@ -8612,6 +9478,16 @@ Described with the rest of its family:  HELP MM.INFO(VARCNT)
 MM.INFO$(VERSION)
 
 Described with the rest of its family:  HELP MM.INFO(VERSION)
+
+~MM.INFO$(VPOS)
+MM.INFO$(VPOS)
+
+Described with the rest of its family:  HELP MM.INFO(VPOS)
+
+~MM.INFO$(WIFI STATUS)
+MM.INFO$(WIFI STATUS)
+
+Described with the rest of its family:  HELP MM.INFO(WIFI STATUS)
 
 ~MM.INFO$(WRITEBUFF)
 MM.INFO$(WRITEBUFF)
@@ -8778,11 +9654,31 @@ MM.INFO(FONTWIDTH)
 
 Integers representing the height and width of the current font (in pixels).
 
+~MM.INFO(FONTWIDTH)
+MM.INFO(FONTWIDTH)
+
+Described with the rest of its family:  HELP MM.INFO(FONTHEIGHT)
+
 ~MM.INFO(FREE SPACE)
 MM.INFO(FREE SPACE)
 
 Returns the free space on the Flash Filesystem or SD Card whichever is the
 active drive.
+
+~MM.INFO(GIT BRANCH)
+MM.INFO(GIT BRANCH)
+
+Described with the rest of its family:  HELP MM.INFO$(GIT BRANCH)
+
+~MM.INFO(GIT COMMIT)
+MM.INFO(GIT COMMIT)
+
+Described with the rest of its family:  HELP MM.INFO$(GIT COMMIT)
+
+~MM.INFO(GIT REPO)
+MM.INFO(GIT REPO)
+
+Described with the rest of its family:  HELP MM.INFO$(GIT REPO)
 
 ~MM.INFO(GIT STATUS)
 MM.INFO(GIT STATUS)
@@ -9070,6 +9966,23 @@ Returns 1 if a Telnet client is currently connected to the console, otherwise
 0.  This reports the connection, not the setting, so it will return 0 whenever
 nothing is connected even though OPTION TELNET CONSOLE is set to ON or ONLY.
 
+~MM.INFO(TEXT FIT)
+MM.INFO(TEXT FIT text$, pixels [, font [, size]])
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns how many characters of 'text$' go into a width
+of 'pixels', up to the end of a word if there is one.  A program can set a
+paragraph with it, a line at a time.
+
+~MM.INFO(TEXT WIDTH)
+MM.INFO(TEXT WIDTH text$ [, font [, size]])
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns the width in pixels of 'text$' as TEXT would
+draw it.  'font' and 'size' are the current ones if they are not given.  The
+font can be a TrueType font (see LOAD FONT) or a built-in one, whose size is a
+scale of 1 to 15.
+
 ~MM.INFO(THREAD FREE)
 MM.INFO(THREAD FREE)
 
@@ -9122,6 +10035,11 @@ MM.INFO(TRACK)
 Returns the name of the FLAC, MP3, WAV or MIDI file currently playing on the
 audio output, or TTS while PLAY TTS is speaking.
 
+~MM.INFO(UDP PORT)
+MM.INFO(UDP PORT)
+
+Described with the rest of its family:  HELP MM.INFO(TCP PORT)
+
 ~MM.INFO(UPTIME)
 MM.INFO(UPTIME)
 
@@ -9169,6 +10087,16 @@ Returns the number of variables in use in the MMBasic program.
 MM.INFO(VERSION)
 
 The version number of the firmware (MM.VER converts to this)
+
+~MM.INFO(VPOS)
+MM.INFO(VPOS)
+
+Described with the rest of its family:  HELP MM.INFO(HPOS)
+
+~MM.INFO(WIFI STATUS)
+MM.INFO(WIFI STATUS)
+
+Described with the rest of its family:  HELP MM.INFO(TCPIP STATUS)
 
 ~MM.INFO(WRITEBUFF)
 MM.INFO(WRITEBUFF)
@@ -9226,11 +10154,26 @@ form aa.bbcc where aa is the major version number, bb is the minor version
 number and cc is the revision number.  For example version 6.03.00 would
 return 6.03 and version 6.03.01 will return 6.0301.
 
+~MM.VPOS
+MM.VPOS
+
+Described with the rest of its family:  HELP MM.HPOS
+
+~MM.VRES
+MM.VRES
+
+Described with the rest of its family:  HELP MM.HRES
+
 ~MM.WATCHDOG
 MM.WATCHDOG
 
 An integer which is true if MMBasic was restarted as the result of a Watchdog
 timeout (see the WATCHDOG command) otherwise false.
+
+~MM.WIDTH
+MM.WIDTH
+
+Described with the rest of its family:  HELP MM.HEIGHT
 
 ~MOD
 MOD
@@ -9581,6 +10524,13 @@ MOUSE CLOSE  channel
 Closes access to the mouse and restores the pins to normal use. The command
 will error if OPTION MOUSE has been set.
 
+~MOUSE INTERRUPT
+Several entries begin with MOUSE INTERRUPT:
+
+MOUSE INTERRUPT DISABLE  MOUSE INTERRUPT ENABLE
+
+List them all with:  HELP MOUSE INTERRUPT*
+
 ~MOUSE INTERRUPT DISABLE
 MOUSE INTERRUPT DISABLE channel
 
@@ -9665,6 +10615,14 @@ value of 'nbr'; if it is 1, the first target is called, if 2, the second
 target is called, etc.  Target can be a line number or a label.
 New programs should use SELECT CASE.
 
+~ON ERROR
+Several entries begin with ON ERROR:
+
+ON ERROR ABORT    ON ERROR IGNORE   ON ERROR SKIP
+ON ERROR CLEAR    ON ERROR RESTART
+
+List them all with:  HELP ON ERROR*
+
 ~ON ERROR ABORT
 ON ERROR ABORT
 or
@@ -9696,6 +10654,26 @@ ERROR CLEAR.  They are also cleared when the program is run and when ON ERROR
 IGNORE and ON ERROR SKIP are used.
 ON ERROR IGNORE can make it very difficult to debug a program so it is
 strongly recommended that only ON ERROR SKIP be used.
+
+~ON ERROR CLEAR
+ON ERROR CLEAR
+
+Described with the rest of its family:  HELP ON ERROR ABORT
+
+~ON ERROR IGNORE
+ON ERROR IGNORE
+
+Described with the rest of its family:  HELP ON ERROR ABORT
+
+~ON ERROR RESTART
+ON ERROR RESTART
+
+Described with the rest of its family:  HELP ON ERROR ABORT
+
+~ON ERROR SKIP
+ON ERROR SKIP [nn]
+
+Described with the rest of its family:  HELP ON ERROR ABORT
 
 ~ON KEY
 ON KEY target
@@ -9766,11 +10744,16 @@ If a trigger arrives during quiescent period, a new cycle is started
 (pre-pulse delay then pulse).
 
 ~ONEWIRE
-ONEWIRE is the first word of several entries:
+Several entries begin with ONEWIRE:
 
-ONEWIRE RESET
+ONEWIRE READ   ONEWIRE RESET  ONEWIRE WRITE
 
 List them all with:  HELP ONEWIRE*
+
+~ONEWIRE READ
+ONEWIRE READ pin, flag, length, data [, data...]
+
+Described with the rest of its family:  HELP ONEWIRE RESET
 
 ~ONEWIRE RESET
 ONEWIRE RESET pin
@@ -9808,6 +10791,11 @@ must be at least that long); for READ the received bytes are stored as
 sequential characters and the string is set to that length.
 See also Appendix C.
 
+~ONEWIRE WRITE
+ONEWIRE WRITE pin, flag, length, data [, data...]
+
+Described with the rest of its family:  HELP ONEWIRE RESET
+
 ~OPEN
 OPEN fname$ FOR mode AS [#]fnbr
 
@@ -9836,6 +10824,31 @@ INPUT, LINE INPUT, PRINT, WRITE and CLOSE commands as well as the EOF() and
 INPUT$() functions all use 'fnbr' to identify the file being operated on.
 See also ON ERROR and MM.ERRNO for error handling.
 
+OPEN "LPT1:[options]" FOR OUTPUT AS [#]fnbr
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Opens a printer on the network.  What is then written to
+'fnbr' by PRINT #fnbr, or by a listing such as LIST PINS #fnbr or OPTION LIST
+#fnbr, is printed when it is closed with CLOSE.  For example:
+OPEN "LPT1:" FOR OUTPUT AS #1
+PRINT #1, "Temperature: "; t
+LIST PINS #1
+CLOSE #1
+The loadable program printer.app does the printing.  It must be in the folder
+printer of the A: or the B: drive, with the printer's address set in it once,
+as the PicoMite App User Guide describes.  'options' are words for
+printer.app: "LPT1:-d" prints on both sides of the paper, and "LPT1:-t My
+results" puts My results in the heading instead of the program's name.
+A page has 62 lines of 80 characters (58 lines on US letter paper) under a
+heading with the program's name, the date and time if the clock has been set,
+and the page number.  CHR$(12) starts a new page.  Only text can be printed
+this way.  To print a picture, or the screen (see SAVE IMAGE), run printer.app
+with the picture's file name.
+CLOSE waits until the printer has everything, and stops any sound that is
+playing.  If it cannot be printed there is an error, and the text stays in the
+file printout.txt beside printer.app.  Nothing is printed if the program ends
+without CLOSE.  Only one LPT1: can be open at a time, and not in a thread.
+
 OPEN comspec$ AS [#]fnbr
 
 Will open a serial communications port for reading and writing.  Two ports are
@@ -9862,7 +10875,7 @@ TIMEZONE".  Its place is left empty when 'monitor' is given, eg, OPEN
 This is described in detail in the file Option_GPS_User_Manual.pdf included in
 the firmware download zip file.
 
-See also: ON
+See also: ON ERROR
 
 ~OPERATORS
 MMBasic operators, highest precedence first
@@ -9955,6 +10968,11 @@ If Bluetooth is not already the audio output the PicoMite will restart after
 this command.  If it is, the command just changes 'idle'.
 This command must be run at the command prompt (not in a program).
 
+~OPTION AUDIO DISABLE
+OPTION AUDIO DISABLE
+
+Described with the rest of its family:  HELP OPTION AUDIO
+
 ~OPTION AUDIO I2S
 OPTION AUDIO I2S BCLKpin, DINpin
 or
@@ -9995,6 +11013,16 @@ write command immediately updates the display or not. If AUTOREFRESH is OFF
 the REFRESH command can be used to trigger the write. This applies to the
 following displays: N5110, SSD1306I2C, SSD1306I2C32, SSD1306SPI and ST7920
 
+~OPTION AUTORUN
+OPTION AUTORUN n [,NORESET]
+
+Described with the rest of its family:  HELP OPTION AUTORUN ON
+
+~OPTION AUTORUN OFF
+OPTION AUTORUN OFF
+
+Described with the rest of its family:  HELP OPTION AUTORUN ON
+
 ~OPTION AUTORUN ON
 OPTION AUTORUN ON [,NORESET]
 or
@@ -10013,6 +11041,13 @@ OFF will disable the autorun option and is the default for a new program.
 Entering the break key (default CTRL-C) at the console will interrupt the
 running program and return to the command prompt.
 
+~OPTION BACKLIGHT
+Several entries begin with OPTION BACKLIGHT:
+
+OPTION BACKLIGHT KBD  OPTION BACKLIGHT LCD
+
+List them all with:  HELP OPTION BACKLIGHT*
+
 ~OPTION BACKLIGHT KBD
 OPTION BACKLIGHT KBD n
 OPTION BACKLIGHT LCD n
@@ -10021,6 +11056,11 @@ PICOCALC ONLY
 Sets the keyboard backlight level 0-100%
 
 Sets the display backlight level 0-100%
+
+~OPTION BACKLIGHT LCD
+OPTION BACKLIGHT LCD n
+
+Described with the rest of its family:  HELP OPTION BACKLIGHT KBD
 
 ~OPTION BASE
 OPTION BASE 0  |  1
@@ -10051,6 +11091,16 @@ Change the case used for listing command and function names when using the
 LIST command. The default is TITLE but the old standard of MMBasic can be
 restored using OPTION CASE UPPER.
 
+~OPTION CDC
+OPTION CDC
+
+Described with the rest of its family:  HELP OPTION CDC POLL RATE
+
+~OPTION CDC POLL
+OPTION CDC POLL
+
+Described with the rest of its family:  HELP OPTION CDC POLL RATE
+
 ~OPTION CDC POLL RATE
 OPTION CDC POLL RATE n
 
@@ -10058,6 +11108,18 @@ Sets the polling interval of the USB serial (CDC) console in microseconds.
 'n' can be 50 to 2000 (the default is 1000).  A smaller value makes the
 console more responsive at the cost of increased CPU overhead.  This setting
 is not saved and reverts to the default on reset or power up.
+
+~OPTION COLOURCODE
+Several entries begin with OPTION COLOURCODE:
+
+OPTION COLOURCODE OFF  OPTION COLOURCODE ON
+
+List them all with:  HELP OPTION COLOURCODE*
+
+~OPTION COLOURCODE OFF
+OPTION COLOURCODE OFF
+
+Described with the rest of its family:  HELP OPTION COLOURCODE ON
 
 ~OPTION COLOURCODE ON
 OPTION COLOURCODE ON
@@ -10070,6 +11132,18 @@ The keyword COLORCODE (USA spelling) can also be used.
 This will work on VGA/HDMI video and the serial console using a terminal
 emulator with VT100 emulation (eg, Tera Term).  This command must be run at
 the command prompt (not in a program).
+
+~OPTION COMPILE
+Several entries begin with OPTION COMPILE:
+
+OPTION COMPILE OFF     OPTION COMPILE ON      OPTION COMPILE SHADOW
+
+List them all with:  HELP OPTION COMPILE*
+
+~OPTION COMPILE OFF
+OPTION COMPILE OFF
+
+Described with the rest of its family:  HELP OPTION COMPILE ON
 
 ~OPTION COMPILE ON
 OPTION COMPILE ON
@@ -10096,12 +11170,22 @@ the interpreter.
 With PSRAM the compiled program is kept in PSRAM reserved by the firmware;
 without PSRAM it is kept in flash after the program memory.
 
+~OPTION COMPILE SHADOW
+OPTION COMPILE SHADOW
+
+Described with the rest of its family:  HELP OPTION COMPILE ON
+
 ~OPTION CONSOLE
 OPTION CONSOLE output
 
 Specifies where print statements will output. Valid settings are BOTH (i.e.
 SCREEN and SERIAL), SERIAL, SCREEN, NONE. This is a temporary option that is
 reset when a program exits.
+
+~OPTION CONTINUATION
+OPTION CONTINUATION
+
+Described with the rest of its family:  HELP OPTION CONTINUATION LINES
 
 ~OPTION CONTINUATION LINES
 OPTION CONTINUATION LINES ON/OFF
@@ -10140,6 +11224,13 @@ without saving it or restarting the firmware, and can be used in a program.
 
 See also: CPU SPEED
 
+~OPTION CYW43
+Several entries begin with OPTION CYW43:
+
+OPTION CYW43 PINS          OPTION CYW43 PINS DEFAULT
+
+List them all with:  HELP OPTION CYW43*
+
 ~OPTION CYW43 PINS
 OPTION CYW43 PINS wl_on, wl_d, wl_cs, wl_clk
 or
@@ -10160,6 +11251,11 @@ starts and runs without WiFi or Bluetooth.  OPTION RESET also returns to the
 standard pins.
 This command must be run at the command prompt (not in a program) and will
 cause a restart.
+
+~OPTION CYW43 PINS DEFAULT
+OPTION CYW43 PINS DEFAULT
+
+Described with the rest of its family:  HELP OPTION CYW43 PINS
 
 ~OPTION DEFAULT
 OPTION DEFAULT FLOAT | INTEGER | STRING | NONE
@@ -10185,6 +11281,11 @@ OPTION DEFAULT MODE n
 
 VGA AND HDMI VERSIONS ONLY This sets the default display mode on boot. This
 command must be run at the command prompt (not in a program).
+
+~OPTION DISK
+OPTION DISK
+
+Described with the rest of its family:  HELP OPTION DISK SAVE
 
 ~OPTION DISK SAVE
 OPTION DISK SAVE fname$ OPTION DISK LOAD fname$
@@ -10224,6 +11325,11 @@ it can be used in the program.
 This option is disabled by default when a program is run.  If it is used it
 must be specified before any variables are used.
 
+~OPTION FAST
+OPTION FAST
+
+Described with the rest of its family:  HELP OPTION FAST AUDIO
+
 ~OPTION FAST AUDIO
 OPTION FAST AUDIO ON|OFF
 
@@ -10250,6 +11356,11 @@ the GPS (see the chapter Time and Date).
 This is described in detail in the file Option_GPS_User_Manual.pdf included in
 the firmware download zip file.
 
+~OPTION GUI
+OPTION GUI
+
+Described with the rest of its family:  HELP OPTION GUI CONTROLS
+
 ~OPTION GUI CONTROLS
 OPTION GUI CONTROLS n
 
@@ -10258,6 +11369,11 @@ Sets the maximum number of advanced graphic controls (see Advanced Graphics
 Functions.pdf) that can be defined.  'n' can be 0 to 200.  Setting 'n' to zero
 disables the graphic controls and recovers the memory used to manage them.
 The option is saved and the firmware restarts.
+
+~OPTION HDMI
+OPTION HDMI
+
+Described with the rest of its family:  HELP OPTION HDMI PINS
 
 ~OPTION HDMI PINS
 OPTION HDMI PINS clockpositivepin, d0positivepin, d1positivepin, d2positivepin
@@ -10336,6 +11452,11 @@ current setting is kept.  These can also be set with OPTION KEYBOARD REPEAT.
 OPTION KEYBOARD DISABLE is not available.  This command must be entered at the
 command line and will cause a reboot.
 
+~OPTION KEYBOARD DISABLE
+OPTION KEYBOARD DISABLE
+
+Described with the rest of its family:  HELP OPTION KEYBOARD
+
 ~OPTION KEYBOARD I2C
 OPTION KEYBOARD I2C
 
@@ -10357,6 +11478,13 @@ USB AND BLUETOOTH KEYBOARD VERSIONS ONLY
 Sets the time for the first repeat of a key that is held down (100-2000) and
 subsequent repeats (25-2000) in milliseconds.
 
+~OPTION LCD
+Several entries begin with OPTION LCD:
+
+OPTION LCD SPI          OPTION LCD SPI DISABLE
+
+List them all with:  HELP OPTION LCD*
+
 ~OPTION LCD SPI
 OPTION LCD SPI clkpin, mosipin, misopin
 or
@@ -10371,6 +11499,11 @@ drivers with the RP2350 PicoMite. The pins specified must be valid SPI pins
 for the functions clk, mosi (tx), and miso (rx). Where SYSTEM SPI pins are
 also specified, these must be on a different SPI channel.
 OPTION LCD SPI DISABLE releases the pins.
+
+~OPTION LCD SPI DISABLE
+OPTION LCD SPI DISABLE
+
+Described with the rest of its family:  HELP OPTION LCD SPI
 
 ~OPTION LCD320
 OPTION LCD320 ON/OFF
@@ -10452,10 +11585,15 @@ displays.  This setting is saved in flash and will be automatically applied on
 startup.  To disable it use the OPTION LCDPANEL NOCONSOLE command.
 This command must be run at the command prompt.
 
+~OPTION LCDPANEL DISABLE
+OPTION LCDPANEL DISABLE
+
+Described with the rest of its family:  HELP OPTION LCDPANEL
+
 ~OPTION LCDPANEL NOCONSOLE
 OPTION LCDPANEL NOCONSOLE
 
-Described with the rest of its family:  HELP OPTION LCDPANEL
+Described with the rest of its family:  HELP OPTION LCDPANEL CONSOLE
 
 ~OPTION LCDPANEL USER
 OPTION LCDPANEL USER hres, vres
@@ -10463,6 +11601,18 @@ OPTION LCDPANEL USER hres, vres
 NOT VGA OR HDMI VERSIONS Configures a user written display driver in MMBasic.
 See the file "User Display Driver.txt" in the PicoMite firmware distribution
 for a description of how to write the driver.
+
+~OPTION LEGACY
+Several entries begin with OPTION LEGACY:
+
+OPTION LEGACY OFF  OPTION LEGACY ON
+
+List them all with:  HELP OPTION LEGACY*
+
+~OPTION LEGACY OFF
+OPTION LEGACY OFF
+
+Described with the rest of its family:  HELP OPTION LEGACY ON
 
 ~OPTION LEGACY ON
 OPTION LEGACY ON
@@ -10488,6 +11638,18 @@ prompt (not in a program).
 NOT PICOMITEMIN OPTION LIST #nbr sends the list to the serial port or file
 opened as 'nbr'.
 
+~OPTION LOCAL
+Several entries begin with OPTION LOCAL:
+
+OPTION LOCAL KEYBOARD ON  OPTION LOCAL VARIABLES
+
+List them all with:  HELP OPTION LOCAL*
+
+~OPTION LOCAL KEYBOARD
+OPTION LOCAL KEYBOARD
+
+Described with the rest of its family:  HELP OPTION LOCAL KEYBOARD ON
+
 ~OPTION LOCAL KEYBOARD ON
 OPTION LOCAL KEYBOARD ON or OPTION LOCAL KEYBOARD OFF
 
@@ -10506,6 +11668,18 @@ local variables then it could be used to change the balance. It applies to the
 program that sets it: RUN, NEW and LOAD return to the default split, while
 CHAIN keeps it for the chained program.  It can not be called if any variables
 have already been defined.
+
+~OPTION LOGGING
+Several entries begin with OPTION LOGGING:
+
+OPTION LOGGING OFF  OPTION LOGGING ON
+
+List them all with:  HELP OPTION LOGGING*
+
+~OPTION LOGGING OFF
+OPTION LOGGING OFF
+
+Described with the rest of its family:  HELP OPTION LOGGING ON
 
 ~OPTION LOGGING ON
 OPTION LOGGING ON
@@ -10708,6 +11882,11 @@ times faster.
 
 Full details: option-profiling-cache.pdf
 
+~OPTION PROFILING OFF
+OPTION PROFILING OFF
+
+Described with the rest of its family:  HELP OPTION PROFILING ON
+
 ~OPTION PROFILING ON
 OPTION PROFILING ON
 or
@@ -10737,11 +11916,23 @@ the statements that ran on the interpreter, so the list shows exactly what was
 not compiled, busiest first.
 See the separate manual option-profiling-cache.pdf for the details.
 
+~OPTION PS2
+OPTION PS2
+
+Described with the rest of its family:  HELP OPTION PS2 PINS
+
 ~OPTION PS2 PINS
 OPTION PS2 PINS clockpin, datapin
 
 NON-USB VERSIONS ONLY An alternative spelling of OPTION KEYBOARD PINS - the
 two are interchangeable.
+
+~OPTION PSRAM
+Several entries begin with OPTION PSRAM:
+
+OPTION PSRAM PIN          OPTION PSRAM PIN DISABLE
+
+List them all with:  HELP OPTION PSRAM*
 
 ~OPTION PSRAM PIN
 OPTION PSRAM PIN n
@@ -10753,6 +11944,11 @@ RP2350 VERSIONS ONLY Enable/disable PSRAM support.
 Typically GP47 is used for Pimoroni boards.  Default is disabled.
 After power up the contents of the PSRAM are indeterminate, use RAM ERASE to
 clear it before use.
+
+~OPTION PSRAM PIN DISABLE
+OPTION PSRAM PIN DISABLE
+
+Described with the rest of its family:  HELP OPTION PSRAM PIN
 
 ~OPTION RADIO
 OPTION RADIO BOTH | WEB | BLUETOOTH | NONE
@@ -10784,6 +11980,11 @@ OPTION RESET LIST
   Reset all options to default values for the configuration 'cfg'.
   OPTION RESET LIST will list all available configurations.
   This command must be run at the command prompt (not in a program).
+
+~OPTION RESET LIST
+OPTION RESET LIST
+
+Described with the rest of its family:  HELP OPTION RESET
 
 ~OPTION RESOLUTION
 OPTION RESOLUTION nn [,cpuspeedinKhz]
@@ -10828,6 +12029,11 @@ only MODE 1 and MODE 2.  The default is 640x480 at 315000 (75Hz).
 
 See also: RESOLUTION
 
+~OPTION RTC
+OPTION RTC
+
+Described with the rest of its family:  HELP OPTION RTC AUTO
+
 ~OPTION RTC AUTO
 OPTION RTC AUTO ENABLE | DISABLE
 
@@ -10836,6 +12042,11 @@ restarts the 24 hours). If enabled and the RTC does not respond then any
 running program will abort with an error. At the command prompt an information
 message will be output.
 This command must be run at the command prompt (not in a program).
+
+~OPTION SCREEN
+OPTION SCREEN
+
+Described with the rest of its family:  HELP OPTION SCREEN KEYBOARD
 
 ~OPTION SCREEN KEYBOARD
 OPTION SCREEN KEYBOARD nn [, M]
@@ -10869,12 +12080,22 @@ any pins.  The pins specified by OPTION SYSTEM SPI and OPTION SDCARD cannot be
 the same.
 This command must be run at the command prompt (not in a program).
 
+~OPTION SDCARD COMBINED
+OPTION SDCARD COMBINED
+
+Described with the rest of its family:  HELP OPTION SDCARD COMBINED CS
+
 ~OPTION SDCARD COMBINED CS
 OPTION SDCARD COMBINED CS
 
 NOT VGA OR HDMI VERSIONS This specifies that the touch chip select pin is also
 used for the SDcard. In this case external circuitry is needed to implement
 the SD chip select.  See "SD Cards" in the chapter "Program and Data Storage".
+
+~OPTION SDCARD DISABLE
+OPTION SDCARD DISABLE
+
+Described with the rest of its family:  HELP OPTION SDCARD
 
 ~OPTION SDCARD SDIO
 OPTION SDCARD SDIO CLKpin, CMDpin, D0pin
@@ -10891,6 +12112,13 @@ cannot be used with the VGA222 display drivers, which need PIO1 too.  Use
 OPTION SDCARD DISABLE to remove it.  See "SD Cards" in the chapter "Program
 and Data Storage".
 This command must be run at the command prompt (not in a program).
+
+~OPTION SERIAL
+Several entries begin with OPTION SERIAL:
+
+OPTION SERIAL CONSOLE          OPTION SERIAL CONSOLE DISABLE
+
+List them all with:  HELP OPTION SERIAL*
 
 ~OPTION SERIAL CONSOLE
 OPTION SERIAL CONSOLE uartapin, uartbpin [,B]
@@ -10917,6 +12145,11 @@ OPTION SERIAL CONSOLE DISABLE
 
 Described with the rest of its family:  HELP OPTION SERIAL CONSOLE
 
+~OPTION SYMBOLS
+OPTION SYMBOLS
+
+Described with the rest of its family:  HELP OPTION SYMBOLS OFF
+
 ~OPTION SYMBOLS OFF
 OPTION SYMBOLS OFF
 
@@ -10929,6 +12162,14 @@ the error message will suggest this option.
 It must be on a line by itself before any other command except for comment
 lines and a LIBRARY LOAD command (which can come before or after it).  It
 cannot be used at the command prompt.
+
+~OPTION SYSTEM
+Several entries begin with OPTION SYSTEM:
+
+OPTION SYSTEM I2C          OPTION SYSTEM SPI DISABLE
+OPTION SYSTEM SPI
+
+List them all with:  HELP OPTION SYSTEM*
 
 ~OPTION SYSTEM I2C
 OPTION SYSTEM I2C sdapin, sclpin [,SLOW/FAST]
@@ -10959,10 +12200,25 @@ used, and hence which of the SPI ports is to be used. The pins allocated to
 the SYSTEM SPI will not be available to other MMBasic commands.
 This command must be run at the command prompt (not in a program).
 
+~OPTION SYSTEM SPI DISABLE
+OPTION SYSTEM SPI DISABLE
+
+Described with the rest of its family:  HELP OPTION SYSTEM SPI
+
 ~OPTION TAB
 OPTION TAB 2 | 3 | 4 | 8
 
 Set the spacing for the tab key.  Default is 2.
+
+~OPTION TCP
+OPTION TCP
+
+Described with the rest of its family:  HELP OPTION TCP SERVER PORT
+
+~OPTION TCP SERVER
+OPTION TCP SERVER
+
+Described with the rest of its family:  HELP OPTION TCP SERVER PORT
 
 ~OPTION TCP SERVER PORT
 OPTION TCP SERVER PORT n
@@ -10972,6 +12228,11 @@ Launches a TCP server on port 'n' during every restart of the WebMite.
 Typically HTTP servers use port 80.
 USE "OPTION TCP SERVER PORT 0" to disable
 When the server is running it can respond to up to MM.INFO(MAX CONNECTIONS)
+
+~OPTION TELNET
+OPTION TELNET
+
+Described with the rest of its family:  HELP OPTION TELNET CONSOLE
 
 ~OPTION TELNET CONSOLE
 OPTION TELNET CONSOLE OFF|ONLY|ON
@@ -11026,6 +12287,11 @@ generate a "click" or beep sound when an Advanced Graphics control is touched
 Functions.pdf.
 This command must be run at the command prompt (not in a program).
 
+~OPTION TOUCH DISABLE
+OPTION TOUCH DISABLE
+
+Described with the rest of its family:  HELP OPTION TOUCH
+
 ~OPTION TOUCH FT6336
 OPTION TOUCH FT6336 IRQpin, RESETpin [,BEEPpin] [,sensitivity]
 or
@@ -11041,6 +12307,21 @@ GT911 up to five.  See also the TOUCH function which includes multi-touch and
 gesture detection.
 
 See also: TOUCH
+
+~OPTION TOUCH GT911
+OPTION TOUCH GT911 IRQpin, RESETpin [,BEEPpin] [,sensitivity]
+
+Described with the rest of its family:  HELP OPTION TOUCH FT6336
+
+~OPTION UDP
+OPTION UDP
+
+Described with the rest of its family:  HELP OPTION UDP SERVER PORT
+
+~OPTION UDP SERVER
+OPTION UDP SERVER
+
+Described with the rest of its family:  HELP OPTION UDP SERVER PORT
 
 ~OPTION UDP SERVER PORT
 OPTION UDP SERVER PORT n
@@ -11063,6 +12344,11 @@ measurement.
 The parameter is not saved and should be initialised in the program.  The
 default if not set is 3.3.
 
+~OPTION VGA
+OPTION VGA
+
+Described with the rest of its family:  HELP OPTION VGA PINS
+
 ~OPTION VGA PINS
 OPTION VGA PINS HSYNCpin, BLUEpin
 
@@ -11072,6 +12358,11 @@ design or wiring. "HSYNCpin" defines the start of a pair of contiguous GP
 numbered pins that are connected to HSYNC and VSYNC
 "BLUEpin" defines the start of four contiguous GP numbered pins that are
 connected to BLUE, GREEN_LSB, GREEN_MSB, and RED.
+
+~OPTION WEB
+OPTION WEB
+
+Described with the rest of its family:  HELP OPTION WEB MESSAGES
 
 ~OPTION WEB MESSAGES
 OPTION WEB MESSAGES ON/OFF
@@ -11131,7 +12422,7 @@ For example, 0.2 is equal to 200 us.  The maximum delay is 2147483647 ms
 Note that interrupts will be recognised and processed during a pause.
 
 ~PEEK
-PEEK is the first word of several entries:
+Several entries begin with PEEK:
 
 PEEK(BP)              PEEK(SP)              PEEK(STEPPER Z)
 PEEK(BYTE)            PEEK(STEPPER A)       PEEK(VAR)
@@ -11548,6 +12839,13 @@ start 1,0 Do Loop
 NB: You can also use continuation lines to make the editing easier (see OPTION
 CONTINUATION LINES)
 
+~PIO DMA
+Several entries begin with PIO DMA:
+
+PIO DMA RX      PIO DMA RX OFF  PIO DMA TX      PIO DMA TX OFF
+
+List them all with:  HELP PIO DMA*
+
 ~PIO DMA RX
 PIO DMA RX pio, sm, nbr, data%() [,completioninterrupt] [,transfersize]
 [,loopbackcount]
@@ -11592,10 +12890,26 @@ PIO DMA TX OFF
 
 Aborts a running DMA.
 
+~PIO DMA TX
+PIO DMA TX pio, sm, nbr, data%() [,completioninterrupt] [,transfersize]
+[,loopbackcount]
+
+Described with the rest of its family:  HELP PIO DMA RX
+
+~PIO DMA TX OFF
+PIO DMA TX OFF
+
+Described with the rest of its family:  HELP PIO DMA RX OFF
+
 ~PIO EXECUTE
 PIO EXECUTE pio, state_machine, instruction%
 
 Immediately executes the instruction on the pio and state machine specified.
+
+~PIO INIT
+PIO INIT
+
+Described with the rest of its family:  HELP PIO INIT MACHINE
 
 ~PIO INIT MACHINE
 PIO INIT MACHINE pio%,
@@ -11648,6 +12962,11 @@ requested. When count is one then an integer can be used to receive the data,
 otherwise an integer array should be specified.
 In the event you read when no data is available -1 will be returned.
 
+~PIO SET
+PIO SET
+
+Described with the rest of its family:  HELP PIO SET BASE
+
 ~PIO SET BASE
 PIO SET BASE 0/16
 
@@ -11688,6 +13007,11 @@ PIO WRITEFIFO a,b,c,d
 Writes to one of the 4 individual FIFO registers.
 'a' is the pio (0 or 1), 'b' id the state machine (0...3), 'c' is the FIFO register *0...3), 'd' is the data%     (32 bit integer value).
 
+~PIO(.WRAP TARGET)
+PIO(.WRAP TARGET)
+
+Described with the rest of its family:  HELP PIO(.WRAP)
+
 ~PIO(.WRAP)
 PIO(.WRAP)
 PIO(.WRAP TARGET)
@@ -11702,6 +13026,11 @@ PIO(DMA RX POINTER)
 PIO(DMA TX POINTER)
 
 Returns the current data item being written or read by the PIO.
+
+~PIO(DMA TX POINTER)
+PIO(DMA TX POINTER)
+
+Described with the rest of its family:  HELP PIO(DMA RX POINTER)
 
 ~PIO(EXECCTRL)
 PIO (EXECCTRL jmp_pin ,wrap_target, wrap [,side_pindir] [,side_en])
@@ -11875,6 +13204,13 @@ output a 10Hz sine wave for 1 second.
 The arrays must be global (or STATIC), not LOCAL, as they are read while the
 sound plays.
 
+~PLAY BBC
+Several entries begin with PLAY BBC:
+
+PLAY BBC ENVELOPE  PLAY BBC SOUND
+
+List them all with:  HELP PLAY BBC*
+
 ~PLAY BBC ENVELOPE
 PLAY BBC ENVELOPE n, T, PI1, PI2, PI3, PN1, PN2, PN3, AA, AD, AS, AR, ALA, ALD
 
@@ -11955,6 +13291,11 @@ that directory in turn.
 PLAY HALT
 
 Described with the rest of its family:  HELP PLAY
+
+~PLAY LOAD
+PLAY LOAD
+
+Described with the rest of its family:  HELP PLAY LOAD SOUND
 
 ~PLAY LOAD SOUND
 PLAY LOAD SOUND array%()
@@ -12068,6 +13409,13 @@ PLAY NEXT
 Stops playback of the current audio file and starts the next one in the
 directory
 
+~PLAY NOTE
+Several entries begin with PLAY NOTE:
+
+PLAY NOTE OFF  PLAY NOTE ON
+
+List them all with:  HELP PLAY NOTE*
+
 ~PLAY NOTE OFF
 PLAY NOTE OFF channel%, note% [,velocity%]
 
@@ -12099,6 +13447,11 @@ directory
 PLAY RELEASE
 
 Full details: PLAY_SAMPLE_User_Manual.pdf
+
+~PLAY RESUME
+PLAY RESUME
+
+Described with the rest of its family:  HELP PLAY PAUSE
 
 ~PLAY SAMPLE
 PLAY SAMPLE left%(), right%(), freq, attack, decay, sustain, release [, freqR,
@@ -12207,6 +13560,11 @@ PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
 WEBMITERP2350USB ONLY Stops the speech and gives its memory back.  RUN and NEW
 do the same.
 
+~PLAY TTS FILE
+PLAY TTS FILE file$ [, interrupt]
+
+Described with the rest of its family:  HELP PLAY TTS
+
 ~PLAY TTS VOICE
 PLAY TTS VOICE voice$ [, speed [, pitch]]
 
@@ -12267,6 +13625,11 @@ POKE DISPLAY VRES n
 
 These commands change the stored value of MM.HRES and MM.VRES allowing the
 programmer to configure non-standard displays.
+
+~POKE DISPLAY VRES
+POKE DISPLAY VRES n
+
+Described with the rest of its family:  HELP POKE DISPLAY HRES
 
 ~POKE FLOAT
 POKE FLOAT addr%, float!
@@ -12556,6 +13919,11 @@ Erase a ram program location.
 RAM ERASE ALL
 
 Erase all ram program locations.
+
+~RAM FILE
+RAM FILE
+
+Described with the rest of its family:  HELP RAM FILE LOAD
 
 ~RAM FILE LOAD
 RAM FILE LOAD n,
@@ -13090,6 +14458,11 @@ See also DATA and RESTORE.
 
 See also: DATA
 
+~READ RESTORE
+READ RESTORE
+
+Described with the rest of its family:  HELP READ SAVE
+
 ~READ SAVE
 READ SAVE
 or
@@ -13115,6 +14488,9 @@ PRESERVE is used.
 When using PRESERVE there must be enough memory available for both the
 original array and its changed version to exist simultaneously. The memory
 allocated to the original array is freed as the command exits.
+REDIM cannot be used in a FUNCTION, or in a SUB that a FUNCTION calls.  A SUB
+cannot resize an array that was given to it, or to a SUB that called it, as an
+argument, whether the whole array or one element.
 
 ~REFRESH
 REFRESH
@@ -13269,6 +14645,11 @@ specified by OPTION SYSTEM I2C with appropriate pullup resistors.
 The clock chip holds local time (see the chapter Time and Date).
 Also see the command OPTION RTC AUTO ENABLE.
 
+~RTC GETREG
+RTC GETREG reg, var
+
+Described with the rest of its family:  HELP RTC
+
 ~RTC GETTIME
 RTC GETTIME
 
@@ -13333,6 +14714,16 @@ See also FLASH SAVE n for saving to a Flash Slot.
 
 See also: FLASH SAVE
 
+~SAVE COMPRESSED
+SAVE COMPRESSED
+
+Described with the rest of its family:  HELP SAVE IMAGE
+
+~SAVE COMPRESSED IMAGE
+SAVE COMPRESSED IMAGE file$ [,x, y, w, h]
+
+Described with the rest of its family:  HELP SAVE IMAGE
+
 ~SAVE CONTEXT
 SAVE CONTEXT [CLEAR]
 
@@ -13344,6 +14735,8 @@ space will be saved to a reserved area in the PSRAM and the A: drive is not
 used. Variables that had to be placed in PSRAM because the processor's own
 memory was full are saved too; in the rare case that there are too many of
 them the command fails with "Not enough room to save the context".
+SAVE CONTEXT CLEAR cannot be used in a FUNCTION, or in a SUB that a FUNCTION
+calls.
 See also LOAD CONTEXT
 
 See also: LOAD CONTEXT
@@ -13756,6 +15149,11 @@ from the slave.  'data' is the data to send and the function will return the
 data received during the transaction.  'data' can be an integer or a floating
 point variable or a constant.
 
+~SPI CLOSE
+SPI CLOSE
+
+Described with the rest of its family:  HELP SPI OPEN
+
 ~SPI OPEN
 SPI OPEN speed, mode, bits
 or
@@ -13783,8 +15181,19 @@ sequential characters and the string is set to that length.
 SPI WRITE discards any data returned by the slave and SPI READ sends zeros
 while reading the data from the slave.
 
+~SPI READ
+SPI READ nbr, data [, data...]
+
+Described with the rest of its family:  HELP SPI OPEN
+
+~SPI WRITE
+SPI WRITE nbr, data [, data...]
+
+Described with the rest of its family:  HELP SPI OPEN
+
 ~SPI2
 SPI2
+SPI2 ( data )
 
 The same set of commands as for SPI (above) but applying to the second SPI
 channel.
@@ -14443,143 +15852,155 @@ Full details: SPRITE_User_Manual.pdf
 ~SQL
 SQL
 
-PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Keeps
-data in an SQL database (SQLite), a file on the SD card (B:) or a USB drive
-(C:). SQL OPEN file$ [,poolKB [,cacheKB]] opens it (made if it is not there)
-and SQL CLOSE [QUERY] closes it (or ends a query early); SQL EXEC sql$ [,value
-...] runs statements, the values given to their ? parameters; SQL QUERY sql$
-[,value ...] starts a query, whose rows SQL( reads; SQL CREATE type [,table$]
-makes a table from a TYPE and SQL INSERT var [,table$] adds a structure, or an
-array of them, as rows. SQLite is a module, sql.mod, which SQL OPEN loads from
-A:/sql/sql.mod or B:/sql/sql.mod and SQL CLOSE unloads. The commands are the
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY The SQL commands keep data in an SQL database (SQLite),
+a file on the SD card (B:) or a USB drive (C:).  The commands are SQL OPEN,
+SQL CLOSE, SQL EXEC, SQL QUERY, SQL CREATE and SQL INSERT, and the function
+SQL( reads the data.
+SQLite is a module, sql.mod, in the sql folder of the programs zip.  That
+folder also has an example and its sample database.  The commands are the
 Colour Maximite 2's.
 This is described in detail in the file SQL_Databases.pdf included in the
-firmware download zip file, with an example; the module sql.mod, the example
-and its sample database are in the sql folder of the programs zip.
+firmware download zip file, with an example.
 
 SQL( ... )
 
-PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEPICOCALC AND WEBMITERP2350USB ONLY Reads
-the database the SQL command opened: SQL(NEXT) moves the query to its next row
-(1, or 0 when there are no more), SQL(n) is column n of the row, SQL(FETCH
-var) puts the next row into a structure by its members' names, and SQL(SELECT
-sql$, array() [,value ...]) puts the rows of a query into an array and returns
-how many. SQL(COLUMNS), SQL(NAME n), SQL(ISNULL n), SQL(TYPE n), SQL(ROWS),
-SQL(ID) and SQL(LONGSTRING n, a%()) give the query's columns and their names,
-whether a value is null, its type, the rows the last change changed, the last
-key inserted, and text of any length.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY The SQL( functions read the database that the SQL OPEN
+command opened.  They are SQL(n), SQL(NEXT), SQL(FETCH), SQL(SELECT),
+SQL(COLUMNS), SQL(NAME), SQL(ISNULL), SQL(TYPE), SQL(ROWS), SQL(ID) and
+SQL(LONGSTRING).
 This is described in detail in the file SQL_Databases.pdf included in the
-firmware download zip file, with an example; the module sql.mod, the example
-and its sample database are in the sql folder of the programs zip.
+firmware download zip file, with an example.
+
+SQL(n)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns column 'n' of the row, counted from 1: a number
+or a string, as the database holds it.  A string has at most 255 characters
+(see SQL(LONGSTRING n, a%())).
+
+~SQL CLOSE
+SQL CLOSE [QUERY]
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Closes the database and gives back the memory the module
+used.  SQL CLOSE QUERY only ends a query before its last row, and leaves the
+database open.
 
 ~SQL CREATE
-SQL CREATE Member
+SQL CREATE type [, table$]
 
-a table MEMBER with the type's members as its columns
-
-Full details: SQL_Databases.pdf
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Makes a table, if it is not there, with the members of a
+TYPE as its columns.  It has the type's name if 'table$' is not given.
 
 ~SQL EXEC
-SQL EXEC runs SQL statements: one, or several separated by semicolons.
+SQL EXEC sql$ [, value ...]
 
-SQL EXEC "CREATE TABLE IF NOT EXISTS member(id INTEGER PRIMARY KEY, name TEXT,
-born INTEGER)"
-SQL EXEC "INSERT INTO member(name, born) VALUES('Ann', 1961)"
-
-Values from the program go in as parameters: each ? in the statement is
-replaced by the next value after it, a number or a string. There is then no
-need to put a string's quotes into the statement, and no harm in a value that
-has quotes in it.
-
-SQL EXEC "INSERT INTO member(name, born) VALUES(?, ?)", n$, year%
-SQL EXEC "UPDATE member SET born = ? WHERE name = ?", 1962, "Ann"
-
-SQL(ROWS) is the number of rows the last INSERT, UPDATE or DELETE changed, and
-SQL(ID) the key of the last row inserted.
-
-Each statement on its own is a transaction: its changes are on the card, safe,
-when it ends. That takes about 20ms. Many changes together are much faster
-inside one transaction, which is written to the card once at its end:
-
-SQL EXEC "BEGIN"
-FOR i = 1 TO 1000
-  SQL EXEC "INSERT INTO reading(t, value) VALUES(?, ?)", i, v(i)
-NEXT i
-SQL EXEC "COMMIT"
-
-A thousand inserts take a fraction of a second like this, against 20 seconds
-one by one. ROLLBACK in place of COMMIT undoes them all. If the power fails
-during a transaction, the next SQL OPEN finds it unfinished and undoes it, so
-the database is never left half changed.
-
-Full details: SQL_Databases.pdf
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Runs one or more SQL statements.  Each 'value' takes the
+place of a ? in them, in order, so that text needs no quotes of its own.  For
+example:
+SQL EXEC "INSERT INTO member VALUES(?, ?)", n$, age%
 
 ~SQL INSERT
-SQL INSERT m
+SQL INSERT var [, table$]
 
-a row from m; m.id is now its key
-
-Full details: SQL_Databases.pdf
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Adds a structure to a table as a row, or an array of
+structures, var(), as a row for each.  The table is the one with the type's
+name if 'table$' is not given.
 
 ~SQL OPEN
-SQL OPEN "B:/data/club.db"
+SQL OPEN file$ [, poolKB [, cacheKB]]
 
-...
-SQL CLOSE
-
-SQL OPEN opens the database file, and makes it (empty) if it is not there.
-Only one database is open at a time: opening another closes the one before. A
-file name without a drive or folder is in the current directory, as with other
-files (which must then be on B: or C:). SQL CLOSE closes it, and gives back
-the memory the engine used.
-
-The database stays open until SQL CLOSE, or until the program is run again
-(RUN), cleared (NEW) or another one loaded (or CHAIN): each of these closes
-it, and any transaction not finished is undone. A program that ends without
-SQL CLOSE leaves it open at the command prompt.
-
-SQL OPEN can also be given the engine's pool, in kilobytes (256 to 16384,
-default 2048), and how much of it to use as the cache of the database's pages:
-SQL OPEN f$, poolKB, cacheKB. Neither is normally needed; a smaller pool
-leaves more of the heap to BASIC.
-
-Full details: SQL_Databases.pdf
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Opens the database 'file$', which is made if it is not
+there.  It must be on B: or C:.  One database is open at a time: opening
+another closes the one before.
+The first SQL OPEN loads the module, from A:/sql/sql.mod or B:/sql/sql.mod.
+'poolKB' is the memory for SQLite to work in, in KB, 256 to 16384 (2048 if it
+is not given), and 'cacheKB' is how much of that keeps pages of the file (an
+eighth of it if it is not given, but not more than 256).
 
 ~SQL QUERY
-SQL QUERY starts a query, and SQL(NEXT) moves to its next row: 1 if there is
-one, 0 when there are no more. SQL(n) is the value of column n of the row (the
-first column is 1), as an integer, a floating point number or a string, as the
-column holds it.
+SQL QUERY sql$ [, value ...]
 
-SQL QUERY "SELECT name, born FROM member WHERE born > ? ORDER BY born", 1950
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Starts a query.  SQL(NEXT) then moves to each of its
+rows in turn, and SQL(n) reads the columns.  Each 'value' takes the place of a
+?.  For example:
+SQL QUERY "SELECT name, age FROM member WHERE age > ?", 40
 DO WHILE SQL(NEXT)
   PRINT SQL(1), SQL(2)
 LOOP
 
-SQL(COLUMNS) is the number of columns, SQL(NAME n) the name of column n. A
-column with no value (SQL's NULL) gives 0, or an empty string for a text
-column; SQL(ISNULL n) is 1 if column n has no value. SQL(TYPE n) says what
-SQLite holds in column n of the row: 1 an integer, 2 a floating point number,
-3 text, 4 a BLOB, 5 no value (sqlite3_column_type()'s numbers). It tells a
-BLOB from text and 2.0 from 2, which SQL(n) gives alike, so a program that
-writes the data out again, as a dump does, can keep each value's type.
+~SQL(COLUMNS)
+SQL(COLUMNS)
 
-A query holds memory, and its tables, until it has given all its rows. A query
-read only in part (one row of a count, say) is ended by SQL CLOSE QUERY, by
-the next SQL QUERY, or by SQL CLOSE. A statement that needs a table such a
-query still holds (DROP or CREATE INDEX on it) ends the query first.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns the number of columns the query has.
 
-SQL(SELECT puts all the rows of a query into an array at once, and returns how
-many it put there. A one dimensional array takes the first column; a two
-dimensional array (row, column) takes as many columns as it has. A string
-array takes each value as text. It stops when the array is full.
+~SQL(FETCH)
+SQL(FETCH var)
 
-DIM names$(100)
-n = SQL(SELECT "SELECT name FROM member ORDER BY name", names$())
-DIM t$(20, 2)
-n = SQL(SELECT "SELECT name, born FROM member WHERE born < ?", t$(), 1970)
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY As SQL(NEXT), and puts the row into the structure 'var':
+each column into the member of the same name.
 
-Full details: SQL_Databases.pdf
+~SQL(ID)
+SQL(ID)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns the key of the last row that was added.
+
+~SQL(ISNULL)
+SQL(ISNULL n)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns 1 if column 'n' of the row has no value (NULL),
+otherwise 0.
+
+~SQL(LONGSTRING)
+SQL(LONGSTRING n, a%())
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Puts column 'n' of the row into the LONGSTRING 'a%()',
+for text of any length, and returns its length.
+
+~SQL(NAME)
+SQL(NAME n)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns the name of column 'n'.
+
+~SQL(NEXT)
+SQL(NEXT)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Moves the query started by SQL QUERY to its next row
+(the first time, to its first).  Returns 1, or 0 when there are no more rows.
+
+~SQL(ROWS)
+SQL(ROWS)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns the number of rows the last change changed.
+
+~SQL(SELECT)
+SQL(SELECT sql$, array() [, value ...])
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Runs a query and puts all of its rows into an array, by
+row and column, or into an array of structures.  Returns the number of rows.
+
+~SQL(TYPE)
+SQL(TYPE n)
+
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY Returns the type of column 'n' of the row: 1 integer, 2
+float, 3 text, 4 blob, 5 NULL.
 
 ~SQR
 SQR( number )
@@ -14587,10 +16008,19 @@ SQR( number )
 Returns the square root of the argument 'number'.
 
 ~STAR
-STAR
+STAR object alt, az [, ra_out, dec_out]
+or
+STAR name$, alt, az [, ra_out, dec_out]
+or
+STAR alt, az, ra, dec [, pm_ra, pm_dec] [, ra_out, dec_out]
 
 RP2350 VERSIONS ONLY Calculates the position of a celestial object using the
 current time (UTC) and location from a connected GPS module.
+'object' is the name of a planet, of the Sun or the Moon, or of a star, as it
+is (STAR MOON alt, az) or as a string.  The altitude and azimuth in degrees
+are put in the variables 'alt' and 'az', and the right ascension (hours) and
+declination (degrees) in 'ra_out' and 'dec_out'.  The third form is for any
+position 'ra', 'dec', with its proper motion if it is given.
 This is one of a set of commands that performs high-precision astronomical
 calculations suitable for telescope pointing or navigation and is described in
 detail in the file GPS_Astro_Reference.pdf included in the firmware download
@@ -15138,60 +16568,66 @@ single name.
 This is described in full in the file MMBasic_Structures_Manual.pdf included
 in the firmware download zip file.
 
+~STRUCT CLEAR
+STRUCT CLEAR var
+
+NOT PICOMITEMIN Sets the members of 'var' to zero and to empty strings.  'var'
+is a structure, or an array of them, var().
+
 ~STRUCT COPY
-STRUCT COPY
+STRUCT COPY source TO destination
 
-The STRUCT COPY command provides the same functionality with explicit syntax:
+NOT PICOMITEMIN Copies a structure to another of the same type, as destination
+= source does.  A whole array, source(), can be copied to another,
+destination(), that has at least as many elements.
 
-Struct Copy source To destination
+~STRUCT EXTRACT
+STRUCT EXTRACT array().member, dest()
 
-Both variables must be of the same structure type.
+NOT PICOMITEMIN Copies one member of every structure in an array into an
+ordinary array, for the commands that need one, such as LINE PLOT and MATH.
+The two arrays have one dimension and the same number of elements, and
+'dest()' has the member's type.
 
-Example:
-Dim src As Point, dst As Point
-src.x = 100
-src.y = 200
+~STRUCT INSERT
+STRUCT INSERT source(), array().member
 
-Struct Copy src To dst
-' dst.x = 100, dst.y = 200
-
-Full details: MMBasic_Structures_Manual.pdf
+NOT PICOMITEMIN The opposite of STRUCT EXTRACT: copies an ordinary array into
+one member of every structure in an array.
 
 ~STRUCT LOAD
-STRUCT LOAD
+STRUCT LOAD #nbr, var
 
-Reads structure data from an already-open file:
+NOT PICOMITEMIN Reads 'var' from the file opened as 'nbr', where STRUCT SAVE
+wrote it.  'var' must have been declared already.  It can be one structure, an
+array of them (array()) or one element (array(index)).
 
-Struct Load #filenumber, variable
-Struct Load #filenumber, array()
-Struct Load #filenumber, array(index)
+~STRUCT PRINT
+STRUCT PRINT var
 
-The file must be opened before using STRUCT LOAD. The structure variable must
-already be declared.
-
-Syntax options for arrays:
-  - array() - Loads the entire array
-  - array(index) - Loads only into the element at the specified index
-
-Full details: MMBasic_Structures_Manual.pdf
+NOT PICOMITEMIN Lists the members of 'var' with their values.  It can be one
+structure, an array of them (array()) or one element (array(index)).
 
 ~STRUCT SAVE
-STRUCT SAVE
+STRUCT SAVE #nbr, var
 
-Writes structure data to an already-open file:
+NOT PICOMITEMIN Writes 'var' to the file opened as 'nbr', as the bytes it has
+in memory.  It can be one structure, an array of them (array()) or one element
+(array(index)).
 
-Struct Save #filenumber, variable
-Struct Save #filenumber, array()
-Struct Save #filenumber, array(index)
+~STRUCT SORT
+STRUCT SORT array().member [, flags]
 
-The file must be opened before using STRUCT SAVE. You manage the file opening
-and closing.
+NOT PICOMITEMIN Sorts an array of structures by one of its members.  'flags'
+is the sum of: 1 for descending order, 2 to take capital and small letters as
+the same, and 4 to put empty strings at the end.  For example:
+STRUCT SORT people().age, 1
 
-Syntax options for arrays:
-  - array() - Saves the entire array
-  - array(index) - Saves only the element at the specified index
+~STRUCT SWAP
+STRUCT SWAP var1, var2
 
-Full details: MMBasic_Structures_Manual.pdf
+NOT PICOMITEMIN Exchanges the contents of two structures of the same type.
+They can be elements of an array.
 
 ~STRUCT(FIND)
 Struct(FIND arr().member, value [,start])
@@ -15359,6 +16795,11 @@ clockwise by 90 deg and 'D' the text will be rotated clockwise by 90 deg
 optional and default to the current foreground and background colours.
 See the chapter Graphics Commands and Functions for a definition of the
 colours and graphics coordinates.
+PICOMITEPC3, PICOMITEHDMIUSB, PICOMITEHDMIUSBWEB, PICOMITEPICOCALC AND
+WEBMITERP2350USB ONLY For a TrueType font (see LOAD FONT) 'scale' is its size,
+as in the FONT command, and 'font' can be the font's name in quotes.  A 'bc'
+of -1 draws only the letters, with their smooth edges mixed with the picture
+that is there.
 
 ~THEN
 THEN
@@ -15450,6 +16891,16 @@ While a thread waits at THREAD LOCK, the thread that holds the lock has the
 waiting thread's turn if that is the longer, until it unlocks. THREAD LIST
 shows a priority that is not 1.
 
+~THREAD RELEASE
+THREAD RELEASE
+
+Described with the rest of its family:  HELP THREAD HOLD
+
+~THREAD RESUME
+THREAD RESUME n
+
+Described with the rest of its family:  HELP THREAD PAUSE
+
 ~THREAD SIZE
 THREAD SIZE kb [, locals [, nest]]
 
@@ -15508,6 +16959,11 @@ Ends thread 'n' where it stands, as THREAD EXIT would. Nothing happens if 'n'
 is not running. A thread may stop itself, but not from an interrupt routine
 ("Invalid in an interrupt routine"); a routine may stop another thread.
 
+~THREAD UNLOCK
+THREAD UNLOCK k
+
+Described with the rest of its family:  HELP THREAD LOCK
+
 ~THREAD WAIT
 THREAD WAIT n [, timeout]
 or
@@ -15525,6 +16981,11 @@ when the wait ends, so the other threads run meanwhile and the statements
 after the wait are held again. A test, the clearing of a flag and the wait can
 then be one step: see A queue between threads in the Threads User Manual. If
 what it waits for is so already, the hold is kept throughout.
+
+~THREAD WAIT FLAG
+THREAD WAIT FLAG f [, timeout]
+
+Described with the rest of its family:  HELP THREAD WAIT
 
 ~THREAD YIELD
 THREAD YIELD
@@ -15779,6 +17240,14 @@ Example:
 TILEMAP SET 1, 12, 5, 0       ' Remove the tile at column 12, row 5
 
 Full details: TILEMAP_User_Manual.pdf
+
+~TILEMAP SPRITE
+Several entries begin with TILEMAP SPRITE:
+
+TILEMAP SPRITE CLOSE    TILEMAP SPRITE DESTROY  TILEMAP SPRITE MOVE
+TILEMAP SPRITE CREATE   TILEMAP SPRITE DRAW     TILEMAP SPRITE SET
+
+List them all with:  HELP TILEMAP SPRITE*
 
 ~TILEMAP SPRITE CLOSE
 TILEMAP SPRITE CLOSE
@@ -16102,12 +17571,27 @@ TOUCH(X) and TOUCH(Y) return -1 when no touch is detected.
 
 Full details: Game_Input_Devices_Manual.pdf
 
+~TOUCH(CCW)
+TOUCH(CCW)
+
+Described with the rest of its family:  HELP TOUCH(CW)
+
+~TOUCH(CONTRACT)
+TOUCH(CONTRACT)
+
+Described with the rest of its family:  HELP TOUCH(EXPAND)
+
 ~TOUCH(CW)
 TOUCH(CW)
 TOUCH(CCW)
 
 TOUCH(CW) and TOUCH(CCW) - the line between the two touch points rotated by at
 least 15 degrees clockwise or anticlockwise.
+
+~TOUCH(DOWN)
+TOUCH(DOWN)
+
+Described with the rest of its family:  HELP TOUCH(X)
 
 ~TOUCH(DTAP)
 TOUCH(DTAP)
@@ -16139,6 +17623,11 @@ TOUCH(ROTATE)
 TOUCH(ROTATE) - returns 0 = none, 1 = clockwise, 2 = anticlockwise and clears
 it.
 
+~TOUCH(SWD)
+TOUCH(SWD)
+
+Described with the rest of its family:  HELP TOUCH(SWL)
+
 ~TOUCH(SWIPE)
 TOUCH(SWIPE)
 
@@ -16156,6 +17645,16 @@ TOUCH(SWL), TOUCH(SWR), TOUCH(SWU), TOUCH(SWD) - a swipe to the left, right,
 up or down (a quick movement of at least about 15% of the screen's shorter
 dimension).
 
+~TOUCH(SWR)
+TOUCH(SWR)
+
+Described with the rest of its family:  HELP TOUCH(SWL)
+
+~TOUCH(SWU)
+TOUCH(SWU)
+
+Described with the rest of its family:  HELP TOUCH(SWL)
+
 ~TOUCH(TAP)
 TOUCH(TAP)
 
@@ -16168,6 +17667,11 @@ TOUCH(TTAP)
 TOUCH(TTAP) - a quick tap with two fingers.
 Apart from TOUCH(HOLD) a gesture is recognised when the finger (or fingers) is
 lifted from the screen.
+
+~TOUCH(UP)
+TOUCH(UP)
+
+Described with the rest of its family:  HELP TOUCH(X)
 
 ~TOUCH(X)
 TOUCH(X)
@@ -16202,12 +17706,47 @@ maximum number of simultaneous touches depends on the touch controller: one
 for resistive panels, two for the FT6336, five for the GT911 and up to ten for
 USB touch screens.
 
-~TRACE
-TRACE is the first word of several entries:
+~TOUCH(X2)
+TOUCH(X2)
 
-TRACE ON
+Described with the rest of its family:  HELP TOUCH(X)
+
+~TOUCH(XN)
+TOUCH(XN n)
+
+Described with the rest of its family:  HELP TOUCH(X)
+
+~TOUCH(Y)
+TOUCH(Y)
+
+Described with the rest of its family:  HELP TOUCH(X)
+
+~TOUCH(Y2)
+TOUCH(Y2)
+
+Described with the rest of its family:  HELP TOUCH(X)
+
+~TOUCH(YN)
+TOUCH(YN n)
+
+Described with the rest of its family:  HELP TOUCH(X)
+
+~TRACE
+Several entries begin with TRACE:
+
+TRACE LIST  TRACE OFF   TRACE ON
 
 List them all with:  HELP TRACE*
+
+~TRACE LIST
+TRACE LIST nn
+
+Described with the rest of its family:  HELP TRACE ON
+
+~TRACE OFF
+TRACE OFF
+
+Described with the rest of its family:  HELP TRACE ON
 
 ~TRACE ON
 TRACE ON
@@ -16263,6 +17802,474 @@ TURTLE
 NOT PICOMITEMIN OR WEBMITE The firmware implements a full turtle graphics
 engine. See Appendix H
 
+Its commands, each after the word TURTLE, and their short names:
+
+Movement Commands:
+  FORWARD distance                  FD
+  BACK distance                     BK
+  LEFT [angle]                      LT
+  RIGHT [angle]                     RT
+
+Position Commands:
+  SET XY x, y
+  SET X x
+  SET Y y
+  SET HEADING angle                 SETH
+  HOME
+
+Pen Control Commands:
+  PEN UP                            PU
+  PEN DOWN                          PD
+  PEN COLOUR color                  PC
+  PEN WIDTH width                   PW
+
+Arc and Curve Commands:
+  ARC radius, angle
+  ARCLEFT radius,angle              ARCL
+  ARCRIGHT radius,angle             ARCR
+  BEZIER cp1 , cp1angle, cp2, cp2angle, end, endangle
+
+Basic Shape Commands:
+  CIRCLE radius
+  DOT size
+  FCIRCLE radius
+  FRECTANGLE width,height           FRECT
+  ARECTANGLE width,height           ARECT
+  WEDGE radius, start, end
+
+Fill Commands:
+  FILL COLOUR color                 FC
+  FILL PATTERN pattern              FP
+  NO FILL
+  BEGIN FILL                        BF
+  END FILL                          EF
+
+Cursor Commands:
+  SHOW TURTLE                       ST
+  HIDE TURTLE                       HT
+  CURSOR SIZE size                  CS
+  CURSOR COLOUR color               CC
+  STAMP
+
+State Management Commands:
+  RESET [show]
+  PUSH
+  POP
+
+~TURTLE ARC
+TURTLE ARC radius, angle
+
+Draw arc with given radius and angle.
+
+~TURTLE ARCL
+TURTLE ARCL radius,angle
+
+Described with the rest of its family:  HELP TURTLE ARCLEFT
+
+~TURTLE ARCLEFT
+TURTLE ARCLEFT radius,angle
+or
+TURTLE ARCL radius,angle
+
+Draw arc turning left.
+
+~TURTLE ARCR
+TURTLE ARCR radius,angle
+
+Described with the rest of its family:  HELP TURTLE ARCRIGHT
+
+~TURTLE ARCRIGHT
+TURTLE ARCRIGHT radius,angle
+or
+TURTLE ARCR radius,angle
+
+Draw arc turning right.
+
+~TURTLE ARECT
+TURTLE ARECT width,height
+
+Described with the rest of its family:  HELP TURTLE ARECTANGLE
+
+~TURTLE ARECTANGLE
+TURTLE ARECTANGLE width,height
+or
+TURTLE ARECT width,height
+
+Draw rectangle outline.
+
+~TURTLE BACK
+TURTLE BACK distance
+or
+TURTLE BK distance
+
+Move backward by distance pixels.
+
+~TURTLE BEGIN
+TURTLE BEGIN
+
+Described with the rest of its family:  HELP TURTLE BEGIN FILL
+
+~TURTLE BEGIN FILL
+TURTLE BEGIN FILL
+or
+TURTLE BF
+
+Start recording polygon for fill.
+
+~TURTLE BEZIER
+TURTLE BEZIER cp1 , cp1angle, cp2, cp2angle, end, endangle
+
+Draw Bezier curve with control points.
+
+~TURTLE BF
+TURTLE BF
+
+Described with the rest of its family:  HELP TURTLE BEGIN FILL
+
+~TURTLE BK
+TURTLE BK distance
+
+Described with the rest of its family:  HELP TURTLE BACK
+
+~TURTLE CC
+TURTLE CC color
+
+Described with the rest of its family:  HELP TURTLE CURSOR COLOUR
+
+~TURTLE CIRCLE
+TURTLE CIRCLE radius
+
+Draw circle at current position.
+
+~TURTLE CS
+TURTLE CS size
+
+Described with the rest of its family:  HELP TURTLE CURSOR SIZE
+
+~TURTLE CURSOR
+Several entries begin with TURTLE CURSOR:
+
+TURTLE CURSOR COLOUR  TURTLE CURSOR SIZE
+
+List them all with:  HELP TURTLE CURSOR*
+
+~TURTLE CURSOR COLOUR
+TURTLE CURSOR COLOUR color
+or
+TURTLE CC color
+
+Set cursor color.
+
+~TURTLE CURSOR SIZE
+TURTLE CURSOR SIZE size
+or
+TURTLE CS size
+
+Set cursor size.
+
+~TURTLE DOT
+TURTLE DOT size
+
+Draw filled dot (default size=5).
+
+~TURTLE EF
+TURTLE EF
+
+Described with the rest of its family:  HELP TURTLE END FILL
+
+~TURTLE END
+TURTLE END
+
+Described with the rest of its family:  HELP TURTLE END FILL
+
+~TURTLE END FILL
+TURTLE END FILL
+or
+TURTLE EF
+
+End recording and fill polygon.
+
+~TURTLE FC
+TURTLE FC color
+
+Described with the rest of its family:  HELP TURTLE FILL COLOUR
+
+~TURTLE FCIRCLE
+TURTLE FCIRCLE radius
+
+Draw filled circle.
+
+~TURTLE FD
+TURTLE FD distance
+
+Described with the rest of its family:  HELP TURTLE FORWARD
+
+~TURTLE FILL
+Several entries begin with TURTLE FILL:
+
+TURTLE FILL COLOUR   TURTLE FILL PATTERN
+
+List them all with:  HELP TURTLE FILL*
+
+~TURTLE FILL COLOUR
+TURTLE FILL COLOUR color
+or
+TURTLE FC color
+
+Set fill color and enable filling.
+
+~TURTLE FILL PATTERN
+TURTLE FILL PATTERN pattern
+or
+TURTLE FP pattern
+
+Set fill pattern (0-31).
+
+0: Solid fill
+1: Checkerboard
+2: Vertical lines
+3: Horizontal lines
+4: Diagonal cross
+5: Diagonal stripes
+6: Crosshatch
+7: Fine diagonal
+8: Dense checkerboard
+9: Diagonal right medium
+10: Diagonal left medium
+11: Vertical lines medium
+12: Horizontal lines medium
+13: Large checkerboard
+14: Dotted vertical
+15: Horizontal stripes tight
+16: Grid
+17: Weave pattern
+18: Diamond
+19: Gradient diagonal
+20: Gradient diagonal reverse
+21: Border/frame
+22: Vertical split
+23: Woven
+24: Sparse dots
+25: Diagonal very fine
+26: Arrow up
+27: Dense dots
+28: Chevron
+29: Diamond hollow
+30: Circle
+31: Circle filled
+
+~TURTLE FORWARD
+TURTLE FORWARD distance
+or
+TURTLE FD distance
+
+Move forward by distance pixels.
+
+~TURTLE FP
+TURTLE FP pattern
+
+Described with the rest of its family:  HELP TURTLE FILL PATTERN
+
+~TURTLE FRECT
+TURTLE FRECT width,height
+
+Described with the rest of its family:  HELP TURTLE FRECTANGLE
+
+~TURTLE FRECTANGLE
+TURTLE FRECTANGLE width,height
+or
+TURTLE FRECT width,height
+
+Draw filled rectangle.
+
+~TURTLE HIDE
+TURTLE HIDE
+
+Described with the rest of its family:  HELP TURTLE HIDE TURTLE
+
+~TURTLE HIDE TURTLE
+TURTLE HIDE TURTLE
+or
+TURTLE HT
+
+Hide turtle cursor.
+
+~TURTLE HOME
+TURTLE HOME
+
+Return to center (MM.HRES\2,MM.VRES\2) heading 0.
+
+~TURTLE HT
+TURTLE HT
+
+Described with the rest of its family:  HELP TURTLE HIDE TURTLE
+
+~TURTLE LEFT
+TURTLE LEFT [angle]
+or
+TURTLE LT [angle]
+
+Turn left by angle degrees, 90 degrees if not specified.
+
+~TURTLE LT
+TURTLE LT [angle]
+
+Described with the rest of its family:  HELP TURTLE LEFT
+
+~TURTLE NO
+TURTLE NO
+
+Described with the rest of its family:  HELP TURTLE NO FILL
+
+~TURTLE NO FILL
+TURTLE NO FILL
+
+Disable filling.
+
+~TURTLE PC
+TURTLE PC color
+
+Described with the rest of its family:  HELP TURTLE PEN COLOUR
+
+~TURTLE PD
+TURTLE PD
+
+Described with the rest of its family:  HELP TURTLE PEN DOWN
+
+~TURTLE PEN
+Several entries begin with TURTLE PEN:
+
+TURTLE PEN COLOUR  TURTLE PEN DOWN    TURTLE PEN UP      TURTLE PEN WIDTH
+
+List them all with:  HELP TURTLE PEN*
+
+~TURTLE PEN COLOUR
+TURTLE PEN COLOUR color
+or
+TURTLE PC color
+
+Set pen color.
+
+~TURTLE PEN DOWN
+TURTLE PEN DOWN
+or
+TURTLE PD
+
+Lower pen (start drawing).
+
+~TURTLE PEN UP
+TURTLE PEN UP
+or
+TURTLE PU
+
+Lift pen (stop drawing).
+
+~TURTLE PEN WIDTH
+TURTLE PEN WIDTH width
+or
+TURTLE PW width
+
+Set pen line width.
+
+~TURTLE POP
+TURTLE POP
+
+Restore position and heading from stack.
+
+~TURTLE PU
+TURTLE PU
+
+Described with the rest of its family:  HELP TURTLE PEN UP
+
+~TURTLE PUSH
+TURTLE PUSH
+
+Save current position and heading to stack.
+
+~TURTLE PW
+TURTLE PW width
+
+Described with the rest of its family:  HELP TURTLE PEN WIDTH
+
+~TURTLE RESET
+TURTLE RESET [show]
+
+Clear screen and reset everything, show the turtle if show = 1.
+
+~TURTLE RIGHT
+TURTLE RIGHT [angle]
+or
+TURTLE RT [angle]
+
+Turn right by angle degrees, 90 degrees if not.
+
+~TURTLE RT
+TURTLE RT [angle]
+
+Described with the rest of its family:  HELP TURTLE RIGHT
+
+~TURTLE SET
+Several entries begin with TURTLE SET:
+
+TURTLE SET HEADING  TURTLE SET XY
+TURTLE SET X        TURTLE SET Y
+
+List them all with:  HELP TURTLE SET*
+
+~TURTLE SET HEADING
+TURTLE SET HEADING angle
+or
+TURTLE SETH angle
+
+Set absolute heading (0=up, 90=right).
+
+~TURTLE SET X
+TURTLE SET X x
+
+Set X coordinate, keep Y.
+
+~TURTLE SET XY
+TURTLE SET XY x, y
+
+Move to absolute position (x,y).
+
+~TURTLE SET Y
+TURTLE SET Y y
+
+Set Y coordinate, keep X.
+
+~TURTLE SETH
+TURTLE SETH angle
+
+Described with the rest of its family:  HELP TURTLE SET HEADING
+
+~TURTLE SHOW
+TURTLE SHOW
+
+Described with the rest of its family:  HELP TURTLE SHOW TURTLE
+
+~TURTLE SHOW TURTLE
+TURTLE SHOW TURTLE
+or
+TURTLE ST
+
+Show turtle cursor.
+
+~TURTLE ST
+TURTLE ST
+
+Described with the rest of its family:  HELP TURTLE SHOW TURTLE
+
+~TURTLE STAMP
+TURTLE STAMP
+
+Draw a turtle at the current x,y position.
+
+~TURTLE WEDGE
+TURTLE WEDGE radius, start, end
+
+Draw filled wedge/pie slice.
+
 ~TYPE
 TYPE struct-name   struct-member1, struct-member2   ...
 END TYPE
@@ -16281,6 +18288,11 @@ Returns 'string$' converted to uppercase characters.
 UNTIL
 
 Described with the rest of its family:  HELP DO
+
+~UPDATE
+UPDATE
+
+Described with the rest of its family:  HELP UPDATE FIRMWARE
 
 ~UPDATE FIRMWARE
 UPDATE FIRMWARE
@@ -16301,6 +18313,23 @@ Returns the numerical value of the 'string$'.  If 'string$' is an invalid
 number the function will return zero.
 This function will recognise the &H prefix for a hexadecimal number, &O for
 octal and &B for binary.
+
+~VAR
+Several entries begin with VAR:
+
+VAR CLEAR    VAR RESTORE  VAR SAVE
+
+List them all with:  HELP VAR*
+
+~VAR CLEAR
+VAR CLEAR
+
+Described with the rest of its family:  HELP VAR SAVE
+
+~VAR RESTORE
+VAR RESTORE
+
+Described with the rest of its family:  HELP VAR SAVE
 
 ~VAR SAVE
 VAR SAVE var [, var]...
@@ -16368,6 +18397,21 @@ WATCHDOG OFF can be used to disable the watchdog timer (this is the default on
 a reset or power up).  The timer is also turned off when the break character
 (CTRL-C) is used on the console to interrupt a running program.
 
+~WATCHDOG HW
+WATCHDOG HW timeout
+
+Described with the rest of its family:  HELP WATCHDOG
+
+~WATCHDOG HW OFF
+WATCHDOG HW OFF
+
+Described with the rest of its family:  HELP WATCHDOG
+
+~WATCHDOG OFF
+WATCHDOG OFF
+
+Described with the rest of its family:  HELP WATCHDOG
+
 ~WEB
 WEB
 
@@ -16376,6 +18420,16 @@ The WEB commands are used to manage the Internet capability of the WebMite.
 If the network is still being joined in the first 30 seconds after a start, a
 WEB command that needs it waits for it.  After that the error is "WIFI not
 connected".
+
+~WEB CLOSE
+WEB CLOSE
+
+Described with the rest of its family:  HELP WEB CLOSE TCP CLIENT
+
+~WEB CLOSE TCP
+WEB CLOSE TCP
+
+Described with the rest of its family:  HELP WEB CLOSE TCP CLIENT
 
 ~WEB CLOSE TCP CLIENT
 WEB CLOSE TCP CLIENT
@@ -16398,6 +18452,14 @@ the result.  If there is no connection by then it goes on trying in the
 background, unless the password was refused.
 An optional two letter ISO country code can be given as the last parameter to
 set the WiFi regulatory domain - see OPTION WIFI for the details.
+
+~WEB MQTT
+Several entries begin with WEB MQTT:
+
+WEB MQTT CLOSE        WEB MQTT PUBLISH      WEB MQTT UNSUBSCRIBE
+WEB MQTT CONNECT      WEB MQTT SUBSCRIBE
+
+List them all with:  HELP WEB MQTT*
 
 ~WEB MQTT CLOSE
 WEB MQTT CLOSE
@@ -16452,6 +18514,21 @@ Note the comma in front of 'NTPserver$'.  Earlier versions took a time offset
 as the first argument: one is now the error "Time offset not allowed: use
 OPTION TIMEZONE".
 
+~WEB OPEN
+Several entries begin with WEB OPEN:
+
+WEB OPEN TCP CLIENT  WEB OPEN TLS CLIENT
+WEB OPEN TCP STREAM  WEB OPEN TLS STREAM
+
+List them all with:  HELP WEB OPEN*
+
+~WEB OPEN TCP
+Several entries begin with WEB OPEN TCP:
+
+WEB OPEN TCP CLIENT  WEB OPEN TCP STREAM
+
+List them all with:  HELP WEB OPEN TCP*
+
 ~WEB OPEN TCP CLIENT
 WEB OPEN TCP CLIENT address$, port [,timeout]
 
@@ -16475,6 +18552,13 @@ be either a URL (eg, "api.openweathermap.org") or an IP address (eg,
 "192.168.1.111").   'port' is the number of the port to use.
 Only one client connection can be open at a time.  If one is open already it
 is closed first.
+
+~WEB OPEN TLS
+Several entries begin with WEB OPEN TLS:
+
+WEB OPEN TLS CLIENT  WEB OPEN TLS STREAM
+
+List them all with:  HELP WEB OPEN TLS*
 
 ~WEB OPEN TLS CLIENT
 WEB OPEN TLS CLIENT address$, port [,timeout]
@@ -16522,6 +18606,23 @@ Bluetooth on (OPTION RADIO BOTH) the radio is given to the WiFi for the few
 seconds the scan takes, as otherwise Bluetooth's share of it makes the scan
 miss networks and report wrong signal strengths: meanwhile a Bluetooth
 speaker's sound stops and other Bluetooth links wait.
+
+~WEB TCP
+Several entries begin with WEB TCP:
+
+WEB TCP CLIENT READ     WEB TCP CLIENT WRITE    WEB TCP READ
+WEB TCP CLIENT REQUEST  WEB TCP CLOSE           WEB TCP SEND
+WEB TCP CLIENT STREAM   WEB TCP INTERRUPT
+
+List them all with:  HELP WEB TCP*
+
+~WEB TCP CLIENT
+Several entries begin with WEB TCP CLIENT:
+
+WEB TCP CLIENT READ     WEB TCP CLIENT STREAM
+WEB TCP CLIENT REQUEST  WEB TCP CLIENT WRITE
+
+List them all with:  HELP WEB TCP CLIENT*
 
 ~WEB TCP CLIENT READ
 WEB TCP CLIENT READ buff%() [,timeout]
@@ -16590,6 +18691,11 @@ is useful for streaming large amounts of data such as a Base64 encoded email
 attachment.  Use a following WEB TCP CLIENT REQUEST or WEB TCP CLIENT READ to
 read the server's response.
 
+~WEB TCP CLOSE
+WEB TCP CLOSE cb%
+
+Described with the rest of its family:  HELP WEB TCP SEND
+
 ~WEB TCP INTERRUPT
 WEB TCP INTERRUPT InterruptSub
 
@@ -16621,6 +18727,13 @@ header, nor does it close the TCP connection after transmission. It just sends
 exactly what is in the LONGSTRING data%() and it is up to the Basic programmer
 to close the connection when appropriate.
 
+~WEB TFTP
+Several entries begin with WEB TFTP:
+
+WEB TFTP GET  WEB TFTP PUT
+
+List them all with:  HELP WEB TFTP*
+
 ~WEB TFTP GET
 WEB TFTP GET server$, remote$ [, local$] [, ASCII]
 WEB TFTP PUT server$, local$ [, remote$] [, ASCII]
@@ -16644,6 +18757,11 @@ seconds ("TFTP timeout"), a refusal stops with "TFTP server error:" and the
 server's own message, and Ctrl-C stops a transfer and tells the server.
 The WebMite's own TFTP server (OPTION TFTP) is not affected, and works at the
 same time.
+
+~WEB TFTP PUT
+WEB TFTP PUT server$, local$ [, remote$] [, ASCII]
+
+Described with the rest of its family:  HELP WEB TFTP GET
 
 ~WEB TLS
 WEB TLS CA file$
@@ -16669,6 +18787,13 @@ Described with the rest of its family:  HELP WEB TLS
 WEB TLS NOVERIFY
 
 Described with the rest of its family:  HELP WEB TLS
+
+~WEB TRANSMIT
+Several entries begin with WEB TRANSMIT:
+
+WEB TRANSMIT CODE  WEB TRANSMIT FILE  WEB TRANSMIT PAGE
+
+List them all with:  HELP WEB TRANSMIT*
 
 ~WEB TRANSMIT CODE
 WEB TRANSMIT CODE cb%, nnn%
@@ -16699,6 +18824,13 @@ build the page to transmit. However, if the page is complex and includes many
 MMBasic variables that yield text bigger than the variable name it is possible
 that the buffer will not be big enough. In this case the user can specify the
 extra space required (defaults to 4096 if not specified)
+
+~WEB UDP
+Several entries begin with WEB UDP:
+
+WEB UDP INTERRUPT  WEB UDP SEND
+
+List them all with:  HELP WEB UDP*
 
 ~WEB UDP INTERRUPT
 WEB UDP INTERRUPT intname
@@ -16739,29 +18871,24 @@ MATH SCALE yvals(), 2, yvals()
 Full details: MMBasic_Structures_Manual.pdf
 
 ~WII
-WII [CLASSIC] OPEN [,interrupt]
+Several entries begin with WII:
 
-Opens a WII Classic controller and implements background polling of the
-device.  The Wii Classic must be wired to the pins specified by OPTION SYSTEM
-I2C which is a prerequisite.
-Open attempts to talk to the Wii Classic and will return an error if not
-found. If found the firmware will sample the Wii data in the background at a
-rate of 50Hz. If an optional user interrupt is specified this will be
-triggered if any of the buttons changes (both on and off)
-See the DEVICE function for how to read data from the Wii Classic.
+WII CLASSIC CLOSE   WII CLOSE           WII NUNCHUCK OPEN
+WII CLASSIC OPEN    WII NUNCHUCK CLOSE  WII OPEN
 
-WII [CLASSIC] CLOSE
-
-CLOSE will stop the background polling and disable any interrupt specified
-
-See also: DEVICE
+List them all with:  HELP WII*
 
 ~WII CLASSIC
-WII CLASSIC is the first word of several entries:
+Several entries begin with WII CLASSIC:
 
-WII CLASSIC OPEN
+WII CLASSIC CLOSE  WII CLASSIC OPEN
 
 List them all with:  HELP WII CLASSIC*
+
+~WII CLASSIC CLOSE
+WII CLASSIC CLOSE
+
+Described with the rest of its family:  HELP WII CLOSE
 
 ~WII CLASSIC OPEN
 WII CLASSIC OPEN interrupt_handler [, button_mask]
@@ -16784,8 +18911,15 @@ Errors:
 
 Full details: Game_Input_Devices_Manual.pdf
 
+~WII CLOSE
+WII CLOSE
+or
+WII CLASSIC CLOSE
+
+CLOSE will stop the background polling and disable any interrupt specified
+
 ~WII NUNCHUCK
-WII NUNCHUCK is the first word of several entries:
+Several entries begin with WII NUNCHUCK:
 
 WII NUNCHUCK CLOSE  WII NUNCHUCK OPEN
 
@@ -16807,6 +18941,22 @@ found. If found the firmware will sample the Wii data in the background at a
 rate of 50Hz. If an optional user interrupt is specified this will be
 triggered if either of the buttons changes (both on and off)
 See the DEVICE function for how to read data from the Wii Nunchuck.
+
+See also: DEVICE
+
+~WII OPEN
+WII OPEN [,interrupt]
+or
+WII CLASSIC OPEN [,interrupt]
+
+Opens a WII Classic controller and implements background polling of the
+device.  The Wii Classic must be wired to the pins specified by OPTION SYSTEM
+I2C which is a prerequisite.
+Open attempts to talk to the Wii Classic and will return an error if not
+found. If found the firmware will sample the Wii data in the background at a
+rate of 50Hz. If an optional user interrupt is specified this will be
+triggered if any of the buttons changes (both on and off)
+See the DEVICE function for how to read data from the Wii Classic.
 
 See also: DEVICE
 
@@ -16862,6 +19012,17 @@ it works through transient BLE hiccups.
 
 Full details: PicoMiteBT.pdf
 
+~XMODEM CRUNCH
+XMODEM CRUNCH
+
+Described with the rest of its family:  HELP XMODEM SEND
+
+~XMODEM RECEIVE
+XMODEM RECEIVE
+XMODEM RECEIVE file$
+
+Described with the rest of its family:  HELP XMODEM SEND
+
 ~XMODEM SEND
 XMODEM SEND
 or
@@ -16915,11 +19076,23 @@ removed: use ZMODEM".  The ZMODEM command does the same job faster and also
 recovers from transmission errors.
 
 ~ZMODEM
-ZMODEM is the first word of several entries:
+Several entries begin with ZMODEM:
 
-ZMODEM SEND
+ZMODEM CRUNCH   ZMODEM RECEIVE  ZMODEM SEND
 
 List them all with:  HELP ZMODEM*
+
+~ZMODEM CRUNCH
+ZMODEM CRUNCH
+
+Described with the rest of its family:  HELP ZMODEM SEND
+
+~ZMODEM RECEIVE
+ZMODEM RECEIVE
+ZMODEM RECEIVE file$
+ZMODEM RECEIVE "*"
+
+Described with the rest of its family:  HELP ZMODEM SEND
 
 ~ZMODEM SEND
 ZMODEM SEND

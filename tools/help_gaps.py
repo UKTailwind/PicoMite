@@ -122,7 +122,7 @@ def scan(help_path):
     tokens = firmware_tokens(os.path.join(ROOT, "AllCommands.h"))
     families = {t.split()[0] for t in tokens}
     topics = {l[1:].rstrip().upper()
-              for l in open(help_path, encoding="ascii").read().split("\n")
+              for l in open(help_path, encoding="cp437").read().split("\n")
               if l.startswith("~")}
     missing = {}
     for path in sources():

@@ -46,6 +46,7 @@ SECTIONS = [
     (21, "COMMAND", 0),
     (22, "FUNCTION", 0),
     (23, "OBSOLETE", 0),
+    (25, "COMMAND", 0),        # Appendix B: I2C SLAVE, which the listing only names
 ]
 
 WRAP = 78          # body text wrap column
@@ -356,8 +357,46 @@ class Topic(object):
         self.sections[-1] = (s + list(syn), d + list(desc))
 
 
-def harvest(path):
+# "real! = MATH(C_REAL complex%) imag! = MATH(C_IMAG complex%)": what is named
+# is the function on the right, and a line can hold several
+ASSIGNED = re.compile(
+    r"([a-z]\w*[%!$]\s*=\s*([A-Z][A-Z0-9.]*\([A-Z][A-Z0-9_]*)[^)]*\)?)")
+
+
+def form_names(line, families):
+    """What one syntax line of a name cell documents, as (name, its syntax):
+    nothing for a line that only goes on with the one above it, an "or" or a
+    heading."""
+    s = fold_ascii(line).strip()
+    names = [(n + ")", syn) for syn, n in ASSIGNED.findall(s)]
+    if not names and re.match(r"[A-Z][A-Z0-9.$]*(?![a-z])", s):
+        names = [(canon_name(s), line)]
+    return [(n, syn) for n, syn in names if n and (n.startswith("MM.")
+            or n.split("(")[0].split()[0] in families)]
+
+
+def form_stubs(group, primary, section, families):
+    """A stub for each other form that a group of syntax lines has.
+
+    GIT CLONE, STATUS, PULL, PUSH, LOG and CLOSE have no blank line between
+    them in the manual, so they are one topic, named by its first line. Until
+    30 December 2026 the names of the other 131 such lines found nothing."""
+    out = []
+    for line in group:
+        for name, syntax in form_names(line, families):
+            if name == primary:
+                continue
+            s = Topic(name, section)
+            s.add([syntax], [])
+            s.stub_for = primary
+            out.append(s)
+    return out
+
+
+def harvest(path, tokens_path=None):
     doc = Document(path)
+    families = {t.split()[0] for t in
+                firmware_tokens(tokens_path or os.path.join(ROOT, "AllCommands.h"))}
     topics = []
     stats = {"rows": 0, "aligned": 0, "merged": 0}
     for ti, section, skip in SECTIONS:
@@ -381,10 +420,13 @@ def harvest(path):
                         host = prev or (topics[-1] if topics else None)
                         if host is not None:
                             host.extend_last(ng, dg)
+                            if not ng[0].strip().lower().startswith("example"):
+                                topics.extend(form_stubs(ng, host.name, section, families))
                         continue
                     t = Topic(name, section)
                     t.add(ng, dg)
                     topics.append(t)
+                    topics.extend(form_stubs(ng, name, section, families))
                     prev = t
             else:
                 # Several syntax forms sharing one description (or a group Word
@@ -406,12 +448,13 @@ def harvest(path):
                 topics.append(t)
                 for g in ngroups:
                     nm = canon_name(g[0])
-                    if not nm or nm == primary:
-                        continue
-                    s = Topic(nm, section)
-                    s.add(g, [])
-                    s.stub_for = primary
-                    topics.append(s)
+                    if nm and nm != primary:
+                        s = Topic(nm, section)
+                        s.add(g, [])
+                        s.stub_for = primary
+                        topics.append(s)
+                    topics.extend(s for s in form_stubs(g[1:], primary, section, families)
+                                  if s.name != nm)
     return topics, stats
 
 
@@ -485,6 +528,9 @@ NOT_A_MANUAL = (
     # the programs that come with the firmware (PicoMite_App_User_Guide.md),
     # not MMBasic: Hexen's "As Heretic's, with these:" became the topic ~AS
     "app_user_guide",
+    # what the next release's notes will say (LOAD_FONT.md, LPT1_Printer.md):
+    # the commands themselves are in the User Manual
+    "load_font", "lpt1_printer",
     # studies and measurements of an app (Internet_Radio_Study.md): its
     # "Step 1: the decoders timed" became the topic ~STEP, its Bluetooth
     # review ~BLUETOOTH
@@ -846,6 +892,54 @@ def add_extra_topics(doc, by_name):
         by_name[name.upper()] = t
 
 
+# A line of Appendix H: the command without its TURTLE, a tab, its short name if
+# it has one, and what it does.
+#     FORWARD distance<tab>(FD)  - Move forward by distance pixels
+TURTLE_RE = re.compile(r"^([A-Z]+(?: [A-Z]+)*)\b([^\t]*?)\s*(?:\(([A-Z]+)\))?\s+- (.+)$")
+
+
+def add_turtle(doc, by_name):
+    """A topic for each TURTLE command, from the list in Appendix H."""
+    host = by_name.get("TURTLE")
+    paras, inside, group, seen = [], False, None, 0
+    for p in doc.paragraphs:
+        if p.style.name == "Heading 1":
+            inside = "Turtle Graphics" in p.text
+        elif inside:
+            paras.append(p.text.strip())
+    patterns = [x for x in paras if re.match(r"\d+: ", x)]
+    index = []
+    for x in paras:
+        m = TURTLE_RE.match(x)
+        if not m:
+            if x.endswith("Commands"):
+                group = x
+            continue
+        name, args, short, what = m.groups()
+        full = "TURTLE " + name
+        t = Topic(full, "COMMAND")
+        syntax = [full + args]
+        if short:
+            syntax += ["or", "TURTLE %s%s" % (short, args)]
+        t.add(syntax, [what[0].upper() + what[1:] + "."]
+              + (["", *patterns] if name == "FILL PATTERN" else []))
+        by_name.setdefault(full, t)
+        if short and "TURTLE " + short not in by_name:
+            s = Topic("TURTLE " + short, "COMMAND")
+            s.add(["TURTLE %s%s" % (short, args)], [])
+            s.stub_for = full
+            by_name["TURTLE " + short] = s
+        if group:
+            index += ["", group + ":"]
+            group = None
+        index.append("  %-34s%s" % (name + args, short or ""))
+        seen += 1
+    if seen < 30:
+        sys.exit("Appendix H: only %d TURTLE commands found" % seen)
+    host.add([], ["Its commands, each after the word TURTLE, and their short names:"]
+             + index)
+
+
 # Firmware tokens that are parts of a statement or operators rather than topics
 # in their own right.  Mapped by hand because guessing gets them wrong.
 KEYWORD_ALIASES = {
@@ -962,6 +1056,31 @@ def add_token_aliases(by_name, tokens, hidden=()):
         else:
             gaps.append(tk)
     return gaps
+
+
+def add_prefixes(by_name):
+    """HELP ON ERROR, HELP WEB MQTT, HELP OPTION COMPILE: the first words of
+    several entries, which are no entry themselves, list them. Those of one
+    entry of the User Manual (HELP OPTION RTC) lead to it."""
+    found = OrderedDict()
+    for t in list(by_name.values()):
+        if t.name.upper().startswith("MM.") or t.always:
+            continue
+        words = t.name.split("(")[0].split() if "(" in t.name else t.name.split()
+        for k in range(1, len(words)):
+            head = " ".join(words[:k])
+            if head.upper() not in by_name:
+                found.setdefault(head, []).append(t)
+    for head, topics in found.items():
+        t = Topic(head, topics[0].section)
+        t.add([head], [])
+        if len(topics) > 1:
+            t.family = sorted((x.name for x in topics), key=str.upper)
+        elif topics[0].source:
+            continue                # a line of an example, more often than not
+        else:
+            t.stub_for = topics[0].stub_for or topics[0].name
+        by_name[head.upper()] = t
 
 
 SEEALSO_RE = re.compile(
@@ -1120,7 +1239,7 @@ def build_blocks(by_name, short=False, tiny=False):
             continue
         body = []
         if t.family:
-            body.append("%s is the first word of several entries:" % t.name)
+            body.append("Several entries begin with %s:" % t.name)
             body.append("")
             body.extend(index_body("", t.family)[2:])
             body.append("")
@@ -1191,9 +1310,10 @@ def main():
     ap.add_argument("--json", help="also write the harvested corpus as JSON")
     args = ap.parse_args()
 
-    topics, stats = harvest(args.manual)
+    topics, stats = harvest(args.manual, args.tokens)
     by_name = merge(topics)
     add_extra_topics(Document(args.manual), by_name)
+    add_turtle(Document(args.manual), by_name)
     add_handwritten(by_name)
     documented = set(by_name)
     hidden = internal_tokens(os.path.join(ROOT, "core", "MMBasic.c"),
@@ -1205,6 +1325,7 @@ def main():
     gaps = []
     if args.tokens and os.path.exists(args.tokens):
         gaps = add_token_aliases(by_name, firmware_tokens(args.tokens), hidden)
+    add_prefixes(by_name)
     add_seealso(by_name)
 
     default = "help.txt"

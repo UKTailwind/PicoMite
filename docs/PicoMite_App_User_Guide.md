@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a Game Boy and Game Boy Color emulator, a BBC Micro emulator, a ZX Spectrum emulator, a ZX81 and ZX80 emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a Game Boy and Game Boy Color emulator, a BBC Micro emulator, a ZX Spectrum emulator, a ZX81 and ZX80 emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, printing on a network printer, TrueType fonts for MMBasic, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -36,6 +36,8 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Internet Radio for the PicoCalc | The same stations and podcasts, with screens made for the PicoCalc's panel and keyboard | B:/radiocalc |
 | The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style | B:/orchestra |
 | Text to Speech | Says what you type, or a text file, in six voices, and MMBasic's PLAY TTS command does it from your program | B:/tts |
+| Printing | Prints text, listings and pictures on a network printer, and is what MMBasic's `OPEN "LPT1:"` prints with. It is not in the V8.00.00RC9 zip: see its chapter | B:/printer |
+| TrueType Fonts | The module and four fonts for MMBasic's LOAD FONT, TEXT and FONT commands. It is not in the V8.00.00RC9 zip: see its chapter | B:/ttf |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 | Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
@@ -49,12 +51,12 @@ The programs run on five builds of the firmware, each with PSRAM:
 | Firmware | Boards | What runs |
 |---|---|---|
 | PicoMitePC3 | The PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc | All of them but radiocalc.app, which is for the PicoCalc only. The Wi-Fi is the PicoComputer 3's module, or a USB Wi-Fi adapter on the PicoComputer 2 and the RP2350pc, which have no module |
-| PicoMiteHDMIUSB | A board with HDMI and PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN` | All but those that need Wi-Fi: curl, the internet radio, roms.bas and GIT. The Amiga Player has not been tried |
+| PicoMiteHDMIUSB | A board with HDMI and PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN` | All but those that need Wi-Fi: curl, the internet radio, printer.app, roms.bas and GIT. The Amiga Player has not been tried |
 | PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them but radiocalc.app: it is the PicoMiteHDMIUSB with Wi-Fi, from V8.00.00RC7. The Amiga Player has not been tried |
 | PicoMitePicoCalc | The PicoCalc | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra (see *The PicoCalc*). The Amiga Player has not been tried |
 | WebMiteRP2350USB | An RP2350B board with Wi-Fi and PSRAM, an LCD panel and a USB keyboard | As the PicoCalc, but not radiocalc.app, with a buffered panel (see below) |
 
-The programs that need Wi-Fi, curl, the internet radio, roms.bas and GIT, need `OPTION WIFI` set too. A USB Wi-Fi adapter is a Raspberry Pi Pico W or Pico 2 W running the adapter's firmware, which comes with the PicoMite's, plugged into the board's USB host port: the PicoMite User Manual's *The USB Wi-Fi Adapter* says how to make one. To a program it is the same as the module. curl and the internet radio have been run through one on a PicoComputer 2, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3. The PicoMiteHDMIUSBWEB finds a PicoComputer 2's PSRAM at its first start and enables it; on the original PicoComputer, which has none, it has Wi-Fi but cannot run the programs.
+The programs that need Wi-Fi, curl, the internet radio, printer.app, roms.bas and GIT, need `OPTION WIFI` set too. A USB Wi-Fi adapter is a Raspberry Pi Pico W or Pico 2 W running the adapter's firmware, which comes with the PicoMite's, plugged into the board's USB host port: the PicoMite User Manual's *The USB Wi-Fi Adapter* says how to make one. To a program it is the same as the module. curl and the internet radio have been run through one on a PicoComputer 2, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3. The PicoMiteHDMIUSBWEB finds a PicoComputer 2's PSRAM at its first start and enables it; on the original PicoComputer, which has none, it has Wi-Fi but cannot run the programs.
 
 The **WebMiteRP2350USB** firmware, new in V8.00.00RC2, is for an RP2350B board with Wi-Fi and PSRAM, such as the Pimoroni Pico Plus 2 W, with an LCD panel in place of HDMI and a USB keyboard. A program that has a screen needs a buffered panel there: an `OPTION LCDPANEL` type whose name ends in `BUFF`. The internet radio and the Commodore 64 have been run on it; this guide's other chapters were written on the other boards. With firmware newer than V8.00.00RC2 it sets its clock by NTP as it starts, as the PicoCalc does (see *The Clock* in the PicoCalc chapter). Like the PicoCalc, it cannot run the BBC Micro, CP/M, the TRS-80 or The Maximite Orchestra, which need MODE 3, 640 pixels across.
 
@@ -83,6 +85,8 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 and the PicoMitePicoCalc |
+| Printing | It has been used with V8.00.00RC9, on the PicoMitePC3 and the PicoMitePicoCalc. `OPEN "LPT1:"` needs firmware later than V8.00.00RC9 |
+| TrueType Fonts | Later than V8.00.00RC9. They have been tried on the PicoMitePC3 and the PicoMitePicoCalc |
 | ZX81 and ZX80 | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
 | Game Boy | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
@@ -198,6 +202,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | Internet Radio, and its version for the PicoCalc | Q, or Ctrl-C |
 | The Maximite Orchestra | Its Quit button, which asks first if anything is not saved, or Ctrl-C, which does not |
 | tts.app | It ends when it has said its text. When you type what it says, Esc with nothing being said, `/quit`, or Ctrl-C at any time |
+| printer.app | It ends when the printer has everything. Ctrl-C stops it |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
 | nn_digits.bas, nn_xor.bas | Q, or Ctrl-C; nn_xor.bas waits for a key at the end |
@@ -238,7 +243,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **Sound.** The programs play their sound through `OPTION AUDIO`'s output, as MMBasic does: PWM, an SPI DAC or I2S, and on the PicoMitePC3, from V8.00.00RC7, a Bluetooth speaker (`OPTION AUDIO BLUETOOTH`). A program's sound does not go to a VS1053. Nor does `PLAY TTS`. The PicoComputer 3's module shares one radio between the Wi-Fi and Bluetooth, so a program that plays from the internet, such as the internet radio, needs a USB Bluetooth dongle for the speaker (the PicoMite User Manual's *A USB Bluetooth Dongle*); the internet radio has been played that way on a PicoComputer 2.
 
-**The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
+**The network.** curl, the internet radio, printer.app and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
 **Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. The ZX81 puts its Z80 emulation there, which with its stack takes about 58 KB, and its sound needs 8 KB more. The Game Boy puts its processor, its screen and their memory there, which with its stack take about 78 KB, and its sound needs 8 KB more. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. Text to speech keeps the fastest part of its engine there, which with its stack and its sound takes about 88 KB. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
 
@@ -300,6 +305,8 @@ So there is nothing to set before running the programs: copy them to the SD card
 | Internet Radio for the PicoCalc | Yes, with Wi-Fi: it is made for it, with larger text and the F keys' uses shown above them (see *Internet Radio for the PicoCalc*) |
 | The Maximite Orchestra | No: it needs a screen 640 pixels across, and a touch screen or a mouse |
 | Text to Speech | Yes, both `PLAY TTS` and tts.app |
+| Printing | Yes, with Wi-Fi |
+| TrueType Fonts | Yes |
 | SQL | Yes |
 | zip, unzip, gzip, tar | Yes |
 | Neural Networks | Not tried: the programs were written for a 640x480 screen |
@@ -3216,6 +3223,279 @@ The memory stays taken until `PLAY TTS CLOSE`, `RUN` or `NEW`. With less than ab
 | Not enough memory | Type `NEW` and try again. In a program, use `PLAY TTS` before the program takes most of the memory for its arrays |
 | Too much is waiting to be said | Wait until some of it has been said, or give a long text as a file |
 
+## Printing
+
+`printer.app` prints text files, BASIC listings and pictures (JPG, PNG and BMP) on a printer that is on your network, on plain paper, A4 or US letter. MMBasic's `OPEN "LPT1:"` prints with it from your own program. Text has 80 columns and is printed in black, with 62 lines on an A4 page or 58 on a letter one. Pictures are printed in colour, except on a laser printer that takes PCL.
+
+It needs a firmware that runs programs and has Wi-Fi, with `OPTION WIFI` set: the PicoMitePC3, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB. It has been used on a PicoComputer 3 and a PicoCalc. It is not in the V8.00.00RC9 zip, but has been posted by itself on the Back Shed forum.
+
+These printers have printed with it so far:
+
+<!-- widths: 45,55 -->
+| Printer | Printed |
+|---|---|
+| Epson Stylus Photo PX720WD | Text and pictures; by LPR too; text on both sides with `-p escp2` |
+| Epson ET-7700 | Text and pictures; by LPR and AirPrint too; both sides |
+| Epson Expression Home XP-3100 | Text and pictures |
+| HP Color LaserJet Pro M252n | Text and pictures: in colour by AirPrint, in black by PCL |
+| HP ENVY 6400 series | Text and pictures, by AirPrint |
+| Canon PIXMA TS8351a | Text and pictures, by AirPrint; both sides |
+| Lexmark C431adw | Text and pictures in colour; both sides |
+
+### Setting the Printer
+
+Copy the `printer` folder to the root of the SD card (`B:/printer`), or to `A:/printer`. Then give the printer's address, once. It is kept in `printer.cfg` beside the program:
+
+```
+RUN "B:/printer/printer.app", "-a 192.168.1.20"
+```
+
+The address is in the printer's network settings menu, or in your router's list of devices. It is best to have the router always give the printer the same one. What to put before it depends on the printer:
+
+<!-- widths: 60,40 -->
+| Your printer | What to give the program |
+|---|---|
+| An Epson inkjet that takes ESC/P-R | `-a 192.168.1.20` |
+| Any make that has AirPrint or IPP Everywhere (most sold since about 2012) | `-a ipp:192.168.1.20` |
+| A laser printer that takes PCL 5e, as most that say PCL 6 do: HP LaserJet 4 and later, and many others | `-p pcl -a 192.168.1.20` |
+| An older LaserJet, a 4L, or one with little memory: it prints at 300 dpi instead of 600 | `-p pcl300 -a 192.168.1.20` |
+| One that takes LPR. If its queue has a name, put it after the address, as in `lpr:192.168.1.20/auto` | `-a lpr:192.168.1.20` |
+
+For US letter paper type `RUN "B:/printer/printer.app", "-s letter"` once as well. `-s a4` puts A4 back.
+
+**AirPrint.** The program asks the printer what it takes before each job, and says the printer's name, the kind of page and the resolution it has chosen. A printer that takes only encrypted connections cannot be used, and the program says so. Look in the printer's own web page for a setting that allows others. On an Epson it is "Allow Non-secure Communication", with the IPP settings. An Epson inkjet can usually be used without `ipp:` instead.
+
+**LPR** has to be told how long a job is before it starts, so the program works through the job twice, and says it is measuring it the first time.
+
+### Printing a File
+
+```
+RUN "B:/printer/printer.app", "listing.bas"
+RUN "B:/printer/printer.app", "photo.jpg"
+RUN "B:/printer/printer.app", "-w 100 photo.jpg"
+```
+
+What a file holds decides how it is printed, not its name. Several files can be given, with spaces between. They are printed as one job, each starting on a new page, and text and pictures can be mixed. Options go before the names, inside the same quotes:
+
+<!-- widths: 20,80 -->
+| Option | Meaning |
+|---|---|
+| -a ADDRESS | The printer's address or name, kept for the next time. `ipp:ADDRESS` for AirPrint, `lpr:ADDRESS` for LPR |
+| -s SIZE | The paper: `a4` or `letter`. Kept for the next time |
+| -d | On both sides of the paper, turned over like a book |
+| -ds | On both sides, turned over at the short edge like a notepad |
+| -p pcl | A laser printer that takes PCL, at 600 dpi (`-p pcl300`: at 300 dpi). Kept for the next time |
+| -p escp2 | An Epson that turns the paper over only for ESC/P2: see below. Kept for the next time |
+| -p escpr | Any other Epson, as at first |
+| -w MM | Pictures are printed this many millimetres wide (5 or more) |
+| -l | Pictures are turned a quarter, so that a wide one fills the page |
+| -b | Pictures are printed in black ink only |
+| -o FILE | The job is written to FILE and nothing is printed |
+| -t TITLE | The files are text, whatever is in them, with TITLE in the heading instead of the file's name. One word, but with `LPT1:` it can have spaces |
+| -q | Quiet: a message only if something is wrong |
+| -h | Help |
+
+Ctrl-C stops. The page being printed ends where it is and is let out; an AirPrint printer may give up the whole job.
+
+**Both sides of the paper.** `-d` needs a printer that can turn the paper over by itself. Some Epsons do it only for ESC/P2, the language that Epson's own Windows driver uses; the Stylus Photo PX720WD is one. If `-d` gives you separate sheets, type `RUN "B:/printer/printer.app", "-p escp2"` once. After that `-d` and `-ds` print text only, in black, and jobs on one side are printed as before. `-p escpr` puts it back.
+
+### Printing from a BASIC Program
+
+This needs firmware later than V8.00.00RC9. Open the printer as you would a file. Everything written to it is printed when it is closed:
+
+```
+OPEN "LPT1:" FOR OUTPUT AS #1
+PRINT #1, "Temperature: "; t
+LIST PINS #1
+CLOSE #1
+```
+
+- **Options** go after the colon: `OPEN "LPT1:-d" FOR OUTPUT AS #1` prints on both sides of the paper.
+- **The heading** of each page has the program's name, or `MMBasic` if it is done at the prompt. For another use `-t`: `OPEN "LPT1:-t My results" FOR OUTPUT AS #1`. All the words up to the next option are the title, and its first 38 characters are printed.
+- **A new page** is started by `CHR$(12)`.
+- **CLOSE** waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.
+- **If it cannot be printed** the reason is shown, `CLOSE` gives an error, and the text stays in `printout.txt`, beside `printer.app`.
+- **Nothing is printed** if the program ends without `CLOSE`.
+
+These listings can be sent to it, each with the file number after its name: `LIST ALL`, `LIST PINS`, `LIST OPTIONS`, `LIST VARIABLES`, `LIST TYPE`, `LIST COMMANDS`, `LIST FUNCTIONS`, `LIST COLLISIONS`, `LIST SYSTEM I2C`, `MEMORY`, `OPTION LIST`, `FLASH LIST`, `LIBRARY LIST ALL` and, at the prompt only, `FILES`. `FILES #1` ends the line it is on, so type `CLOSE #1` on the next one.
+
+`LPT1:` takes only text. For a picture, run the program with the picture's name; yours goes on afterwards with its variables kept. This prints the screen:
+
+```
+SAVE IMAGE "B:/screen.bmp"
+RUN "B:/printer/printer.app", "-q -w 150 B:/screen.bmp"
+```
+
+### How It Is Laid Out
+
+- Each page of text has a heading: the file's name, the date and time (if the clock is set), and the page number.
+- A line longer than 80 characters goes on to the next line. It is broken at a space where there is one in its second half. Tabs go to every fourth column.
+- Accented letters are printed from files in Latin-1 or UTF-8. A character the font does not have is printed as `?`.
+- Each picture has a page to itself, in the middle, with no heading. It is as big as fits with its shape kept, unless `-w` says how wide it is to be. The biggest is 204 x 291 mm on A4, and 210 x 273 mm (8.3 x 10.8 inches) on letter; it is a little smaller on a laser printer, and on an AirPrint printer that says it needs wider margins.
+- A photo that the camera marked as taken sideways or upside down is turned the right way up.
+- Any size of picture can be printed: one much larger than memory is read a part at a time. A small one is made bigger by repeating its dots, so a screen shot keeps its sharp edges. Only an interlaced PNG and a compressed BMP have to be held whole, so a very large one may be refused for want of memory.
+
+### If It Does Not Print
+
+<!-- widths: 38,62 -->
+| Message | What to do |
+|---|---|
+| no Wi-Fi network is joined | Set the network with `OPTION WIFI` |
+| no answer, or nothing there | The printer is off, asleep, or has another address. Try once more, then switch the printer off and on: some lose the Wi-Fi in their sleep. If its address has changed, use `-a` again |
+| it is this computer's own address | Give the printer's address, not the one that the board says is its own when it joins the Wi-Fi |
+| refused | That address is not a printer that takes jobs that way, or it is busy. Try `ipp:` or `lpr:` before the address |
+| it takes only encrypted connections | See *AirPrint* above |
+| it did not answer as an AirPrint printer does | Leave out `ipp:`, or try `lpr:` |
+| will not take a job for a queue called lp | The printer's queue has another name: `-a lpr:ADDRESS/NAME` |
+| the printer has taken nothing for a minute | Look at the printer: paper, ink or a jam. It goes on when that is put right |
+| it took the job, but did not finish its answer | Most likely everything is printed: look whether the last page is there |
+| it took the job, but broke the connection, or the printer broke it at the end of the job | The last part may be missing, or all of a short job: look at the paper, and print it again if so |
+
+With a plain address (port 9100) the printer does not say that it has the job. If it is switched off, or loses its network, just as the last part is sent, the program cannot tell, and says that the job was sent. With `ipp:` or `lpr:` the printer answers for it.
+
+## TrueType Fonts
+
+MMBasic can write with TrueType fonts, the .ttf files that a PC uses: any size from 6 to 250 pixels, with smooth edges, in any colour and over any picture. LOAD FONT, TEXT, FONT and PRINT do it; there are no new commands to learn but FONT CLOSE.
+
+```
+LOAD FONT "DejaVuSans"
+TEXT 160, 100, "Hello", "CM", 8, 60, RGB(yellow), -1
+```
+
+### What It Needs
+
+Firmware later than V8.00.00RC9 (PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB), and the folder `ttf` of the programs zip that comes with it, copied to the SD card as `B:/ttf` (or to `A:/ttf`, where the module is looked for first). It holds the module `ttf.mod`, which draws the letters, and four free fonts:
+
+<!-- widths: 35,65 -->
+| File | What it is |
+|---|---|
+| `DejaVuSans.ttf` | Plain letters, each of its own width |
+| `DejaVuSans-Bold.ttf` | The same, bold |
+| `DejaVuSerif.ttf` | Letters with serifs, each of its own width |
+| `DejaVuSansMono.ttf` | Letters all of one width |
+
+Other .ttf files can be put there too, if their licence lets you. OpenType fonts whose files end in .otf cannot be used.
+
+`RUN "B:/ttf/ttfdemo.bas"` shows what can be done. A key goes on to the next page, and so do 10 seconds. On HDMI it uses MODE 4, and `RUN "B:/ttf/ttfdemo.bas", "3"` shows it in MODE 3, 640x480 in 16 colours (2 and 5 can be given too).
+
+### Loading a Font
+
+```
+LOAD FONT file$ [, [#]font [, size [, smooth]]]
+```
+
+- `file$`: a name with no folder is looked for in the current folder, then in `A:/ttf`, then in `B:/ttf`. The `.ttf` can be left out.
+- `font`: its number, 2 to 5 or 8 to 16. It is 8 if none is given. A built-in font with that number comes back when the TrueType one is closed.
+- `size`: the height of its lines in pixels, 6 to 250. It is 20 if none is given.
+- `smooth`: 1 (the default) for smooth edges, 0 for sharp ones.
+
+A font file in MMBasic's own form (.fnt) still loads into font 8 with `LOAD FONT file$`, in place of the one loaded there before.
+
+A font that cannot be loaded leaves the one that had its number. A TrueType font stays loaded until FONT CLOSE, the next RUN, CHAIN or NEW, or EDIT or FILES at the prompt. That is the same for one loaded in a program and one loaded at the command prompt.
+
+**Fixed or proportional letters.** There is no setting for this: it is how the font is made. Load `DejaVuSansMono` for letters that are all of one width, or one of the others for letters that each have their own.
+
+### Writing with It
+
+```
+TEXT x, y, text$ [, align$] [, font] [, size] [, colour] [, background]
+FONT [#]font [, size]
+```
+
+- `font` can be the font's name in quotes in place of its number: `TEXT 160, 20, t$, "CT", "DejaVuSerif", 48`. If the font is not loaded yet, this loads it, as the first free number from 10 to 16.
+- `size` from 1 to 5 multiplies the size that the font was loaded with, and 6 to 250 is the height in pixels. Left out, it is the size it was loaded with (in TEXT, the size that FONT gave if it is the current font).
+- `background` of -1 draws only the letters, over what is on the screen, their edges mixed with it. (A panel that cannot be read back gets a black background, as with the built-in fonts.)
+- The alignments and turns of TEXT (`"CM"`, `"LTU"` and so on) work as they do with the built-in fonts.
+
+After FONT, PRINT writes with the font too, and so do the GUI controls that are made after it:
+
+- A comma goes to the next stop. The stops are eight widths of "0" apart, so columns line up.
+- TAB(n) and spaces do not make columns with a proportional font, as they count characters. Use commas, PRINT @ or DejaVuSansMono.
+- A line that is too long goes on to the next one, before the character that does not fit.
+- FILES in a program goes back to font 1, as it does from a built-in font. The TrueType font is still loaded.
+- What is typed to INPUT and LINE INPUT appears in the prompt's font.
+
+FONT at the command prompt takes built-in fonts only. TEXT works there with any.
+
+### How Wide Is It?
+
+```
+MM.INFO(TEXT WIDTH text$ [, font [, size]])
+MM.INFO(TEXT FIT text$, pixels [, font [, size]])
+```
+
+The first is the width of the text in pixels. The second is how many of its characters go into that many pixels, up to the end of a word if there is one. They work with the built-in fonts too. This sets a paragraph:
+
+```
+DO WHILE t$ <> ""
+  n = MM.INFO(TEXT FIT t$, 300, 8, 24)
+  TEXT 20, y, LEFT$(t$, n), "LT", 8, 24, RGB(white), -1
+  t$ = MID$(t$, n + 1)
+  y = y + 24
+LOOP
+```
+
+### Accents and Other Letters
+
+MMBasic keeps only the plain characters of a program's own text, so é or ° between quotes in a program does not arrive as it was typed. Give its number instead, with CHR$ or, after OPTION ESCAPE, with a backslash and three figures:
+
+```
+TEXT 10, 10, "21.5" + CHR$(176) + "C", "LT", 8
+OPTION ESCAPE
+TEXT 10, 50, "21.5\176C, 4.50 \128, caf\233", "LT", 8
+```
+
+<!-- widths: 17,17,17,17,16,16 -->
+| Sign and number | | | | | |
+|---|---|---|---|---|---|
+| ° 176 | euro 128 | £ 163 | © 169 | ± 177 | µ 181 |
+| é 233 | è 232 | ê 234 | à 224 | ç 231 | ñ 241 |
+| ä 228 | ö 246 | ü 252 | ß 223 | å 229 | ø 248 |
+| ½ 189 | ² 178 | × 215 | ÷ 247 | dash 150 | bullet 149 |
+
+These are the numbers of Windows-1252. Text that a program reads from a file or gets from the network may be in UTF-8 too: a string whose bytes are all valid UTF-8 is shown as that, with every letter that the font has.
+
+### If Something Is Wrong
+
+- */ttf/ttf.mod is not on A: or B:*: the `ttf` folder of the programs zip is not on either drive.
+- *TrueType fonts need PSRAM*: the board has none, or it is not enabled (OPTION PSRAM PIN).
+- *That font number is the prompt's*: it is the font of the command prompt. Give the TrueType font another number.
+
+### Closing a Font
+
+```
+FONT CLOSE [#]font | name$ | ALL
+```
+
+This gives its memory back.
+
+### Memory
+
+All of it is in the PSRAM: none of the memory inside the chip, which fast programs need, is used. A font takes the size of its file (340 to 760 KB for the four here), and the same file loaded under two numbers takes it once. The module takes about 400 KB with the memory that it works in.
+
+LOAD CONTEXT closes the fonts if any has been loaded or closed since the SAVE CONTEXT.
+
+### Colours
+
+The more colours a mode has, the smoother the edges. On HDMI they are sharp in MODE 1 (two colours) and MODEs 2 and 3 (16 colours), a little smooth in MODE 5 (256) and smooth in MODE 4 (32768). A panel shows them as smooth as its own colours let it.
+
+In a layer (FRAMEBUFFER LAYER) the edges of the letters are not mixed with the colour that is clear.
+
+### Speed
+
+The time to write a line of 30 letters, 16 pixels high, in milliseconds (a PC3 at 315 MHz with 640x480 HDMI, and a PicoCalc at 436 MHz):
+
+<!-- widths: 25,28,25,22 -->
+| Screen | TrueType, on a colour | Over a picture (-1) | Built-in font 4 |
+|---|---|---|---|
+| MODE 1 | 1.2 | 0.6 | 0.9 |
+| MODEs 2 and 3 | 1.2 | 0.6 | 0.9 |
+| MODE 4 | 0.7 | 0.7 | 0.8 |
+| MODE 5 | 0.6 | 0.7 | 0.8 |
+| PicoCalc | 2.0 | 1.9 | 0.3 |
+
+The first use of each letter at a size takes longer. Letters over 64 pixels high are drawn afresh each time.
+
 ## Archives: zip, unzip, gzip and tar
 
 Four programs for archives and compressed files, named after the tools they copy and taking the commonest of those tools' options: zip and unzip for .zip files, gzip for .gz, and tar for .tar and .tar.gz (or .tgz). With them you can unpack a .zip or .tar.gz you have downloaded (with curl, say), put a whole drive into one file as a backup, or squeeze a big log file.
@@ -3726,6 +4006,14 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 ### Text to Speech
 
 `tts.app`, `tts.mod` and the six voices: SVOX PicoTTS, copyright (C) 2008-2009 SVOX AG, the Apache License 2.0 (`PicoTTS-NOTICE.txt`). Its source is github.com/ihuguet/picotts at the commit named in `apps/tts/make.py` of the firmware's repository, with the patches in `apps/tts/patches`. The rest, whose source is in `apps/tts` too, is under the MIT licence.
+
+### Printing
+
+`printer.app`: the MIT licence, with its source in `apps/printer` of the firmware's repository. It is based in part on the work of the Independent JPEG Group (libjpeg 9f, `libjpeg-README.txt`), and uses libpng 1.6.59 (`libpng-LICENSE.txt`) and zlib 1.3.1 (`zlib-LICENSE.txt`). Its font is DejaVu Sans Mono (`DejaVu-LICENSE.txt`).
+
+### TrueType Fonts
+
+`ttf.mod`: FreeType 2.15.0 (www.freetype.org), under the FreeType License, with the module under the firmware's licence. Its source is `apps/ttf` in the firmware's repository. The DejaVu fonts are by the DejaVu Fonts team, from Bitstream Vera, and are free to use and pass on. The licences are in the `ttf` folder (`LICENSE-FreeType.txt` and `LICENSE-DejaVu.txt`).
 
 ### zip, unzip, gzip and tar
 
