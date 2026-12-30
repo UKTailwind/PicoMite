@@ -1092,8 +1092,16 @@ extern uint32_t core1stack[];
 unsigned char FunKey[NBRPROGKEYS][MAXKEYLEN + 1]; // data storage for the programmable function keys
 #endif
 
-uint32_t DefinedSubFunMem;   // A call's arguments are being processed, in case of an error: 1 by DefinedSubFun, 2 by a compiled call (core/Stream.c), which has no argument block
+uint32_t DefinedSubFunMem;   // A call's arguments are being processed, in case of an error: DefinedSubFun's argument block, or 2 by a compiled call (core/Stream.c), which has none
 int DefinedSubFunLocalIndex; // Records LocalIndex at start of DefinedSubFun in case of an error
+int SkipLevels;              // what an error that is skipped puts back: g_LocalIndex | gosubindex << 16 of the statement (-1: they are as
+                             // error() left them, and right).  Each ExecuteProgram has its own: it keeps the outer one's meanwhile
+static void SetCall(uint32_t mem);
+// A call whose arguments are being read can be an argument itself, a(f(1), g(2)): its block keeps the two values above
+// of the call it is in, which are put back when its own arguments are done, and error() undoes each call of the chain
+// (it undid the innermost only, and none after an argument's FUNCTION had been called: under ON ERROR SKIP the SUB
+// returned twice, and its second END SUB cleared the program's variables; 30 Dec 2026). A body starts with none:
+// ExecuteProgram, whose ON ERROR SKIP catches the body's errors.  (As the CMM2's.)
 /* Characters that can appear inside a numeric literal: 0-9 . + - E e.
    This sits on the hottest path in the interpreter - getvalue() scans every
    numeric literal each time an expression is evaluated - so the test must
@@ -2772,18 +2780,37 @@ static double __not_in_flash_func(fast_strtod)(const char *s)
 int ExecDepth, ErrorSkipDepth;
 void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
 {
-    int i, SaveLocalIndex = 0;
-    int MyDepth = ++ExecDepth;
+    int i;                     // (every byte here is one a level of FUNCTION recursion)
+    int SaveLevels = SkipLevels;
+    int MyDepth = ++ExecDepth; // (an error skipped to this loop comes back to it)
     jmp_buf SaveErrNext;
+    uint32_t SaveCall = DefinedSubFunMem; // the call this body (a FUNCTION's) is an argument of: an error skipped in the
+    DefinedSubFunMem = 0;                 // body does not undo it
+    SkipLevels = -1;
     unsigned char *line_start = NULL;              // start of current line (T_NEWLINE byte) - Phase B
-    unsigned char line_skip = 0;                   // skip byte for current line - Phase B
     memcpy(SaveErrNext, ErrNext, sizeof(jmp_buf)); // we call ExecuteProgram() recursively so we need to store/restore old jump buffer between calls
     skipspace(p);                                  // just in case, skip any whitespace
 
+    // An error under ON ERROR SKIP or IGNORE comes back here from any statement of this loop, compiled or not. It is
+    // set once, for as long as this loop lives, and not by each statement: ON ERROR can be given by a FUNCTION in a
+    // statement which began without it, and an error can come after a statement, from the checks below
+    if (setjmp(ErrNext) != 0)
+    {
+        if (SkipLevels != -1)
+        {
+            g_LocalIndex = SkipLevels & 0xFFFF; // restore so that we can clean up any memory leaks
+            gosubindex = SkipLevels >> 16;      // (a call the statement had begun is over)
+        }
+        ExecDepth = MyDepth; // (the error may have come from a deeper call)
+        ClearTempMemory();
+        line_start = NULL; // (changed since the setjmp)
+        goto tail;         // the statement counts as run
+    }
     while (1)
     {
         if (RBLive && RBInImage(p))
         { // OPTION COMPILE: carry on in the compiled stream, back here where it cannot (see Stream.h)
+            SkipLevels = -1;
             p = RunStream(p);
             if ((p[0] == 0 && p[1] == 0) || (p[0] == 0xff && p[1] == 0xff))
                 break;
@@ -2793,7 +2820,6 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
         if (*p == T_NEWLINE)
         {
             line_start = p;                // Phase B: remember line start for fast comment-line skip
-            line_skip = p[1];              // Phase B: skip byte
             CurrentLinePtr = p;            // and pointer to the line for error reporting
             TraceBuff[TraceBuffIndex] = p; // used by TRACE LIST
             if (++TraceBuffIndex >= TRACE_BUFF_SIZE)
@@ -2832,10 +2858,14 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
                 // line without crossing its T_NEWLINE, and a comment reached
                 // that way (FOR i = 1 TO 3 : ' c) would otherwise skip to the
                 // line after the one last crossed - out of the loop.
-                if (line_start != NULL && line_skip >= 3 && line_skip != T_NEWLINE_SKIP_NONE && line_skip != 0xFF && p > line_start && p < line_start + line_skip && line_start[line_skip] == T_NEWLINE)
+                if (line_start != NULL)
                 {
-                    p = line_start + line_skip;
-                    continue;
+                    int line_skip = line_start[1]; // the skip byte
+                    if (line_skip >= 3 && line_skip != T_NEWLINE_SKIP_NONE && line_skip != 0xFF && p > line_start && p < line_start + line_skip && line_start[line_skip] == T_NEWLINE)
+                    {
+                        p = line_start + line_skip;
+                        continue;
+                    }
                 }
                 nextstmt = cmdline = p + 1;
             }
@@ -2848,12 +2878,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
             skipelement(nextstmt);
             if (*p && *p != '\'')
             {                                  // ignore a comment line
-                SaveLocalIndex = g_LocalIndex; // save this if we need to cleanup after an error
-                                               // Fast path: when OPTION ERROR SKIP/IGNORE is not active (the common case),
-                                               // error() will longjmp to 'mark' rather than to ErrNext, so we can skip the
-                                               // per-statement setjmp. setjmp on Cortex-M saves all callee-saved regs and
-                                               // defeats register allocation across the call, so avoiding it per-statement
-                                               // is a significant win for CPU-bound programs.
+                SkipLevels = g_LocalIndex | (gosubindex << 16); // save these if we need to cleanup after an error
 #define EXEC_ONE_STATEMENT()                                            \
     do                                                                  \
     {                                                                   \
@@ -2892,26 +2917,18 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
         }                                                               \
     } while (0)
 
-                if (OptionErrorSkip == 0)
-                {
-                    // No error trapping active - skip setjmp entirely.
-                    EXEC_ONE_STATEMENT();
-                }
-                else if (setjmp(ErrNext) == 0)
-                { // return to the else leg of this if error and OPTION ERROR SKIP/IGNORE is in effect
-                    EXEC_ONE_STATEMENT();
-                }
-                else
-                {
-                    g_LocalIndex = SaveLocalIndex; // restore so that we can clean up any memory leaks
-                    ExecDepth = MyDepth;           // (the error may have come from a deeper call)
-                    ClearTempMemory();
-                }
+                EXEC_ONE_STATEMENT();
 #undef EXEC_ONE_STATEMENT
-                if (OptionErrorSkip > 0 && OptionErrorSkip < 100000 && ExecDepth <= ErrorSkipDepth)
+            tail:
+                if (OptionErrorSkip)
                 {
-                    OptionErrorSkip--; // if OPTION ERROR SKIP decrement the count - we do not error if it is greater than zero
-                    ErrorSkipDepth = ExecDepth; // (a count left when a FUNCTION returns goes on in its caller)
+                    SkipLevels = g_LocalIndex | (gosubindex << 16); // the statement is over: an error in the checks below
+                                                                    // must not undo its call or its return
+                    if (OptionErrorSkip > 0 && OptionErrorSkip < 100000 && ExecDepth <= ErrorSkipDepth)
+                    {
+                        OptionErrorSkip--; // if OPTION ERROR SKIP decrement the count - we do not error if it is greater than zero
+                        ErrorSkipDepth = ExecDepth; // (a count left when a FUNCTION returns goes on in its caller)
+                    }
                 }
                 if (g_TempMemoryIsChanged)
                     ClearTempMemory(); // at the end of each command we need to clear any temporary string vars
@@ -2931,6 +2948,8 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
             break; // the end of the program is marked by TWO zero chars, empty flash by two 0xff
     }
     memcpy(ErrNext, SaveErrNext, sizeof(jmp_buf)); // restore old jump buffer
+    SetCall(SaveCall);
+    SkipLevels = SaveLevels;
     ExecDepth = MyDepth - 1;
 }
 
@@ -3022,23 +3041,63 @@ union u_argval
 // when an actual arg expression itself calls a user-defined function (e.g.
 // Foo(Bar(x))); the nested call then falls back to individual GetSystemMemory
 // allocations.
-#ifdef rp2350
-static union u_argval s_argval[MAX_ARG_COUNT];
-static int s_argtype[MAX_ARG_COUNT];
-static int s_argVarIndex[MAX_ARG_COUNT];
-static unsigned char s_argbuf1[STRINGSIZE];
-static unsigned char *s_argv1[MAX_ARG_COUNT];
-static unsigned char s_argbuf2[STRINGSIZE];
-static unsigned char *s_argv2[MAX_ARG_COUNT];
-static unsigned char s_argbyref[MAX_ARG_COUNT];
-static bool defsubfun_static_in_use = false;
-#endif
+struct s_callblock
+{
+    union u_argval argval[MAX_ARG_COUNT];
+    int argtype[MAX_ARG_COUNT];
+    int argVarIndex[MAX_ARG_COUNT];
+    unsigned char argbuf1[STRINGSIZE];
+    unsigned char *argv1[MAX_ARG_COUNT];
+    unsigned char argbuf2[STRINGSIZE];
+    unsigned char *argv2[MAX_ARG_COUNT];
+    uint32_t outermem; // DefinedSubFunMem of the call that this one is an argument of, or 0
+    int level;         // DefinedSubFunLocalIndex of this one
+    unsigned char argbyref[MAX_ARG_COUNT];
 #ifdef STRUCTENABLED
-static int s_argStructIdx[MAX_ARG_COUNT]; // the structure type each argument carries, -1 for none (ValidateStructParam)
+    unsigned char argsize[MAX_ARG_COUNT]; // a variable argument's size: a string's LENGTH (a member's own) or a structure's type
 #endif
-// The argument block of the call whose arguments are being processed (while
-// DefinedSubFunMem is set).  An error there frees it and its string copies.
-static union u_argval *DefinedSubFunArgval;
+};
+#ifdef rp2350
+static struct s_callblock s_callblock;
+bool defsubfun_static_in_use = false; // (let go by the call that has it: CallArgsDone, or the prompt)
+#endif
+// the call whose arguments are being read is again the one with this block (0: none)
+static void SetCall(uint32_t mem)
+{
+    DefinedSubFunMem = mem;
+    if (mem)
+        DefinedSubFunLocalIndex = ((struct s_callblock *)mem)->level;
+}
+// a call's arguments are done: its block goes, and an error is again the business of the call it is an argument of
+static inline __attribute__((always_inline)) void CallArgsDone(struct s_callblock *block)
+{
+    SetCall(block->outermem);
+#ifdef rp2350
+    if (block == &s_callblock)
+        defsubfun_static_in_use = false;
+    else
+#endif
+        FreeMemory((void *)block);
+}
+// the value of the variable at av->s, of *type, in its place: for a BYVAL parameter or a constant.  It was evaluated
+// for this, which worked out an element's index a second time: s a(n()).  A structure is left to evaluate() (*type 0).
+static __attribute__((noinline)) void MIPS16 ArgValue(union u_argval *av, int *type)
+{
+    unsigned char *p = av->s;
+    int t = TypeMask(*type);
+    *type = 0; // (error() frees av->s of a T_STR argument)
+    if (t & T_STR)
+    {
+        unsigned char *s = GetMemory(STRINGSIZE);
+        Mstrcpy(s, p);
+        av->s = s;
+    }
+    else if (t & (T_INT | T_NBR))
+        av->i = *(long long int *)p; // (or the float: the same eight bytes)
+    else
+        return;
+    *type = t;
+}
 // This function is responsible for executing a defined subroutine or function.
 // As these two are similar they are processed in the one lump of code.
 //
@@ -3361,7 +3420,11 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
     unsigned char fun_name[MAXVARLEN + 2]; // a name of MAXVARLEN characters, a type suffix and the terminator
     unsigned char funsym[8];               // the name as its symbol and suffix, when it is one (see Symbols.h)
     unsigned char *funvar = fun_name;      // what the function's variable is made from
+    struct s_callblock *block;
     unsigned char *argbyref;
+#ifdef STRUCTENABLED
+    unsigned char *argsize;
+#endif
     int i;
     int ArgType, FunType;
     unsigned char *FunArrayDims = NULL; // "(d1[,d2...])" text when the function returns an array
@@ -3375,7 +3438,6 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
     // Any variables created if LocalIndex was incremented also need to be cleared
     // Memory allocated to *argval needs to be recovered.
     // This allows unit tests to recover cleanly from skipped errors.i.e. ON ERROR SKIP
-    DefinedSubFunLocalIndex = g_LocalIndex; // save the LocalIndex
     // cmd_let's whole-array assignment announces itself by setting the
     // array-return flag to -1; capture that sanction and reset the flag
     int FunArraySanctioned = (g_FunReturnArrayCount < 0);
@@ -3509,41 +3571,32 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
     errorstack[gosubindex] = CallersLinePtr;
     substack[gosubindex] = SubLinePtr;                  // for STATIC: the variables belong to this SUB/FUNCTION
     gosubstack[gosubindex++] = isfun ? NULL : nextstmt; // NULL signifies that this is returned to by ending ExecuteProgram()
-                                                        // Acquire argval-area buffers. The fast path points each local at the
-                                                        // matching file-scope static array (no allocation, no offset arithmetic,
-                                                        // no large memset). The slow path — an arg-eval recursion overlap —
-                                                        // allocates each buffer individually from the heap.
+    // the block for the arguments: the static one, or a zeroed one from the heap while that is in use (an argument
+    // that calls a FUNCTION)
 #ifdef rp2350
     if (!defsubfun_static_in_use)
     {
         defsubfun_static_in_use = true;
-        argval = s_argval;
-        argtype = s_argtype;
-        argVarIndex = s_argVarIndex;
-        argbuf1 = s_argbuf1;
-        argv1 = s_argv1;
-        argbuf2 = s_argbuf2;
-        argv2 = s_argv2;
-        argbyref = s_argbyref;
-        memset(argtype, 0, sizeof(s_argtype));
-        memset(argVarIndex, 0, sizeof(s_argVarIndex));
+        block = &s_callblock;
+        memset(block->argtype, 0, sizeof(block->argtype) + sizeof(block->argVarIndex));
     }
     else
 #endif
-    {
-#define buffneeded MAX_ARG_COUNT * (sizeof(union u_argval) + 2 * sizeof(int) + 3 * sizeof(unsigned char *) + sizeof(unsigned char)) + 2 * STRINGSIZE
-        // allocate memory for processing the arguments
-        argval = GetSystemMemory(buffneeded);
-        argtype = (void *)argval + MAX_ARG_COUNT * sizeof(union u_argval);
-        argVarIndex = (void *)argtype + MAX_ARG_COUNT * sizeof(int);
-        argbuf1 = (void *)argVarIndex + MAX_ARG_COUNT * sizeof(int);
-        argv1 = (void *)argbuf1 + STRINGSIZE;
-        argbuf2 = (void *)argv1 + MAX_ARG_COUNT * sizeof(unsigned char *);
-        argv2 = (void *)argbuf2 + STRINGSIZE;
-        argbyref = (void *)argv2 + MAX_ARG_COUNT * sizeof(unsigned char *);
-    }
-    DefinedSubFunMem = 1; // sentinel: arg processing in progress (cleared on success, checked by error handler for local-state recovery)
-    DefinedSubFunArgval = argval;
+        block = GetSystemMemory(sizeof(struct s_callblock));
+    argval = block->argval;
+    argtype = block->argtype;
+    argVarIndex = block->argVarIndex;
+    argbuf1 = block->argbuf1;
+    argv1 = block->argv1;
+    argbuf2 = block->argbuf2;
+    argv2 = block->argv2;
+    argbyref = block->argbyref;
+#ifdef STRUCTENABLED
+    argsize = block->argsize;
+#endif
+    block->outermem = DefinedSubFunMem; // the call this one is an argument of, if it is (error())
+    block->level = DefinedSubFunLocalIndex = g_LocalIndex; // save the LocalIndex
+    DefinedSubFunMem = (uint32_t)block;     // arg processing in progress (checked by the error handler, which undoes the call)
     // now split up the arguments in the caller
     CurrentLinePtr = CallersLinePtr; // report errors at the caller
     argc1 = 0;
@@ -3565,10 +3618,6 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
     //    - missing (ie, caller did not supply that parameter)
     //    - a variable, in which case we need to get a pointer to that variable's data and save its index so later we can get its type
     //    - an expression, in which case we evaluate the expression and get its value and type
-#ifdef STRUCTENABLED
-    for (i = 0; i < MAX_ARG_COUNT; i++)
-        s_argStructIdx[i] = -1;
-#endif
     for (i = 0; i < argc2; i += 2)
     { // count through the arguments in the definition of the sub/fun
         if (i < argc1 && *argv1[i])
@@ -3582,23 +3631,23 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
                     // yes, this is a valid variable.  set argvalue to point to the variable's data and argtype to its type
                     argval[i].s = findvar(argv1[i], V_FIND | V_EMPTY_OK); // get a pointer to the variable's data
 #ifdef STRUCTENABLED
-                    // For struct member access, use the member's type instead of the struct's type
+                    argsize[i] = VREC(g_VarIndex)->size;
+                    // For struct member access, use the member's type and size instead of the struct's
                     if ((VREC(g_VarIndex)->type & T_STRUCT) && g_StructMemberType != 0)
+                    {
                         argtype[i] = g_StructMemberType;
+                        argsize[i] = g_StructMemberSize;
+                    }
                     else
 #endif
                         argtype[i] = VREC(g_VarIndex)->type; // and the variable's type
                     argVarIndex[i] = g_VarIndex;
-#ifdef STRUCTENABLED
-                    // the structure type the argument itself carries: a nested member's own, a whole variable's, or none
-                    if ((VREC(g_VarIndex)->type & T_STRUCT) && g_StructMemberType != 0)
-                        s_argStructIdx[i] = (g_StructMemberType & T_STRUCT) ? g_StructMemberSize : -1;
-                    else if (VREC(g_VarIndex)->type & T_STRUCT)
-                        s_argStructIdx[i] = (int)VREC(g_VarIndex)->size;
-#endif
                     if (argtype[i] & T_CONST)
                     {
-                        argtype[i] = 0; // we don't want to point to a constant
+                        if (emptyarray)
+                            argtype[i] = 0;
+                        else
+                            ArgValue(&argval[i], &argtype[i]); // we don't want to point to a constant
                     }
                     else
                     {
@@ -3612,8 +3661,10 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
             if (L->p[i >> 1].by == SL_BYVAL)
             { // if BYVAL: an array is refused (only a variable argument can be one)
                 if (argtype[i] & T_PTR)
+                {
                     ByValArrayCheck(argv1[i], argVarIndex[i]);
-                argtype[i] = 0; // (and the caller's pointer flag removed)
+                    ArgValue(&argval[i], &argtype[i]); // (and the caller's pointer flag removed)
+                }
             }
             else if (L->p[i >> 1].by == SL_BYREF)
             { // if BYREF
@@ -3626,14 +3677,16 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
             if (argtype[i] == 0)
             {
                 long long int ia;
-                evaluate(argv1[i], &argval[i].f, &ia, &s, &argtype[i], false); // get the value and type of the argument
-                if (argtype[i] & T_INT)
+                int argt = T_NOTYPE;
+                evaluate(argv1[i], &argval[i].f, &ia, &s, &argt, false); // get the value and type of the argument
+                if (argt & T_INT)
                     argval[i].i = ia;
-                else if (argtype[i] & T_STR)
+                else if (argt & T_STR)
                 {
                     argval[i].s = GetMemory(STRINGSIZE);
                     Mstrcpy(argval[i].s, s);
                 }
+                argtype[i] = argt; // only now: error() frees argval[i].s of a T_STR argument
             }
         }
     }
@@ -3676,7 +3729,12 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
                 error("Incompatible type: ");
             // an expression is not one: argVarIndex is set for a variable only, so variable 0's dimensions were read for
             // it, and with an array there the expression's value was the address of the data (issue #184)
-            if (!(argtype[i] & T_PTR) || DimIsScalar(RAW_DIM((*VREC(argVarIndex[i])), 0)))
+            if (!(argtype[i] & T_PTR) || DimIsScalar(RAW_DIM((*VREC(argVarIndex[i])), 0))
+#ifdef STRUCTENABLED
+                || ((VREC(argVarIndex[i])->type ^ argtype[i]) & T_STRUCT) // a structure's number or string: the array is the structures'
+                || ((argtype[i] & T_STRUCT) && argsize[i] != VREC(argVarIndex[i])->size) // and a structure in one
+#endif
+            )
                 error("Expected an array");
             if (TypeMask(VREC(g_VarIndex)->type) != TypeMask(argtype[i]))
                 error("Incompatible type: $", argv1[i]);
@@ -3698,7 +3756,7 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
 
 #ifdef STRUCTENABLED
         // if the definition called for a struct, use helper (NOT in RAM for size savings)
-        if (ValidateStructParam(g_VarIndex, argVarIndex[i], argval[i].s, argtype[i], argv1[i], s_argStructIdx[i]))
+        if (ValidateStructParam(g_VarIndex, argVarIndex[i], argval[i].s, argtype[i], argv1[i], (argtype[i] & T_STRUCT) ? argsize[i] : -1))
             continue; // Skip normal pointer/value handling below
 #endif
 
@@ -3725,7 +3783,11 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
             }
             VREC(g_VarIndex)->val.s = argval[i].s;               // point to the data of the variable supplied as an argument
             VREC(g_VarIndex)->type |= T_PTR;                     // set the type to a pointer
+#ifdef STRUCTENABLED
+            VREC(g_VarIndex)->size = argsize[i];                 // just in case it is a string copy the size (a member's own)
+#else
             VREC(g_VarIndex)->size = VREC(argVarIndex[i])->size; // just in case it is a string copy the size
+#endif
             // this is not a pointer
         }
         else if (argtype[i] != 0)
@@ -3749,25 +3811,12 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
         }
     }
 
-#ifdef rp2350
-    // Release the argval-area buffers.
-    if (argval == s_argval)
-    {
-        defsubfun_static_in_use = false;
-    }
-    else
-    {
-#endif
-        FreeMemory((void *)argval);
-#ifdef rp2350
-    }
-#endif
-    DefinedSubFunMem = 0; // we got here so we wont need to cleanup any memory
     // if it is a defined command we simply point to the first statement in our command and allow ExecuteProgram() to carry on as before
     // exit from the sub is via cmd_return which will decrement g_LocalIndex
     if (!isfun)
     {
-        nextstmt = L->body; // point to the body of the subroutine
+        CallArgsDone(block); // the memory used in setting up the arguments can go now
+        nextstmt = L->body;  // point to the body of the subroutine
         return;
     }
 
@@ -3806,7 +3855,8 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
         // tp already points to the struct data from findvar
     }
 #endif
-    p = L->body; // point to the body of the function
+    p = L->body;         // point to the body of the function
+    CallArgsDone(block); // (only here: an error above, as in the array's size, must undo the call)
 
     ttp = nextstmt; // save the globals used by commands
     tcmdtoken = cmdtoken;
@@ -5774,6 +5824,10 @@ void MIPS16 __not_in_flash_func (*findvar)(unsigned char *p, int action)
                         error("Dimensions");
                 }
             }
+            emptyarray = 0; // (an index can look up a whole array, a(BOUND(b())), or a structure's member, a(p.x))
+#ifdef STRUCTENABLED
+            g_StructMemberType = 0;
+#endif
         }
     }
     g_VarIndex = i;
@@ -6014,6 +6068,7 @@ void MIPS16 __not_in_flash_func (*findvar)(unsigned char *p, int action)
                 );
 
                 g_VarIndex = vindex;
+                emptyarray = 0; // (its index may have set it)
                 // struct base is always in the global half of the var table
                 if (g_option_profiling)
                 {
@@ -6103,6 +6158,7 @@ void MIPS16 __not_in_flash_func (*findvar)(unsigned char *p, int action)
                 }
                 p = ptemp; // Now points past the closing )
             }
+            emptyarray = 0; // (an index can look up a whole array: a(BOUND(b())))
         }
 #ifdef STRUCTENABLED
         // An index may have been a structure's member (a(p.x)): its nested findvar
@@ -6297,6 +6353,8 @@ findvar_found:
                 // Use unified helper (NOT in RAM)
                 int member_type;
                 void *result = ResolveStructMember(struct_ptr, struct_idx, membername, &p, &member_type);
+                g_VarIndex = vindex; // (the member's index, s.v(i), was looked up since: the caller took i's type for the member's)
+                emptyarray = (dnbr == -1);
                 g_StructMemberType = member_type;
                 return result;
             }
@@ -6369,6 +6427,8 @@ findvar_found:
                 // Use unified helper (NOT in RAM)
                 int member_type;
                 void *result = ResolveStructMember(struct_ptr, current_struct_idx, membername, &p, &member_type);
+                g_VarIndex = vindex; // (as above: s(0).v(i))
+                emptyarray = 0;
                 g_StructMemberType = member_type;
                 return result;
             }
@@ -7126,49 +7186,38 @@ void MIPS16 error(char *msg, ...)
             lfs_file_close(&lfs, &lfs_file);
         }
     }
-    // Clean up after an error in DefinedSubFun
-    if (DefinedSubFunMem)
+    // Clean up after an error in DefinedSubFun, and in each call that one was an argument of
+    int level = g_LocalIndex, calls = DefinedSubFunMem != 0;
+    while (DefinedSubFunMem)
     {
-        if (g_LocalIndex != DefinedSubFunLocalIndex)
+        if (level != DefinedSubFunLocalIndex)
         {
-            ClearVars(g_LocalIndex, true);
+            ClearVars(level, true);
 #ifdef SUBPROFILE
             LeaveLocalFrame(); // unwind the partially-entered frame
 #endif
         }
+        level = DefinedSubFunLocalIndex;
         gosubindex--;
-        // free the string arguments copied so far and the argument block itself,
-        // or each skipped error leaks them (about 2.8 KB on the RP2040).  The
-        // RP2350's static block is released below.  A nested call in the argument
-        // list clears the sentinel, so an error after it still leaks the outer
-        // call's frame and block - bug report item 16, left as an edge case.
-        if (DefinedSubFunMem == 1)
-        {
-            union u_argval *av = DefinedSubFunArgval;
-            int *at = (int *)((char *)av + MAX_ARG_COUNT * sizeof(union u_argval));
-#ifdef rp2350
-            if (av == s_argval)
-                at = s_argtype;
-#endif
+        if (DefinedSubFunMem == 2)
+            DefinedSubFunMem = 0; // (a compiled call: no block)
+        else
+        { // free the string arguments copied so far and the argument block itself, or each skipped error leaks them
+          // (about 2.8 KB on the RP2040).  The static block goes only with the call that has it: an error skipped in
+          // a FUNCTION leaves it to the call that the FUNCTION is an argument of
+            struct s_callblock *block = (struct s_callblock *)DefinedSubFunMem;
             for (int i = 0; i < MAX_ARG_COUNT; i++)
-                if ((at[i] & T_STR) && !(at[i] & T_PTR) && av[i].s != NULL)
-                    FreeMemorySafe((void **)&av[i].s);
-#ifdef rp2350
-            if (av != s_argval)
-#endif
-                FreeMemory((void *)av);
+                if ((block->argtype[i] & T_STR) && !(block->argtype[i] & T_PTR) && block->argval[i].s != NULL)
+                    FreeMemorySafe((void **)&block->argval[i].s);
+            CallArgsDone(block);
         }
-        DefinedSubFunMem = 0;
     }
-#ifdef rp2350
-    // The error unwinds every in-progress DefinedSubFun frame. If one of
-    // them held the static argval arrays, release the flag unconditionally
-    // so the next call can claim them. Any heap-fallback allocations leak
-    // until the next RUN — accepted trade-off (heap is reset on RUN).
-    defsubfun_static_in_use = false;
-#endif
     if (OptionErrorSkip && OptionErrorSkip <= 100000)
-        longjmp(ErrNext, 1); // if OPTION ERROR SKIP/IGNORE is in force
+    { // if OPTION ERROR SKIP/IGNORE is in force
+        if (calls)
+            g_LocalIndex = level; // the level of the statement that made them
+        longjmp(ErrNext, 1);
+    }
 #ifdef PICOMITE
     multicore_fifo_push_blocking(0xFF);
     busy_wait_ms(mergetimer + 200);

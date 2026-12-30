@@ -2395,17 +2395,6 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
     uint8_t status;
     int dither_mode = -1;
 
-    gCoeffBuf = (int16_t *)GetTempMainMemory(8 * 8 * sizeof(int16_t));
-    gMCUBufR = (uint8_t *)GetTempMainMemory(256);
-    gMCUBufG = (uint8_t *)GetTempMainMemory(256);
-    gMCUBufB = (uint8_t *)GetTempMainMemory(256);
-    gQuant0 = (int16_t *)GetTempMainMemory(8 * 8 * sizeof(int16_t));
-    gQuant1 = (int16_t *)GetTempMainMemory(8 * 8 * sizeof(int16_t));
-    gHuffVal2 = (uint8_t *)GetTempMainMemory(256);
-    gHuffVal3 = (uint8_t *)GetTempMainMemory(256);
-    gInBuf = (uint8_t *)GetTempMainMemory(PJPG_MAX_IN_BUF_SIZE);
-    g_nInFileSize = g_nInFileOfs = 0;
-
     int xOrigin, yOrigin;
     int xOffset, yOffset;
     long long ximage = 0, yimage = 0; // as given: checked against the image's size once that is known
@@ -2443,6 +2432,18 @@ void MIPS16 cmd_LoadJPGImage(unsigned char *p)
         if (scale != 1 && scale != 2 && scale != 4 && scale != 8)
             error("Scale must be 1, 2, 4 or 8");
     }
+
+    // the decoder's buffers, after the arguments: a FUNCTION in them can show a JPG too
+    gCoeffBuf = (int16_t *)GetTempMainMemory(8 * 8 * sizeof(int16_t));
+    gMCUBufR = (uint8_t *)GetTempMainMemory(256);
+    gMCUBufG = (uint8_t *)GetTempMainMemory(256);
+    gMCUBufB = (uint8_t *)GetTempMainMemory(256);
+    gQuant0 = (int16_t *)GetTempMainMemory(8 * 8 * sizeof(int16_t));
+    gQuant1 = (int16_t *)GetTempMainMemory(8 * 8 * sizeof(int16_t));
+    gHuffVal2 = (uint8_t *)GetTempMainMemory(256);
+    gHuffVal3 = (uint8_t *)GetTempMainMemory(256);
+    gInBuf = (uint8_t *)GetTempMainMemory(PJPG_MAX_IN_BUF_SIZE);
+    g_nInFileSize = g_nInFileOfs = 0;
 
     AppendDefaultExtension((char *)p, ".jpg");
     jpgfnbr = FindFreeFileNbr();
@@ -2760,9 +2761,8 @@ void fun_dir(void)
     static lfs_dir_t lfs_dir_dir;
     struct lfs_info lfs_info_dir;
     unsigned char *p;
+    int flag = -1;
     getcsargs(&ep, 3);
-    if (argc != 0)
-        dirflags = -1;
     if (!(argc <= 3))
         SyntaxError();
     ;
@@ -2770,23 +2770,24 @@ void fun_dir(void)
     if (argc == 3)
     {
         if (checkstring(argv[2], (unsigned char *)"DIR"))
-            dirflags = AM_DIR;
+            flag = AM_DIR;
         else if (checkstring(argv[2], (unsigned char *)"FILE"))
-            dirflags = -1;
+            flag = -1;
         else if (checkstring(argv[2], (unsigned char *)"ALL"))
-            dirflags = 0;
+            flag = 0;
         else
             error("Invalid flag specification");
     }
 
     if (argc != 0)
     {
+        // this must be the first call eg:  DIR$("*.*", FILE)
+        p = getFstring(argv[0]);
+        dirflags = flag; // (this and the rest after the name: a FUNCTION in it can use DIR$ too)
         memset(pp, 0, FF_MAX_LFN);
         memset(path, 0, FF_MAX_LFN);
         memset(&djd, 0, sizeof(DIR));
         memset(&fnod, 0, sizeof(FILINFO));
-        // this must be the first call eg:  DIR$("*.*", FILE)
-        p = getFstring(argv[0]);
         char fullfilename[FF_MAX_LFN] = {0};
         getfullfilename((char *)p, (char *)fullfilename);
         FSsave = FatFSFileSystem;
@@ -8084,12 +8085,12 @@ void fun_inputstr(void)
     if (argc != 3)
         SyntaxError();
     ;
-    sret = GetTempStrMemory(); // this will last for the life of the command
     nbr = getint(argv[0], 1, MAXSTRLEN);
     if (*argv[2] == '#')
         argv[2]++;
     fnbr = getinteger(argv[2]);
-    targ = T_STR; // (after the arguments: a function in them, LEN in INPUT$(2 - LEN(a$), #0), sets its own type)
+    sret = GetTempStrMemory(); // this will last for the life of the command
+    targ = T_STR;              // (both after the arguments: a function in them, LEN in INPUT$(2 - LEN(a$), #0), sets its own type, and a string one sret)
     if (fnbr == 0)
     { // accessing the console
         for (i = 1; i <= nbr && kbhitConsole(); i++)
@@ -9150,6 +9151,8 @@ bool FileTry(bool (*fn)(void *), void *arg)
     bool wasopen[MAXOPENFILES + 1];
     int skip = OptionErrorSkip, abort = OptionFileErrorAbort;
     int fs = FatFSFileSystem, fssave = FatFSFileSystemSave;
+    extern uint32_t DefinedSubFunMem;
+    uint32_t call = DefinedSubFunMem; // (a SUB call whose arguments are being read goes on)
     volatile bool ok = false;
     for (int i = 1; i <= MAXOPENFILES; i++)
         wasopen[i] = FileTable[i].com != 0;
@@ -9158,8 +9161,10 @@ bool FileTry(bool (*fn)(void *), void *arg)
     *MMErrMsg = 0;
     OptionFileErrorAbort = 0;
     OptionErrorSkip = 1;
+    DefinedSubFunMem = 0;
     if (setjmp(ErrNext) == 0)
         ok = fn(arg) && MMerrno == 0;
+    DefinedSubFunMem = call;
     for (int i = 1; i <= MAXOPENFILES; i++)
         if (!wasopen[i] && FileTable[i].com != 0)
             ForceFileClose(i);

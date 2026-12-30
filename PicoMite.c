@@ -4931,6 +4931,10 @@ uint32_t testPSRAM(void)
                    a later error must not free its argument block */
                 extern uint32_t DefinedSubFunMem;
                 DefinedSubFunMem = 0;
+#ifdef rp2350
+                extern bool defsubfun_static_in_use; // (and the block is free for the next call)
+                defsubfun_static_in_use = false;
+#endif
             }
             // Do NOT reset optionangle/useoptionangle here - this landing pad fires
             // after every prompt command, so resetting would cancel an OPTION ANGLE

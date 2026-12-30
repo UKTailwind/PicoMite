@@ -4871,11 +4871,15 @@ void cmd_ctrlval(void)
 
     case CTRL_FRAME:
     case CTRL_CAPTION:
+    {
+        unsigned char *text = getCstring(cmdline); // (first: CTRLVAL(#1) + "!" is of the old text)
         for (unsigned char *p = Ctrl[r].s; *p; p++) // set the caption to spaces, but not its line splits: every line is erased (issue #187)
             if (*p != '~')
                 *p = ' ';
-        UpdateControl(r);                                  // erase the existing text
-                                                           // fall through
+        UpdateControl(r); // erase the existing text
+        strcpy((char *)Ctrl[r].s, (char *)text);
+        break;
+    }
 
     case CTRL_DISPLAYBOX:
     case CTRL_TEXTBOX:

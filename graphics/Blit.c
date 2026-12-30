@@ -1267,7 +1267,6 @@ void cmd_blit(void)
         // get the command line arguments
         getcsargs(&p, 11); // this MUST be the first executable line in the function
         s_ReadBMP state;
-        readstate = &state; // store the various variables for use in the callback
         state.img_x_offset = 0;
         state.img_y_offset = 0;
         if (*argv[0] == '#')
@@ -1317,6 +1316,7 @@ void cmd_blit(void)
         state.output_buffer = (uint8_t *)GetTempMainMemory(state.width * state.height * 3 + 4);
         memset(state.output_buffer, 0xFF, state.width * state.height * 3 + 4);
         linecallback = loadBMPlinecallback;
+        readstate = &state; // for the callback (after the arguments: a FUNCTION in them can load a BMP too)
         decodeBMP(0);
         FileClose(BMPfnbr);
         KeepTempMemory(state.output_buffer);

@@ -1864,7 +1864,6 @@ void cmd_sprite(void)
         int toggle = 0;
         //        int xOrigin, yOrigin, xlen, ylen;
         s_ReadBMP state;
-        readstate = &state; // store the various variables for use in the callback
         // get the command line arguments
         getcsargs(&p, 11); // this MUST be the first executable line in the function
         if (*argv[0] == '#')
@@ -1913,7 +1912,8 @@ void cmd_sprite(void)
         state.output_buffer = GetTempMainMemory(state.width * state.height * 3);
         memset(state.output_buffer, 0xFF, state.width * state.height * 3);
         linecallback = loadBMPlinecallback;
-        decodeBMP(0); // (an error closes the file, and the temporary buffer goes with the statement)
+        readstate = &state; // for the callback (after the arguments: a FUNCTION in them can load a BMP too)
+        decodeBMP(0);       // (an error closes the file, and the temporary buffer goes with the statement)
         FileClose(BMPfnbr);
         // the sprite and its buffers only now: given before the decode, an error left them in use with no size
         if (spritebuff[bnbr] == NULL)

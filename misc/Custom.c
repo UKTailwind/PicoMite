@@ -3006,7 +3006,6 @@ void fun_json(void)
         const cJSON *root = NULL;
         void *ptr1 = NULL;
         char *p;
-        sret = GetTempStrMemory();
         int64_t *dest = NULL;
         MMFLOAT tempd;
         int i, j, k;
@@ -3014,7 +3013,7 @@ void fun_json(void)
         getcsargs(&ep, 3);
         if (argc != 3)
                 StandardError(2);
-        char *a = GetTempStrMemory();
+        char *a = GetTempStrMemory(); // the result (sret, set at the end, as the arguments change it)
         ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
         CHECK_STRUCT_MEMBER_ARRAY(); // Struct member arrays not supported here
         if (VREC(g_VarIndex)->type & T_INT)
@@ -3154,11 +3153,8 @@ void fun_json(void)
                 int64_t tempint;
                 tempint = root->valueint;
                 json_arena_reset();
-                if (tempint)
-                        strcpy((char *)sret, "true");
-                else
-                        strcpy((char *)sret, "false");
-                sret = CtoM(sret);
+                strcpy(a, tempint ? "true" : "false");
+                sret = CtoM((unsigned char *)a);
                 targ = T_STR;
                 return;
         }

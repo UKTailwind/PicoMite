@@ -250,12 +250,16 @@ static int sqlfield_find(sqlfield *f, int n, const char *name)
 }
 
 // a structure variable named by text p (the whole of it: a name, name(), name(i) or name.member that is a structure):
-// its data, its TYPE in *st, and in *count its elements if p is a whole array, name(); NULL if p is no such thing
-static char *sqlstruct(unsigned char *p, int *st, int *count)
+// its data, its TYPE in *st, and in *count its elements if p is a whole array, name(); NULL if p is no such thing. If it
+// is a number or string variable, element or member, *other (if wanted) is its data, of type FoundType(): finding it
+// again would run a FUNCTION in its index twice
+static char *sqlstruct(unsigned char *p, int *st, int *count, char **other)
 {
     unsigned char *e;
     char *v;
     int idx, whole;
+    if (other)
+        *other = NULL;
     skipspace(p);
     if (!isnamestart(*p))
         return NULL;
@@ -263,14 +267,18 @@ static char *sqlstruct(unsigned char *p, int *st, int *count)
     skipspace(e);
     if (*e)
         return NULL; // (an expression, not a variable alone)
+    if (strchr((char *)p, '(') && FindSubFun(p, 1) >= 0)
+        return NULL; // (a FUNCTION called)
     whole = e - p >= 2 && e[-1] == ')' && e[-2] == '(';
     if ((v = findvar(p, V_FIND | V_NOFIND_NULL | V_EMPTY_OK)) == NULL)
         return NULL;
     idx = g_VarIndex;
-    if (!(VREC(idx)->type & T_STRUCT))
+    if (!(VREC(idx)->type & T_STRUCT) || (g_StructMemberType != 0 && g_StructMemberType != T_STRUCT))
+    { // (no structure, or a member that is a number or string)
+        if (other && !whole && !emptyarray) // (nor s().x or a( ), whole arrays too)
+            *other = v;
         return NULL;
-    if (g_StructMemberType != 0 && g_StructMemberType != T_STRUCT)
-        return NULL; // (a member that is a number or string)
+    }
     *st = g_StructMemberType == T_STRUCT ? g_StructMemberSize : (int)VREC(idx)->size;
     *count = 1;
     if (whole)
@@ -284,27 +292,106 @@ static char *sqlstruct(unsigned char *p, int *st, int *count)
 
 /* ---- values to parameters ---- */
 
-// value i (from 1) of statement st from the expression text p, or the text of a LONGSTRING a%()
-static void sqlbindone(void *st, int i, unsigned char *p)
+// the values after a statement. They are worked out before the statement is prepared: a FUNCTION in one can use SQL too
+// (its SQL QUERY left this statement's place taken, its SQL CLOSE left no module to call), and an error in one left the
+// statement, and the tables it held, behind
+typedef struct
 {
-    MMFLOAT f = 0;
-    long long int n = 0;
-    unsigned char *s = NULL;
-    int t = T_NOTYPE, rc;
-    int64_t *a = sqllong(p);
-    if (a)
+    int type, len; // T_INT, T_NBR or T_STR, and a text's length
+    union
     {
-        if ((rc = CALL(int (*)(void *, int, const char *, int), sq->bind_text)(st, i, (const char *)(a + 1), (int)a[0])))
-            sqlfail(rc, st);
-        return;
+        MMFLOAT f;
+        long long int i;
+        const char *s;
+    };
+} sqlvalue;
+typedef struct
+{
+    int n;       // the values, the structure left out
+    char *sdata; // the structure's data, its members in f[nf]
+    sqlfield *f;
+    int nf;
+    sqlvalue v[SQL_VALUES];
+} sqlargs;
+
+// the values in the n expression texts v: numbers, strings, a LONGSTRING a%() (its text) and one structure
+static sqlargs *sqlvalues(unsigned char **v, int n)
+{
+    sqlargs *x = (sqlargs *)GetTempMemory(sizeof(sqlargs));
+    unsigned char *text[SQL_VALUES];
+    int k, sti, cnt;
+    x->n = x->nf = 0;
+    x->sdata = NULL;
+    x->f = NULL;
+    for (k = 0; k < n; k++)
+    {
+        sqlvalue *a = &x->v[x->n];
+        char *q, *d = sqlstruct(v[k], &sti, &cnt, &q);
+        int t = q ? FoundType() : T_NOTYPE;
+        if (d)
+        {
+            if (cnt != 1)
+                error("SQL: one structure, not an array, for a statement's names");
+            x->f = (sqlfield *)GetTempMemory(SQL_FIELDS * sizeof(sqlfield));
+            x->nf = sqlfields(sti, 0, "", x->f, 0);
+            x->sdata = d;
+            continue;
+        }
+        text[x->n] = q == NULL && sqllong(v[k]) ? v[k] : NULL;
+        if (text[x->n++] == NULL)
+        {
+            unsigned char *s = (unsigned char *)q;
+            MMFLOAT f = 0;
+            long long int i = 0;
+            if (q == NULL)
+                evaluate(v[k], &f, &i, &s, &t, false);
+            else if (t & T_NBR)
+                f = *(MMFLOAT *)q;
+            else if (t & T_INT)
+                i = *(long long int *)q;
+            if (t & T_STR)
+            { // (a copy: a later value's FUNCTION can change the variable)
+                unsigned char *copy = GetTempStrMemory();
+                Mstrcpy(copy, s);
+                a->type = T_STR;
+                a->s = (const char *)copy + 1;
+                a->len = *copy;
+            }
+            else if (t & T_INT)
+            {
+                a->type = T_INT;
+                a->i = i;
+            }
+            else
+            {
+                a->type = T_NBR;
+                a->f = f;
+            }
+        }
     }
-    evaluate(p, &f, &n, &s, &t, false);
-    if (t & T_STR)
-        rc = CALL(int (*)(void *, int, const char *, int), sq->bind_text)(st, i, (const char *)s + 1, *s);
-    else if (t & T_INT)
-        rc = CALL(int (*)(void *, int, int64_t), sq->bind_int)(st, i, n);
+    for (k = 0; k < x->n; k++)
+        if (text[k])
+        { // the LONGSTRINGs last, as nothing runs after them
+            int64_t *a = sqllong(text[k]);
+            if (a == NULL)
+                error("SQL: not a LONGSTRING");
+            x->v[k].type = T_STR;
+            x->v[k].s = (const char *)(a + 1);
+            x->v[k].len = (int)a[0];
+        }
+    return x;
+}
+
+// value i (from 1) of statement st
+static void sqlbindone(void *st, int i, sqlvalue *a)
+{
+    int rc;
+    if (a->type == T_STR)
+        rc = CALL(int (*)(void *, int, const char *, int), sq->bind_text)(st, i, a->s, a->len);
+    else if (a->type == T_INT)
+        rc = CALL(int (*)(void *, int, int64_t), sq->bind_int)(st, i, a->i);
     else
-        rc = CALL(int (*)(void *, int, double), sq->bind_double)(st, i, f);
+        rc = CALL(int (*)(void *, int, double), sq->bind_double)(st, i, a->f);
     if (rc)
         sqlfail(rc, st);
 }
@@ -329,26 +416,13 @@ static void sqlbindfield(void *st, int i, char *data, sqlfield *f, int id0null)
         sqlfail(rc, st);
 }
 
-// statement st's parameters from the n values in v: a structure among them gives the :name parameters (by its members'
-// names), the others the rest in order
-static void sqlbind(void *st, unsigned char **v, int n)
+// statement st's parameters from the values x (NULL: none): a structure among them gives the :name parameters (by its
+// members' names), the others the rest in order
+static void sqlbind(void *st, sqlargs *x)
 {
-    int np = CALL(int (*)(void *), sq->bind_count)(st), i, k, next = 0, sti, cnt, nf = 0;
-    char *sdata = NULL;
-    sqlfield *f = NULL;
-    for (k = 0; k < n; k++)
-    { // (a structure: its members by name)
-        char *d = sqlstruct(v[k], &sti, &cnt);
-        if (d)
-        {
-            if (cnt != 1)
-                error("SQL: one structure, not an array, for a statement's names");
-            f = (sqlfield *)GetTempMemory(SQL_FIELDS * sizeof(sqlfield));
-            nf = sqlfields(sti, 0, "", f, 0);
-            sdata = d;
-            v[k] = NULL;
-        }
-    }
+    int np = CALL(int (*)(void *), sq->bind_count)(st), i, next = 0, n = x ? x->n : 0, nf = x ? x->nf : 0;
+    char *sdata = x ? x->sdata : NULL;
+    sqlfield *f = x ? x->f : NULL;
     for (i = 1; i <= np; i++)
     {
         const char *name = CALL(const char *(*)(void *, int), sq->bind_name)(st, i);
@@ -364,14 +438,12 @@ static void sqlbind(void *st, unsigned char **v, int n)
         }
         else
         {
-            while (next < n && v[next] == NULL)
-                next++;
             if (next >= n)
             {
                 sqlfinal(st);
-                error("SQL: % values for % parameters", n - (sdata != NULL), np);
+                error("SQL: % values for % parameters", n, np);
             }
-            sqlbindone(st, i, v[next++]);
+            sqlbindone(st, i, &x->v[next++]);
         }
     }
 }
@@ -417,19 +489,38 @@ static void sqlrowstruct(void *st, char *d, int sti)
 
 /* ---- the command ---- */
 
-// the statements of sql run, each with the values in v bound to its parameters, rows not kept
-static void sqlrun(const char *sql, unsigned char **v, int n)
+// the statements of sql run, each with the n values in v bound to its parameters, rows not kept.  A statement's values
+// are worked out after the statements before it have run, as SQL(ID) or a FUNCTION among them can depend on those
+static __attribute__((noinline, noclone)) void sqlrun(const char *sql, unsigned char **v, int n)
 {
-    const char *tail = sql;
+    const char *tail = sql, *start;
+    sqlargs *x = NULL;
+    int now = n && strchr(sql, ';') == NULL; // one statement: its values first, so that it is prepared only once
     while (*tail)
     {
         void *st = NULL;
-        int rc = CALL(int (*)(const char *, void **, const char **), sq->prepare)(tail, &st, &tail);
+        int rc;
+        start = tail;
+    again:
+        if (now)
+        {
+            x = sqlvalues(v, n);
+            sqlneedopen(); // (a FUNCTION among the values can have closed it)
+        }
+        rc = CALL(int (*)(const char *, void **, const char **), sq->prepare)(start, &st, &tail);
         if (rc)
             sqlfail(rc, st);
         if (st == NULL)
             continue;
-        sqlbind(st, v, n);
+        if (n && !now && CALL(int (*)(void *), sq->bind_count)(st) > 0)
+        { // it has parameters: let go while its values are worked out (see sqlvalue), and prepared again
+            sqlfinal(st);
+            st = NULL;
+            now = 1;
+            goto again;
+        }
+        now = 0;
+        sqlbind(st, x);
         while ((rc = CALL(int (*)(void *), sq->step)(st)) == SQLMOD_ROW)
         {
         }
@@ -608,7 +699,9 @@ void cmd_sql(void)
         void *st = NULL;
         for (i = 0; i < n; i++)
             v[i] = argv[2 + 2 * i];
-        sqlendquery();
+        sqlargs *x = sqlvalues(v, n);
+        sqlneedopen(); // (a FUNCTION among the values can have closed it)
+        sqlendquery(); // (after them: one can have made a query of its own)
         rc = CALL(int (*)(const char *, void **, const char **), sq->prepare)(sql, &st, &tail);
         if (rc)
             sqlfail(rc, st);
@@ -621,7 +714,7 @@ void cmd_sql(void)
             sqlfinal(st);
             error("SQL QUERY: one statement");
         }
-        sqlbind(st, v, n);
+        sqlbind(st, x);
         sqlcur = st;
     }
     else if ((p = checkstring(cmdline, U("CREATE"))))
@@ -647,7 +740,7 @@ void cmd_sql(void)
         if (argc != 1 && argc != 3)
             error("Argument count");
         sqlneedopen();
-        if ((d = sqlstruct(argv[0], &sti, &count)) == NULL)
+        if ((d = sqlstruct(argv[0], &sti, &count, NULL)) == NULL)
             error("SQL INSERT: a structure, or an array of them");
         strcpy(table, argc == 3 ? (char *)getCstring(argv[2]) : (char *)g_structtbl[sti]->name);
         sqlinsert(d, sti, count, table);
@@ -718,7 +811,7 @@ void fun_sql(void)
     else if ((p = checkstring(ep, U("FETCH"))))
     {
         int sti, count;
-        char *d = sqlstruct(p, &sti, &count);
+        char *d = sqlstruct(p, &sti, &count, NULL);
         if (d == NULL || count != 1)
             error("SQL(FETCH): a structure");
         if ((iret = sqlnext()))
@@ -737,7 +830,9 @@ void fun_sql(void)
         void *st = NULL;
         for (i = 0; i < n; i++)
             v[i] = argv[4 + 2 * i];
-        if ((a = sqlstruct(argv[2], &sti, &count)) != NULL)
+        sqlargs *x = sqlvalues(v, n);
+        sqlneedopen(); // (a FUNCTION among the values can have closed it)
+        if ((a = sqlstruct(argv[2], &sti, &count, NULL)) != NULL)
         {
             if (count < 1)
                 error("SQL(SELECT): an array");
@@ -766,7 +861,7 @@ void fun_sql(void)
             sqlfail(rc, st);
         if (st == NULL)
             error("SQL: no statement");
-        sqlbind(st, v, n);
+        sqlbind(st, x);
         nc = CALL(int (*)(void *), sq->columns)(st);
         while (nr < rows && (rc = CALL(int (*)(void *), sq->step)(st)) == SQLMOD_ROW)
         {
