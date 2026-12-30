@@ -79,7 +79,7 @@ extern int PauseInterrupted;
 #define INT_POLL_PINS 2 // interrupt pins are armed: scan when one has latched an edge
 #define INT_TICK_SLICE 1 // .tick: the running thread's time slice is up, or a thread asked to give way
 #ifdef USE_THREADS
-extern uint64_t PauseStart; // PAUSE's start: the running thread's (cmd_pause; PauseTimer is the ms counter)
+extern uint64_t PauseUntil; // when PAUSE ends: the running thread's (cmd_pause; PauseTimer is the ms counter)
 #endif
 typedef union
 {

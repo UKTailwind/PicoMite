@@ -748,7 +748,7 @@ int TTFInfo(unsigned char *ep)
     getcsargs(&tp, 7);
     if (!(argc & 1) || argc < 1 + fit || argc > 5 + fit)
         StandardError(2);
-    s = (char *)getstring(argv[0]);
+    s = (char *)getstringkept(argv, argc, 0);
     n = *(unsigned char *)s++;
     if (fit)
         room = getinteger(argv[2]);

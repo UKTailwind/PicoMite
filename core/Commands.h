@@ -179,6 +179,8 @@ extern struct sa_data *datastore, datastore_main[MAXRESTORE];
 extern struct sa_data datastore[MAXRESTORE];
 #define datastore_main datastore
 #endif
+extern void ForDrop(void *var, const unsigned char *forptr);
+#define STATICNAMELEN ((MAXVARLEN * 2) + 33) // STATIC's hidden name, with its bounds
 extern int restorepointer;
 extern unsigned short *frame, *outframe;
 extern bool framecursor;

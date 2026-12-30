@@ -288,10 +288,10 @@ void fun_field(void)
 	if (!(argc == 3 || argc == 5 || argc == 7))
 		SyntaxError();
 	;
-	p = getstring(argv[0]);				  // the string containing the fields
+	p = getstringkept(argv, argc, 0);	  // the string containing the fields
 	fnbr = getint(argv[2], 1, MAXSTRLEN); // field nbr to return
 	if (argc > 3 && *argv[4])
-		delims = getstring(argv[4]); // delimiters for fields
+		delims = getstringkept(argv, argc, 4); // delimiters for fields
 	if (argc == 7)
 		quotes = getstring(argv[6]); // delimiters for quoted text
 	sret = GetTempStrMemory();		 // this will last for the life of the command
@@ -1100,7 +1100,7 @@ void fun_instr(void)
 	;
 	if (argc < (n == 2 ? 7 : 5))
 	{
-		s1 = n ? getstring(argv[2]) : ss;
+		s1 = argstringkept(n ? getstring(argv[2]) : ss, argv, argc, n);
 		s2 = getstring(argv[2 + n]);
 		targ = T_INT;
 		iret = StrInstr(s1, s2, start);
@@ -1230,22 +1230,14 @@ void fun_log(void)
 void fun_mid(void)
 {
 	unsigned char *s;
-	int spos, nbr = 0;
+	int spos, nbr;
 	getcsargs(&ep, 5);
 
-	if (argc == 5)
-	{										 // we have MID$(s, n, m)
-		nbr = getint(argv[4], 0, MAXSTRLEN); // nbr of chars to return
-	}
-	else if (argc == 3)
-	{					 // we have MID$(s, n)
-		nbr = MAXSTRLEN; // default to all chars
-	}
-	else
+	if (argc != 3 && argc != 5)
 		StandardError(2);
-
-	s = getstring(argv[0]);				  // the string
-	spos = getint(argv[2], 1, MAXSTRLEN); // the mid position
+	s = getstringkept(argv, argc, 0);							   // the string
+	spos = getint(argv[2], 1, MAXSTRLEN);						   // the mid position
+	nbr = argc == 5 ? getint(argv[4], 0, MAXSTRLEN) : MAXSTRLEN; // nbr of chars to return: MID$(s, n) has all of them
 
 	sret = StrMid(GetTempStrMemory(), s, spos, nbr);
 	targ = T_STR;
@@ -1715,22 +1707,16 @@ void fun_schange(void)
 {
 	unsigned char *s;
 	getcsargs(&ep, 5);
-	if (*argv[0] == 'E')
+	if (*argv[0] == 'E' || *argv[0] == 'R')
 	{
 		if (argc != 5)
-			StandardError(2);
-		unsigned char *s = getstring(argv[2]);
+			StandardError(2); // (RIGHT$(s$) alone read an unset argv[4])
+		s = getstringkept(argv, argc, 2);
 		int nbr = getint(argv[4], 0, MAXSTRLEN);
-		fun_left(s, nbr);
-		return;
-	}
-	else if (*argv[0] == 'R')
-	{
-		if (argc != 5)
-			StandardError(2); // as E: RIGHT$(s$) alone read an unset argv[4]
-		unsigned char *s = getstring(argv[2]);
-		int nbr = getint(argv[4], 0, MAXSTRLEN);
-		fun_right(s, nbr);
+		if (*argv[0] == 'E')
+			fun_left(s, nbr);
+		else
+			fun_right(s, nbr);
 		return;
 	}
 	else

@@ -2601,6 +2601,18 @@ static int RBCompileStatic(unsigned char *entry, unsigned char *cmdl, uint16_t *
     int n, i, arr[RB_MAXLOCALN];
     if ((n = RBLocalNames(entry, cmdl, off, val, vend, arr)) == 0)
         return 0;
+    for (i = 0; i < n; i++)
+    { // bounds or a LENGTH with a FUNCTION in them are cmd_dim's: it works them out once (DimNumbers), findvar for each look-up.
+      // So are those too long for the hidden name as text
+        unsigned char buf[STRINGSIZE], name[STATICNAMELEN];
+        int len = off[2 * i + 1] - off[2 * i];
+        if (len >= STRINGSIZE)
+            return 0;
+        memcpy(buf, entry + off[2 * i], len);
+        buf[len] = 0;
+        if (CallsFunction(buf, E_END) || SymExpand(name, buf, len, STATICNAMELEN - 2 - MAXVARLEN) < 0)
+            return 0;
+    }
     memset(&x, 0, sizeof(x));
     x.entry = entry;
     RBOp(&x, RC_STATIC | (n << 8), 0);
@@ -4617,7 +4629,7 @@ static __attribute__((noinline)) const uint16_t *RBLocal(unsigned char *e, const
 // raise a type error or "Invalid here" (its own, then).
 static __attribute__((noinline)) const uint16_t *RBStatic(unsigned char *e, unsigned int nw, const uint16_t *off, unsigned int w)
 {
-    unsigned char buf[STRINGSIZE], VarName[(MAXVARLEN * 2) + 1], *q;
+    unsigned char buf[STRINGSIZE], VarName[STATICNAMELEN], *q;
     int n = w >> 8, implied, type, i, len, idx[RB_MAXLOCALN], types[RB_MAXLOCALN];
     if (g_LocalIndex == 0 || n > RB_MAXLOCALN)
         return NULL;
@@ -4748,20 +4760,9 @@ static __attribute__((noinline)) int RBReturn(void)
 /* FOR's and DO's stack work, once a loop: in flash, as RBRun's RAM is the
    stack's (see the design's notes on the stack). */
 // RC_FORP: cmd_for's stack work before its values, for the variable at vptr
-static __attribute__((noinline)) void RBForPush(void *vptr, int vartype)
+static __attribute__((noinline)) void RBForPush(void *vptr, int vartype, const unsigned char *forptr)
 {
-    int i;
-    for (i = 0; i < g_forindex; i++)
-        if (g_forstack[i].var == vptr && g_forstack[i].level == g_LocalIndex)
-        { // the loop variable is already in the stack: remove it
-            while (i < g_forindex - 1)
-            {
-                g_forstack[i] = g_forstack[i + 1];
-                i++;
-            }
-            g_forindex--;
-            break;
-        }
+    ForDrop(vptr, forptr); // (the loop variable can be in the stack already)
     if (g_forindex == ForLimit)
         error("Too many nested FOR loops");
     g_forstack[g_forindex].var = vptr;
@@ -5375,7 +5376,7 @@ again:
             RBCode++;                                                 // left: the chain sets it from
             goto jumped;                                              // the record, RBTail too
     L_FORP: // cmd_for before its values (RBForPush)
-            RBForPush(slotp[w >> 8], *pc++);
+            RBForPush(slotp[w >> 8], *pc++, e + (nw >> 8) + 1);
             RBNEXT();
     L_FORT: // cmd_for after its values (RBForStart)
             sp -= 2;
@@ -5494,8 +5495,8 @@ again:
                 if (q == cl)
                     break;
             }
-            if (i < 0)
-                goto fail; // "Cannot find a matching FOR": the fallback raises it
+            if (i < 0 || g_forstack[i].var == NULL)
+                goto fail; // "Cannot find a matching FOR", or its variable was erased: the fallback raises it
             nextstmt = nxend;
         nextloop:
             if (g_forstack[i].vartype & T_INT)
@@ -5521,7 +5522,11 @@ again:
                     q = g_forstack[i].nextptr + sizeof(CommandToken);
                     skipspace(q);
                     if (q == cl && g_forstack[i].level == g_LocalIndex)
+                    {
+                        if (g_forstack[i].var == NULL)
+                            goto fail;
                         goto nextloop; // (only this level's: see cmd_next)
+                    }
                 }
             }
             else

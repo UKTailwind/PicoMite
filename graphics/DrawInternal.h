@@ -126,6 +126,24 @@ static inline void getargaddress(unsigned char *p, long long int **ip, MMFLOAT *
         *n = 1;
         return;
     }
+    ptr = (unsigned char *)pp; // an element, a(i), or one's member, a(i).x, is a value: known by its text, so that its
+    if (issymbol(*ptr))        // index is worked out once, by the caller (findvar here was a second time: a FUNCTION in
+        ptr += symbolsize(*ptr); // it was called twice)
+    while (isnamechar(*ptr))
+        ptr++;
+    if (*ptr == '!' || *ptr == '%' || *ptr == '$')
+        ptr++;
+    skipspace(ptr);
+    if (*ptr == '(')
+    {
+        ptr++;
+        skipspace(ptr);
+        if (*ptr != ')')
+        {
+            *n = 1;
+            return;
+        }
+    }
     ptr = findvar((unsigned char *)pp, V_FIND | V_EMPTY_OK | V_NOFIND_NULL);
     if (ptr && VREC(g_VarIndex)->type & (T_NBR | T_INT))
     {
@@ -135,31 +153,11 @@ static inline void getargaddress(unsigned char *p, long long int **ip, MMFLOAT *
             return;
         }
         else
-        { // array or array element
+        { // an array
             if (*n == 0)
                 *n = DimElements(RAW_DIM((*VREC(g_VarIndex)), 0));
             else
                 *n = (DimElements(RAW_DIM((*VREC(g_VarIndex)), 0))) < *n ? (DimElements(RAW_DIM((*VREC(g_VarIndex)), 0))) : *n;
-            skipspace(p);
-            if (issymbol(*p))
-                p += symbolsize(*p); // a name stored as a symbol (see Symbols.h)
-            else
-                do
-                {
-                    p++;
-                } while (isnamechar(*p));
-            if (*p == '!' || *p == '%')
-                p++;
-            if (*p == '(')
-            {
-                p++;
-                skipspace(p);
-                if (*p != ')')
-                { // array element
-                    *n = 1;
-                    return;
-                }
-            }
         }
         if (!DimIsEnd(RAW_DIM((*VREC(g_VarIndex)), 1)))
             StandardError(6);
@@ -175,31 +173,6 @@ static inline void getargaddress(unsigned char *p, long long int **ip, MMFLOAT *
         // Caller must handle stride for struct member arrays
         if (stride == NULL)
             StandardError(47);
-
-        // Check if this is an array element access (e.g., boxes(i%).x) vs whole array (boxes().x)
-        // We need to check if there's an index expression in the parentheses
-        unsigned char *pcheck = p;
-        skipspace(pcheck);
-        // Skip past variable name
-        if (issymbol(*pcheck))
-            pcheck += symbolsize(*pcheck);
-        else
-            while (isnamechar(*pcheck))
-                pcheck++;
-        if (*pcheck == '!' || *pcheck == '%' || *pcheck == '$')
-            pcheck++;
-        skipspace(pcheck);
-        if (*pcheck == '(')
-        {
-            pcheck++;
-            skipspace(pcheck);
-            if (*pcheck != ')')
-            {
-                // There's an index expression - this is a single element access
-                *n = 1;
-                return;
-            }
-        }
 
         // This is a struct array with member access like points().x
         int struct_type = (int)VREC(g_VarIndex)->size;

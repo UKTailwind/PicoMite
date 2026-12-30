@@ -3077,8 +3077,6 @@ void MIPS16 cmd_kill(void)
         int all = 0;
         int waste = 0, t = FatFSFileSystem + 1;
         t = drivecheck(tp, &waste);
-        tp += waste;
-        tp[0] = '"';
         FatFSFileSystem = t - 1;
         int i;
         //        int fcnt, sortorder = 0;
@@ -3088,8 +3086,7 @@ void MIPS16 cmd_kill(void)
         FILINFO fnod;
         memset((void *)&djd, 0, sizeof(DIR));
         memset((void *)&fnod, 0, sizeof(FILINFO));
-        char *p = (char *)getFstring(argv[0]);
-        i = splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
+        i = splitfilepath(tp, q, pp); // (tp: evaluated again, a FUNCTION in the name was called twice. Checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (pp[0] == 0)
             strcpy(pp, "*");
         if (CurrentLinePtr)
@@ -3586,8 +3583,11 @@ void MIPS16 cmd_save(void)
     if ((p = checkstring(cmdline, (unsigned char *)"CONTEXT")) != NULL)
     {
         THREADS_NONE(); // (the main program's state alone is saved: Thread.c)
+        p = checkstring(p, (unsigned char *)"CLEAR");
+        if (p)
+            EraseAllowed(); // (before anything is saved)
         SaveContext();
-        if (checkstring(p, (unsigned char *)"CLEAR"))
+        if (p)
             ClearVars(0, false);
         return;
     }
@@ -4616,14 +4616,14 @@ int MIPS16 FileLoadLibrary(unsigned char *fnames[], int nfiles, uint32_t *hashou
     int fnbr, fsize, nfix = 0, nrec = 0, i;
     unsigned char *bin = NULL, *text, *t, *b;
     uint32_t textlen = 0, binlen = 0, tl, bl, used = 0, h = LIB_HASH_SEED;
-    char *fp;
+    char *fp, *names[nfiles]; // (kept for the second pass: a FUNCTION in one was called twice)
 
     if (!InitSDCard())
         return false;
 
     for (i = 0; i < nfiles; i++)
     {
-        fp = (char *)getFstring(fnames[i]);
+        names[i] = fp = (char *)getFstring(fnames[i]);
         AppendDefaultExtension(fp, ".bas");
         fsize = FileSize(fp);
         /* FileSize answers 0 both for an empty file and for one that is
@@ -4665,10 +4665,8 @@ int MIPS16 FileLoadLibrary(unsigned char *fnames[], int nfiles, uint32_t *hashou
     nfix = nrec = 0;
     for (i = 0; i < nfiles; i++)
     {
-        fp = (char *)getFstring(fnames[i]);
-        AppendDefaultExtension(fp, ".bas");
         fnbr = FindFreeFileNbr();
-        if (!BasicFileOpen(fp, fnbr, FA_READ))
+        if (!BasicFileOpen(names[i], fnbr, FA_READ))
             return false;
         tl = 0;
         bl = binlen - used;
@@ -5809,6 +5807,7 @@ void MIPS16 cmd_load(void)
     if (p)
     {
         THREADS_NONE(); // (it puts back the main program's stacks: Thread.c)
+        EraseAllowed();
         if (checkstring(p, (unsigned char *)"KEEP"))
             RestoreContext(true);
         else
@@ -6860,7 +6859,9 @@ void MIPS16 cmd_copy(void)
     if (argc != 3)
         SyntaxError();
     ;
-    fromfile = getFstring(argv[0]);
+    fromfile = getstring(argv[0]);
+    bool here = fromfile[0] > 2 && fromfile[2] == ':' && fromfile[3] != '/' && fromfile[3] != '\\'; // "B:*.txt": see below
+    fromfile = Fstring(fromfile);
     tofile = getFstring(argv[2]);
     int tofilesystem;
     char todir[FF_MAX_LFN] = {0};
@@ -6878,9 +6879,7 @@ void MIPS16 cmd_copy(void)
             error("$ not a directory", tofile);
         }
         int waste = 0, t = FatFSFileSystem + 1;
-        t = drivecheck((char *)getFstring(argv[0]), &waste);
-        argv[0] += waste;
-        *argv[0] = '"';
+        t = drivecheck((char *)fromfile, &waste);
         FatFSFileSystem = t - 1;
         //        uint32_t currentdate;
         char *p;
@@ -6891,8 +6890,10 @@ void MIPS16 cmd_copy(void)
         FILINFO fnod;
         memset(&djd, 0, sizeof(DIR));
         memset(&fnod, 0, sizeof(FILINFO));
-        p = (char *)getFstring(argv[0]);
-        splitfilepath(p, q, pp); // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
+        p = (char *)fromfile + waste; // (evaluated again, past its drive as text, a variable's name was cut short)
+        if (waste && here)
+            p++; // from B's current directory, as it always was (Fstring put a '/' in)
+        splitfilepath(p, q, pp);	  // (checked: q and pp are FF_MAX_LFN buffers - Gerad, C1/C2)
         if (pp[0] == 0)
             strcpy(pp, "*");
         if (CurrentLinePtr)

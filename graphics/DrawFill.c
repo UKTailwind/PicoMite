@@ -340,8 +340,11 @@ void polygon(unsigned char *p, int close)
         { // foreground colour specified
             getargaddress(argv[6], &cptr, &cfptr, &nc, NULL);
             if (nc == 1)
+            {
+                c = getint(argv[6], 0, WHITE); // (once: it was worked out for each polygon)
                 for (i = 0; i < n; i++)
-                    cc[i] = getint(argv[6], 0, WHITE);
+                    cc[i] = c;
+            }
             else
             {
                 if (nc < n)
@@ -361,8 +364,11 @@ void polygon(unsigned char *p, int close)
         { // background colour specified
             getargaddress(argv[8], &fptr, &ffptr, &nf, NULL);
             if (nf == 1)
+            {
+                f = getint(argv[8], 0, WHITE);
                 for (i = 0; i < n; i++)
-                    ff[i] = getint(argv[8], 0, WHITE);
+                    ff[i] = f;
+            }
             else
             {
                 if (nf < n)

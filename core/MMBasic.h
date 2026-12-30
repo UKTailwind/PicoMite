@@ -729,6 +729,13 @@ long long int FloatToInt64(MMFLOAT x);
     int FunctionType(unsigned char *p);
     void cmd_localvars(unsigned char *p);
     int GetLocalVarHashSize(void);
+    int CallsFunction(unsigned char *p, int o);                                                       // can the expression at p run a FUNCTION (o: E_END, or the operator before it)
+    unsigned char *StringKept(unsigned char *s, unsigned char *p, int o);                             // s, or a copy of it if so
+    unsigned char *getstringkept(unsigned char **argv, int argc, int i);                              // getstring(argv[i]), safe from FUNCTIONs in the arguments after it
+    unsigned char *argstringkept(unsigned char *s, unsigned char **argv, int argc, int i);            // the same when argv[i] has been evaluated: its string is s
+    void EraseAllowed(void);                                                                          // ERASE, REDIM, SAVE CONTEXT CLEAR, LOAD CONTEXT: an error in a FUNCTION
+    void LiveFromHere(void);                                                                          // the calls and locals there now are over (the prompt, MM.END)
+    extern int LiveCalls, LiveLocals;
     int IsGlobalData(void *data);   // a pointer kept past the statement must be to a global's data
     void RequireGlobal(void *data); // (the error when it is not)
     void LocalTopRestore(void); // P6 F2: the local stack's height after a context is restored
@@ -784,6 +791,7 @@ long long int FloatToInt64(MMFLOAT x);
     int Mstrcmp(const unsigned char *s1, const unsigned char *s2);
     unsigned char *getCstring(unsigned char *p);
     unsigned char *getFstring(unsigned char *p);
+    unsigned char *Fstring(unsigned char *s);
     char *fstrstr(const char *s1, const char *s2);
     void str_replace(char *target, const char *needle, const char *replacement, uint8_t ignore);
     extern int str_replace_toolong; // set by str_replace/STR_REPLACE when the result would not fit a line

@@ -1738,6 +1738,46 @@ static void MIPS16 __attribute__((noinline)) ModSampleCommand(unsigned char *tp)
 	hxcmod_playsoundeffect(mcontext, sampnum, seffectnum, volume, 3579545 / samprate, loop, pan);
 }
 
+// PLAY SOUND's position or type: which of letters the argument is, written alone (L) or as a string's value ("L", a$), or
+// 0. A string is worked out here, once: it was for each letter, and each side, it was tried for.
+static int MIPS16 SoundLetter(unsigned char *arg, const char *letters)
+{
+	const char *l;
+	char s[2] = {0, 0}, *p;
+	for (l = letters; *l; l++)
+	{
+		s[0] = *l;
+		if (*l != 'M' && OptionLetter(arg, s)) // (M, the old name for both sides, is taken as a string only)
+			return *l;
+	}
+	p = (char *)getCstring(arg);
+	return *p && p[1] == 0 && strchr(letters, mytoupper(*p)) ? mytoupper(*p) : 0;
+}
+static uint16_t *MIPS16 SoundType(int c)
+{
+	switch (c)
+	{
+	case 'O':
+		return (uint16_t *)nulltable;
+	case 'Q':
+		return (uint16_t *)squaretable;
+	case 'T':
+		return (uint16_t *)triangletable;
+	case 'W':
+		return (uint16_t *)sawtable;
+	case 'S':
+		return (uint16_t *)SineTable;
+	case 'P':
+		setnoise();
+		return (uint16_t *)noisetable;
+	case 'N':
+		return (uint16_t *)whitenoise;
+	case 'U':
+		return (uint16_t *)usertable;
+	}
+	error("Invalid type");
+	return NULL;
+}
 void MIPS16 cmd_play(void)
 {
 	unsigned char *tp;
@@ -2306,9 +2346,8 @@ void MIPS16 cmd_play(void)
 	if ((tp = checkstring(cmdline, (unsigned char *)"SOUND")))
 	{ // PLAY SOUND channel, type, position, frequency, volume
 		float f_in, PhaseM;
-		int channel, left = 0, right = 0, lset = 0, rset = 0, local_sound_v_left = 0, local_sound_v_right = 0;
-		char *p;
-		uint16_t *lastleft = NULL, *lastright = NULL, *local_sound_mode_left = (uint16_t *)nulltable, *local_sound_mode_right = (uint16_t *)nulltable;
+		int c, channel, left, right, vol, local_sound_v_left = 0, local_sound_v_right = 0;
+		uint16_t *mode, *lastleft = NULL, *lastright = NULL, *local_sound_mode_left = (uint16_t *)nulltable, *local_sound_mode_right = (uint16_t *)nulltable;
 		// get the command line arguments
 		getcsargs(&tp, 9); // this MUST be the first executable line in the function
 		if (!(argc == 9 || argc == 7 || argc == 5))
@@ -2319,184 +2358,18 @@ void MIPS16 cmd_play(void)
 		channel = getint(argv[0], 1, MAXSOUNDS) - 1;
 		lastleft = local_sound_mode_left = (uint16_t *)sound_mode_left[channel];
 		lastright = local_sound_mode_right = (uint16_t *)sound_mode_right[channel];
-		if (OptionLetter(argv[2], "L"))
-		{
-			left = 1;
-		}
-		else if (OptionLetter(argv[2], "R"))
-		{
-			right = 1;
-		}
-		else if (OptionLetter(argv[2], "B"))
-		{
-			right = 1;
-			left = 1;
-		}
-		else
-		{
-			p = (char *)getCstring(argv[2]);
-			if (strcasecmp(p, "B") == 0)
-			{
-				right = 1;
-				left = 1;
-			}
-			else if (strcasecmp(p, "M") == 0)
-			{
-				right = 1;
-				left = 1;
-			}
-			else if (strcasecmp(p, "L") == 0)
-			{
-				left = 1;
-			}
-			else if (strcasecmp(p, "R") == 0)
-			{
-				right = 1;
-			}
-			else
-				error("Position must be L, R, or B");
-		}
+		c = SoundLetter(argv[2], "LRBM");
+		if (c == 0)
+			error("Position must be L, R, or B");
+		left = c != 'R';
+		right = c != 'L';
 		if (!(CurrentlyPlaying == P_NOTHING || CurrentlyPlaying == P_SOUND || CurrentlyPlaying == P_PAUSE_SOUND || CurrentlyPlaying == P_STOP || CurrentlyPlaying == P_WAVOPEN))
 			error("Sound output in use for $", PlayingStr[CurrentlyPlaying]);
-		if (OptionLetter(argv[4], "O") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)nulltable;
-		}
-		if (OptionLetter(argv[4], "O") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)nulltable;
-		}
-		if (OptionLetter(argv[4], "Q") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)squaretable;
-		}
-		if (OptionLetter(argv[4], "Q") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)squaretable;
-		}
-		if (OptionLetter(argv[4], "T") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)triangletable;
-		}
-		if (OptionLetter(argv[4], "T") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)triangletable;
-		}
-		if (OptionLetter(argv[4], "W") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)sawtable;
-		}
-		if (OptionLetter(argv[4], "W") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)sawtable;
-		}
-		if (OptionLetter(argv[4], "S") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)SineTable;
-		}
-		if (OptionLetter(argv[4], "S") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)SineTable;
-		}
-		if (OptionLetter(argv[4], "P") && left)
-		{
-			lset = 1;
-			setnoise();
-			local_sound_mode_left = (uint16_t *)noisetable;
-		}
-		if (OptionLetter(argv[4], "P") && right)
-		{
-			rset = 1;
-			setnoise();
-			local_sound_mode_right = (uint16_t *)noisetable;
-		}
-		if (OptionLetter(argv[4], "N") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)whitenoise;
-		}
-		if (OptionLetter(argv[4], "N") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)whitenoise;
-		}
-		if (OptionLetter(argv[4], "U") && left)
-		{
-			lset = 1;
-			local_sound_mode_left = (uint16_t *)usertable;
-		}
-		if (OptionLetter(argv[4], "U") && right)
-		{
-			rset = 1;
-			local_sound_mode_right = (uint16_t *)usertable;
-		}
-		if (left && lset == 0)
-		{
-			p = (char *)getCstring(argv[4]);
-			local_sound_mode_left = NULL; /* else it still holds the channel's last waveform and "Invalid type" can never fire */
-			if (strcasecmp(p, "O") == 0)
-				local_sound_mode_left = (uint16_t *)nulltable;
-			if (strcasecmp(p, "Q") == 0)
-				local_sound_mode_left = (uint16_t *)squaretable;
-			if (strcasecmp(p, "T") == 0)
-				local_sound_mode_left = (uint16_t *)triangletable;
-			if (strcasecmp(p, "W") == 0)
-				local_sound_mode_left = (uint16_t *)sawtable;
-			if (strcasecmp(p, "S") == 0)
-				local_sound_mode_left = (uint16_t *)SineTable;
-			if (strcasecmp(p, "P") == 0)
-			{
-				setnoise();
-				local_sound_mode_left = (uint16_t *)noisetable;
-			}
-			if (strcasecmp(p, "N") == 0)
-				local_sound_mode_left = (uint16_t *)whitenoise;
-			if (strcasecmp(p, "U") == 0)
-				local_sound_mode_left = (uint16_t *)usertable;
-			if (local_sound_mode_left == NULL)
-				error("Invalid type");
-			else
-				lset = 1;
-		}
-		if (right && rset == 0)
-		{
-			p = (char *)getCstring(argv[4]);
-			local_sound_mode_right = NULL; /* as for the left channel */
-			if (strcasecmp(p, "O") == 0)
-				local_sound_mode_right = (uint16_t *)nulltable;
-			if (strcasecmp(p, "Q") == 0)
-				local_sound_mode_right = (uint16_t *)squaretable;
-			if (strcasecmp(p, "T") == 0)
-				local_sound_mode_right = (uint16_t *)triangletable;
-			if (strcasecmp(p, "W") == 0)
-				local_sound_mode_right = (uint16_t *)sawtable;
-			if (strcasecmp(p, "S") == 0)
-				local_sound_mode_right = (uint16_t *)SineTable;
-			if (strcasecmp(p, "P") == 0)
-			{
-				setnoise();
-				local_sound_mode_right = (uint16_t *)noisetable;
-				;
-			}
-			if (strcasecmp(p, "N") == 0)
-				local_sound_mode_right = (uint16_t *)whitenoise;
-			if (strcasecmp(p, "U") == 0)
-				local_sound_mode_right = (uint16_t *)usertable;
-			if (local_sound_mode_right == NULL)
-				error("Invalid type");
-			else
-				rset = 1;
-		}
+		mode = SoundType(SoundLetter(argv[4], "OQTWSPNU"));
+		if (left)
+			local_sound_mode_left = mode;
+		if (right)
+			local_sound_mode_right = mode;
 		if ((local_sound_mode_left == usertable || local_sound_mode_right == usertable) && usertable == NULL)
 			error("Not loaded");
 		f_in = 10.0;
@@ -2505,6 +2378,7 @@ void MIPS16 cmd_play(void)
 		// get the arguments
 		if (f_in < 1.0 || f_in > 20000.0)
 			error("Valid is 1Hz to 20KHz");
+		vol = (argc == 9 ? getint(argv[8], 0, 100 / MAXSOUNDS) : 25) * 41 / (100 / MAXSOUNDS);
 		if (left)
 		{
 			if (!(local_sound_mode_left == whitenoise)) // the new waveform, not the channel's old one
@@ -2522,11 +2396,7 @@ void MIPS16 cmd_play(void)
 				sound_PhaseAC_left[channel] = 0.0;
 			}
 			sound_PhaseM_left[channel] = PhaseM;
-			if (argc == 9)
-				local_sound_v_left = getint(argv[8], 0, 100 / MAXSOUNDS);
-			else
-				local_sound_v_left = 25;
-			local_sound_v_left = local_sound_v_left * 41 / (100 / MAXSOUNDS);
+			local_sound_v_left = vol;
 		}
 		if (right)
 		{
@@ -2545,11 +2415,7 @@ void MIPS16 cmd_play(void)
 				sound_PhaseAC_right[channel] = 0.0;
 			}
 			sound_PhaseM_right[channel] = PhaseM;
-			if (argc == 9)
-				local_sound_v_right = getint(argv[8], 0, 100 / MAXSOUNDS);
-			else
-				local_sound_v_right = 25;
-			local_sound_v_right = local_sound_v_right * 41 / (100 / MAXSOUNDS);
+			local_sound_v_right = vol;
 		}
 		if (left && right && local_sound_v_left == local_sound_v_right && sound_v_left[channel] == sound_v_right[channel] && !AUDIO_USES_VS1053)
 			rampvolume(1, 1, channel, local_sound_v_left);

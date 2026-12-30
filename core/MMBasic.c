@@ -4203,9 +4203,13 @@ unsigned char __not_in_flash_func (*getCstring)(unsigned char *p)
 }
 unsigned char *getFstring(unsigned char *p)
 {
+    return Fstring(getstring(p));
+}
+unsigned char *Fstring(unsigned char *s) // the same for a string's value
+{
     unsigned char *tp;
-    tp = GetTempStrMemory();   // this will last for the life of the command
-    Mstrcpy(tp, getstring(p)); // get the string and save in a temp place
+    tp = GetTempStrMemory(); // this will last for the life of the command
+    Mstrcpy(tp, s);			 // get the string and save in a temp place
     for (int i = 1; i <= *tp; i++)
         if (tp[i] == '\\')
             tp[i] = '/';
@@ -4248,6 +4252,131 @@ unsigned char *getFstring(unsigned char *p)
     return tp;
 }
 
+/* A string's value is a pointer to it, its variable's own data for a variable, and nothing copies it. So what holds one while
+   something else is evaluated must have a copy if that can run a FUNCTION, which may change the variable: s$ + Change$() used
+   the changed s$ (Peter, 30 Dec 2026; as the CMM2's). Few expressions do, so the text is looked at first.
+   Can the expression at p run a FUNCTION? With an operator before it (o), its right operand only: to a comma, to a bracket
+   that closes one before p, or to an operator that is applied after o. With E_END, all of the text at p. A name is taken for a
+   FUNCTION as getvalue takes it. A yes too many costs only a copy. */
+int MIPS16 CallsFunction(unsigned char *p, int o)
+{
+    int depth = 0, value = false; // (value: one has been met, so an operator is not a sign)
+    while (*p && *p != '\'')
+    {
+        if (*p == ' ')
+        {
+            p++;
+            continue;
+        }
+        if (*p >= C_BASETOKEN)
+        {
+            int type = tokentype(*p);
+            if (type & T_FUN)
+            { // (the token has the opening bracket)
+                if (tokenfunction(*p) == fun_call || tokenfunction(*p) == fun_eval)
+                    return true;
+                depth++;
+            }
+            else if (depth == 0 && o != E_END)
+            {
+                if ((type & T_OPER) && value && tokentbl[o].precedence <= tokentbl[*p - C_BASETOKEN].precedence)
+                    return false;
+                if (!(type & (T_OPER | T_FNA)))
+                    return false; // (THEN, TO...)
+            }
+            value = !(type & T_OPER);
+            p++;
+            continue;
+        }
+        value = true;
+        if (*p == '"')
+        {
+            if ((p = (unsigned char *)strchr((char *)p + 1, '"')) == NULL)
+                return false;
+        }
+#ifdef rp2350
+        else if (*p == T_VALUE)
+            p++; // (Stream.h: a letter follows it)
+#endif
+        else if (isnamestartsym(*p))
+        {
+            unsigned char *name = p;
+            if (issymbol(*p))
+                p += symbolsize(*p);
+            else
+                while (isnamechar(*p))
+                    p++;
+            if (*p == '$' || *p == '%' || *p == '!')
+                p++;
+            if (*p == '(' && FindSubFun(name, 1) >= 0)
+                return true;
+            continue;
+        }
+        else if (*p == '(')
+            depth++;
+        else if (*p == ')')
+        {
+            if (depth-- == 0)
+                return false;
+        }
+        else if (*p == ',' && depth == 0 && o != E_END)
+            return false;
+        p++;
+    }
+    return false;
+}
+// the string s, as a copy if the expression at p can run a FUNCTION (CallsFunction). The last temporary string made is no
+// variable's, and stays as it is, if this level made it: one of a lower level can be the result of the FUNCTION that is
+// running, F$, which is a variable to its statements
+static unsigned char *__attribute__((noinline)) StringCopied(unsigned char *s, unsigned char *p, int o)
+{
+    extern int g_StrTmpIndex; // (Memory.c)
+    unsigned char *copy;
+    if (g_StrTmpIndex > 0 && s == (unsigned char *)g_StrTmp[g_StrTmpIndex - 1] && g_StrTmpLocalIndex[g_StrTmpIndex - 1] >= g_LocalIndex)
+        return s;
+    if (!CallsFunction(p, o))
+        return s;
+    copy = GetTempStrMemory(); // this will last for the life of the command
+    Mstrcpy(copy, s);
+    return copy;
+}
+// the same: most expressions have no bracket before they end, and need no more than this look
+unsigned char *__attribute__((noinline)) StringKept(unsigned char *s, unsigned char *p, int o)
+{
+    unsigned char *q = p;
+    for (int value = false; *q; q++)
+    {
+        if (*q >= C_BASETOKEN)
+        {
+            int c = *q - C_BASETOKEN;
+            if (value && o != E_END && (!(tokentbl[c].type & T_OPER) || tokentbl[o].precedence <= tokentbl[c].precedence))
+                return s;
+            return StringCopied(s, p, o);
+        }
+        if (*q == '(')
+            return StringCopied(s, p, o);
+        if (*q == '"')
+            while (*++q != '"')
+                if (*q == 0)
+                    return s;
+        if (*q != ' ')
+            value = true;
+    }
+    return s;
+}
+// getstring(argv[i]), whatever a FUNCTION in the arguments after it does to its variable
+unsigned char *MIPS16 argstringkept(unsigned char *s, unsigned char **argv, int argc, int i)
+{
+    unsigned char *kept = s;
+    for (i += 2; i < argc && kept == s; i += 2)
+        kept = StringKept(s, argv[i], E_END);
+    return kept;
+}
+unsigned char *MIPS16 getstringkept(unsigned char **argv, int argc, int i)
+{
+    return argstringkept(getstring(argv[i]), argv, argc, i);
+}
+
 // recursively evaluate an expression observing the rules of operator precedence
 /* PICOMITEMIN must NOT use MIPS64 (-O3) here: on the RP2040 (Cortex-M0+,
    arm-none-eabi GCC) -O3 miscompiles doexpr/getvalue - symptom was PIO READ
@@ -4279,6 +4408,8 @@ unsigned MIPS16 char __not_in_flash_func (*doexpr)(unsigned char *p, MMFLOAT *fa
     t1 = TypeMask(*ta);
     o1 = *oo;
 
+    if (t1 & T_STR)
+        sa1 = StringKept(sa1, p, o1); // (a string is where its variable has it: see CallsFunction)
     p = getvalue(p, &fa2, &ia2, &sa2, &o2, &t2);
 
     while (1)
@@ -7815,6 +7946,8 @@ void MIPS32 __not_in_flash_func(ClearVars)(int level, bool all)
         if (compact)
             top = LocalListCompact(); // (the old walk let them fall off the list)
         g_hashlistpointer = top;
+        if (LiveLocals > top)
+            LiveLocals = top; // (a call typed at the prompt clears those a break left)
         g_localtop = top ? g_hashlist[top - 1].hash + 1 : LocalBase;
     }
     else
@@ -7890,6 +8023,7 @@ void MIPS32 __not_in_flash_func(ClearVars)(int level, bool all)
     g_OptionBase = 0;
     g_DimUsed = false;
     g_hashlistpointer = 0;
+    LiveLocals = 0;
     g_localtop = LocalBase;
 #ifdef SUBPROFILE
     ResetLocalFrames(); // discard all per-frame side-index state
@@ -7955,6 +8089,76 @@ int GetGlobalVarHashSize(void)
 {
     return maxglobalvars;
 }
+/* ERASE and REDIM give a variable's memory back, so they are refused where something still has its address (Peter,
+   30 Dec 2026; as the CMM2's):
+   - while a FUNCTION runs, in it or in a SUB it calls: the statement that called it may have found the address of an
+     element already (a(1) = Grow() stored its value in memory that was given back);
+   - for a variable, or an element, that a SUB still running was given as an argument: its parameter points there. */
+int LiveCalls = 0, LiveLocals = 0; // see LiveFromHere()
+void MIPS16 EraseAllowed(void)
+{
+    for (int k = LiveCalls; k < gosubindex; k++)
+        if (gosubstack[k] == NULL)
+            error("Invalid in a function"); // (a FUNCTION's frame: cmd_endfun)
+}
+// The calls and the locals below these are over, though they are still there: an error, a break or END left them for
+// CONTINUE. Set at each prompt and before MM.END; RUN and CONTINUE put them back to 0.
+void MIPS16 LiveFromHere(void)
+{
+    LiveCalls = gosubindex;
+    LiveLocals = g_hashlistpointer;
+}
+// the block of the heap or the PSRAM that the global r has its data in, and its size: 0 if it has none
+static int MIPS16 VarBlock(struct s_vartbl *r, unsigned char **data)
+{
+#ifdef STRUCTENABLED
+    if (!((r->type & (T_STR | T_STRUCT)) || DimIsAllocated(RAW_DIM((*r), 0))) || (r->type & T_PTR) || VAR_INLINE_STR(r))
+#else
+    if (!((r->type & T_STR) || DimIsAllocated(RAW_DIM((*r), 0))) || (r->type & T_PTR) || VAR_INLINE_STR(r))
+#endif
+        return 0;
+    *data = r->val.s;
+    return MemSize(r->val.s);
+}
+static bool MIPS16 VarInUse(int slot, int from) // a global's slot: does a running SUB's parameter point at it
+{
+    struct s_vartbl *r = VREC(slot);
+    unsigned char *data = NULL;
+    int size = VarBlock(r, &data);
+    for (int k = g_hashlistpointer - 1; k >= from; k--)
+    {
+        struct s_vartbl *l = VREC(g_hashlist[k].hash);
+        if (!(l->type & T_PTR))
+            continue;
+        if (l->val.s >= (unsigned char *)r && l->val.s < (unsigned char *)(r + 1))
+            return true; // (a number, or a short string)
+        if (size && l->val.s >= data && l->val.s < data + size)
+            return true;
+    }
+    return false;
+}
+// the FORs that count in the n bytes at p, which are to be given back, are over. They stay on the stack with no variable:
+// their NEXT is an error, and EXIT FOR still leaves that loop and not the one around it. One left by a GOTO goes when its FOR
+// is run again (ForDrop, Commands.c)
+static void MIPS16 ForsEnd(const unsigned char *p, int n)
+{
+    for (int i = 0; i < g_forindex; i++)
+        if ((unsigned char *)g_forstack[i].var >= p && (unsigned char *)g_forstack[i].var < p + n)
+            g_forstack[i].var = NULL;
+}
+// ERASE and REDIM: those that count in the global in slot, or in an element or a member of it (their NEXT went on counting
+// in the memory given back, which could be another variable's by then)
+static void MIPS16 VarLoopsEnd(int slot)
+{
+    unsigned char *data = NULL;
+    int size;
+    if (g_forindex == 0)
+        return;
+    ForsEnd((unsigned char *)VREC(slot), sizeof(struct s_vartbl));
+    size = VarBlock(VREC(slot), &data);
+    if (size)
+        ForsEnd(data, size);
+}
 /***********************************************************************************************
  * FUNCTION: erase(char *p) - Erase named global variables
  *
@@ -7994,6 +8198,11 @@ uint32_t erase(char *p, bool nofree)
         if (!(len == 0 && (*x == 0 || strlen(p) == MAXVARLEN)))
             continue;
         // found the variable
+        if (VarInUse(j, LiveLocals))
+            error("$ is in use by a subroutine", p); // (one still running was given it as an argument)
+        if (ContinuePoint && VarInUse(j, 0))
+            ContinuePoint = NULL; // (typed at the prompt: that SUB cannot go on)
+        VarLoopsEnd(j);
 
         // BUG FIX: Add bounds checking before freeing memory
         // Handle strings, arrays, and struct variables (but not pointers)
@@ -8047,6 +8256,7 @@ void MIPS16 ClearStack(void)
     g_forindex = 0;
     g_doindex = 0;
     gosubindex = 0;
+    LiveCalls = 0;
     g_LocalIndex = 0;
     g_TempMemoryIsChanged = true; // signal that temporary memory should be checked
     InterruptReturn = NULL;

@@ -442,7 +442,7 @@ static void ContextSave(struct s_thread *t) {
 #ifdef rp2350
     t->splice = RBSplice;                                           // (a command that waits may be a spliced one: Stage 4)
 #endif
-    t->pauseint = PauseInterrupted; t->pauseuntil = PauseStart;     // (an interrupt may cut any thread's wait short: 4b)
+    t->pauseint = PauseInterrupted; t->pauseuntil = PauseUntil;     // (an interrupt may cut any thread's wait short: 4b)
     t->waitresume = WaitResume; t->waitlimit = WaitLimit;
     t->g_FunReturnArrayCount = g_FunReturnArrayCount;
     t->NextData = NextData; t->NextDataLine = NextDataLine; t->restorepointer = restorepointer;
@@ -533,7 +533,7 @@ static void ContextLoad(struct s_thread *t) {
 #ifdef rp2350
     RBSplice = t->splice;
 #endif
-    PauseInterrupted = t->pauseint; PauseStart = t->pauseuntil;
+    PauseInterrupted = t->pauseint; PauseUntil = t->pauseuntil;
     WaitResume = t->waitresume; WaitLimit = t->waitlimit;
     ScreenLoad(t);
     g_FunReturnArrayCount = t->g_FunReturnArrayCount;
@@ -826,6 +826,12 @@ void ThreadDoing(int d) {
     if(Cur != NULL) Cur->doing = d;
 }
 
+// THREAD LOCK or THREAD WAIT cut short by an interrupt goes on now: what it waits for (-1 if not), and its time is known,
+// so its arguments are not evaluated again (a FUNCTION in them was called once more for every interrupt)
+static int WaitAgain(void) {
+    return InterruptReturn == NULL ? WaitResume - 1 : -1;
+}
+
 static int WaitFor(int kind, int arg, long long us, char *token) {
     if(WaitOver(kind, arg)) {
         if(InterruptReturn == NULL) WaitResume = 0;
@@ -847,7 +853,7 @@ static int WaitFor(int kind, int arg, long long us, char *token) {
         CheckAbort();
         if(check_interrupt()) {
             InterruptReturn = token;                                // this statement again after the routine
-            WaitResume = 1;
+            WaitResume = arg + 1;                                   // (what it waits for: WaitAgain)
             ThreadDoing(0);
             return -1;
         }
@@ -1652,9 +1658,13 @@ void cmd_thread(void) {
     } else if((p = checkstring(cmdline, "LOCK")) != NULL) {
         getargs(&p, 3, ",");
         if(!(argc == 1 || argc == 3)) error("Syntax");
-        k = getint(argv[0], 1, MAXLOCKS);
-        if(LockOwner[k] == me + 1) error("Lock % is already held by this thread", k);
-        switch(WaitFor(W_LOCK, k, TimeLimit(argc, argv), token)) {
+        int again = WaitAgain();
+        k = again < 0 ? getint(argv[0], 1, MAXLOCKS) : again;
+        if(LockOwner[k] == me + 1) {
+            if(InterruptReturn == NULL) WaitResume = 0;             // (the interrupt's routine took it)
+            error("Lock % is already held by this thread", k);
+        }
+        switch(WaitFor(W_LOCK, k, again < 0 ? TimeLimit(argc, argv) : 0, token)) {
             case 1: LockOwner[k] = me + 1; break;                   // (no statement ends between the test and this)
             case 0: error("Lock % timed out", k);
         }
@@ -1679,8 +1689,10 @@ void cmd_thread(void) {
         }
         getargs(&p, 3, ",");
         if(!(argc == 1 || argc == 3)) error("Syntax");
-        k = (kind == W_FLAG) ? getint(argv[0], 0, 63) : getint(argv[0], 1, MAXTHREADS);
+        int again = WaitAgain();
+        k = again >= 0 ? again : (kind == W_FLAG) ? getint(argv[0], 0, 63) : getint(argv[0], 1, MAXTHREADS);
         if(kind == W_THREAD && k == me) error("A thread cannot wait for itself");
+        long long us = again < 0 ? TimeLimit(argc, argv) : 0;       // (before the hold is let go: it can call a FUNCTION)
         /* Inside THREAD HOLD the hold is let go while the thread waits, and taken again when the wait ends, as a
            condition variable's wait lets go of its mutex: the test that found the queue empty, the flag's clearing and
            the start of the wait are one step, and the statements after the wait run held again (a Back Shed user's
@@ -1694,7 +1706,7 @@ void cmd_thread(void) {
             HoldCount = 0;
             Resignal();                                             // (the other threads' interrupts held back)
         }
-        WaitFor(kind, k, TimeLimit(argc, argv), token);             // (at its time limit the program looks for itself)
+        WaitFor(kind, k, us, token);                                // (at its time limit the program looks for itself)
         if(held) {
             HoldCount = held;
             HoldBy = me;

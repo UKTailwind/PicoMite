@@ -2056,6 +2056,9 @@ bool MIPS16 KeepTempMemory(void *addr)
 
 void MIPS16 ClearSpecificTempMemory(void *addr)
 {
+    for (int i = 0; i < g_StrTmpIndex; i++)
+        if (g_StrTmp[i] == addr && g_StrTmpLocalIndex[i] < g_LocalIndex)
+            return; // (a lower level's: a FUNCTION's own result, F$, which is a variable to its statements: SELECT CASE F$)
     if (KeepTempMemory(addr))
         FreeMemory(addr);
 }

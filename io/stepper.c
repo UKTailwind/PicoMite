@@ -3983,7 +3983,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
     MMPrintString("Homing complete\r\n");
 }
 
-void cmd_stepper(void)
+void MIPS16 cmd_stepper(void)
 {
     unsigned char *tp;
 

@@ -754,52 +754,52 @@ void fun_epoch(void)
 }
 
 #ifdef USE_THREADS
-uint64_t PauseStart; // the running thread's: an interrupted PAUSE goes on from it (MM_Misc.h)
-#endif
-#ifdef USE_THREADS
-/* PAUSE's wait of f microseconds, pausetoken the statement to run again if an interrupt cuts it short. CPU SLEEP's
-   too while the program has threads: a PAUSE there, as the CMM2's, so the other threads run meanwhile. */
-void PauseUs(MMFLOAT f, unsigned char *pausetoken)
-{
-    uint64_t us;
-    static uint64_t IntPauseTimer;
+uint64_t PauseUntil; // the running thread's: the time its PAUSE ends at, kept while an interrupt cuts it short (MM_Misc.h)
 #else
-void cmd_pause(void)
-{
-    unsigned char *pausetoken = CmdTokenPtr; // this statement, to re-run if an interrupt cuts the pause short
-    MMFLOAT f;
-    uint64_t us;
-    static uint64_t PauseStart, IntPauseTimer;
-    f = getnumber(cmdline) * 1000;    // the delay in microseconds
+static uint64_t PauseUntil; // the time PAUSE ends at, kept while an interrupt cuts it short
 #endif
-    if (f < 0 || f > 2147483647000.0) // up to 2147483647 ms (about 24 days), as the manual says
-        StandardError(21);
-    if (f < 2)
-        return;
-
-    if (f < 1500)
+// this PAUSE was cut short by an interrupt and goes on now: its time is known, and the argument is not evaluated again
+// (a FUNCTION in it was called once more for every interrupt)
+static bool PauseGoesOn(void)
+{
+    return PauseInterrupted && InterruptReturn == NULL;
+}
+/* PAUSE's wait of f microseconds (f is not looked at when it goes on), pausetoken the statement to run again if an
+   interrupt cuts it short. CPU SLEEP's too while the program has threads: a PAUSE there, as the CMM2's, so the other
+   threads run meanwhile. */
+static void PauseUs(MMFLOAT f, unsigned char *pausetoken)
+{
+    uint64_t us = 0, until;
+    if (!PauseGoesOn())
     {
-        PauseStart = time_us_64() + (uint64_t)f;
-        while (time_us_64() < PauseStart)
+        if (f < 0 || f > 2147483647000.0) // up to 2147483647 ms (about 24 days), as the manual says
+            StandardError(21);
+        if (f < 2)
+            return;
+        us = (uint64_t)FloatToInt64(f); // (not 32 bits: that ended PAUSE at 2147483 ms, 36 minutes)
+        if (f < 1500)
         {
-        } // if less than 1.5mS do the pause right now
-        return; // and exit straight away
+            until = time_us_64() + us;
+            while (time_us_64() < until)
+            {
+            } // if less than 1.5mS do the pause right now
+            return; // and exit straight away
+        }
     }
-    us = (uint64_t)FloatToInt64(f); // (not 32 bits: that ended PAUSE at 2147483 ms, 36 minutes)
 
     if (InterruptReturn == NULL)
     {
         // we are running pause in a normal program
-        // first check if we have reentered (from an interrupt) and only zero the timer if we have NOT been interrupted.
+        // first check if we have reentered (from an interrupt) and only set the end if we have NOT been interrupted.
         // This means an interrupted pause will resume from where it was when interrupted
         if (!PauseInterrupted)
-            PauseStart = time_us_64();
+            PauseUntil = time_us_64() + us;
         PauseInterrupted = false;
 #ifdef USE_THREADS
         ThreadDoing(1); // (the list after Ctrl-C: in PAUSE)
 #endif
 
-        while (time_us_64() < us + PauseStart)
+        while (time_us_64() < PauseUntil)
         {
             CheckAbort();
             if (check_interrupt())
@@ -819,30 +819,27 @@ void cmd_pause(void)
             }
 #ifdef USE_THREADS
             if (ThreadCount) // the threads run meanwhile (Thread.c): back at the time, for an interrupt, or when none can run
-                ThreadSleepUntil(us + PauseStart);
+                ThreadSleepUntil(PauseUntil);
 #endif
         }
-        PauseInterrupted = false;
 #ifdef USE_THREADS
         ThreadDoing(0);
 #endif
     }
     else
     {
-        // we are running pause in an interrupt, this is much simpler but note that
-        // we use a different timer from the main pause code (above)
-        IntPauseTimer = time_us_64();
-        while (time_us_64() < us + IntPauseTimer)
+        // we are running pause in an interrupt: no interrupt is taken, and no thread runs
+        until = time_us_64() + us;
+        while (time_us_64() < until)
             CheckAbort();
     }
 }
-#ifdef USE_THREADS
 void cmd_pause(void)
 {
-    unsigned char *pausetoken = CmdTokenPtr;        // this statement, to re-run if an interrupt cuts the pause short
-    PauseUs(getnumber(cmdline) * 1000, pausetoken); // the delay in microseconds
+    unsigned char *pausetoken = CmdTokenPtr; // this statement, to re-run if an interrupt cuts the pause short (taken now: a
+                                             // FUNCTION in the argument moves it)
+    PauseUs(PauseGoesOn() ? 0 : getnumber(cmdline) * 1000, pausetoken); // the delay in microseconds
 }
-#endif
 
 // a LONGSTRING's position or count, 1 to max: checked after all the arguments, as a FUNCTION in one can change the array
 static void LongCheck(long long int i, long long int max)
@@ -929,9 +926,9 @@ void MIPS16 cmd_longString(void)
         getcsargs(&tp, 5);
         if (argc != 5)
             StandardError(2);
-        nbr = getinteger(argv[4]);             // (first: a FUNCTION in it can change the text's variable, which
-        p = (char *)getstring(argv[2]);        // getstring() does not copy, and one in either can change the
-        parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL); // array: so the position is checked last)
+        p = (char *)getstringkept(argv, argc, 2);
+        nbr = getinteger(argv[4]);
+        parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL); // (last: a FUNCTION in either can change the array)
         LongCheck(nbr, dest[0] - *p + 1);
         q = (char *)&dest[1];
         q += nbr - 1;
@@ -1566,6 +1563,11 @@ void fun_LInstr(void)
     if (argc < 3 || argc > 7)
         StandardError(2);
     int64_t start;
+    int tmp = OptionEscape;
+    if (argc == 7)
+        OptionEscape = 0; // (a regular expression's own backslashes)
+    Mstrcpy((unsigned char *)srch, (unsigned char *)getstring(argv[2])); // (first: a FUNCTION in the start can change it)
+    OptionEscape = tmp;
     if (argc >= 5 && *argv[4])
         start = getinteger(argv[4]) - 1;
     else
@@ -1574,7 +1576,6 @@ void fun_LInstr(void)
     str = (char *)&src[0];
     if (argc < 7)
     {
-        Mstrcpy((unsigned char *)srch, (unsigned char *)getstring(argv[2]));
         slen = *srch;
         iret = 0;
         if (start > src[0] || start < 0 || slen == 0 || src[0] == 0 || slen > src[0] - start)
@@ -1605,10 +1606,6 @@ void fun_LInstr(void)
         error("Regular expressions not supported on PICOMITEMIN");
 #else
       // Alternate regex library as used in Armmite H7
-        int tmp = OptionEscape;
-        OptionEscape = 0;
-        Mstrcpy((unsigned char *)srch, (unsigned char *)getstring(argv[2]));
-        OptionEscape = tmp;
         int match_length;
         void *temp;
         MMFLOAT *tempf = NULL;
@@ -1941,7 +1938,9 @@ void cmd_time(void)
     gettimefromepoch(&year, &month, &day, &hour, &minute, &second);
     if (t & T_STR)
     {
-        arg = getCstring(cmdline);
+        arg = GetTempStrMemory(); // (the value just worked out: evaluated again, a FUNCTION in it was called twice)
+        Mstrcpy(arg, ss);
+        MtoC(arg);
         {
             getargs(&arg, 5, (unsigned char *)":"); // this is a macro and must be the first executable stmt in a block
             if (argc % 2 == 0)
@@ -1968,7 +1967,7 @@ void cmd_time(void)
         /* TIME$ = n: the clock moved by n seconds, the date with it (Peter, 10 December 2026: "yes, fix it"). It
            took the new time of day and kept the date, so TIME$ = -3 at 00:00:01 put the clock a day on, less the
            3 seconds. Moved as it is kept, in UTC (ClockMove, core/Clock.c), not by way of local time. */
-        offset = getinteger(cmdline);
+        offset = t & T_INT ? i64 : FloatToInt64(f);
         SecondsTimer = 0;
         ClockMove(offset);
         return;
@@ -9776,9 +9775,9 @@ void MIPS16 fun_info(void)
             if (codecheck(tp))
                 evaluate(tp, &f, &i64, &ss, &t, false);
             if (t & T_STR)
-            {
-                ptr = (char *)getCstring(tp);
-                strcpy(string, ptr);
+            { // (the value just worked out: evaluated again, a FUNCTION in it was called twice)
+                Mstrcpy((unsigned char *)string, ss);
+                MtoC((unsigned char *)string);
             }
             else
             {
@@ -10332,11 +10331,11 @@ void MIPS16 cmd_cpu(void)
         unsigned char *pausetoken = CmdTokenPtr; // (this statement, to run again after an interrupt: as PAUSE's)
 #endif
         getcsargs(&p, 3);
-        totalseconds = getnumber(p);
+        totalseconds = PauseGoesOn() ? 1 : getnumber(p); // (an interrupt cut it short: its end is known)
         if (totalseconds <= 0.0)
             error("Invalid period");
 #ifdef USE_THREADS
-        if (ThreadCount)
+        if (ThreadCount || PauseGoesOn())
         { // with threads a PAUSE of n seconds, as the CMM2's CPU SLEEP: the other threads run meanwhile (Thread.c)
             PauseUs(totalseconds * 1000000, pausetoken);
             return;

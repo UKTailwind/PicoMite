@@ -189,8 +189,8 @@ void cmd_udp(unsigned char *p)
                 error("Failed to find UDP address");
             }
         }
-        unsigned char *data = getstring(argv[4]);
         int port = getint(argv[2], 1, 65535); // (before the pbuf: an error here left it allocated - Gerad, L2)
+        unsigned char *data = getstring(argv[4]); // (after the port: a FUNCTION in that can change the variable it is in)
         struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, (uint16_t)data[0], PBUF_RAM);
         if (!p)
             error("Failed to allocate UDP pbuf");

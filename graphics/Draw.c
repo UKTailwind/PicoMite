@@ -440,7 +440,10 @@ void MIPS16 cmd_guiMX170(void)
         else if (t & T_INT)
             s = (unsigned char *)&i64;
         else if (t & T_STR)
+        {
+            s = argstringkept(s, argv, argc, 4);
             bytes = *s++;
+        }
 
         if (argc > 5 && *argv[6])
             w = getint(argv[6], 1, HRes);

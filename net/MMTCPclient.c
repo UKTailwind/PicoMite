@@ -686,7 +686,7 @@ int cmd_tcpclient(void)
         if (argc < 3)
             SyntaxError();
         ;
-        char *request = (char *)getstring(argv[0]);
+        char *request = (char *)getstringkept(argv, argc, 0);
         /* BUF_SIZE is the capacity of the PAYLOAD, which starts at element 1 -
            element 0 carries the length.  Sizing it from the whole array let the
            receive callback write 8 bytes past the end of the array, and in
@@ -876,7 +876,7 @@ int cmd_tcpclient(void)
         if (argc != 7)
             SyntaxError();
         ;
-        char *request = (char *)getstring(argv[0]);
+        char *request = NULL;
         if (isnamestartsym((uint8_t)*argv[0]) && *skipvar(argv[0], true) == 0 && FindSubFun(argv[0], 1) < 0) // (a FUNCTION's call is no variable: issue #102)
         { /* a string variable: request points at its own data, which lwIP sends
              without copying and keeps until the server acknowledges it, after
@@ -884,7 +884,11 @@ int cmd_tcpclient(void)
             void *rv = findvar(argv[0], V_FIND | V_NOFIND_NULL);
             if (rv != NULL)
                 RequireGlobal(rv);
+            if (rv != NULL && (FoundType() & T_STR))
+                request = rv; // (evaluated as well, a FUNCTION in its index was called twice)
         }
+        if (request == NULL)
+            request = (char *)getstring(argv[0]);
         /* BUF_SIZE is the capacity of the PAYLOAD, which starts at element 1 -
            element 0 carries the length.  Sizing it from the whole array let the
            receive callback write 8 bytes past the end of the array, and in

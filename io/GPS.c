@@ -1519,8 +1519,26 @@ static int tryGetStringArg(unsigned char *cmd, char *nameBuf, int nameBufLen, un
     // V_NOFIND_NULL is safe on plain keywords — returns NULL without auto-creating.
     // Only a name is probed: findvar raises "Variable name" on a function's token, and would evaluate a
     // FUNCTION's arguments as indices (issue #100).
-    if (isnamestart(*p) && FindSubFun(p, 1) < 0 && findvar(p, V_NOFIND_NULL) != NULL && (VREC(g_VarIndex)->type & T_STR))
-      isStrExpr = 1;
+    // An element is probed as the whole array, a(), so that its index is worked out once, below.
+    if (isnamestart(*p) && FindSubFun(p, 1) < 0)
+    {
+      unsigned char name[MAXVARLEN + 4], *q = p;
+      int n = 0;
+      while (isnamechar(*q))
+        q++;
+      while (*q == '%' || *q == '!' || *q == '$')
+        q++;
+      n = q - p;
+      if (*q == '(' && n <= MAXVARLEN + 1)
+      {
+        memcpy(name, p, n);
+        strcpy((char *)name + n, "()");
+      }
+      else
+        n = 0;
+      if (findvar(n ? name : p, V_FIND | V_EMPTY_OK | V_NOFIND_NULL) != NULL && (VREC(g_VarIndex)->type & T_STR))
+        isStrExpr = 1;
+    }
   }
 
   if (!isStrExpr)

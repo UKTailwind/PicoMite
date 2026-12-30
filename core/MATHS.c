@@ -1151,6 +1151,53 @@ int parseany(unsigned char *tp, MMFLOAT **a1float, int64_t **a1int, unsigned cha
 	;
 	return *length;
 }
+// parseany for argument i, a string kept as it is now whatever a FUNCTION in the arguments after it does to its variable
+static int parseanykept(unsigned char **argv, int argc, int i, MMFLOAT **a1float, int64_t **a1int, unsigned char **a1str)
+{
+	int length = 0;
+	length = parseany(argv[i], a1float, a1int, a1str, &length, false);
+	if (*a1str)
+		*a1str = argstringkept(*a1str, argv, argc, i);
+	return length;
+}
+// The arguments of MATH(CRC8, CRC12, CRC16 and CRC32: data [, length, polynome, startmask, endmask, reverseIn, reverseOut].
+// v has the defaults of the last five and is given their values, the first three 0 to max. The data comes back in a block of
+// its own, len bytes: a string's is copied before the last five are worked out, as a FUNCTION in them can change it
+static uint8_t *crcargs(unsigned char *tp, uint32_t max, uint32_t *v, int *len)
+{
+	MMFLOAT *a1float = NULL;
+	int64_t *a1int = NULL;
+	unsigned char *a1str = NULL;
+	int i, length = 0;
+	getcsargs(&tp, 13);
+	if (argc < 1)
+		SyntaxError();
+	int all = parseanykept(argv, argc, 0, &a1float, &a1int, &a1str);
+	if (argc > 1 && *argv[2])
+		length = getint(argv[2], 1, 65535);
+	if (length > all)
+	{
+		if (a1str)
+			error("String size");
+		StandardError(17);
+	}
+	if (length == 0)
+		length = all;
+	uint8_t *array = GetTempMainMemory(length + 1); // (an empty string has no bytes, and 0 is an error)
+	if (a1str)
+		memcpy(array, &a1str[1], length);
+	for (i = 4; i < 13; i += 2)
+		if (argc > i && *argv[i])
+			v[i / 2 - 2] = getint(argv[i], 0, i < 10 ? max : 1);
+	for (i = 0; i < length && !a1str; i++)
+	{
+		if (a1float ? a1float[i] > 255 : a1int[i] > 255)
+			StandardError(39);
+		array[i] = a1float ? (uint8_t)a1float[i] : (uint8_t)a1int[i];
+	}
+	*len = length;
+	return array;
+}
 static int aes_outmax = 255; // the output string's size (its LENGTH), set by parseAES / parseB64 for returnAES
 
 unsigned char *parseAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int64_t **outint, unsigned char **outstr, MMFLOAT **outfloat, int *card2)
@@ -1173,11 +1220,10 @@ unsigned char *parseAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int6
 	*outstr = NULL;
 	*outint = NULL;
 	int length = 0;
-	card1 = parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
+	card1 = parseanykept(argv, argc, 0, &a1float, &a1int, &a1str);
 	if (card1 != 16)
 		error("Key must be 16 elements long");
-	length = 0;
-	*card2 = parseany(argv[2], &a2float, &a2int, &a2str, &length, false);
+	*card2 = parseanykept(argv, argc, 2, &a2float, &a2int, &a2str);
 	if (*card2 % 16)
 		error("input must be multiple of 16 elements long");
 	if (ivadd < 0 && *card2 < 16) // DECRYPT CBC and CTR take the 16 bytes of the initialisation vector off (issue #183)
@@ -1297,8 +1343,7 @@ unsigned char *parseB64(uint8_t *p, int64_t **outint, unsigned char **outstr, MM
 	*outstr = NULL;
 	*outint = NULL;
 	int length = 0;
-	*card1 = parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-	length = 0;
+	*card1 = parseanykept(argv, argc, 0, &a1float, &a1int, &a1str);
 	*card2 = parseany(argv[2], &a3float, &a3int, &a3str, &length, false);
 	aes_outmax = a3str ? FoundSize() : 255; // a LENGTH string is shorter (a short one lives in its variable record)
 	unsigned char *keyx = (unsigned char *)GetTempMemory(b64e_size(*card1) + 1);
@@ -3226,216 +3271,40 @@ void fun_math(void)
 		tp = checkstring(ep, (unsigned char *)"CRC8");
 		if (tp)
 		{
-			int i;
-			MMFLOAT *a1float = NULL;
-			int64_t *a1int = NULL;
-			getcsargs(&tp, 13);
-			if (argc < 1)
-				SyntaxError();
-			;
-			uint8_t polynome = CRC8_DEFAULT_POLYNOME;
-			uint8_t startmask = 0;
-			uint8_t endmask = 0;
-			uint8_t reverseIn = false;
-			uint8_t reverseOut = false;
-			unsigned char *a1str = NULL;
-			int length = 0;
-			if (argc > 1 && *argv[2])
-				length = getint(argv[2], 1, 65535);
-			length = parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array = GetTempMainMemory(length);
-			if (argc > 3 && *argv[4])
-				polynome = getint(argv[4], 0, 255);
-			if (argc > 5 && *argv[6])
-				startmask = getint(argv[6], 0, 255);
-			if (argc > 7 && *argv[8])
-				endmask = getint(argv[8], 0, 255);
-			if (argc > 9 && *argv[10])
-				reverseIn = getint(argv[10], 0, 1);
-			if (argc == 13 && *argv[12])
-				reverseOut = getint(argv[12], 0, 1);
-			for (i = 0; i < length; i++)
-			{
-				if (a1float)
-				{
-					if (a1float[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1float[i];
-				}
-				else if (a1int)
-				{
-					if (a1int[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1int[i];
-				}
-				else
-					memcpy(array, &a1str[1], length);
-			}
-			iret = crc8(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
+			uint32_t v[5] = {CRC8_DEFAULT_POLYNOME};
+			int length;
+			uint8_t *array = crcargs(tp, 255, v, &length);
+			iret = crc8(array, length, v[0], v[1], v[2], v[3], v[4]);
 			targ = T_INT;
 			return;
 		}
 		tp = checkstring(ep, (unsigned char *)"CRC12");
 		if (tp)
 		{
-			int i;
-			MMFLOAT *a1float = NULL;
-			int64_t *a1int = NULL;
-			getcsargs(&tp, 13);
-			if (argc < 1)
-				SyntaxError();
-			;
-			uint16_t polynome = CRC12_DEFAULT_POLYNOME;
-			uint16_t startmask = 0;
-			uint16_t endmask = 0;
-			uint8_t reverseIn = false;
-			uint8_t reverseOut = false;
-			unsigned char *a1str = NULL;
-			int length = 0;
-			if (argc > 1 && *argv[2])
-				length = getint(argv[2], 1, 65535);
-			length = parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array = GetTempMainMemory(length);
-			if (argc > 3 && *argv[4])
-				polynome = getint(argv[4], 0, 4095);
-			if (argc > 5 && *argv[6])
-				startmask = getint(argv[6], 0, 4095);
-			if (argc > 7 && *argv[8])
-				endmask = getint(argv[8], 0, 4095);
-			if (argc > 9 && *argv[10])
-				reverseIn = getint(argv[10], 0, 1);
-			if (argc == 13 && *argv[12])
-				reverseOut = getint(argv[12], 0, 1);
-			for (i = 0; i < length; i++)
-			{
-				if (a1float)
-				{
-					if (a1float[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1float[i];
-				}
-				else if (a1int)
-				{
-					if (a1int[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1int[i];
-				}
-				else
-					memcpy(array, &a1str[1], length);
-			}
-			iret = crc12(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
+			uint32_t v[5] = {CRC12_DEFAULT_POLYNOME};
+			int length;
+			uint8_t *array = crcargs(tp, 4095, v, &length);
+			iret = crc12(array, length, v[0], v[1], v[2], v[3], v[4]);
 			targ = T_INT;
 			return;
 		}
 		tp = checkstring(ep, (unsigned char *)"CRC16");
 		if (tp)
 		{
-			int i;
-			MMFLOAT *a1float = NULL;
-			int64_t *a1int = NULL;
-			getcsargs(&tp, 13);
-			if (argc < 1)
-				SyntaxError();
-			;
-			uint16_t polynome = CRC16_DEFAULT_POLYNOME;
-			uint16_t startmask = 0;
-			uint16_t endmask = 0;
-			uint8_t reverseIn = false;
-			uint8_t reverseOut = false;
-			unsigned char *a1str = NULL;
-			int length = 0;
-			if (argc > 1 && *argv[2])
-				length = getint(argv[2], 1, 65535);
-			length = parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array = GetTempMainMemory(length);
-			if (argc > 3 && *argv[4])
-				polynome = getint(argv[4], 0, 65535);
-			if (argc > 5 && *argv[6])
-				startmask = getint(argv[6], 0, 65535);
-			if (argc > 7 && *argv[8])
-				endmask = getint(argv[8], 0, 65535);
-			if (argc > 9 && *argv[10])
-				reverseIn = getint(argv[10], 0, 1);
-			if (argc == 13 && *argv[12])
-				reverseOut = getint(argv[12], 0, 1);
-			for (i = 0; i < length; i++)
-			{
-				if (a1float)
-				{
-					if (a1float[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1float[i];
-				}
-				else if (a1int)
-				{
-					if (a1int[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1int[i];
-				}
-				else
-					memcpy(array, &a1str[1], length);
-			}
-			iret = crc16(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
+			uint32_t v[5] = {CRC16_DEFAULT_POLYNOME};
+			int length;
+			uint8_t *array = crcargs(tp, 65535, v, &length);
+			iret = crc16(array, length, v[0], v[1], v[2], v[3], v[4]);
 			targ = T_INT;
 			return;
 		}
 		tp = checkstring(ep, (unsigned char *)"CRC32");
 		if (tp)
 		{
-			int i;
-			MMFLOAT *a1float = NULL;
-			int64_t *a1int = NULL;
-			getcsargs(&tp, 13);
-			if (argc < 1)
-				SyntaxError();
-			;
-			uint32_t polynome = CRC32_DEFAULT_POLYNOME;
-			uint32_t startmask = 0;
-			uint32_t endmask = 0;
-			uint8_t reverseIn = false;
-			uint8_t reverseOut = false;
-			unsigned char *a1str = NULL;
-			int length = 0;
-			if (argc > 1 && *argv[2])
-				length = getint(argv[2], 1, 65535);
-			length = parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array = GetTempMainMemory(length);
-			if (argc > 3 && *argv[4])
-				polynome = getint(argv[4], 0, 0xFFFFFFFF);
-			if (argc > 5 && *argv[6])
-				startmask = getint(argv[6], 0, 0xFFFFFFFF);
-			if (argc > 7 && *argv[8])
-				endmask = getint(argv[8], 0, 0xFFFFFFFF);
-			if (argc > 9 && *argv[10])
-				reverseIn = getint(argv[10], 0, 1);
-			if (argc == 13 && *argv[12])
-				reverseOut = getint(argv[12], 0, 1);
-			for (i = 0; i < length; i++)
-			{
-				if (a1float)
-				{
-					if (a1float[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1float[i];
-				}
-				else if (a1int)
-				{
-					if (a1int[i] > 255)
-						StandardError(39);
-					else
-						array[i] = (uint8_t)a1int[i];
-				}
-				else
-					memcpy(array, &a1str[1], length);
-			}
-			iret = crc32(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
+			uint32_t v[5] = {CRC32_DEFAULT_POLYNOME};
+			int length;
+			uint8_t *array = crcargs(tp, 0xFFFFFFFF, v, &length);
+			iret = crc32(array, length, v[0], v[1], v[2], v[3], v[4]);
 			targ = T_INT;
 			return;
 		}

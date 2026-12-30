@@ -5208,6 +5208,7 @@ uint32_t testPSRAM(void)
             g_LocalIndex = 0;      // this should not be needed but it ensures that all space will be cleared
             ClearTempMemory();     // clear temp string space (might have been used by the prompt)
             CurrentLinePtr = NULL; // do not use the line number in error reporting
+            LiveFromHere();        // the calls of a program that stopped are not live: what they have may be erased
             if (MMCharPos > 1)
                 MMPrintString("\r\n"); // prompt should be on a new line
             {
