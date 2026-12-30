@@ -72,7 +72,7 @@ int mbedtls_ssl_flush_output(mbedtls_ssl_context *ssl); // (mbedTLS's own, in ss
 #include "tusb.h"
 #include "../usbwifi_protocol.h"
 
-#define VERSION "0.6 " __DATE__
+#define VERSION "0.8 " __DATE__
 
 uint8_t tud_network_mac_address[6]; // (the NCM function's iMACAddress: usb_descriptors.c)
 
@@ -83,6 +83,7 @@ static usbwifi_status_t st;
 static usbwifi_info_t info;
 static usbwifi_join_t join;
 static bool join_asked, leave_asked, scan_asked;
+static uint8_t join_link; // the last join's link: 0 perhaps still the one before it, 1 seen down since, 2 up since
 static usbwifi_results_t results;
 static uint32_t country = CYW43_COUNTRY_WORLDWIDE;
 static char hostname[33] = "PicoMite";
@@ -414,8 +415,10 @@ typedef struct
     struct pbuf *rx; // data for the PicoMite that is not in the queue yet
     uint8_t *pend; // what the PicoMite has written that lwIP has had no room for yet
     uint16_t pend_len;
+    uint32_t moved_ms; // when lwIP last took any of pend, or the PicoMite closed it
 } sock_t;
 static sock_t socks[UW_SOCKS];
+#define CLOSE_MS 30000 // a connection the PicoMite has closed, with none of what waits here taken for this long: given up
 
 static void sock_free(int s)
 {
@@ -474,6 +477,7 @@ static void tcp_flush_pending(int s)
         memmove(k->pend, k->pend + n, k->pend_len - n);
         k->pend_len -= n;
         k->credit += n;
+        k->moved_ms = to_ms_since_boot(get_absolute_time());
     }
     altcp_output(pcb);
     if (k->pend_len == 0 && k->closing)
@@ -737,7 +741,15 @@ static void host_msg(const uint8_t *m, uint16_t len)
         if (k->kind)
             sock_abort(s);
         {
-            struct altcp_pcb *pcb = altcp_tcp_new_ip_type(IPADDR_TYPE_V4);
+            /* SOF_REUSEADDR (its connections take it on): a connection that this end closed stays in lwIP's TIME_WAIT list
+               for two minutes, and without it the port could not be bound again meanwhile. A Colour Maximite 2 that
+               restarted, its adapter keeping its power, had port 80 refused until a later restart (30 December 2026). */
+            struct tcp_pcb *tcp = tcp_new_ip_type(IPADDR_TYPE_V4);
+            struct altcp_pcb *pcb = tcp ? altcp_tcp_wrap(tcp) : NULL;
+            if (tcp)
+                ip_set_option(tcp, SOF_REUSEADDR);
+            if (tcp && !pcb)
+                tcp_abort(tcp);
             err_t r = pcb ? altcp_bind(pcb, IP_ANY_TYPE, d[0] | d[1] << 8) : ERR_MEM;
             struct altcp_pcb *l = r == ERR_OK ? altcp_listen_with_backlog_and_err(pcb, d[2] ? d[2] : 1, &r) : NULL;
             if (l == NULL)
@@ -760,8 +772,12 @@ static void host_msg(const uint8_t *m, uint16_t len)
         {
             uint8_t *p = realloc(k->pend, k->pend_len + n); // (queued behind anything still waiting)
             if (p == NULL)
-            {
+            { /* No memory: this connection ends, as what it sends would have a gap in it, and the PicoMite is told. The
+                 SDK's malloc would stop the chip here, and the watchdog restart it, but for PICO_MALLOC_PANIC=0. */
+                uint8_t e = (uint8_t)ERR_MEM;
                 st.dropped_to_air++;
+                sock_abort(s);
+                send_msg(UW_TCP_ERR, s, &e, 1, NULL, 0, NULL);
                 break;
             }
             k->pend = p;
@@ -783,6 +799,7 @@ static void host_msg(const uint8_t *m, uint16_t len)
         if (k && k->kind == 1)
         {
             k->closing = 1;
+            k->moved_ms = to_ms_since_boot(get_absolute_time());
             tcp_flush_pending(s); // (closes once what was written has been handed to lwIP)
         }
         else if (k && k->kind == 2)
@@ -1052,6 +1069,7 @@ static bool radio_start(void)
 
 static void do_join(void)
 {
+    join_link = 0;
     uint32_t c = CYW43_COUNTRY(join.country[0], join.country[1], 0);
     if (join.country[0] == 'X' || join.country[0] == 0)
         c = CYW43_COUNTRY_WORLDWIDE;
@@ -1159,12 +1177,18 @@ int main(void)
             {
                 if (socks[s].rx || socks[s].fin == 1)
                     rx_flush(s);
-                if (socks[s].pend_len || socks[s].closing)
+                if (socks[s].closing && to_ms_since_boot(get_absolute_time()) - socks[s].moved_ms > CLOSE_MS)
+                    sock_abort(s); // (its client takes nothing: lwIP asks such a one for ever, and pend stayed with it)
+                else if (socks[s].pend_len || socks[s].closing)
                     tcp_flush_pending(s); // (a close that lwIP could not do yet, again)
                 else
                     tell_credit(s);
             }
         bool up = netif_is_link_up(NETIF) && cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_JOIN;
+        if (!up && !join_link)
+            join_link = 1;
+        else if (up && join_link == 1)
+            join_link = 2;
         if (up != was_up || (tud_mounted() && !was_mounted))
         {
             was_up = link_up = up;
@@ -1217,7 +1241,9 @@ int main(void)
         {
             int32_t rssi = 0;
             last_rssi = now;
-            st.link = (int8_t)cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA);
+            /* A network that goes without a word (its router switched off) leaves the driver saying "joined", as only its
+               link goes down: said here, so that the PicoMite joins it again (net/WiFi.c, wj_watch). */
+            st.link = join_link == 2 && !link_up ? USBWIFI_LINK_DOWN : (int8_t)cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA);
             st.rssi = link_up && cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0 ? (int8_t)rssi : 0;
             uint32_t ch = 0;
             st.channel = link_up && cyw43_ioctl(&cyw43_state, CYW43_IOCTL_GET_CHANNEL, sizeof(ch), (uint8_t *)&ch,

@@ -1,5 +1,5 @@
-The USB Wi-Fi adapter's firmware: usbwifi_adapter_picow_v0.5.uf2 (Raspberry Pi Pico W) and
-usbwifi_adapter_pico2w_v0.5.uf2 (Raspberry Pi Pico 2 W), for the Colour Maximite 2 and the PicoMite.
+The USB Wi-Fi adapter's firmware: usbwifi_adapter_picow_v0.8.uf2 (Raspberry Pi Pico W) and
+usbwifi_adapter_pico2w_v0.8.uf2 (Raspberry Pi Pico 2 W), for the Colour Maximite 2 and the PicoMite.
 
 Built from usbwifi/dongle in the PicoMite's repository with the Raspberry Pi Pico SDK 2.3.1. It holds the following,
 each under the licence given in full below:

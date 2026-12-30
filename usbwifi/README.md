@@ -14,14 +14,17 @@ radio. The Pico W runs `dongle/` (copy its .uf2 to it once). Three builds use it
 
 usbwifi/release holds what is posted with each release of the firmware for the adapter and for a USB Bluetooth dongle
 (tools/release_preflight.py checks them; Peter, 19 December 2026: "add the adapter and Realtek files to the release
-assets"): the adapter's firmware, usbwifi_adapter_picow_v0.6.uf2 and usbwifi_adapter_pico2w_v0.6.uf2, with
+assets"): the adapter's firmware, usbwifi_adapter_picow_v0.8.uf2 and usbwifi_adapter_pico2w_v0.8.uf2, with
 usbwifi_adapter_LICENCES.txt (the licences of the Pico SDK, TinyUSB, lwIP, Mbed TLS and the CYW43 driver, in full);
 Realtek's rtl8761bu_fw.bin and rtl8761bu_config.bin for a TP-Link UB500 or another RTL8761B dongle, unchanged from
 linux-firmware's rtl_bt, with LICENCE.rtlwifi-firmware.txt; and SHA256SUMS.txt. All but the adapter's two .uf2 files
-are the Colour Maximite 2's 8.00.00RC5 assets, byte for byte (that release had v0.5; v0.6, 23 December 2026, ends a
-scan that a join cut off, after which v0.5 did no other until it lost its power). To make the adapter's again after a
-change to dongle/ or usbwifi_protocol.h, build dongle/ with the Pico SDK for each board, name the .uf2 after main.c's
-VERSION, and write SHA256SUMS.txt again:
+and its licence file, which names them, are the Colour Maximite 2's 8.00.00RC5 assets, byte for byte (that release had
+v0.5; v0.6, 23 December 2026, ends a scan that a join cut off, after which v0.5 did no other until it lost its power;
+v0.8, 30 December 2026: a port can be listened on again at once after the machine restarts (it was refused for two
+minutes after a page), a router that vanishes is reported, so that the machine joins it again, no memory for what a
+connection sends ends that connection and not the adapter, and a closed connection whose data nobody takes is given up
+after 30 s; v0.7 was test builds only). To make the adapter's again after a change to dongle/ or usbwifi_protocol.h,
+build dongle/ with the Pico SDK for each board, name the .uf2 after main.c's VERSION, and write SHA256SUMS.txt again:
 
     cmake -G Ninja -DPICO_BOARD=pico_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico_w
     cmake -G Ninja -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico2_w

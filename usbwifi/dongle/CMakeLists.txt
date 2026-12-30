@@ -22,6 +22,8 @@ target_compile_definitions(usbwifi_dongle PRIVATE CYW43_PIO_CLOCK_DIV_DYNAMIC=1)
 # TinyUSB's interrupt path in RAM: the USB must not wait for the flash (the rest of the firmware, with lwIP and mbedTLS, is
 # too big for the RP2040's RAM, and is not time critical: it runs from the main loop)
 target_compile_definitions(usbwifi_dongle PRIVATE PICO_RP2040_USB_FAST_IRQ=1)
+# malloc gives NULL when there is no memory, which main.c looks for (the default stops the chip)
+target_compile_definitions(usbwifi_dongle PRIVATE PICO_MALLOC_PANIC=0)
 pico_enable_stdio_uart(usbwifi_dongle 1)    # GP0 TX, GP1 RX: the debug probe's UART
 pico_enable_stdio_usb(usbwifi_dongle 0)     # (the USB is TinyUSB's, for the network)
 pico_add_extra_outputs(usbwifi_dongle)
