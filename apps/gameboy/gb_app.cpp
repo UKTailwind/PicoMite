@@ -678,7 +678,7 @@ static bool in_report(const uint8_t *r, uint8_t h) { for(int i = 2; i < 8; i++) 
 
 static int key_event(int f, bool ctrl, bool alt) {   /* F1 is 1 */
     static const uint8_t plain[] = { EV_RANDOM, EV_RANDOM + 1, EV_RANDOM + 2, EV_NONE, EV_SIZE, EV_RANDOM + 3, EV_KEEP, EV_FORGET, EV_AUTO, EV_FILES, EV_NONE, EV_LEAVE };
-    if(ctrl || alt) return f <= 8 ? (ctrl ? EV_SAVE : EV_LOAD) + f : EV_NONE;
+    if((ctrl || alt) && f != 12) return f <= 8 ? (ctrl ? EV_SAVE : EV_LOAD) + f : EV_NONE;   /* (a PicoCalc's F12 is Ctrl+Shift+F2) */
     return plain[f - 1];
 }
 

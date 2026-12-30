@@ -76,7 +76,7 @@ A Game Boy game (not a Color one) also has its colours on keys:
 | F8 | Forget them: the colours of every game again |
 | F9 | The colours a Game Boy Color gives the game |
 
-On a PicoCalc, F6 to F10 are Shift with F1 to F5, and the way out is the menu's last line.
+On a PicoCalc, F6 to F10 are Shift with F1 to F5, and F12, the way out, is Ctrl+Shift+F2. The menu's last line is another way out. States 6 to 8 are in the menu.
 
 **A gamepad:** the pad or the left stick, A or X for A, B or Y for B, START and SELECT. START with SELECT, or the home button, is the menu. SELECT with the right shoulder saves the state, with the left one loads it.
 

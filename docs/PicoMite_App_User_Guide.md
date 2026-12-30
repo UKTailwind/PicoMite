@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a BBC Micro emulator, a ZX Spectrum emulator, a ZX81 and ZX80 emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
+Your PicoComputer, PicoCalc or other RP2350 board with PSRAM can run much more than MMBasic. This guide covers the programs that come with the firmware: MicroPython, Doom, Heretic, Hexen, a NES emulator, a Game Boy and Game Boy Color emulator, a BBC Micro emulator, a ZX Spectrum emulator, a ZX81 and ZX80 emulator, a Commodore 64 emulator, an Apple //e emulator, a TRS-80 emulator, a Jupiter Ace emulator, a Dragon 32 and Dragon 64 emulator, an MSX and MSX2 emulator, an Acorn Atom emulator, an Acorn Electron emulator, a player for your own Amiga 500 disks, CP/M on an emulated Z80, ScummVM for the LucasArts adventures, curl for fetching from the internet, an internet radio that also plays podcasts, a band that plays your songs, text to speech in six voices, zip, unzip, gzip and tar for archives, the SQLite engine of MMBasic's SQL command, neural networks that name handwritten digits and what is in a picture, and the module of MMBasic's GIT command, which keeps a folder in step with GitHub. It tells you how to install each one, start it, use it and leave it.
 
 You do not need to be a programmer to use any of them, apart from MicroPython. Most of them are built from the same sources as the Colour Maximite 2's programs, and the firmware lends them its files, display, keyboard, gamepads, mouse, sound, I/O pins and network, so they behave as they do there. The release notes (*New in V8: loadable programs on the PicoMitePC3*) and `tools/sdk/README.md` in the firmware's repository describe how to write programs of this kind yourself.
 
@@ -16,6 +16,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Heretic | Raven's dark fantasy game on the Doom engine, with its free shareware episode | B:/Heretic |
 | Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
+| Game Boy | The Game Boy and Game Boy Color emulator pico-gameboy (bring the games). It is not in the V8.00.00RC9 zip: see its chapter | B:/gameboy |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
 | ZX81 and ZX80 | The Sinclair ZX81 and ZX80 emulator picozx81 (bring the ROM). It is not in the V8.00.00RC9 zip: see its chapter | B:/zx81 |
@@ -83,6 +84,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 and the PicoMitePicoCalc |
 | ZX81 and ZX80 | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
+| Game Boy | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 | All of them, on the PicoMiteHDMIUSBWEB | V8.00.00RC7 or later |
 
@@ -118,7 +120,7 @@ Some of the emulators need files that cannot come with them, as they are still c
 | Hexen | The game data of its demo, with four levels |
 | MSX | The BIOS and BASIC of an MSX and of an MSX2, and a disk ROM. The emulator then starts in MSX BASIC |
 
-It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch the ZX81's ROM, which is one small file (see *The ZX81 and ZX80*), games for ScummVM, nor the Kickstart and the disks that the Amiga Player needs: its chapter says where to get them.
+It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch the ZX81's ROM, which is one small file (see *The ZX81 and ZX80*), games for the Game Boy or ScummVM, nor the Kickstart and the disks that the Amiga Player needs: its chapter says where to get them.
 
 ### Starting a Program
 
@@ -177,6 +179,7 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | MicroPython | `machine.reset()` at its prompt |
 | Doom, Heretic, Hexen | Ctrl-C |
 | NES | Ctrl+Alt+End, or Ctrl-C |
+| Game Boy | F12, LEAVE TO MMBASIC in its menu (Esc), Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C does not end it |
 | BBC Micro | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the BBC |
 | ZX Spectrum | Ctrl+Alt+End, or Ctrl-] on the serial console. Ctrl-C is a key of the Spectrum |
 | ZX81 and ZX80 | F8 or F12 and then Enter; Ctrl+Alt+End at once, or Ctrl-] on the serial console. Ctrl-C does not end it |
@@ -206,9 +209,9 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The keyboard and mouse.** All the programs use a USB keyboard, or the PicoCalc's own. ScummVM, MicroPython, the Commodore 64 and the Amiga Player use a USB mouse. Without one, ScummVM's pointer moves with the arrow keys. The Maximite Orchestra is worked with a mouse or a USB touch screen and needs no keyboard, and the internet radio can be worked by touch too (see *With a Touch Screen* in its chapter).
 
-**USB gamepads.** The NES, BBC Micro, ZX Spectrum, ZX81, Commodore 64, Acorn Atom, Acorn Electron and MSX emulators and the Amiga Player use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
+**USB gamepads.** The NES, Game Boy, BBC Micro, ZX Spectrum, ZX81, Commodore 64, Acorn Atom, Acorn Electron and MSX emulators and the Amiga Player use them, and MicroPython reads them. A generic pad is usually a low speed device: if it gives no response after a restart, unplug it and plug it in again.
 
-**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Ten of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum, the ZX81, CP/M and the Amiga Player need it for their memory:
+**The screen.** A program sets the display mode it needs, and MMBasic puts yours back when it ends. Eleven of them need the 640x480 resolution, and the Commodore 64 has been tried only there. Five have pictures of 320x240 or 640x480, and at 720x576 the display modes are other sizes, which they say; the ZX Spectrum, the ZX81, the Game Boy, CP/M and the Amiga Player need it for their memory:
 
 <!-- widths: 25,75 -->
 | Program | Resolution |
@@ -219,6 +222,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | BBC Micro | Either. At `OPTION RESOLUTION 720x576` (with the CPU at 404 MHz) each of the BBC's lines is shown twice |
 | ZX Spectrum | `OPTION RESOLUTION 640x480`. At 720x576 the SRAM heap is too small for it (see *Memory* below) |
 | ZX81 and ZX80 | `OPTION RESOLUTION 640x480`, where it shows its 320x240 picture in MODE 5. At 720x576 the SRAM heap is too small for it |
+| Game Boy | `OPTION RESOLUTION 640x480`, where it shows its picture in MODE 4, 320x240 in 32,768 colours. At 720x576 the SRAM heap is too small for it |
 | CP/M | `OPTION RESOLUTION 640x480`, for the same reason. Its terminal is in MODE 3, 640x480 in 16 colours |
 | Commodore 64 | `OPTION RESOLUTION 640x480`, where it shows the C64's screen in MODE 5 with 20 lines of its border above and below. It has not been tried at 720x576 |
 | Internet Radio | `OPTION RESOLUTION 640x480`, where its screen is MODE 2, 320x240 in 16 colours. It has not been tried at 720x576 |
@@ -236,7 +240,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. The ZX81 puts its Z80 emulation there, which with its stack takes about 58 KB, and its sound needs 8 KB more. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. Text to speech keeps the fastest part of its engine there, which with its stack and its sound takes about 88 KB. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. The ZX81 puts its Z80 emulation there, which with its stack takes about 58 KB, and its sound needs 8 KB more. The Game Boy puts its processor, its screen and their memory there, which with its stack take about 78 KB, and its sound needs 8 KB more. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. The Amiga Player puts its 68000 emulation there, and what draws its picture, which with its stack take about 77 KB, and its sound needs 8 KB more. Text to speech keeps the fastest part of its engine there, which with its stack and its sound takes about 88 KB. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -252,7 +256,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 | The program file is damaged | Copy it to the card again, with a card reader or TFTP (not XMODEM). |
 | Cannot read the program | The file could not be read. Check the card, and copy the file again. |
 | Needs n KB, n KB free in one block | There is not enough memory. Restart the board and start the program from the command prompt, not from inside a BASIC program. |
-| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the ZX81, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, the Amiga Player, CP/M, the internet radio or The Maximite Orchestra. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum, the ZX81, CP/M and the Amiga Player need. |
+| Needs n KB of the SRAM heap in one block | The same, for the SRAM part of the BBC Micro, the ZX Spectrum, the ZX81, the Game Boy, the Commodore 64, the Jupiter Ace, the Dragon, the Acorn Atom, the Acorn Electron, the MSX, the Amiga Player, CP/M, the internet radio or The Maximite Orchestra. At 720x576 the SRAM heap is smaller: try it at 640x480, which the ZX Spectrum, the ZX81, the Game Boy, CP/M and the Amiga Player need. |
 
 If a program cannot find its files, you have probably started it from the wrong folder. `CHDIR` to its folder and try again. A fault in a program restarts the board.
 
@@ -276,6 +280,7 @@ So there is nothing to set before running the programs: copy them to the SD card
 | MicroPython | Yes, with a display mode for the 320x320 screen, RGB320S_8 (see *MicroPython*) |
 | Doom, Heretic, Hexen | Yes, their 320x200 picture in the middle of the screen |
 | NES | Yes, its 256x240 picture in the middle of the screen. Its menu is on F12: Ctrl+Shift+F2 (see *The NES Emulator*) |
+| Game Boy | Yes, its picture at twice its size, 320x288, in the middle of the screen. The game runs at its full speed, and every second picture is shown. F12, which leaves it, is Ctrl+Shift+F2 (see *The Game Boy*) |
 | BBC Micro | No: it needs a screen 640 pixels across |
 | ZX Spectrum | Yes, its 320x240 picture in the middle of the screen. Leave it with Ctrl+Alt+Shift+Del. F11 and F12 cannot be typed: its F1 menu has the resets (see *The ZX Spectrum*) |
 | ZX81 and ZX80 | Yes, its 320x240 picture in the middle of the screen, with its border's colour above and below, and 60% of its time to spare. Shift+F3 leaves it (see *The ZX81 and ZX80*) |
@@ -321,7 +326,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Atom, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon and the ZX81, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Atom, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon, the ZX81 and the Game Boy, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
 
 ### Sound
 
@@ -615,6 +620,153 @@ On the PicoCalc, which takes no gamepad, F12 is Ctrl+Shift+F2 and F11 is Ctrl+Sh
 ### If a Gamepad Does Nothing
 
 A generic pad is usually a low speed device. If it gives no response after a restart, unplug it and plug it in again.
+
+## The Game Boy
+
+This is pico-gameboy, DnCraptor's emulator of the Game Boy for the Raspberry Pi Pico, which began as xrip's and has Mahyar Koshkouei's Peanut-GB in it. It plays the games of the Game Boy, of 1989, and of the Game Boy Color, of 1998. A Game Boy game can have the colours that a Game Boy Color or a Super Game Boy gave it, or others.
+
+It saves games as the cartridge's battery did, keeps the clock that some cartridges have, and has eight saved states a game, Game Genie codes and gamepads.
+
+It runs at the Game Boy's own speed, 59.7 pictures a second, on both boards it has been tried on. How much time it has to spare depends on the game:
+
+<!-- widths: 34,24,42 -->
+| Board | Time to spare | Pictures shown |
+|---|---|---|
+| PicoComputer 3, 315 MHz | 18% to 63% | All |
+| PicoCalc, 436 MHz | 25% to 54% | Every second one, as its screen takes that long to fill |
+
+### Installing It
+
+The `gameboy` folder is newer than the programs zip of V8.00.00RC9. Until the next one it is in Game_Boy_Emulator.zip, on the Back Shed forum. Copy the `gameboy` folder from the `PicoMite` folder of that zip to the root of the SD card, so that the program is `B:/gameboy/gameboy.app`. The other one, in the `CMM2` folder, is the Colour Maximite 2's, and is refused.
+
+On HDMI it needs `OPTION RESOLUTION 640x480`.
+
+No game comes with it, and it needs no boot ROM. Copy your games to `B:/gameboy`: .gb, .gbc and .sgb files, or .zip files with one of those in each. Homebrew Hub, hh.gbdev.io, has hundreds of newer ones for both machines, free to download: a game's page has a Download ROM button.
+
+### Starting It
+
+```
+DRIVE "B:" : CHDIR "/gameboy"
+RUN "gameboy.app"
+```
+
+It lists the files: choose a game with the arrows, and Enter starts it. To start one straight away, give its name, which may have spaces in it. A name without a folder is looked for in the current folder and then in the program's:
+
+```
+RUN "gameboy.app", "mygame.gb"
+RUN "gameboy.app", "My Game (Europe).zip -size 5"
+```
+
+<!-- widths: 25,75 -->
+| Words | What they do |
+|---|---|
+| -size 1 | The picture's size, from 1 to 5: see *The Picture* below |
+| -nosound | No sound |
+| -stats | Prints the speed, the time to spare and the sound's reserve every 5 seconds, on the serial console |
+
+### The Controls
+
+<!-- widths: 34,33,33 -->
+| Gamepad | Keyboard | Game Boy |
+|---|---|---|
+| D-pad or left stick | The arrows or WASD | The direction pad |
+| A or X (Circle, Triangle) | Z or O | A |
+| B or Y (Cross, Square) | X or P | B |
+| Start | Enter | START |
+| Select | Backspace or the right Shift | SELECT |
+
+These work at any time:
+
+<!-- widths: 45,55 -->
+| Keys | What they do |
+|---|---|
+| Esc, or Start and Select together, or the pad's home button | The menu |
+| Tab, held down | Fast forward |
+| Ctrl with F1 to F8 | Save state 1 to 8 |
+| Alt with F1 to F8 | Load it |
+| Select and the right shoulder button | Save the state whose number is in the menu |
+| Select and the left shoulder button | Load it |
+| F5 | The picture's next size |
+| F10 | Another game |
+| F12 | Back to MMBasic |
+| Ctrl+Alt+End | Back to MMBasic at once (or Ctrl-] on the serial console) |
+
+Ctrl-C does not end the program.
+
+On the PicoCalc, F6 to F10 are Shift with F1 to F5, F12 is Ctrl+Shift+F2, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. States 6 to 8 are saved and loaded from the menu.
+
+### The Menu
+
+Up and down choose a line, left and right change it, and Enter or the Game Boy's A does it. Esc or B goes back to the game.
+
+<!-- widths: 34,66 -->
+| Line | What it does |
+|---|---|
+| SAVE STATE, LOAD STATE | One of eight, chosen with left and right |
+| COLOURS, 16 SHADES | A Game Boy game's colours (see below) |
+| LCD GHOSTING | A Game Boy's screen was slow to change, and games used that: something shown in every second picture looked half transparent. ON shows it that way, and OFF makes it flicker |
+| PICTURE | Its size |
+| VOLUME | How loud it is |
+| A AND B | Swaps the two buttons |
+| GAME GENIE | Codes such as ABC-DEF or ABC-DEF-GHI, each of them on or off |
+| RESET, ANOTHER GAME | Starts the game again, or goes back to the list |
+| LEAVE TO MMBASIC | The same as F12 |
+
+### The Picture
+
+The Game Boy's screen has 160 by 144 dots. The program starts with MEDIUM on HDMI and LARGE on the PicoCalc. The sizes that fit your screen are in the menu, and the one you choose is remembered:
+
+<!-- widths: 10,20,40,15,15 -->
+| -size | Name | What it is | HDMI | PicoCalc |
+|---|---|---|---|---|
+| 1 | LARGE | Twice the size | No | Yes |
+| 2 | WIDE | For the Colour Maximite 2's screen | No | No |
+| 3 | FULL | All of the 320x240 screen | Yes | No |
+| 4 | MEDIUM | One and a half times | Yes | Yes |
+| 5 | SMALL | Dot for dot | Yes | Yes |
+
+If the picture is suddenly small, F5 has been pressed: press it again until it is as you want it.
+
+### A Game Boy Game's Colours
+
+A Game Boy had four greys. The program starts with the colours that a Game Boy Color gives the game, by its name. The menu has the Game Boy Color's twelve sets and many more, and these keys make new ones as you play. A Game Boy Color game has its own colours, so they do nothing there:
+
+<!-- widths: 25,75 -->
+| Keys | What they do |
+|---|---|
+| F1, F2, F3 | New random colours for the background, the first sprites, or the second sprites |
+| F6 | New random colours for all three |
+| F7 | Keep these colours for this game |
+| F8 | Forget them, and use every game's colours again |
+| F9 | The colours that a Game Boy Color gives the game |
+
+### What It Saves
+
+The files are beside the game, with its name:
+
+<!-- widths: 25,75 -->
+| File | What is in it |
+|---|---|
+| .sav | What the cartridge's battery kept: saved games and high scores, as other emulators have it. It is written two seconds after the game last changed it, and when you leave |
+| .s1 to .s8 | The saved states. Only this program can read them |
+| .cht | The Game Genie codes |
+| .ini | The colours kept with F7 |
+
+`gameboy.ini`, beside the program, has the menu's settings. The CUSTOM colours are changed there: `custom=` has twelve, four each for the background, the first sprites and the second sprites, and `custom16=` has the sixteen of 16 SHADES, each as RRGGBB.
+
+A cartridge's clock goes on while the board is off, by the board's own clock, so set `TIME$` and `DATE$` first, or let the board set them (*The Clock* in the PicoCalc chapter, and `OPTION RTC` in the PicoMite User Manual).
+
+### The Serial Console
+
+The same keys work there, except Tab, the right Shift, and Ctrl or Alt with a function key. The space bar is A too. Each press is a short one. Ctrl-T saves the screen as gb00.png, gb01.png and so on in the current folder.
+
+### What Has Been Tried
+
+On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has no gaps in it on either, and has been listened to on the PicoCalc.
+
+Not yet tried here: a USB keyboard, the PicoCalc's own keys, a gamepad, the PicoMiteHDMIUSB, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB.
+
+pico-gameboy's picture frames, its demo, its recording of a game and its palette editor are not in this version.
 
 ## The BBC Micro
 
@@ -3478,6 +3630,10 @@ The game data is not part of it: `hexen.wad` is copyright Raven Software and id 
 `nova.nes`: Nova the Squirrel 1.0.6a, by NovaSquirrel. Its code is under the GNU GPL version 3 or later (`GPL-3.0.txt`), and its graphics and levels under Creative Commons BY-NC-SA 4.0. Its source is github.com/NovaSquirrel/NovaTheSquirrel.
 
 `thwaite.nes`: Thwaite 0.04, by Damian Yerrick, the GNU GPL version 3 or later (`GPL-3.0.txt`). Its source is github.com/pinobatch/thwaite-nes.
+
+### The Game Boy
+
+`gameboy.app`: MIT (`LICENSE.txt` in Game_Boy_Emulator.zip). It is pico-gameboy 3.4.7 by DnCraptor, copyright (c) 2023 Ilya Maslennikov, with Peanut-GB, copyright (c) 2018-2023 Mahyar Koshkouei, its colours by Vincent Mistler, and minigb_apu, copyright (c) 2017 Alex Baines and (c) 2019 Mahyar Koshkouei. Its source is github.com/DnCraptor/pico-gameboy at the commit named in `apps/gameboy/make.py` of the firmware's repository, with the files in `apps/gameboy`. No game and no boot ROM comes with it. Game Boy is a trademark of Nintendo, who have no part in this.
 
 ### The BBC Micro
 
