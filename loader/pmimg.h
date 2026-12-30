@@ -335,6 +335,12 @@ struct cmm2_services {
                                                   it is a certificate, -114 while a TLS handle is open */
     int      (*sock_tls)(int h, const char *host);   /* TCP handle h, before sock_connect, made TLS to host: its name,
                                                   for SNI and for the certificate's check. -22 with no bundle */
+    /* the screen saved (after 8.00.00RC9: check size first; the Colour Maximite 2's version 10) */
+    int      (*gfx_save)(const char *name);    /* the screen to a file, as SAVE PNG saves it, or as SAVE IMAGE does if
+                                                  the name ends in .BMP, in the colours it shows (video_palette's
+                                                  too): 0, -3 a name too long or with a quote in it, or -4, io_error()
+                                                  saying why. Its memory is MMBasic's heap, about 45 KB while it
+                                                  saves; nothing polls the program meanwhile (sound goes on) */
 };
 
 #define CMM2_PIN_OFF     0                     /* pin_setup's modes */

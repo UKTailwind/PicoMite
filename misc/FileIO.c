@@ -3395,6 +3395,9 @@ static int SavePalIndex(savepal_t *sp, uint32_t c, bool add)
     return sp->n++;
 }
 
+#if defined(LOADER) && PICOMITERP2350 && !defined(HDMI)
+bool SaveThroughTable = false; // gfx_save (Loader.c): the program has put its own colours in a buffered panel's table
+#endif
 // row i of the area as w colours, three bytes each (blue, green, red), as the screen shows them: a 16-colour display
 // shows each colour through MAP (MapRGB), and ReadBuffer gives the colour before it (mapped)
 static void SaveImageRow(int x, int i, int w, unsigned char *buf, bool mapped)
@@ -3413,6 +3416,15 @@ static void SaveImageRow(int x, int i, int w, unsigned char *buf, bool mapped)
         for (int k = 0; k < w * 3; k += 3)
         {
             uint32_t c = Mode5Colour(buf[k + 2] << 16 | buf[k + 1] << 8 | buf[k]);
+            buf[k] = c;
+            buf[k + 1] = c >> 8;
+            buf[k + 2] = c >> 16;
+        }
+#elif defined(LOADER) && PICOMITERP2350
+    else if (SaveThroughTable)
+        for (int k = 0; k < w * 3; k += 3)
+        {
+            uint32_t c = RGB332GetColour(RGB332(buf[k + 2] << 16 | buf[k + 1] << 8 | buf[k]));
             buf[k] = c;
             buf[k + 1] = c >> 8;
             buf[k + 2] = c >> 16;

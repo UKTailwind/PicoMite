@@ -3291,6 +3291,18 @@ uint32_t *RGB332Table(void)
 	}
 	return RGB332_LUT;
 }
+// entry i's colour, 0xRRGGBB, as near as the panel's form keeps it (RGB332Entry, undone): for a picture of the screen
+uint32_t RGB332GetColour(int i)
+{
+	uint32_t v = RGB332Table()[i];
+	if (Option.DISPLAY_TYPE == ILI9488BUFF || Option.DISPLAY_TYPE == ILI9488PBUFF)
+		return (v & 0xFF) << 16 | (v & 0xFF00) | v >> 16;
+	if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_12BUFF || (Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_BUFF)
+		return v;
+	if ((Option.DISPLAY_TYPE & 0xFC) == SSD1963_5_16BUFF)
+		return (v & 0xF800) << 8 | (v & 0x07E0) << 5 | (v & 0x1F) << 3;
+	return (v & 0xF8) << 16 | (v & 7) << 13 | (v & 0xE000) >> 3 | (v & 0x1F00) >> 5; // (RGB565's, bytes swapped)
+}
 // RGB332 to RGB565 Display Scaling Algorithm
 // Scales 320x240 RGB332 framebuffer to 480x320 RGB565 display
 // Uses bilinear interpolation in RGB565 color space

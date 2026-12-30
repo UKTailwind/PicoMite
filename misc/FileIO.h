@@ -598,6 +598,8 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
         void MMgetline(int filenbr, char *p);
         int ExistsFile(char *p);
         bool FileTry(bool (*fn)(void *), void *arg);
+        extern bool SaveThroughTable;       // (the builds with the loader and a buffered panel)
+        uint32_t RGB332GetColour(int i);    // SPI-LCD.c: a buffered panel's colour table, read
         void FileRename(char *from, char *to);
 #define FileDelete(name) FileRename(name, NULL)
 /* Print Screen's key code, 0x9D, and Ctrl-\ (0x1C, which any terminal can send)

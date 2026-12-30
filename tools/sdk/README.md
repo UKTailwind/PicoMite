@@ -10,6 +10,8 @@ gamepads, the mouse, sound, I/O (pins, ADC, PWM, I2C, SPI and the COM ports), se
 network (Wi-Fi, DNS, TCP and UDP); and USER modules (below). Two services came after 8.00.00RC2, at the end of the
 table, so a program checks `cmm2->size` before it calls them (as `apps/radio/radio.c` and `apps/radio/ui.c` do):
 `clock_ntp`, the clock set by NTP, and `touch`, a touch screen's position (a USB touch screen, or an LCD panel's own).
+`gfx_save`, the screen saved to a file as `SAVE PNG` saves it (or `SAVE IMAGE`, for a name ending in `.BMP`), came after
+8.00.00RC9: `if(cmm2->size > offsetof(struct cmm2_services, gfx_save)) cmm2->gfx_save("B:/screen.png");`
 
 ## Building
 

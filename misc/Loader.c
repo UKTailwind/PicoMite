@@ -47,6 +47,7 @@ extern unsigned int SBitsGet(unsigned char *addr);
 extern void SBitsSet(unsigned char *addr, int bits);
 extern uint_fast64_t gettimefromepoch(int *year, int *month, int *day, int *hour, int *minute, int *second);
 extern void CloseAudio(int all);
+extern int g_StrTmpIndex;                                           // (Memory.c: the temporary blocks there are)
 extern void chdir(char *p);                                         // CHDIR's (FileIO.c)
 #ifdef USBKEYBOARD
 extern int KeyDown[7];                                              // KEYDOWN's (KeyboardMap.c)
@@ -106,6 +107,7 @@ typedef struct {
 #ifdef HDMI
     uint16_t oldmap[256];
     uint32_t oldmap16[2][16];                                       // MODE 2 and 3's: map16pairs, map16quads
+    uint32_t oldrgb[16];                                            // and MapRGB, the same colours for the saves
 #else
     uint32_t oldlut[256];                                           // a buffered panel's table (RGB332Table)
 #endif
@@ -825,6 +827,7 @@ static int ld_palette(int start, int count, const uint8_t *rgb)
             int c = (uint32_t)rgb[0] << 16 | rgb[1] << 8 | rgb[2];
             map16pairs[start + i] = RGB555(c) | (RGB555(c) << 16);
             map16quads[start + i] = RGB332(c) * 0x01010101u;
+            MapRGB[start + i] = c;                                  // (what gfx_save saves)
         }
         ld->palette = 1;
         return 0;
@@ -846,6 +849,7 @@ static void ld_screensave(void)
     memcpy(ld->oldmap, map256, sizeof(ld->oldmap));
     memcpy(ld->oldmap16[0], map16pairs, sizeof(ld->oldmap16[0]));
     memcpy(ld->oldmap16[1], map16quads, sizeof(ld->oldmap16[1]));
+    memcpy(ld->oldrgb, MapRGB, sizeof(ld->oldrgb));
 }
 static void ld_screenbody(void *a)
 {
@@ -865,6 +869,7 @@ static void ld_screenbody(void *a)
         memcpy(map256, ld->oldmap, sizeof(ld->oldmap));
         memcpy(map16pairs, ld->oldmap16[0], sizeof(ld->oldmap16[0]));
         memcpy(map16quads, ld->oldmap16[1], sizeof(ld->oldmap16[1]));
+        memcpy(MapRGB, ld->oldrgb, sizeof(ld->oldrgb));
     }
 }
 #elif PICOMITERP2350
@@ -1235,6 +1240,46 @@ static int ld_cmd(void (*cmd)(void), void (*fn)(unsigned char *), const char *fm
     r = ld_try(ld_cmdbody, &c);
     cmdline = line;
     return r;
+}
+
+/* The screen saved, by SAVE PNG or SAVE IMAGE (cmd_save) as the interpreter runs them. FileTry closes the file if an
+   error ends it, a file error's too (a full card): it is thrown, as the command throws it, not left in FSerror for the
+   command to go on without. The name is no BASIC string: OPTION ESCAPE does not apply to it. */
+static bool ld_savefile(void *a)
+{
+    OptionFileErrorAbort = 1;                                       // (FileTry puts it back)
+    cmdline = a;
+    cmd_save();
+    return true;
+}
+static void ld_savebody(void *a)
+{
+    if (FileTry(ld_savefile, a))
+        return;
+    snprintf(ld->errmsg, sizeof(ld->errmsg), "%s", MMErrMsg);
+    *(char *)a = 0;                                                 // (it failed: ld_gsave)
+}
+static __attribute__((used, noinline)) int ld_gsave(const char *name)
+{
+    char cmd[STRINGSIZE + 8];
+    int n = strlen(name), mark = g_StrTmpIndex, esc = OptionEscape, r;
+    unsigned char *line = cmdline;
+    if (n == 0 || n > MAXSTRLEN || strchr(name, '"'))
+        return -3;
+    sprintf(cmd, "%s \"%s\"", n >= 4 && !strcasecmp(name + n - 4, ".BMP") ? "IMAGE" : "PNG", name);
+    OptionEscape = 0;
+#if PICOMITERP2350 && !defined(HDMI)
+    SaveThroughTable = ld->palette;
+#endif
+    r = ld_try(ld_savebody, cmd);
+#if PICOMITERP2350 && !defined(HDMI)
+    SaveThroughTable = false;
+#endif
+    OptionEscape = esc;
+    cmdline = line;
+    while (g_StrTmpIndex > mark)                                    // its temporary memory: the program's RUN goes on
+        ClearSpecificTempMemory(g_StrTmp[g_StrTmpIndex - 1]);
+    return r < 0 || !*cmd ? -4 : 0;
 }
 static int ld_pin(int gp)                                           // MMBasic's pin, 0: none (or one the board keeps)
 {
@@ -1733,6 +1778,7 @@ LD_VENEER(v_closedir, ld_closedir)
 LD_VENEER(v_chdir, ld_chdir)
 LD_VENEER(v_getcwd, ld_getcwd)
 LD_VENEER(v_vmode, ld_vmode)
+LD_VENEER(v_gsave, ld_gsave)
 LD_VENEER(v_astart, AppSoundStart)
 LD_VENEER(v_astop, AppSoundStop)
 LD_VENEER(v_pinsetup, ld_pinsetup)
@@ -1846,6 +1892,7 @@ static const struct cmm2_services ldsvc = {
     .touch = (int (*)(int *))v_touch,
     .tls_ca = (int (*)(const char *, int))v_tlsca,
     .sock_tls = (int (*)(int, const char *))v_socktls,
+    .gfx_save = (int (*)(const char *))v_gsave,
 };
 
 /*******************************************************************************************
