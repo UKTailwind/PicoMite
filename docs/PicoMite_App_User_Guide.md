@@ -16,7 +16,7 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Heretic | Raven's dark fantasy game on the Doom engine, with its free shareware episode | B:/Heretic |
 | Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
-| Game Boy | The Game Boy and Game Boy Color emulator pico-gameboy (bring the games). It is not in the V8.00.00RC9 zip: see its chapter | B:/gameboy |
+| Game Boy | The Game Boy and Game Boy Color emulator pico-gameboy (bring the games). It is in the zip from the release after V8.00.00RC9: see its chapter | B:/gameboy |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
 | ZX81 and ZX80 | The Sinclair ZX81 and ZX80 emulator picozx81 (bring the ROM). It is not in the V8.00.00RC9 zip: see its chapter | B:/zx81 |
@@ -637,7 +637,9 @@ It runs at the Game Boy's own speed, 59.7 pictures a second, on both boards it h
 
 ### Installing It
 
-The `gameboy` folder is newer than the programs zip of V8.00.00RC9. Until the next one it is in Game_Boy_Emulator.zip, on the Back Shed forum. Copy the `gameboy` folder from the `PicoMite` folder of that zip to the root of the SD card, so that the program is `B:/gameboy/gameboy.app`. The other one, in the `CMM2` folder, is the Colour Maximite 2's, and is refused.
+The `gameboy` folder is in the programs zip from the release after V8.00.00RC9. Copy it to the root of the SD card, so that the program is `B:/gameboy/gameboy.app`.
+
+For V8.00.00RC9 the emulator is in Game_Boy_Emulator.zip, on the Back Shed forum. Copy the `gameboy` folder from the `PicoMite` folder of that zip. The other one, in its `CMM2` folder, is the Colour Maximite 2's, and is refused.
 
 On HDMI it needs `OPTION RESOLUTION 640x480`.
 
@@ -3633,7 +3635,7 @@ The game data is not part of it: `hexen.wad` is copyright Raven Software and id 
 
 ### The Game Boy
 
-`gameboy.app`: MIT (`LICENSE.txt` in Game_Boy_Emulator.zip). It is pico-gameboy 3.4.7 by DnCraptor, copyright (c) 2023 Ilya Maslennikov, with Peanut-GB, copyright (c) 2018-2023 Mahyar Koshkouei, its colours by Vincent Mistler, and minigb_apu, copyright (c) 2017 Alex Baines and (c) 2019 Mahyar Koshkouei. Its source is github.com/DnCraptor/pico-gameboy at the commit named in `apps/gameboy/make.py` of the firmware's repository, with the files in `apps/gameboy`. No game and no boot ROM comes with it. Game Boy is a trademark of Nintendo, who have no part in this.
+`gameboy.app`: MIT (`LICENSE.txt` in its folder, or in Game_Boy_Emulator.zip). It is pico-gameboy 3.4.7 by DnCraptor, copyright (c) 2023 Ilya Maslennikov, with Peanut-GB, copyright (c) 2018-2023 Mahyar Koshkouei, its colours by Vincent Mistler, and minigb_apu, copyright (c) 2017 Alex Baines and (c) 2019 Mahyar Koshkouei. Its source is github.com/DnCraptor/pico-gameboy at the commit named in `apps/gameboy/make.py` of the firmware's repository, with the files in `apps/gameboy`. No game and no boot ROM comes with it. Game Boy is a trademark of Nintendo, who have no part in this.
 
 ### The BBC Micro
 

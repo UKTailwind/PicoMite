@@ -25,6 +25,8 @@ folders:
   B:/Hexen/                   Hexen (bring its game data, or roms.bas fetches
                               its demo's)
   B:/nes/                     a NES emulator, with two free games
+  B:/gameboy/                 a Game Boy and Game Boy Color emulator (bring your
+                              own games)
   B:/bbc/                     the BBC Micro (Model B and Master 128)
   B:/spectrum/                a ZX Spectrum emulator, 48K and 128K
   B:/c64/                     a Commodore 64 emulator, with its 1541 disk drive
@@ -81,10 +83,14 @@ later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
 with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
 on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026. The
 Amiga player needs the PicoMitePC3 firmware and 8.00.00RC8 or later. Text to
-speech needs 8.00.00RC9 or later, and has been tried on the PicoMitePC3 and
-the PicoMitePicoCalc.
+speech and the Game Boy need 8.00.00RC9 or later, and have been tried on the
+PicoMitePC3 and the PicoMitePicoCalc.
 
-Changed since 8.00.00RC8's zip:
+Changed since 8.00.00RC9's zip:
+  gameboy   new: a Game Boy and Game Boy Color emulator. If you have it from
+            Game_Boy_Emulator.zip, it is the same program.
+
+Changed in 8.00.00RC9's zip since 8.00.00RC8's:
   tts       new: text to speech, for the PLAY TTS command and by itself
   git       GIT PULL no longer loses a file whose name was changed on GitHub
             only between capitals and small letters, and a connection that is
@@ -203,6 +209,40 @@ keyboard.
 A generic pad is usually a low speed device: if it gives no response after a
 restart, unplug it and plug it in again. The welcome screen moves on by
 itself after 10 seconds, whether or not a button has worked.
+
+
+Game Boy and Game Boy Color
+---------------------------
+  DRIVE "B:" : CHDIR "/gameboy"
+  RUN "gameboy.app"
+  RUN "gameboy.app", "mygame.gb"            (starts that game)
+
+pico-gameboy, DnCraptor's emulator, at the Game Boy's own speed and with its
+sound. On HDMI it needs OPTION RESOLUTION 640x480. No game comes with it, and
+it needs no boot ROM: copy your own to B:/gameboy, as .gb, .gbc or .sgb files,
+or .zip files with one of those in each. Homebrew Hub, hh.gbdev.io, has
+hundreds of newer ones, free to download. The program lists your games: choose
+one with the arrows and Enter.
+
+  Keyboard          Pad                 Game Boy
+  arrows or WASD    d-pad or stick      direction pad
+  Z or O            Circle, Triangle    A
+  X or P            Cross, Square       B
+  Enter             Start               START
+  Backspace         Select              SELECT
+
+  Esc, or Start + Select together: the menu, with the saved states, the
+  colours, the size of the picture, the volume and Game Genie codes
+  Tab, held: fast forward
+  F5: the size of the picture. F6: new random colours for a Game Boy game
+  F10: another game
+  F12, or Ctrl+Alt+End: back to MMBasic (Ctrl-C does not end it)
+  On a PicoCalc F6 is Shift+F1, F10 is Shift+F5 and F12 is Ctrl+Shift+F2
+
+A game is saved in a .sav file beside it, as its cartridge's battery kept it,
+two seconds after it last changed and when you leave it. So leave with F12
+before you switch off. A PicoCalc shows every second picture, as its screen
+takes longer to fill than a picture lasts, but the game keeps its full speed.
 
 
 BBC Micro
@@ -903,6 +943,16 @@ nova.nes          Nova the Squirrel 1.0.6a, by NovaSquirrel. Its code: GNU GPL
 thwaite.nes       Thwaite 0.04, by Damian Yerrick. GNU GPL version 3 or later
                   (licences/GPL-3.0.txt). Its source is
                   github.com/pinobatch/thwaite-nes.
+gameboy.app       pico-gameboy 3.4.7 by DnCraptor: Copyright (c) 2023 Ilya
+                  Maslennikov, with Peanut-GB, Copyright (c) 2018-2023 Mahyar
+                  Koshkouei, its colours by Vincent Mistler, and minigb_apu,
+                  Copyright (c) 2017 Alex Baines and (c) 2019 Mahyar
+                  Koshkouei: MIT licence (gameboy/LICENSE.txt). Source code:
+                  github.com/DnCraptor/pico-gameboy at the commit named in
+                  apps/gameboy/make.py of the firmware's repository, with the
+                  files in apps/gameboy. No game and no boot ROM comes with
+                  it. Game Boy is a trademark of Nintendo, who have no part in
+                  this.
 bbc.app           frank-micro by Mikhail Matveev: GNU GPL version 3
                   (licences/GPL-3.0.txt), with B-em by Tom Walker and others
                   in it, through Graham Sanderson's version for the Pico, GNU
