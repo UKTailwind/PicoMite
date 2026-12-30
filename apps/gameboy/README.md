@@ -13,12 +13,13 @@ There is no game in it, and no boot ROM: it needs none.
 | | |
 |---|---|
 | PC (`host/run.sh`) | Both displays' code: four cartridges (two of each kind), zips, damaged files, menus, colours, codes, states, the battery's saves left at every step of a write, the clock, a gamepad. No error under the address checker |
+| Colour Maximite 2, Generation 1 | 400 MHz, 8.00.00RC8 (test build): 59.7 pictures a second, every one shown, 43% to 64% of the time to spare, no gaps in the sound |
 | Colour Maximite 2, Generation 2 | 480 MHz, 8.00.00RC8 (test build): 59.7 pictures a second, every one shown, 55% to 79% of the time to spare, no gaps in the sound |
 | Colour Maximite 2, Generation 3 | 480 MHz, 8.00.00RC8 (test build): the same, 52% to 71% to spare |
 | PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every one shown in steady running, 18% to 63% to spare, no gaps in the sound in steady running |
 | PicoCalc | 436 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every second one shown (see below), 25% to 54% to spare, no gaps in the sound |
 
-Not tried yet: Generation 1 of the Colour Maximite 2, and on any board its own or a USB keyboard and a gamepad (the serial console typed). The sound has been listened to only on the PicoCalc, where it works.
+Not tried yet, on any board: its own or a USB keyboard, and a gamepad (the serial console typed). The sound has been listened to only on the PicoCalc, where it works.
 
 ## Building
 

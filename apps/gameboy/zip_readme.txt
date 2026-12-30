@@ -7,8 +7,8 @@ speed and with their sound. It is pico-gameboy 3.4.7, DnCraptor's emulator for
 the Raspberry Pi Pico, as a program that MMBasic runs. The firmware needs no
 change.
 
-It has been run on a Colour Maximite 2 (a Generation 2 and a Generation 3), a
-PicoComputer 3 and a PicoCalc. It has not been run on a Generation 1.
+It has been run on all three generations of the Colour Maximite 2, a PicoComputer
+3 and a PicoCalc.
 
 
 What you need
@@ -119,8 +119,8 @@ Some cartridges have a clock. It goes by your computer's, so set TIME$ and DATE$
 What to report
 --------------
  * Your computer and its firmware, and which game you ran.
- * A Generation 1, a PicoComputer 2 or another HDMI board: does it run, and is
-   it fast enough? -stats prints the figures on the serial console.
+ * A PicoComputer 2 or another HDMI board: does it run, and is it fast enough?
+   -stats prints the figures on the serial console.
  * Do your keyboard and a gamepad work? They have only been simulated: the tests
    were typed on the serial console.
  * Games that do not work, please, with their names.
