@@ -37,6 +37,17 @@ const char httpheadersfail[] = "HTTP/1.0 404\r\n\r\n";
    left open is closed by the next WEB TRANSMIT PAGE - if it is still that file (Gerad, 7.00.00 review L3) */
 static int page_fn = 0;
 static unsigned int page_file = 0;
+static int page_level = 0; // the call that sends it: while one of its {expressions} is worked out ExplicitOff has that level's bit
+/* The page of file fn (0: none) is the one being read. What is left open of another is closed, but not that of a page that
+   goes on: a FUNCTION in its {expression} sends this one (it closed the file, and that page ended in an error) */
+static void page_is(int fn)
+{
+        if (page_fn && page_fn != fn && FileTable[page_fn].com == page_file && !(ExplicitOff & (1ull << (page_level & 63))))
+                ForceFileClose(page_fn);
+        page_fn = fn;
+        page_file = FileTable[fn].com;
+        page_level = g_LocalIndex;
+}
 static void page_error(int fn, char *msg)
 {
         FileClose(fn);
@@ -786,9 +797,7 @@ void cmd_transmit(unsigned char *cmd)
                         error("Cannot find file");
                 if (argc == 5)
                         buffersize = getint(argv[4], 0, heap_memory_size);
-                if (page_fn && FileTable[page_fn].com == page_file) // left open by an error in an {expression}
-                        ForceFileClose(page_fn);
-                page_fn = 0;
+                page_is(0); // (one left open by an error in an {expression})
                 if (ExistsFile(fname))
                 {
                         fn = FindFreeFileNbr();
@@ -810,8 +819,7 @@ void cmd_transmit(unsigned char *cmd)
                            buffers are temporary memory, which an error frees; the page is still read as it goes (no
                            copy of it: the RP2040's memory), so an error in an {expression} leaves the file open, and
                            the next WEB TRANSMIT PAGE closes it (page_fn). */
-                        page_fn = fn;
-                        page_file = FileTable[fn].com;
+                        page_is(fn);
                         int room = Size + buffersize;
                         char *SocketOut = GetTempMainMemory(room + 5);
                         int SocketOutPointer = 0;
@@ -856,10 +864,11 @@ void cmd_transmit(unsigned char *cmd)
                                                 tokenise(true); // and tokenise it (the result is in tknbuf)
                                                 strcpy((char *)st, (char *)(tknbuf + 2 + sizeof(CommandToken)));
                                                 t = T_NOTYPE;
-                                                int os = OptionExplicit;
-                                                OptionExplicit = false;
+                                                uint64_t was = ExplicitOff;
+                                                ExplicitOff |= LEVELBIT; // (a name never used is a new variable; an error puts it back)
                                                 evaluate(st, &f, &i64, &s, &t, false);
-                                                OptionExplicit = os;
+                                                ExplicitOff = was;
+                                                page_is(fn); // (a FUNCTION in it can have sent one)
                                                 char *v = valbuf;
                                                 int vlen = 0;
                                                 if (t & T_NBR)
