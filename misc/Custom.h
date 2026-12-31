@@ -128,6 +128,10 @@ typedef struct TCP_SERVER_T_
    volatile int to_send[MaxPcb];
    volatile uint64_t pcbopentime[MaxPcb];
    volatile int keepalive[MaxPcb];
+   /* connection counts the clients that have had this number, and answer is the count when the answer being sent on it
+      began: if they differ, its client has gone and the number is another's (tcp_answering, MMtcpserver.c) */
+   volatile uint16_t connection[MaxPcb];
+   uint16_t answer[MaxPcb];
    volatile int telnet_pcb_no;
    volatile int telnet_init_sent;
 } TCP_SERVER_T;
