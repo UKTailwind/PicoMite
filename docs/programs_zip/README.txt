@@ -1,5 +1,5 @@
-Loadable programs for the PicoMite, firmware 8.00.00RC9
-=====================================================
+Loadable programs for the PicoMite, firmware 8.00.00RC10
+========================================================
 
 These programs are written in C and C++ and run with MMBasic's RUN command
 on the PicoMitePC3 firmware: the Pico Computer 3, the Pico Computer 2 and the
@@ -28,6 +28,8 @@ folders:
   B:/gameboy/                 a Game Boy and Game Boy Color emulator (bring your
                               own games)
   B:/bbc/                     the BBC Micro (Model B and Master 128)
+  B:/zx81/                    a Sinclair ZX81 and ZX80 emulator (roms.bas
+                              fetches its ROMs)
   B:/spectrum/                a ZX Spectrum emulator, 48K and 128K
   B:/c64/                     a Commodore 64 emulator, with its 1541 disk drive
   B:/apple2/                  an Apple //e emulator, with two disk drives
@@ -59,6 +61,9 @@ folders:
                               songs (with a USB touch screen or a mouse)
   B:/tts/                     text to speech in six voices: the PLAY TTS
                               command's files, and tts.app
+  B:/ttf/                     TrueType fonts for LOAD FONT, TEXT, FONT and PRINT
+  B:/printer/                 prints listings, text and pictures on a network
+                              printer, and is what OPEN "LPT1:" uses
   B:/zip/                     zip, unzip, gzip and tar, for archives and
                               compressed files
   B:/nn/                      neural networks: a digit you draw, what is in a
@@ -83,12 +88,24 @@ later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
 with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
 on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026. The
 Amiga player needs the PicoMitePC3 firmware and 8.00.00RC8 or later. Text to
-speech and the Game Boy need 8.00.00RC9 or later, and have been tried on the
-PicoMitePC3 and the PicoMitePicoCalc.
+speech, the Game Boy and the ZX81 need 8.00.00RC9 or later; the TrueType
+fonts need 8.00.00RC10 or later, and so does printing with OPEN "LPT1:".
+Printing needs the PicoMitePC3, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or
+WebMiteRP2350USB firmware with OPTION WIFI. These five have been tried on the
+PicoMitePC3 and the PicoMitePicoCalc, and all but text to speech on the
+PicoMiteHDMIUSBWEB.
 
 Changed since 8.00.00RC9's zip:
   gameboy   new: a Game Boy and Game Boy Color emulator. If you have it from
             Game_Boy_Emulator.zip, it is the same program.
+  zx81      new: a Sinclair ZX81 and ZX80 emulator. It is newer than the test
+            versions on the forum: a program's name that starts with ../, or a
+            damaged .p81 file, no longer hangs it.
+  printer   new: prints text files, listings and pictures on a printer on your
+            network, and is what OPEN "LPT1:" uses. This is version 1.11.
+  ttf       new: the TrueType fonts' module, four fonts and a demonstration
+  roms.bas  fetches the ZX81's and the ZX80's ROMs too
+No other program has changed.
 
 Changed in 8.00.00RC9's zip since 8.00.00RC8's:
   tts       new: text to speech, for the PLAY TTS command and by itself
@@ -275,6 +292,37 @@ The other keys give what is printed on them. The first USB gamepad presses
 Z, X, : and / for its d-pad, and RETURN and SPACE for its buttons. On a Pico
 Computer 3 at 720x576 it has a third of its time to spare at MODE 7's
 prompt.
+
+
+Sinclair ZX81 and ZX80
+----------------------
+  RUN "B:/zx81/zx81.app"
+  RUN "B:/zx81/zx81.app", "maze.p"          (loads and runs maze.p)
+  RUN "B:/zx81/zx81.app", "-ram 1 maze.p"   (the same, with 1 KB)
+  RUN "B:/zx81/zx81.app", "-zx80"
+
+picozx81, Ian Jordan's emulator, at the ZX81's own speed: 1 to 48 KB of memory,
+high resolution graphics, the ZonX and QuickSilva sound boards, Chroma's
+colours, LOAD and SAVE to the SD card, and snapshots. On HDMI it needs OPTION
+RESOLUTION 640x480. Your programs (.p, .81 and .p81, or .o and .80 for a ZX80)
+go in B:/zx81 or in folders inside it.
+
+The ZX81's ROM is still copyright and is not here. roms.bas fetches it, with the
+ZX80's and the Big Bang ROM, a ZX81 whose BASIC is faster. Or open this address
+on a PC and save the page in the zx81 folder as zx81rom.h (zx81rom.h.txt will
+do). Either way it is at your own risk:
+
+  https://raw.githubusercontent.com/ikjordan/picozx81/main/src/zx81rom.h
+
+There is nothing to convert. A zx81.rom of 8192 bytes works as well.
+
+  F1: reset. F2: the list of programs. F3: the settings. F4: pause
+  F5: the ZX81's keyboard. F6 and F7: change the settings. F9: a snapshot
+  F8 or F12, and then Enter: back to MMBasic. Ctrl+Alt+End leaves at once
+  On a PicoCalc F6 to F9 are Shift with F1 to F4, so Shift+F3 leaves
+
+The ZX81 types whole words: while its cursor is a K, P is PRINT and J is LOAD.
+F5 shows them all. A " is Shift with P.
 
 
 ZX Spectrum emulator
@@ -867,8 +915,51 @@ type: /help lists its commands, and Esc ends it.
 
 Each voice is two files, which start with its language (en-GB, en-US, de-DE,
 fr-FR, es-ES, it-IT). Those of the voices you do not want can be left out. It
-has been run on a Pico Computer 3 at 378 MHz, not on other boards yet.
+has been run on a Pico Computer 3 at 378 MHz and on a PicoCalc.
 PicoMite_App_User_Guide.pdf has the rest.
+
+
+TrueType fonts
+--------------
+  LOAD FONT "DejaVuSans"
+  TEXT 160, 100, "Hello", "CM", 8, 60, RGB(yellow), -1
+  RUN "B:/ttf/ttfdemo.bas"
+
+With this folder on the card MMBasic writes with TrueType fonts, at any size
+from 6 to 250 pixels and with smooth edges: LOAD FONT loads one, and TEXT,
+FONT, PRINT and the GUI controls use it. ttf.mod draws the letters. The four
+fonts are DejaVu Sans, Sans Bold, Serif and Sans Mono (whose letters are all
+of one width); you can put other .ttf files here too, and delete those that
+you do not want. ttfdemo.bas shows what can be done, a key at a time. The
+folder can be A:/ttf too. It needs PSRAM, and the PicoMitePC3, PicoMiteHDMIUSB,
+PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB firmware.
+
+
+Printing on a network printer
+-----------------------------
+  RUN "B:/printer/printer.app", "-a 192.168.1.20"
+  RUN "B:/printer/printer.app", "listing.bas"
+  RUN "B:/printer/printer.app", "photo.jpg"
+
+Prints text files, .BAS listings and pictures (JPG, PNG and BMP) on a printer
+that is on your network. The first line tells it once where the printer is:
+
+  "-a 192.168.1.20"           an Epson inkjet that takes ESC/P-R, as most do
+  "-a ipp:192.168.1.20"       any make that has AirPrint or IPP Everywhere, as
+                              most sold since about 2012 have
+  "-p pcl -a 192.168.1.20"    a laser printer that takes PCL 5e, as most that
+                              say PCL 6 do: in black only
+
+It prints on A4, or on US letter paper after "-s letter". -d prints on both
+sides, if the printer can turn the paper over, and -h lists the other options.
+
+A BASIC program prints with OPEN "LPT1:" FOR OUTPUT AS #1, and then PRINT #1 or a
+listing such as LIST PINS #1. CLOSE #1 prints it. The folder can be A:/printer
+too, and is looked for there first.
+
+It cannot use a printer that is connected only by USB, that takes only encrypted
+connections, or that works only with its maker's own Windows driver.
+printer_guide.md in the folder says more.
 
 
 zip, unzip, gzip and tar
@@ -953,6 +1044,12 @@ gameboy.app       pico-gameboy 3.4.7 by DnCraptor: Copyright (c) 2023 Ilya
                   files in apps/gameboy. No game and no boot ROM comes with
                   it. Game Boy is a trademark of Nintendo, who have no part in
                   this.
+zx81.app          picozx81 by Ian Jordan, from sz81 and z81 by Ian Collier, Russell
+                  Marks and others: GNU GPL version 2 or later
+                  (licences/GPL-2.0.txt). Its source is
+                  github.com/ikjordan/picozx81 at the commit named in
+                  apps/zx81/make.py of the firmware's repository, with the
+                  patches and the files in apps/zx81. No ROM comes with it.
 bbc.app           frank-micro by Mikhail Matveev: GNU GPL version 3
                   (licences/GPL-3.0.txt), with B-em by Tom Walker and others
                   in it, through Graham Sanderson's version for the Pico, GNU
@@ -1128,6 +1225,19 @@ and the voices    AG, the Apache License 2.0 (licences/PicoTTS-NOTICE.txt).
                   in apps/tts/make.py of the firmware's repository, with the
                   patches in apps/tts/patches. The rest, with its source in
                   apps/tts, is MIT.
+ttf.mod           The letters are drawn by FreeType 2.15.0, under the FreeType
+and the fonts     License (ttf/LICENSE-FreeType.txt): portions of this software
+                  are copyright The FreeType Project (www.freetype.org). The
+                  DejaVu fonts are under their own licence
+                  (ttf/LICENSE-DejaVu.txt). The rest is under the MIT licence.
+                  Its source is apps/ttf of the firmware's repository.
+printer.app       Copyright 2026 Peter Mather, the MIT licence. It has the DejaVu
+                  Sans Mono font under its own licence
+                  (licences/DejaVu-LICENSE.txt), libpng 1.6.59
+                  (licences/libpng-LICENSE.txt) and zlib 1.3.1
+                  (licences/zlib-LICENSE.txt), and is based in part on the work
+                  of the Independent JPEG Group (licences/libjpeg-README.txt).
+                  Its source is apps/printer of the firmware's repository.
 radio.app         The radio itself: MIT, with its source in apps/radio and
                   apps/codecbench of the firmware's repository. Its MP3
                   decoder is dr_mp3 by David Reid, public domain or MIT No

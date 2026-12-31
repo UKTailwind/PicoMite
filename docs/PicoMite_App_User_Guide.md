@@ -16,10 +16,10 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Heretic | Raven's dark fantasy game on the Doom engine, with its free shareware episode | B:/Heretic |
 | Hexen | Heretic's sequel, with three classes of hero and hubs of linked levels (bring its game data: the free 4-level demo, or the full game) | B:/Hexen |
 | NES | A Nintendo Entertainment System emulator, with two free games | B:/nes |
-| Game Boy | The Game Boy and Game Boy Color emulator pico-gameboy (bring the games). It is in the zip from the release after V8.00.00RC9: see its chapter | B:/gameboy |
+| Game Boy | The Game Boy and Game Boy Color emulator pico-gameboy (bring the games) | B:/gameboy |
 | BBC Micro | The BBC Model B and BBC Master 128 emulator B-em | B:/bbc |
 | ZX Spectrum | The Sinclair ZX Spectrum 48K and 128K emulator pico-spec | B:/spectrum |
-| ZX81 and ZX80 | The Sinclair ZX81 and ZX80 emulator picozx81 (bring the ROM). It is not in the V8.00.00RC9 zip: see its chapter | B:/zx81 |
+| ZX81 and ZX80 | The Sinclair ZX81 and ZX80 emulator picozx81 (roms.bas fetches its ROMs) | B:/zx81 |
 | Commodore 64 | The Commodore 64 emulator frank-c64, with its 1541 disk drive | B:/c64 |
 | Apple //e | The Apple //e emulator frank-apple, with two disk drives and two hard disks | B:/apple2 |
 | TRS-80 | The TRS-80 Model I, III, 4 and 4P emulator sdltrs (bring a system disk or Tandy's ROMs) | B:/trs80 |
@@ -36,8 +36,8 @@ You do not need to be a programmer to use any of them, apart from MicroPython. M
 | Internet Radio for the PicoCalc | The same stations and podcasts, with screens made for the PicoCalc's panel and keyboard | B:/radiocalc |
 | The Maximite Orchestra | Plays your songs with a band: you touch the chords and choose a style | B:/orchestra |
 | Text to Speech | Says what you type, or a text file, in six voices, and MMBasic's PLAY TTS command does it from your program | B:/tts |
-| Printing | Prints text, listings and pictures on a network printer, and is what MMBasic's `OPEN "LPT1:"` prints with. It is not in the V8.00.00RC9 zip: see its chapter | B:/printer |
-| TrueType Fonts | The module and four fonts for MMBasic's LOAD FONT, TEXT and FONT commands. It is not in the V8.00.00RC9 zip: see its chapter | B:/ttf |
+| Printing | Prints text, listings and pictures on a network printer, and is what MMBasic's `OPEN "LPT1:"` prints with | B:/printer |
+| TrueType Fonts | The module and four fonts for MMBasic's LOAD FONT, TEXT and FONT commands | B:/ttf |
 | Archives | zip, unzip, gzip and tar: .zip, .gz and .tar files made, listed and extracted | B:/zip |
 | SQL | SQLite, the database engine of MMBasic's SQL command, with a sample database | B:/sql |
 | Neural Networks | Networks that name a handwritten digit or what is in a picture, and one that learns while you watch | B:/nn |
@@ -85,16 +85,16 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 | Neural Networks | V8.00.00RC5 or later (nn_digits.bas: any V8.00.00 with PSRAM) |
 | GIT | V8.00.00RC6 or later, PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB; PicoMiteHDMIUSBWEB from V8.00.00RC7 |
 | Text to Speech | V8.00.00RC9 or later. It has been tried on the PicoMitePC3 and the PicoMitePicoCalc |
-| Printing | It has been used with V8.00.00RC9, on the PicoMitePC3 and the PicoMitePicoCalc. `OPEN "LPT1:"` needs firmware later than V8.00.00RC9 |
-| TrueType Fonts | Later than V8.00.00RC9. They have been tried on the PicoMitePC3 and the PicoMitePicoCalc |
-| ZX81 and ZX80 | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
-| Game Boy | V8.00.00RC9 or later, tried on the PicoMitePC3 and the PicoMitePicoCalc. It has not been tried with earlier firmware |
+| Printing | V8.00.00RC9 or later, and V8.00.00RC10 or later for `OPEN "LPT1:"`. It has been tried on the PicoMitePC3, the PicoMitePicoCalc and the PicoMiteHDMIUSBWEB |
+| TrueType Fonts | V8.00.00RC10 or later. They have been tried on the PicoMitePC3, the PicoMitePicoCalc and the PicoMiteHDMIUSBWEB |
+| ZX81 and ZX80 | V8.00.00RC9 or later, tried on the PicoMitePC3, the PicoMitePicoCalc and the PicoMiteHDMIUSBWEB. It has not been tried with earlier firmware |
+| Game Boy | V8.00.00RC9 or later, tried on the PicoMitePC3, the PicoMitePicoCalc and the PicoMiteHDMIUSBWEB. It has not been tried with earlier firmware |
 | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra, on the PicoCalc | PicoMitePicoCalc (the Back Shed forum's, or a release after V8.00.00b6) |
 | All of them, on the PicoMiteHDMIUSBWEB | V8.00.00RC7 or later |
 
 ### Installing the Programs
 
-The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00RC9.zip`.
+The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00RC10.zip`.
 
 1. Update the firmware first. Some of these programs need the firmware of the same release.
 2. Unzip the file on a PC.
@@ -123,8 +123,9 @@ Some of the emulators need files that cannot come with them, as they are still c
 | TRS-80 | The Model I and Model III ROMs, and the LDOS and LS-DOS system disks, which may be copied freely |
 | Hexen | The game data of its demo, with four levels |
 | MSX | The BIOS and BASIC of an MSX and of an MSX2, and a disk ROM. The emulator then starts in MSX BASIC |
+| ZX81 and ZX80 | The ZX81's and the ZX80's ROMs, and the Big Bang ROM, whose BASIC is faster |
 
-It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch the ZX81's ROM, which is one small file (see *The ZX81 and ZX80*), games for the Game Boy or ScummVM, nor the Kickstart and the disks that the Amiga Player needs: its chapter says where to get them.
+It also copies the GIT command's files to `A:/git`, if they are not there, as GIT looks for its certificates on that drive. An emulator whose folder is not on the card is left out. It does not fetch games for the Game Boy or ScummVM, nor the Kickstart and the disks that the Amiga Player needs: its chapter says where to get them.
 
 ### Starting a Program
 
@@ -644,9 +645,9 @@ It runs at the Game Boy's own speed, 59.7 pictures a second, on both boards it h
 
 ### Installing It
 
-The `gameboy` folder is in the programs zip from the release after V8.00.00RC9. Copy it to the root of the SD card, so that the program is `B:/gameboy/gameboy.app`.
+The `gameboy` folder is in the programs zip from V8.00.00RC10 on. Copy it to the root of the SD card, so that the program is `B:/gameboy/gameboy.app`. If you have the emulator from Game_Boy_Emulator.zip, on the Back Shed forum, it is the same program.
 
-For V8.00.00RC9 the emulator is in Game_Boy_Emulator.zip, on the Back Shed forum. Copy the `gameboy` folder from the `PicoMite` folder of that zip. The other one, in its `CMM2` folder, is the Colour Maximite 2's, and is refused.
+The Colour Maximite 2's gameboy.app is not the same, and is refused.
 
 On HDMI it needs `OPTION RESOLUTION 640x480`.
 
@@ -771,9 +772,9 @@ The same keys work there, except Tab, the right Shift, and Ctrl or Alt with a fu
 
 ### What Has Been Tried
 
-On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has no gaps in it on either, and has been listened to on the PicoCalc.
+On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has no gaps in it on either, and has been listened to on the PicoCalc. With V8.00.00RC10 one game has been run on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 20% to 38% to spare.
 
-Not yet tried here: a USB keyboard, the PicoCalc's own keys, a gamepad, the PicoMiteHDMIUSB, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB.
+Not yet tried here: a USB keyboard, the PicoCalc's own keys, a gamepad, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 pico-gameboy's picture frames, its demo, its recording of a game and its palette editor are not in this version.
 
@@ -889,9 +890,9 @@ It runs at the ZX81's own speed, 50 pictures a second, on both boards it has bee
 
 ### Installing It
 
-The `zx81` folder is newer than the programs zip of V8.00.00RC9. Until the next one it is in ZX81_Emulator_Test.zip, on the Back Shed forum. Copy the `zx81` folder from the `PicoMite` folder of that zip to the root of the SD card, so that the program is `B:/zx81/zx81.app`.
+The `zx81` folder is in the programs zip from V8.00.00RC10 on. Copy it to the root of the SD card, so that the program is `B:/zx81/zx81.app`. It is newer than the test versions in ZX81_Emulator_Test.zip, on the Back Shed forum.
 
-The ZX81's ROM does not come with it, as it is still copyright. picozx81 has it in its source, and the emulator reads that file as it is, so there is nothing to convert. You download and use it at your own risk:
+The ZX81's ROM does not come with it, as it is still copyright. `roms.bas`, in the root of the programs zip, fetches it for you, with the two other ROMs below (see *The ROMs and Game Data That Are Not in the Zip*). picozx81 has it in its source, and the emulator reads that file as it is, so there is nothing to convert. You download and use it at your own risk. To do it by hand:
 
 1. On a PC, open raw.githubusercontent.com/ikjordan/picozx81/main/src/zx81rom.h
 2. Save the page as `zx81rom.h` in the `zx81` folder of the SD card. If the PC adds .txt to the name, `zx81rom.h.txt` will do.
@@ -903,7 +904,7 @@ u$ = "https://raw.githubusercontent.com/ikjordan/picozx81/main/src/"
 RUN "B:/curl/curl.app", "-L -o B:/zx81/zx81rom.h " + u$ + "zx81rom.h"
 ```
 
-roms.bas does not fetch it. Two more files are in the same place:
+Two more files are in the same place:
 
 <!-- widths: 25,75 -->
 | File | What it is |
@@ -1067,9 +1068,9 @@ What is typed on the serial console is typed on the ZX81. A program can be paste
 
 ### What Has Been Tried
 
-On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: BASIC, the menus, loading and saving, snapshots, the ZX80, the Big Bang ROM, 16 KB and 48 KB of memory, and Chroma's colours. Its first testers, on the Back Shed forum, have used it too. A smooth scroll is slightly uneven, as the ZX81 makes 50 pictures a second and the display shows more.
+On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: BASIC, the menus, loading and saving, snapshots, the ZX80, the Big Bang ROM, 16 KB and 48 KB of memory, and Chroma's colours. Its first testers, on the Back Shed forum, have used it too. A smooth scroll is slightly uneven, as the ZX81 makes 50 pictures a second and the display shows more. With V8.00.00RC10 it has been run briefly on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 46% to spare.
 
-Not yet tried here: a USB keyboard, a gamepad, the PicoMiteHDMIUSB, the PicoMiteHDMIUSBWEB and the WebMiteRP2350USB.
+Not yet tried here: a USB keyboard, a gamepad, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 ## The Commodore 64
 
@@ -3227,7 +3228,7 @@ The memory stays taken until `PLAY TTS CLOSE`, `RUN` or `NEW`. With less than ab
 
 `printer.app` prints text files, BASIC listings and pictures (JPG, PNG and BMP) on a printer that is on your network, on plain paper, A4 or US letter. MMBasic's `OPEN "LPT1:"` prints with it from your own program. Text has 80 columns and is printed in black, with 62 lines on an A4 page or 58 on a letter one. Pictures are printed in colour, except on a laser printer that takes PCL.
 
-It needs a firmware that runs programs and has Wi-Fi, with `OPTION WIFI` set: the PicoMitePC3, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB. It has been used on a PicoComputer 3 and a PicoCalc. It is not in the V8.00.00RC9 zip, but has been posted by itself on the Back Shed forum.
+It needs a firmware that runs programs and has Wi-Fi, with `OPTION WIFI` set: the PicoMitePC3, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB. It has printed from a PicoComputer 3 and a PicoCalc. The `printer` folder is in the programs zip from V8.00.00RC10 on: copy it to the root of the SD card, as `B:/printer`, or to `A:/printer`.
 
 These printers have printed with it so far:
 
@@ -3301,7 +3302,7 @@ Ctrl-C stops. The page being printed ends where it is and is let out; an AirPrin
 
 ### Printing from a BASIC Program
 
-This needs firmware later than V8.00.00RC9. Open the printer as you would a file. Everything written to it is printed when it is closed:
+This needs firmware V8.00.00RC10 or later. Open the printer as you would a file. Everything written to it is printed when it is closed:
 
 ```
 OPEN "LPT1:" FOR OUTPUT AS #1
@@ -3364,7 +3365,7 @@ TEXT 160, 100, "Hello", "CM", 8, 60, RGB(yellow), -1
 
 ### What It Needs
 
-Firmware later than V8.00.00RC9 (PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB), and the folder `ttf` of the programs zip that comes with it, copied to the SD card as `B:/ttf` (or to `A:/ttf`, where the module is looked for first). It holds the module `ttf.mod`, which draws the letters, and four free fonts:
+Firmware V8.00.00RC10 or later (PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc or WebMiteRP2350USB), and the folder `ttf` of the programs zip that comes with it, copied to the SD card as `B:/ttf` (or to `A:/ttf`, where the module is looked for first). It holds the module `ttf.mod`, which draws the letters, and four free fonts:
 
 <!-- widths: 35,65 -->
 | File | What it is |
