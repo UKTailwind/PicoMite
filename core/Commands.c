@@ -2867,6 +2867,12 @@ void MIPS16 cmd_continue(void)
 	LiveCalls = LiveLocals = 0;		   // (its calls run on: LiveFromHere)
 	g_LocalIndex = ContinueLocalIndex; // a break in a SUB: its locals, and its END SUB clears its level, not level 0 (every variable)
 	nextstmt = ContinuePoint;
+	CurrentLinePtr = ContinueLine;
+	if (ProgMemory != ContinueProgram)
+	{ // a slot's program (FLASH RUN): the prompt has made the program memory's ready for the line typed
+		ProgMemory = ContinueProgram;
+		PrepareProgram(false);
+	}
 }
 
 void MIPS16 cmd_new(void)
@@ -2898,6 +2904,8 @@ void MIPS16 cmd_clear(void)
 	if (g_LocalIndex)
 		error("Invalid in a subroutine");
 	NoneKept();
+	if (ContinueLocalIndex)
+		ContinuePoint = NULL; // (typed at the prompt: the SUB that stopped has lost its variables)
 	ClearVars(0, true);
 }
 

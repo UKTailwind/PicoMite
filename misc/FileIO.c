@@ -1043,6 +1043,8 @@ void MIPS16 cmd_psram(void)
     if (!PSRAMsize)
         error("PSRAM not enabled");
     unsigned char *p;
+    if (ContinueProgram != (unsigned char *)flash_progmemory)
+        ContinuePoint = NULL; // (a slot's program, which this may write over: as FlashWriteInit)
     if ((p = checkstring(cmdline, (unsigned char *)"ERASE ALL")))
     {
         RamLibRelease();
@@ -8743,6 +8745,8 @@ void ResetAllFlash(void)
 }
 void FlashWriteInit(int region)
 {
+    if (region != SAVED_VARS_FLASH)
+        ContinuePoint = NULL; // (the program that CONTINUE would go on with may be the one written)
     for (int i = 0; i < 64; i++)
         MemWord.i32[i] = 0xFFFFFFFF;
     mi8p = 0;

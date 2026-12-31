@@ -4918,9 +4918,21 @@ uint32_t testPSRAM(void)
             OptionErrorSkip = 0; // the prompt has no ON ERROR of the program's (issue 35)
             clearrepeat();
             ScrewUpTimer = 0;
+            // Where CONTINUE goes on: the program's place. Every command typed at the prompt comes here too, whose place is
+            // in the prompt's own line: it leaves the program's (PRINT a variable, then CONTINUE), but a line of EXECUTE's
+            // that stopped the program cannot go on
+            if ((nextstmt >= ProgMemory && nextstmt < ProgMemory + MAX_PROG_SIZE) ||
+                (LibPresent() && nextstmt >= LibMemory && nextstmt < LibMemory + MAX_PROG_SIZE))
+            {
+                ContinuePoint = nextstmt;
+                ContinueLocalIndex = g_LocalIndex; // and its level: a break in a SUB goes on in it (the prompt runs at 0)
+                ContinueLine = CurrentLinePtr;
+                ContinueProgram = ProgMemory;
+            }
+            else if (CurrentLinePtr)
+                ContinuePoint = NULL;
+            nextstmt = tknbuf; // (a CTRL-C at the prompt comes here with it)
             ProgMemory = (uint8_t *)flash_progmemory;
-            ContinuePoint = nextstmt; // in case the user wants to use the continue command
-            ContinueLocalIndex = g_LocalIndex; // and its level: a break in a SUB goes on in it (the prompt runs at 0)
 #ifdef USE_THREADS
             if (hadthreads)
                 ContinuePoint = NULL; // nor a program that had threads: their stacks have gone (as the CMM2's main.c)

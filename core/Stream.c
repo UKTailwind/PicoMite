@@ -4934,6 +4934,7 @@ again:
     clsave = NULL;
     c = r + RB_HDR(r) + 1;
     nw = r[RB_HDR(r) - 1];
+    nextstmt = e + (nw >> 8); // the statement's end, as RBExec has it: CONTINUE after an error in it goes on from there
     sp = st;
     nb = *c++;
     stamp = (uint16_t *)c;
@@ -5293,12 +5294,10 @@ again:
             RBNEXT();
     L_LOCAL: // cmd_dim for LOCAL (RBLocal)
             RBCALLOUT();
-            nextstmt = e + (nw >> 8); // (a FUNCTION in a dimension can give ON ERROR SKIP: see RBCallFun)
             pc = RBLocal(e, pc, w);
             RBNEXT();
     L_LOCALV: // one LOCAL name with a value: made, its data and type pushed (RBLocalV)
             RBCALLOUT();
-            nextstmt = e + (nw >> 8);
             RBLocalV(e, pc, sp);
             sp += 2;
             pc += 2;
@@ -5310,7 +5309,6 @@ again:
             RBNEXT();
     L_STATIC: // cmd_dim for STATIC once its globals exist (RBStatic)
             RBCALLOUT();
-            nextstmt = e + (nw >> 8);
             if ((pc = RBStatic(e, nw, pc, w)) == NULL)
                 goto fail;
             RBNEXT();
@@ -5583,7 +5581,7 @@ jumped: // t is the next record.  nextstmt may not be its text (L_END, a GOTO): 
         {
             r = t;
             co &= 1; // the globals are as tested; a generation to recompute stays
-            e = nextstmt = RBImage(RBKeyAt(r)); // the tail's nextstmt, which nothing moved
+            e = RBImage(RBKeyAt(r));
             if (r[0] & RB_LINESTART)
             { // RunStream's line bookkeeping (TRACE is off)
                 CurrentLinePtr = e;

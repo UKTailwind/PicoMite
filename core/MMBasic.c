@@ -1202,6 +1202,8 @@ unsigned char *CurrentLinePtr, *SaveCurrentLinePtr; // Pointer to the current li
 unsigned char *CmdTokenPtr;                         // the command token of the statement being run (cmdline may point to a copy of its arguments)
 unsigned char *ContinuePoint;                       // Where to continue from if using the continue statement
 int ContinueLocalIndex;                             // and the SUB/FUNCTION level it was at (a break in a SUB)
+unsigned char *ContinueLine;                        // and its line, for the errors of the rest of that line
+unsigned char *ContinueProgram;                     // and its program (ProgMemory: a slot's, with FLASH RUN)
 
 extern int TraceOn;
 extern unsigned char *TraceBuff[TRACE_BUFF_SIZE];
@@ -3747,6 +3749,8 @@ void MIPS16 __not_in_flash_func(DefinedSubFun)(int isfun, unsigned char *cmd, in
       // call takes ("Local variable already declared"): that call is over. (Not at the prompt itself: CONTINUE
       // after a break needs them, and its loops)
         ClearVars(1, true);
+        if (ContinueLocalIndex)
+            ContinuePoint = NULL; // (it had gone on with its variables lost: "Cannot continue")
     }
     g_LocalIndex++;
 #ifdef SUBPROFILE
@@ -7470,10 +7474,10 @@ void MIPS16 error(char *msg, ...)
             CallArgsDone(block);
         }
     }
+    if (calls)
+        g_LocalIndex = level; // the level of the statement that made them (CONTINUE's too)
     if (OptionErrorSkip && OptionErrorSkip <= 100000)
     { // if OPTION ERROR SKIP/IGNORE is in force
-        if (calls)
-            g_LocalIndex = level; // the level of the statement that made them
         EscapeOff &= LEVELBIT - 1; // (its own argument's and deeper ones': RawString)
 #ifdef PICOMITEWEB
         ExplicitOff &= LEVELBIT - 1;
