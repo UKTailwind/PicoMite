@@ -1030,7 +1030,9 @@ bool gcode_buffer_add(gcode_buffer_t *buffer, gcode_block_t *block)
     // Disable stepper interrupt during buffer modification
     uint32_t save = save_and_disable_interrupts();
 
-    if (gcode_buffer_is_full(buffer))
+    // (nor a move after a limit switch or the E-STOP has just emptied the buffer: it would be made at the next STEPPER RUN)
+    bool is_move = block->type != GCODE_DWELL && block->type != GCODE_SPINDLE_ON && block->type != GCODE_SPINDLE_OFF;
+    if (gcode_buffer_is_full(buffer) || (is_move && !stepper_system.position_known))
     {
         stepper_release_runtime_block_payload(&packed);
         restore_interrupts(save);
@@ -2298,10 +2300,6 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
 
     recompute_profile_for_block(&block);
 
-    planner_x = target_x;
-    planner_y = target_y;
-    planner_z = target_z;
-
     if (gcode_buffer.size == 0)
     {
         FreeMemorySafe((void **)&runtime_segments);
@@ -2324,6 +2322,12 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
         }
         tight_loop_contents();
     }
+    // A limit switch or the E-STOP makes room as well: it empties the buffer
+    if (!stepper_system.position_known)
+    {
+        FreeMemorySafe((void **)&runtime_segments);
+        stepper_error("Machine position unknown - use STEPPER POSITION or G28 homing first");
+    }
 
     // Blend with the previous move now that there is room to queue this one immediately:
     // the previous block's raised exit speed relies on this block following it.
@@ -2331,10 +2335,11 @@ static bool plan_arc_move(float start_x, float start_y, float start_z,
         try_apply_junction_blend(&block);
 
     if (!gcode_buffer_add(&gcode_buffer, &block))
-    {
-        FreeMemorySafe((void **)&runtime_segments);
-        stepper_error("Failed to queue arc block");
-    }
+        stepper_error("Failed to queue arc block"); // (which has let go of runtime_segments)
+    // (only now: an arc that was refused is not where the next move starts)
+    planner_x = target_x;
+    planner_y = target_y;
+    planner_z = target_z;
 
     return true;
 }
@@ -3740,6 +3745,15 @@ static inline uint32_t homing_step_low_us(uint32_t period_us)
     return period_us - HOMING_STEP_PULSE_US;
 }
 
+// Homing that fails has to end as well: left on, the limit switches are ignored. The axes have moved, and perhaps
+// stalled, so where they are is not known (as after a limit trip): STEPPER POSITION or a G28 has to say
+static void homing_error(const char *msg)
+{
+    stepper_system.homing_active = false;
+    planner_sync_to_physical();
+    stepper_error(msg);
+}
+
 // G28 homing implementation - homes one axis at a time in negative direction
 // Two-phase approach: fast approach at 50% speed, then slow backoff at 5% speed.
 static void cmd_stepper_home_axes(int argc, unsigned char **argv)
@@ -3814,6 +3828,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
 
     // Enter homing mode
     stepper_system.homing_active = true;
+    stepper_system.position_known = false; // until it has succeeded
     MMPrintString("Homing axes...\r\n");
 
     // Home each axis sequentially in Z, X, Y order.
@@ -3837,7 +3852,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
         float fast_speed = axis->max_velocity * stepper_system.homing_fast_rate;
 
         if (fast_speed <= 0.0f || axis->steps_per_mm <= 0.0f)
-            stepper_error("Invalid axis configuration for homing");
+            homing_error("Invalid axis configuration for homing");
 
         // Move in negative direction until limit hit (debounced)
         bool limit_hit = false;
@@ -3862,7 +3877,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
         while (axis->current_pos > target_steps && !limit_hit)
         {
             if (stepper_estop_trip_latched || stepper_estop_is_active())
-                stepper_error("Hardware E-STOP active");
+                homing_error("Hardware E-STOP active");
 
             // Check limit switch (polarity-aware)
             uint64_t gpio_state = gpio_get_all64();
@@ -3883,14 +3898,14 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
         }
 
         if (!limit_hit)
-            stepper_error("Homing failed - limit not reached");
+            homing_error("Homing failed - limit not reached");
 
         // Let mechanics settle before clearing the switch in reverse.
         busy_wait_us(HOMING_HIT_DWELL_US);
 
         float slow_speed = axis->max_velocity * stepper_system.homing_slow_rate;
         if (slow_speed <= 0.0f)
-            stepper_error("Invalid axis configuration for homing");
+            homing_error("Invalid axis configuration for homing");
         uint32_t slow_delay_us = homing_step_low_us((uint32_t)(1000000.0f / (slow_speed * axis->steps_per_mm)));
 
         // Back off slowly until limit clears (debounced)
@@ -3908,7 +3923,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
         for (int i = 0; i < backoff_steps; i++)
         {
             if (stepper_estop_trip_latched || stepper_estop_is_active())
-                stepper_error("Hardware E-STOP active");
+                homing_error("Hardware E-STOP active");
 
             uint64_t gpio_state = gpio_get_all64();
             if (stepper_limit_tripped_mask(gpio_state, limit_mask) == 0 &&
@@ -3926,7 +3941,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
         }
 
         if (!backoff_cleared)
-            stepper_error("Homing failed - limit switch did not clear during backoff");
+            homing_error("Homing failed - limit switch did not clear during backoff");
 
         // Zero the position
         axis->current_pos = 0;
@@ -3958,7 +3973,7 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
             homed_limit_mask |= (uint64_t)1 << stepper_system.z_min_limit_pin;
 
         if (stepper_limit_tripped_mask(gpio_state, homed_limit_mask) != 0)
-            stepper_error("Homing failed - limit switch still active after backoff");
+            homing_error("Homing failed - limit switch still active after backoff");
     }
 
     // Exit homing mode and mark position as known
@@ -3974,6 +3989,83 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
     stepper_armed = was_armed;
 
     MMPrintString("Homing complete\r\n");
+}
+
+// An axis's workspace offset, and where the planner has it: at the end of the last move in the buffer
+static void axis_workspace(const stepper_axis_t *axis, float **offset, float **planned)
+{
+    if (axis == &stepper_system.x)
+        *offset = &stepper_system.x_g92_offset, *planned = &planner_x;
+    else if (axis == &stepper_system.y)
+        *offset = &stepper_system.y_g92_offset, *planned = &planner_y;
+    else if (axis == &stepper_system.z)
+        *offset = &stepper_system.z_g92_offset, *planned = &planner_z;
+    else
+        *offset = &stepper_system.a_g92_offset, *planned = &planner_a;
+}
+
+// With no move waiting or running the planner starts from where the axes are. With one it is not to be touched: the
+// moves to come are planned from where the last one ends
+static void planner_settle(void)
+{
+    uint32_t save = save_and_disable_interrupts();
+    if (gcode_buffer.count == 0 && !stepper_system.motion_active && current_move.phase == MOVE_PHASE_IDLE &&
+        !stepper_dwell_active)
+        planner_sync_to_physical();
+    restore_interrupts(save);
+}
+
+// G92: the place where the axis's last move ends is given the workspace position value
+static void g92_set(const stepper_axis_t *axis, float value)
+{
+    float *offset, *planned;
+    axis_workspace(axis, &offset, &planned);
+    // (from the step it ends on: a move that ends between two steps would be rounded again, perhaps the other way)
+    int32_t steps = mm_to_steps_rounded(*planned - *offset, axis->steps_per_mm);
+    *offset = value - (float)steps / axis->steps_per_mm;
+    *planned = value;
+}
+
+// STEPPER POSITION: the axis is at step pos now, and its waiting moves end as much further on as they did
+static void position_set(stepper_axis_t *axis, int32_t pos, bool home)
+{
+    float *offset, *planned;
+    axis_workspace(axis, &offset, &planned);
+    planner_settle();
+    uint32_t save = save_and_disable_interrupts();
+    int32_t shift = pos - axis->current_pos;
+    axis->current_pos = pos;
+    axis->target_pos = pos;
+    restore_interrupts(save);
+    if (axis->steps_per_mm > 0.0f)
+        *planned += (float)shift / axis->steps_per_mm;
+    if (home)
+    {
+        *planned -= *offset;
+        *offset = 0.0f;
+    }
+}
+
+// An axis goes back to its defaults, at step 0 for the planner too, and its pins are free (STEPPER AXIS can have them)
+static void axis_clear(stepper_axis_t *axis)
+{
+    position_set(axis, 0, true);
+    if (stepper_initialized) // (before INIT and after CLOSE the pins noted here are not STEPPER's)
+    {
+        stepper_release_gp_pin(axis->step_pin);
+        stepper_release_gp_pin(axis->dir_pin);
+        stepper_release_gp_pin(axis->enable_pin);
+    }
+    stepper_axis_init(axis);
+}
+
+// The GPIO of a pin for STEPPER HWLIMITS or SPINDLE: a free one, or one that it has already (those of the mask own)
+static uint8_t free_or_own_gp(int pin, uint64_t own)
+{
+    uint8_t gp = PinDef[pin].GPno;
+    if (pin == 0 || gp > 63 || !((own >> gp) & 1))
+        CheckPin(pin, CP_IGNORE_INUSE);
+    return gp;
 }
 
 void MIPS16 cmd_stepper(void)
@@ -4297,73 +4389,49 @@ void MIPS16 cmd_stepper(void)
         if (axis == NULL)
             stepper_error("Axis must be X, Y, Z, or A");
 
-        int reserve_step_pin = 0;
-        int reserve_dir_pin = 0;
-        int reserve_enable_pin = 0;
+        if (!stepper_initialized)
+            stepper_error("Stepper not initialized");
 
         // Initialize axis to defaults first
-        stepper_axis_init(axis);
+        if (axis_is_configured(axis) &&
+            (stepper_system.motion_active || current_move.phase != MOVE_PHASE_IDLE || gcode_buffer.count > 0))
+            stepper_error("Cannot change an axis while motion active or G-code queued");
+        axis_clear(axis);
 
-        // Get step pin (required) - accepts physical pin or GPxx format
+        // All the arguments are checked before the axis has its pins: until then it is not configured, and a refused
+        // command leaves it so
+        // Step and direction pins (required) - physical pin or GPxx format
         int step_pin = parse_pin(argv[2]);
         CheckPin(step_pin, CP_IGNORE_INUSE);
         uint8_t step_gp = PinDef[step_pin].GPno;
         if (stepper_pin_conflicts_with_other_machine_io(step_gp, axis))
             stepper_error("Axis step pin conflicts with existing stepper IO pin");
-        axis->step_pin = step_gp;
-
-        if (stepper_system.spindle_pin != 0xFF && axis->step_pin == stepper_system.spindle_pin)
+        if (stepper_system.spindle_pin != 0xFF && step_gp == stepper_system.spindle_pin)
             stepper_error("Axis step pin conflicts with spindle pin");
 
-        // Get direction pin (required) - accepts physical pin or GPxx format
         int dir_pin = parse_pin(argv[4]);
         CheckPin(dir_pin, CP_IGNORE_INUSE);
         uint8_t dir_gp = PinDef[dir_pin].GPno;
-        if (dir_gp == axis->step_pin)
+        if (dir_gp == step_gp)
             stepper_error("Axis dir pin conflicts with step pin");
         if (stepper_pin_conflicts_with_other_machine_io(dir_gp, axis))
             stepper_error("Axis dir pin conflicts with existing stepper IO pin");
-        axis->dir_pin = dir_gp;
-
-        if (stepper_system.spindle_pin != 0xFF && axis->dir_pin == stepper_system.spindle_pin)
+        if (stepper_system.spindle_pin != 0xFF && dir_gp == stepper_system.spindle_pin)
             stepper_error("Axis dir pin conflicts with spindle pin");
 
-        // Configure step and dir pins as outputs
-        gpio_init(axis->step_pin);
-        gpio_set_dir(axis->step_pin, GPIO_OUT);
-        gpio_put(axis->step_pin, 0);
-        ExtCfg(step_pin, EXT_DIG_OUT, 0);
-        reserve_step_pin = step_pin;
-
-        gpio_init(axis->dir_pin);
-        gpio_set_dir(axis->dir_pin, GPIO_OUT);
-        gpio_put(axis->dir_pin, 0);
-        ExtCfg(dir_pin, EXT_DIG_OUT, 0);
-        reserve_dir_pin = dir_pin;
-
         // Optional: enable pin (0 means not used)
-        if (argc >= 7 && *argv[6])
+        int enable_pin = (argc >= 7 && *argv[6]) ? parse_pin(argv[6]) : 0;
+        uint8_t enable_gp = 0xFF;
+        if (enable_pin != 0)
         {
-            int enable_pin = parse_pin(argv[6]);
-            if (enable_pin != 0)
-            {
-                CheckPin(enable_pin, CP_IGNORE_INUSE);
-                uint8_t enable_gp = PinDef[enable_pin].GPno;
-                if (enable_gp == axis->step_pin || enable_gp == axis->dir_pin)
-                    stepper_error("Axis enable pin conflicts with step/dir pin");
-                if (stepper_pin_conflicts_with_other_machine_io(enable_gp, axis))
-                    stepper_error("Axis enable pin conflicts with existing stepper IO pin");
-                axis->enable_pin = enable_gp;
-                if (stepper_system.spindle_pin != 0xFF && axis->enable_pin == stepper_system.spindle_pin)
-                    stepper_error("Axis enable pin conflicts with spindle pin");
-                gpio_init(axis->enable_pin);
-                gpio_set_dir(axis->enable_pin, GPIO_OUT);
-                ExtCfg(enable_pin, EXT_DIG_OUT, 0);
-                // Typically active low, so disable by default. Set after ExtCfg, whose
-                // gpio_init clears the output and would otherwise leave the drivers enabled.
-                gpio_put(axis->enable_pin, 1);
-                reserve_enable_pin = enable_pin;
-            }
+            CheckPin(enable_pin, CP_IGNORE_INUSE);
+            enable_gp = PinDef[enable_pin].GPno;
+            if (enable_gp == step_gp || enable_gp == dir_gp)
+                stepper_error("Axis enable pin conflicts with step/dir pin");
+            if (stepper_pin_conflicts_with_other_machine_io(enable_gp, axis))
+                stepper_error("Axis enable pin conflicts with existing stepper IO pin");
+            if (stepper_system.spindle_pin != 0xFF && enable_gp == stepper_system.spindle_pin)
+                stepper_error("Axis enable pin conflicts with spindle pin");
         }
 
         // Optional: direction invert (0 or 1)
@@ -4375,9 +4443,10 @@ void MIPS16 cmd_stepper(void)
         // Optional: steps per mm
         if (argc >= 11 && *argv[10])
         {
-            axis->steps_per_mm = getnumber(argv[10]);
-            if (axis->steps_per_mm <= 0)
-                stepper_error("Steps per mm must be > 0");
+            float steps_per_mm = getnumber(argv[10]);
+            if (!(steps_per_mm > 0.0f))
+                stepper_error("Steps per mm must be > 0"); // (the axis keeps a number that can be divided by)
+            axis->steps_per_mm = steps_per_mm;
         }
 
         // Optional: max velocity (mm/min)
@@ -4393,18 +4462,44 @@ void MIPS16 cmd_stepper(void)
         // Optional: max acceleration (mm/s²)
         if (argc >= 15 && *argv[14])
         {
-            axis->max_accel = getnumber(argv[14]);
-            if (axis->max_accel <= 0)
+            float max_accel = getnumber(argv[14]);
+            if (!(max_accel > 0.0f))
                 stepper_error("Max acceleration must be > 0");
+            axis->max_accel = max_accel;
         }
 
         // Optional: homing backoff distance (mm)
         if (argc >= 17 && *argv[16])
         {
-            axis->homing_backoff_mm = getnumber(argv[16]);
-            if (axis->homing_backoff_mm <= 0.0f)
+            float backoff_mm = getnumber(argv[16]);
+            if (!(backoff_mm > 0.0f))
                 stepper_error("Homing backoff distance must be > 0");
+            axis->homing_backoff_mm = backoff_mm;
         }
+
+        // Configure step and dir pins as outputs
+        gpio_init(step_gp);
+        gpio_set_dir(step_gp, GPIO_OUT);
+        gpio_put(step_gp, 0);
+        ExtCfg(step_pin, EXT_DIG_OUT, 0);
+
+        gpio_init(dir_gp);
+        gpio_set_dir(dir_gp, GPIO_OUT);
+        gpio_put(dir_gp, 0);
+        ExtCfg(dir_pin, EXT_DIG_OUT, 0);
+
+        if (enable_pin != 0)
+        {
+            gpio_init(enable_gp);
+            gpio_set_dir(enable_gp, GPIO_OUT);
+            ExtCfg(enable_pin, EXT_DIG_OUT, 0);
+            // Typically active low, so disable by default. Set after ExtCfg, whose
+            // gpio_init clears the output and would otherwise leave the drivers enabled.
+            gpio_put(enable_gp, 1);
+        }
+        axis->step_pin = step_gp;
+        axis->dir_pin = dir_gp;
+        axis->enable_pin = enable_gp;
 
         // Update ISR hard-timing limits for this axis configuration.
         {
@@ -4417,12 +4512,17 @@ void MIPS16 cmd_stepper(void)
         // User can still override with explicit STEPPER JERK command
         calculate_default_jerk();
 
-        if (reserve_step_pin != 0)
-            ExtCfg(reserve_step_pin, EXT_COM_RESERVED, 0);
-        if (reserve_dir_pin != 0)
-            ExtCfg(reserve_dir_pin, EXT_COM_RESERVED, 0);
-        if (reserve_enable_pin != 0)
-            ExtCfg(reserve_enable_pin, EXT_COM_RESERVED, 0);
+        ExtCfg(step_pin, EXT_COM_RESERVED, 0);
+        ExtCfg(dir_pin, EXT_COM_RESERVED, 0);
+        if (enable_pin != 0)
+        {
+            ExtCfg(enable_pin, EXT_COM_RESERVED, 0);
+            // After STEPPER RUN this axis's driver is on as well, or its steps would move nothing
+            uint32_t save = save_and_disable_interrupts();
+            if (stepper_drivers_enabled)
+                gpio_put(enable_gp, 0);
+            restore_interrupts(save);
+        }
 
         stepper_warn_if_velocity_unreachable(axis, axis_chars[axis_idx - 1]);
 
@@ -4716,12 +4816,13 @@ void MIPS16 cmd_stepper(void)
     // STEPPER RESET - Reset all axes to default state
     if (checkstring(cmdline, (unsigned char *)"RESET"))
     {
-        // Ensure spindle is off when resetting configuration
-        stepper_spindle_off();
-        stepper_axis_init(&stepper_system.x);
-        stepper_axis_init(&stepper_system.y);
-        stepper_axis_init(&stepper_system.z);
-        stepper_axis_init(&stepper_system.a);
+        // The spindle off, no move left for axes that will not be there, and disarmed, as after INIT: STEPPER RUN
+        // then switches on the drivers of the axes given next
+        stepper_recover_to_safe_state();
+        axis_clear(&stepper_system.x);
+        axis_clear(&stepper_system.y);
+        axis_clear(&stepper_system.z);
+        axis_clear(&stepper_system.a);
 
         {
             uint32_t save = save_and_disable_interrupts();
@@ -4736,10 +4837,17 @@ void MIPS16 cmd_stepper(void)
         stepper_system.step_interval = 0;
 
         // Clear spindle configuration
+        uint8_t had_spindle = stepper_system.spindle_pin, had_estop = stepper_system.estop_pin;
+        stepper_drivers_enabled = false;
         stepper_system.spindle_pin = 0xFF;
         stepper_system.spindle_invert = false;
         stepper_system.spindle_on = false;
         stepper_system.estop_pin = 0xFF;
+        if (stepper_initialized) // (after they are taken out: a pin let go can read as a pressed E-STOP)
+        {
+            stepper_release_gp_pin(had_spindle);
+            stepper_release_gp_pin(had_estop);
+        }
         stepper_estop_trip_latched = false;
         stepper_estop_asserted = false;
         return;
@@ -4755,28 +4863,25 @@ void MIPS16 cmd_stepper(void)
             stepper_error("Syntax: STEPPER SPINDLE pin [,invert]");
 
         int spindle_pin = parse_pin(argv[0]);
-        if (spindle_pin == 0)
+        uint8_t had = stepper_system.spindle_pin, spindle_gp = 0xFF;
+        bool invert = false;
+        if (spindle_pin != 0) // (0 is no spindle control)
         {
-            // Disable spindle control
-            stepper_spindle_off();
-            stepper_system.spindle_pin = 0xFF;
-            stepper_system.spindle_invert = false;
-            stepper_system.spindle_on = false;
-            return;
-        }
-
-        CheckPin(spindle_pin, CP_IGNORE_INUSE);
-
-        uint8_t spindle_gp = PinDef[spindle_pin].GPno;
-        if (!(stepper_system.spindle_pin != 0xFF && spindle_gp == stepper_system.spindle_pin))
-        {
-            if (stepper_pin_conflicts_with_machine_io(spindle_gp))
+            spindle_gp = free_or_own_gp(spindle_pin, had < 64 ? (uint64_t)1 << had : 0);
+            if (spindle_gp != had && stepper_pin_conflicts_with_machine_io(spindle_gp))
                 stepper_error("Spindle pin conflicts with existing stepper IO pin");
+            invert = (argc == 3) ? (getint(argv[2], 0, 1) != 0) : false;
         }
 
-        stepper_system.spindle_invert = (argc == 3) ? (getint(argv[2], 0, 1) != 0) : false;
-        stepper_system.spindle_pin = spindle_gp;
+        // All is well: the pin it had is free, to be given again or for something else
+        stepper_spindle_off();
+        stepper_system.spindle_pin = 0xFF;
+        stepper_release_gp_pin(had);
+        stepper_system.spindle_invert = invert;
         stepper_system.spindle_on = false;
+        if (spindle_pin == 0)
+            return;
+        stepper_system.spindle_pin = spindle_gp;
 
         gpio_init(stepper_system.spindle_pin);
         gpio_set_dir(stepper_system.spindle_pin, GPIO_OUT);
@@ -4808,13 +4913,9 @@ void MIPS16 cmd_stepper(void)
         int y_min_pin = parse_pin(argv[2]);
         int z_min_pin = parse_pin(argv[4]);
 
-        CheckPin(x_min_pin, CP_IGNORE_INUSE);
-        CheckPin(y_min_pin, CP_IGNORE_INUSE);
-        CheckPin(z_min_pin, CP_IGNORE_INUSE);
-
-        uint8_t x_min_gp = PinDef[x_min_pin].GPno;
-        uint8_t y_min_gp = PinDef[y_min_pin].GPno;
-        uint8_t z_min_gp = PinDef[z_min_pin].GPno;
+        uint8_t x_min_gp = free_or_own_gp(x_min_pin, stepper_system.limit_switch_mask);
+        uint8_t y_min_gp = free_or_own_gp(y_min_pin, stepper_system.limit_switch_mask);
+        uint8_t z_min_gp = free_or_own_gp(z_min_pin, stepper_system.limit_switch_mask);
 
         // Read optional maximum limit pins first (for full validation before applying).
         int x_max_pin = 0, y_max_pin = 0, z_max_pin = 0;
@@ -4824,30 +4925,21 @@ void MIPS16 cmd_stepper(void)
         {
             x_max_pin = parse_pin(argv[6]);
             if (x_max_pin != 0)
-            {
-                CheckPin(x_max_pin, CP_IGNORE_INUSE);
-                x_max_gp = PinDef[x_max_pin].GPno;
-            }
+                x_max_gp = free_or_own_gp(x_max_pin, stepper_system.limit_switch_mask);
         }
 
         if (argc >= 9 && *argv[8])
         {
             y_max_pin = parse_pin(argv[8]);
             if (y_max_pin != 0)
-            {
-                CheckPin(y_max_pin, CP_IGNORE_INUSE);
-                y_max_gp = PinDef[y_max_pin].GPno;
-            }
+                y_max_gp = free_or_own_gp(y_max_pin, stepper_system.limit_switch_mask);
         }
 
         if (argc >= 11 && *argv[10])
         {
             z_max_pin = parse_pin(argv[10]);
             if (z_max_pin != 0)
-            {
-                CheckPin(z_max_pin, CP_IGNORE_INUSE);
-                z_max_gp = PinDef[z_max_pin].GPno;
-            }
+                z_max_gp = free_or_own_gp(z_max_pin, stepper_system.limit_switch_mask);
         }
 
         // Optional invert_mask: per-pin polarity override (bit set = active-high).
@@ -4896,7 +4988,15 @@ void MIPS16 cmd_stepper(void)
             }
         }
 
-        // Apply configuration after validation.
+        // Apply configuration after validation. (The pins it had are free, if they are not given again)
+        stepper_system.limits_enabled = false;
+        stepper_system.limit_switch_mask = 0;
+        stepper_release_gp_pin(stepper_system.x_min_limit_pin);
+        stepper_release_gp_pin(stepper_system.y_min_limit_pin);
+        stepper_release_gp_pin(stepper_system.z_min_limit_pin);
+        stepper_release_gp_pin(stepper_system.x_max_limit_pin);
+        stepper_release_gp_pin(stepper_system.y_max_limit_pin);
+        stepper_release_gp_pin(stepper_system.z_max_limit_pin);
         stepper_system.x_min_limit_pin = x_min_gp;
         stepper_system.y_min_limit_pin = y_min_gp;
         stepper_system.z_min_limit_pin = z_min_gp;
@@ -5079,23 +5179,12 @@ void MIPS16 cmd_stepper(void)
             if (*t)
                 stepper_error("Syntax");
 
-            stepper_system.x.current_pos = 0;
-            stepper_system.x.target_pos = 0;
-            stepper_system.y.current_pos = 0;
-            stepper_system.y.target_pos = 0;
-            stepper_system.z.current_pos = 0;
-            stepper_system.z.target_pos = 0;
-            stepper_system.a.current_pos = 0;
-            stepper_system.a.target_pos = 0;
-
-            // Clear workspace offsets so reported/planned coordinates are also at 0.
-            stepper_system.x_g92_offset = 0.0f;
-            stepper_system.y_g92_offset = 0.0f;
-            stepper_system.z_g92_offset = 0.0f;
-            stepper_system.a_g92_offset = 0.0f;
-
+            // (and the workspace offsets are cleared, so that the reported coordinates are 0 too)
+            position_set(&stepper_system.x, 0, true);
+            position_set(&stepper_system.y, 0, true);
+            position_set(&stepper_system.z, 0, true);
+            position_set(&stepper_system.a, 0, true);
             stepper_system.position_known = true;
-            planner_sync_to_physical();
             return;
         }
 
@@ -5113,12 +5202,8 @@ void MIPS16 cmd_stepper(void)
             stepper_error("Axis must be X, Y, Z, or A");
 
         float pos_mm = getnumber(argv[2]);
-        axis->current_pos = (int32_t)(pos_mm * axis->steps_per_mm);
-        axis->target_pos = axis->current_pos;
+        position_set(axis, mm_to_steps_rounded(pos_mm, axis->steps_per_mm), false);
         stepper_system.position_known = true; // Machine position now known
-
-        // Keep planner position consistent with new physical position.
-        planner_sync_to_physical();
         return;
     }
 
@@ -5152,6 +5237,8 @@ void MIPS16 cmd_stepper(void)
         int primary_g = -1;           // 0/1/2/3/4/28/92
         bool primary_is_home = false; // G28
         bool primary_is_g92 = false;  // G92
+        bool mode_set = false;        // G90/G91/G61/G64, kept here until the line is accepted
+        bool absolute_mode = gcode_buffer.absolute_mode, exact_stop_mode = gcode_buffer.exact_stop_mode;
         int spindle_m = -1;           // 3/5
 
         bool word_x = false, word_y = false, word_z = false, word_a = false;
@@ -5226,19 +5313,23 @@ void MIPS16 cmd_stepper(void)
                 }
                 else if (code == 90)
                 {
-                    gcode_buffer.absolute_mode = true;
+                    absolute_mode = true;
+                    mode_set = true;
                 }
                 else if (code == 91)
                 {
-                    gcode_buffer.absolute_mode = false;
+                    absolute_mode = false;
+                    mode_set = true;
                 }
                 else if (code == 61)
                 {
-                    gcode_buffer.exact_stop_mode = true;
+                    exact_stop_mode = true;
+                    mode_set = true;
                 }
                 else if (code == 64)
                 {
-                    gcode_buffer.exact_stop_mode = false;
+                    exact_stop_mode = false;
+                    mode_set = true;
                 }
                 else
                 {
@@ -5340,11 +5431,17 @@ void MIPS16 cmd_stepper(void)
             }
         }
 
+        bool words = word_x || word_y || word_z || word_a || word_f || word_i || word_j || word_k || word_r || word_p;
+        if (spindle_m >= 0 && (primary_g >= 0 || words))
+            stepper_error("M-code must be alone");
+        if (spindle_m < 0 && primary_g < 0 && (words || !mode_set))
+            stepper_error("Syntax");
+        gcode_buffer.absolute_mode = absolute_mode;
+        gcode_buffer.exact_stop_mode = exact_stop_mode;
+
         // Spindle commands (M3/M5) are handled as standalone commands in GC mode.
         if (spindle_m >= 0)
         {
-            if (primary_g >= 0 || word_x || word_y || word_z || word_a || word_f || word_i || word_j || word_k || word_r || word_p)
-                stepper_error("M-code must be alone");
             if (stepper_system.spindle_pin == 0xFF)
                 stepper_error("Spindle pin not configured (use STEPPER SPINDLE)");
 
@@ -5360,7 +5457,7 @@ void MIPS16 cmd_stepper(void)
         }
 
         if (primary_g < 0)
-            stepper_error("Syntax");
+            return; // a line that only sets a mode, as G90
 
         if (primary_g == 4)
         {
@@ -5395,26 +5492,27 @@ void MIPS16 cmd_stepper(void)
             unsigned char *hargv[16];
             int hargc = 0;
             hargv[hargc++] = (unsigned char *)"G28";
-            if (home_x)
+            // (X0 is passed on as 0: G28 X0 alone is an error, as in STEPPER GCODE, and does not home all the axes)
+            if (word_x)
             {
                 hargv[hargc++] = (unsigned char *)",";
                 hargv[hargc++] = (unsigned char *)"X";
                 hargv[hargc++] = (unsigned char *)",";
-                hargv[hargc++] = (unsigned char *)"1";
+                hargv[hargc++] = (unsigned char *)(home_x ? "1" : "0");
             }
-            if (home_y)
+            if (word_y)
             {
                 hargv[hargc++] = (unsigned char *)",";
                 hargv[hargc++] = (unsigned char *)"Y";
                 hargv[hargc++] = (unsigned char *)",";
-                hargv[hargc++] = (unsigned char *)"1";
+                hargv[hargc++] = (unsigned char *)(home_y ? "1" : "0");
             }
-            if (home_z)
+            if (word_z)
             {
                 hargv[hargc++] = (unsigned char *)",";
                 hargv[hargc++] = (unsigned char *)"Z";
                 hargv[hargc++] = (unsigned char *)",";
-                hargv[hargc++] = (unsigned char *)"1";
+                hargv[hargc++] = (unsigned char *)(home_z ? "1" : "0");
             }
 
             cmd_stepper_home_axes(hargc, hargv);
@@ -5426,6 +5524,7 @@ void MIPS16 cmd_stepper(void)
         {
             if (!stepper_system.position_known)
                 stepper_error("Machine position unknown - use STEPPER POSITION or G28 homing first");
+            planner_settle();
 
             if (word_x)
             {
@@ -5433,8 +5532,7 @@ void MIPS16 cmd_stepper(void)
                     stepper_error("G92 missing value");
                 if (!axis_is_configured(&stepper_system.x))
                     stepper_error("X axis not configured");
-                stepper_system.x_g92_offset =
-                    ((float)stepper_system.x.current_pos / stepper_system.x.steps_per_mm) - (float)word_x_val;
+                g92_set(&stepper_system.x, (float)word_x_val);
             }
             if (word_y)
             {
@@ -5442,8 +5540,7 @@ void MIPS16 cmd_stepper(void)
                     stepper_error("G92 missing value");
                 if (!axis_is_configured(&stepper_system.y))
                     stepper_error("Y axis not configured");
-                stepper_system.y_g92_offset =
-                    ((float)stepper_system.y.current_pos / stepper_system.y.steps_per_mm) - (float)word_y_val;
+                g92_set(&stepper_system.y, (float)word_y_val);
             }
             if (word_z)
             {
@@ -5451,8 +5548,7 @@ void MIPS16 cmd_stepper(void)
                     stepper_error("G92 missing value");
                 if (!axis_is_configured(&stepper_system.z))
                     stepper_error("Z axis not configured");
-                stepper_system.z_g92_offset =
-                    ((float)stepper_system.z.current_pos / stepper_system.z.steps_per_mm) - (float)word_z_val;
+                g92_set(&stepper_system.z, (float)word_z_val);
             }
             if (word_a)
             {
@@ -5460,11 +5556,8 @@ void MIPS16 cmd_stepper(void)
                     stepper_error("G92 missing value");
                 if (!axis_is_configured(&stepper_system.a))
                     stepper_error("A axis not configured");
-                stepper_system.a_g92_offset =
-                    ((float)stepper_system.a.current_pos / stepper_system.a.steps_per_mm) - (float)word_a_val;
+                g92_set(&stepper_system.a, (float)word_a_val);
             }
-
-            planner_sync_to_physical();
             return;
         }
 
@@ -6015,9 +6108,9 @@ void MIPS16 cmd_stepper(void)
             case 92:
                 // G92 - Set workspace coordinate system offset (without moving)
                 // G92 X10 means "current position is now X=10 in workspace coordinates"
-                // Offset = hardware_position - specified_workspace_position
                 if (!stepper_system.position_known)
                     stepper_error("Machine position unknown - use STEPPER POSITION or G28 homing first");
+                planner_settle();
 
                 for (int i = 2; i < argc; i += 4)
                 {
@@ -6032,35 +6125,28 @@ void MIPS16 cmd_stepper(void)
                     case 1:
                         if (!axis_is_configured(&stepper_system.x))
                             stepper_error("X axis not configured");
-                        // Calculate offset: hardware_pos - workspace_pos
-                        stepper_system.x_g92_offset =
-                            ((float)stepper_system.x.current_pos / stepper_system.x.steps_per_mm) - value;
+                        g92_set(&stepper_system.x, value);
                         break;
                     case 2:
                         if (!axis_is_configured(&stepper_system.y))
                             stepper_error("Y axis not configured");
-                        stepper_system.y_g92_offset =
-                            ((float)stepper_system.y.current_pos / stepper_system.y.steps_per_mm) - value;
+                        g92_set(&stepper_system.y, value);
                         break;
                     case 3:
                         if (!axis_is_configured(&stepper_system.z))
                             stepper_error("Z axis not configured");
-                        stepper_system.z_g92_offset =
-                            ((float)stepper_system.z.current_pos / stepper_system.z.steps_per_mm) - value;
+                        g92_set(&stepper_system.z, value);
                         break;
                     case 4:
                         if (!axis_is_configured(&stepper_system.a))
                             stepper_error("A axis not configured");
-                        stepper_system.a_g92_offset =
-                            ((float)stepper_system.a.current_pos / stepper_system.a.steps_per_mm) - value;
+                        g92_set(&stepper_system.a, value);
                         break;
                     default:
                         stepper_error("G92 unknown parameter");
                     }
                 }
 
-                // Planner coordinates are in workspace space; resync after changing offsets.
-                planner_sync_to_physical();
                 return; // G92 only changes offset, no motion
             case 61:
                 gcode_buffer.exact_stop_mode = true;
@@ -6556,10 +6642,16 @@ void MIPS16 cmd_stepper(void)
             stepper_error("Stepper not initialized");
 
         // Don't allow clearing while executing motion
-        if (stepper_system.motion_active)
+        uint32_t save = save_and_disable_interrupts();
+        bool moving = stepper_system.motion_active || current_move.phase != MOVE_PHASE_IDLE;
+        if (!moving)
+        {
+            gcode_buffer_init(&gcode_buffer);
+            planner_sync_to_physical(); // the axes stay where they are: the planner had them at 0
+        }
+        restore_interrupts(save);
+        if (moving)
             stepper_error("Cannot clear buffer while motion active");
-
-        gcode_buffer_init(&gcode_buffer);
         return;
     }
 

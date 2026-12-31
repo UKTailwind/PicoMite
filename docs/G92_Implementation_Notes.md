@@ -65,9 +65,9 @@ hardware_position = workspace_position - g92_offset
 **Example**:
 - Soft limit: 0-200mm hardware
 - G92 offset: -50mm (workspace zero at hardware 50mm)
-- Workspace move to 150mm → Hardware 100mm (within limits ✓)
-- Workspace move to 160mm → Hardware 110mm (within limits ✓)
-- Workspace move to 170mm → Hardware 120mm (within limits ✓)
+- Workspace move to 100mm → Hardware 150mm (within limits ✓)
+- Workspace move to 150mm → Hardware 200mm (within limits ✓)
+- Workspace move to 160mm → Hardware 210mm (exceeds limits ✗)
 
 #### 3. planner_sync_to_physical()
 **Purpose**: Sync planner coordinates to current position after homing or buffer clear
@@ -89,14 +89,15 @@ STEPPER GCODE G92, X, 10, Y, 20, Z, 5
 #### Behavior
 - Does NOT move the machine
 - Redefines current position in workspace coordinates
-- Formula: `g92_offset = hardware_position - specified_workspace_position`
+- Formula: `g92_offset = specified_workspace_position - hardware_position`
+- With moves in the buffer, the hardware position is the one where the last of them ends, as in a G-code file; without any it is where the axis is
 
 #### Example
 ```basic
 ' Machine is at hardware position 100mm
 STEPPER GCODE G92, X, 10
 ' Now workspace shows X=10, hardware still at 100mm
-' g92_offset = 100 - 10 = 90mm
+' g92_offset = 10 - 100 = -90mm
 ```
 
 ### Position Validation
@@ -211,7 +212,7 @@ STEPPER GCODE G92, X, 0, Y, 0   ' Re-establish work zero
 ```basic
 STEPPER POSITION X, 100        ' Hardware at 100mm
 STEPPER GCODE G92, X, 10       ' Workspace shows 10mm
-' Expected: g92_offset = 100 - 10 = 90mm
+' Expected: g92_offset = 10 - 100 = -90mm
 ' Verify: get_axis_position_mm() returns 10mm
 ```
 

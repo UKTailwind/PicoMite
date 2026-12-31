@@ -69,7 +69,7 @@ pdf.multi_cell(0, 5,
     "- axis: X, Y, Z, or A. A is a rotary slave axis (units are degrees).\n"
     "- step_pin/dir_pin: GPIO pins for Step and Direction signals.\n"
     "- enable_pin: (Optional) GPIO pin for Enable signal (active low). It starts inactive (high): the driver "
-    "is off until STEPPER RUN or STEPPER ENABLE turns it on.\n"
+    "is off until STEPPER RUN or STEPPER ENABLE turns it on, or on at once if they already have.\n"
     "- dir_invert: (Optional) 1 to invert direction, 0 otherwise.\n"
     "- steps_per_unit: (Optional) Steps required to move 1mm (X/Y/Z) or 1 degree (A).\n"
     "- max_vel: (Optional) Maximum velocity in mm/min (X/Y/Z) or deg/min (A).\n"
@@ -180,7 +180,8 @@ pdf.multi_cell(0, 5,
     "Returns all four axes to their power-on defaults and turns the spindle off. Axis "
     "configuration, the spindle pin and the E-STOP pin are all cleared, and any latched "
     "E-STOP trip is released, so the axes must be configured again with STEPPER AXIS "
-    "before motion.\n"
+    "before motion. Moves still in the buffer are dropped, and motion is disarmed: give "
+    "STEPPER RUN again.\n"
     "Unlike STEPPER CLOSE this leaves the subsystem initialised - it is a configuration "
     "reset, not a shutdown."
 )
@@ -271,7 +272,8 @@ pdf.multi_cell(0, 5,
     "homed.\n"
     "G28 drives the steps itself, not through the timer: its STEP pulses are 10 us long with 10 us of DIR "
     "set-up before the first. If a switch is not reached G28 stops with "
-    "'Homing failed - limit not reached'."
+    "'Homing failed - limit not reached'. The position is then unknown, as the axes have moved: give G28 again, "
+    "or STEPPER POSITION."
 )
 pdf.ln(2)
 
@@ -284,7 +286,7 @@ pdf.ln(2)
 
 pdf.code_block("STEPPER POSITION axis, position")
 pdf.set_font('Helvetica', '', 11)
-pdf.multi_cell(0, 5, "Sets the current position of an axis (X/Y/Z in mm; A in degrees) to the specified value.")
+pdf.multi_cell(0, 5, "Sets the current position of an axis (X/Y/Z in mm; A in degrees) to the specified value. Moves already in the buffer keep their length, so they end as much further on as the position was changed; they were checked against STEPPER LIMITS when they were given.")
 pdf.ln(5)
 
 # 4. Advanced Features
