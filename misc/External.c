@@ -3517,7 +3517,7 @@ const char *MIPS16 ExtKeeps(void) // (Kept, MMBasic.c)
 #endif
     if (IrState != IR_CLOSED && (Kept(IrDev) || Kept(IrCmd)))
         return "IR";
-    if (ADCDualBuffering && (Kept(adcint1) || Kept(adcint2)))
+    if (Kept(adcint1) || Kept(adcint2)) // (ADC RUN's: set until it is stopped)
         return "ADC";
     if (dmarunning && (Kept(a1float) || Kept(a2float) || Kept(a3float) || Kept(a4float)))
         return "ADC";
@@ -5384,6 +5384,34 @@ static const uint8_t *adcpins(void)
     return a;
 }
 
+/* A DMA channel and the one that it chains to, and that chains back to it, are stopped. They are disabled first: stopped
+   while enabled, one can start the other again just after (RP2350-E5, all steppings), and the transfer after an endless
+   PIO DMA RX or TX often did not run. */
+void MIPS16 DMAPairStop(int a, int b)
+{
+    const uint32_t both = (1u << a) | (1u << b);
+    hw_clear_bits(&dma_hw->ch[a].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
+    hw_clear_bits(&dma_hw->ch[b].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
+    dma_hw->abort = both;
+    dma_channel_abort(a);
+    dma_channel_abort(b);
+    dma_hw->intr = both; // (a stop can leave their interrupt pending)
+}
+// what ADC RUN or a START has going ends, and its arrays are its no more
+void MIPS16 ADCStop(void)
+{
+    if (!dmarunning && adcint1 == NULL)
+        return;
+    irq_set_enabled(DMA_IRQ_1, false);
+    DMAPairStop(ADC_dma_chan, ADC_dma_chan2);
+    adc_run(false);
+    adc_fifo_drain();
+    if (dmarunning)
+        FreeMemory((void *)ADCbuffer); // (START's samples, which nothing will take now)
+    dmarunning = false;
+    ADCDualBuffering = false;
+    adcint = adcint1 = adcint2 = NULL;
+}
 void MIPS16 cmd_adc(void)
 {
     unsigned char *tp;
@@ -5446,6 +5474,7 @@ void MIPS16 cmd_adc(void)
         RequireGlobal(adcval2);
         if (card1 != card2)
             error("Array size mismatch %,%", card1, card2);
+        ADCStop();
         ADCpos = 0;
         adcint1 = (uint8_t *)adcval;
         adcint2 = (uint8_t *)adcval2;
@@ -5555,14 +5584,7 @@ void MIPS16 cmd_adc(void)
         for (int i = 0; i < ADCopen; i++) // (a channel with no array: its samples were written to address 0)
             if (to[i] == NULL)
                 StandardError(2);
-        if (dmarunning)
-        {
-            dma_channel_abort(ADC_dma_chan);
-            adc_run(false);
-            adc_fifo_drain();
-            dmarunning = false;
-            FreeMemory((void *)ADCbuffer);
-        }
+        ADCStop();
         a1float = to[0];
         a2float = to[1];
         a3float = to[2];
@@ -5606,6 +5628,7 @@ void MIPS16 cmd_adc(void)
 
         // Once DMA finishes, stop any new conversions from starting, and clean up
         // the FIFO in case the ADC was still mid-conversion.
+        dmarunning = true; // (its arrays are in use, by ERASE of another thread too)
         if (!ADCInterrupt)
         {
             while (dma_channel_is_busy(ADC_dma_chan))
@@ -5615,6 +5638,8 @@ void MIPS16 cmd_adc(void)
                 else
 #endif
                 tight_loop_contents();
+            if (!dmarunning)
+                return; // (another thread's ADC CLOSE)
             __compiler_memory_barrier();
             adc_run(false);
             adc_fifo_drain();
@@ -5633,15 +5658,13 @@ void MIPS16 cmd_adc(void)
                         *a4float++ = (MMFLOAT)ADCbuffer[k++] * ADCscale[3] + ADCbottom[3];
                 }
             }
+            dmarunning = false;
             FreeMemory((void *)ADCbuffer);
             adc_init();
             last_adc = 99;
         }
         else
-        {
-            dmarunning = true;
             IntReady.poll |= INT_POLL_SCAN; // the end of the DMA is polled by the interrupt scan
-        }
         return;
     }
     tp = checkstring(cmdline, (unsigned char *)"CLOSE");
@@ -5649,20 +5672,12 @@ void MIPS16 cmd_adc(void)
     {
         if (!ADCopen)
             error("Not open");
-        irq_set_enabled(DMA_IRQ_1, false);
-        dma_hw->abort = ((1u << ADC_dma_chan2) | (1u << ADC_dma_chan));
-        dma_channel_abort(ADC_dma_chan);
-        dma_channel_abort(ADC_dma_chan2);
+        ADCStop();
         adc_set_round_robin(0);
         SetADCFreq(500000);
         for (int i = 0; i < ADCopen; i++)
             ExtCfg(adcpins()[i], EXT_NOT_CONFIG, 0);
         ADCopen = 0;
-        adcint = adcint1 = adcint2 = NULL;
-        ADCDualBuffering = false;
-        if (dmarunning)
-            FreeMemory((void *)ADCbuffer); // (START's samples, which nothing will take now)
-        dmarunning = false;
         last_adc = 99;
         adc_init();
         return;
@@ -6058,25 +6073,13 @@ void MIPS16 ClearExternalIO(void)
 #ifdef LOADER
     TTSNoneDue();
 #endif
-    dma_hw->abort = ((1u << dma_rx_chan2) | (1u << dma_rx_chan));
-    if (dma_channel_is_busy(dma_rx_chan))
-        dma_channel_abort(dma_rx_chan);
-    if (dma_channel_is_busy(dma_rx_chan2))
-        dma_channel_abort(dma_rx_chan2);
+    DMAPairStop(dma_rx_chan, dma_rx_chan2);
     //    dma_channel_cleanup(dma_rx_chan);
     //    dma_channel_cleanup(dma_rx_chan2);
-    dma_hw->abort = ((1u << dma_tx_chan2) | (1u << dma_tx_chan));
-    if (dma_channel_is_busy(dma_tx_chan))
-        dma_channel_abort(dma_tx_chan);
-    if (dma_channel_is_busy(dma_tx_chan2))
-        dma_channel_abort(dma_tx_chan2);
+    DMAPairStop(dma_tx_chan, dma_tx_chan2);
     //    dma_channel_cleanup(dma_tx_chan);
     //    dma_channel_cleanup(dma_tx_chan2);
-    dma_hw->abort = ((1u << ADC_dma_chan2) | (1u << ADC_dma_chan));
-    if (dma_channel_is_busy(ADC_dma_chan))
-        dma_channel_abort(ADC_dma_chan);
-    if (dma_channel_is_busy(ADC_dma_chan2))
-        dma_channel_abort(ADC_dma_chan2);
+    DMAPairStop(ADC_dma_chan, ADC_dma_chan2);
     //    dma_channel_cleanup(ADC_dma_chan);
     //    dma_channel_cleanup(ADC_dma_chan2);
     adcint = adcint1 = adcint2 = NULL;

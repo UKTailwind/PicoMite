@@ -990,21 +990,9 @@ void MIPS16 cmd_pio(void)
                 getcsvaluesbut(&tp, 13, ARG_WORD(0) | ARG_WORD(4) | ARG_LEAVE(3));
                 if (checkstring(argv[0], (unsigned char *)"OFF"))
                 {
-                        dma_hw->abort = ((1u << dma_rx_chan2) | (1u << dma_rx_chan));
-                        if (dma_channel_is_busy(dma_rx_chan))
-                                dma_channel_abort(dma_rx_chan);
-                        if (dma_channel_is_busy(dma_rx_chan2))
-                                dma_channel_abort(dma_rx_chan2);
+                        DMAPairStop(dma_rx_chan, dma_rx_chan2);
                         DMAinterruptRX = NULL; // (its SUB is for a transfer that ends)
                         return;
-                }
-                if (DMAinterruptRX || dma_channel_is_busy(dma_rx_chan) || dma_channel_is_busy(dma_rx_chan2))
-                {
-                        dma_hw->abort = ((1u << dma_rx_chan2) | (1u << dma_rx_chan));
-                        if (dma_channel_is_busy(dma_rx_chan))
-                                dma_channel_abort(dma_rx_chan);
-                        if (dma_channel_is_busy(dma_rx_chan2))
-                                dma_channel_abort(dma_rx_chan2);
                 }
                 if (argc < 7)
                         SyntaxError();
@@ -1057,7 +1045,30 @@ void MIPS16 cmd_pio(void)
                         if (!(size == 1 || size == 2 || size == 4 || size == 8 || size == 16 || size == 32 || size == 64 || size == 128 || size == 256 || size == 512 || size == 1024 || size == 2048 || size == 4096 || size == 8192 || size == 16384 || size == 32768))
                                 error("Not power of 2");
                 }
-                dma_rx_pio = pior; // (the arguments are right, as far as they go by themselves)
+                int ring = 0;
+                if (argc == 13 && size != 1)
+                {
+                        if (((uint32_t)aint & (size - 1)) && nbr == 0)
+                                error("Data alignment error");
+                        for (int j = size; j >>= 1;)
+                                ring++;
+                        ring += dmasize;
+                        if ((1 << ring) > (toarraysize * 8))
+                                StandardError(17);
+                        /* With a count the DMA's own ring is used (below), and it wraps on a boundary of its
+                           size in bytes: an array not aligned to that was written from the boundary below it,
+                           in whatever was there. Arrays are on 256-byte heap pages, so a ring over 256 bytes
+                           needs PIO MAKE RING BUFFER, as the manual says. (A count of 0 restarts the DMA at
+                           the array each time instead.) */
+                        if (s_nbr != 0 && ((uint32_t)aint & ((1u << ring) - 1)))
+                                error("Data alignment error");
+                }
+                else if (argc != 13 && ((uint64_t)nbr << dmasize) > (uint64_t)toarraysize * 8) // (64 bits: C7)
+                        StandardError(17);
+                // now that nothing is wrong, the transfer before this one ends
+                DMAPairStop(dma_rx_chan, dma_rx_chan2);
+                pio_sm_restart(pio, sm);
+                dma_rx_pio = pior;
                 dma_rx_sm = sm;
                 dma_rx_array = (uint32_t *)aint;
                 dma_channel_config c = dma_channel_get_default_config(dma_rx_chan);
@@ -1071,21 +1082,6 @@ void MIPS16 cmd_pio(void)
                 {
                         if (size != 1)
                         {
-                                int i = 0, j = size;
-                                if (((uint32_t)dma_rx_array & (j - 1)) && nbr == 0)
-                                        error("Data alignment error");
-                                while (j >>= 1)
-                                        i++;
-                                i += dmasize;
-                                if ((1 << i) > (toarraysize * 8))
-                                        StandardError(17);
-                                /* With a count the DMA's own ring is used (below), and it wraps on a boundary of its
-                                   size in bytes: an array not aligned to that was written from the boundary below it,
-                                   in whatever was there. Arrays are on 256-byte heap pages, so a ring over 256 bytes
-                                   needs PIO MAKE RING BUFFER, as the manual says. (A count of 0 restarts the DMA at
-                                   the array each time instead.) */
-                                if (s_nbr != 0 && ((uint32_t)dma_rx_array & ((1u << i) - 1)))
-                                        error("Data alignment error");
                                 if (nbr == 0)
                                 {
                                         nbr = size;
@@ -1102,19 +1098,15 @@ void MIPS16 cmd_pio(void)
                                                               false); // Configure control channel
                                 }
                                 if (s_nbr != 0)
-                                        channel_config_set_ring(&c, true, i);
+                                        channel_config_set_ring(&c, true, ring);
                                 channel_config_set_write_increment(&c, true);
                         }
                         else
                                 channel_config_set_write_increment(&c, false);
                 }
                 else
-                {
-                        if (((uint64_t)nbr << dmasize) > (uint64_t)toarraysize * 8) // (64 bits: C7)
-                                StandardError(17);
                         channel_config_set_write_increment(&c, true);
-                }
-                DMAinterruptRX = interrupt; // (now that nothing is wrong; NULL, or the one before's was called for this transfer)
+                DMAinterruptRX = interrupt; // (NULL too, or the one before's was called for this transfer)
                 if (interrupt)
                         IntReady.poll |= INT_POLL_SCAN;
                 if (s_nbr == 0)
@@ -1128,7 +1120,6 @@ void MIPS16 cmd_pio(void)
                 );
                 if (s_nbr == 0)
                         dma_start_channel_mask(1u << dma_rx_chan2);
-                pio_sm_restart(pio, sm);
                 pio_sm_set_enabled(pio, sm, true);
                 return;
         }
@@ -1139,21 +1130,9 @@ void MIPS16 cmd_pio(void)
                 getcsvaluesbut(&tp, 13, ARG_WORD(0) | ARG_WORD(4) | ARG_LEAVE(3));
                 if (checkstring(argv[0], (unsigned char *)"OFF"))
                 {
-                        dma_hw->abort = ((1u << dma_tx_chan2) | (1u << dma_tx_chan));
-                        if (dma_channel_is_busy(dma_tx_chan))
-                                dma_channel_abort(dma_tx_chan);
-                        if (dma_channel_is_busy(dma_tx_chan2))
-                                dma_channel_abort(dma_tx_chan2);
+                        DMAPairStop(dma_tx_chan, dma_tx_chan2);
                         DMAinterruptTX = NULL; // (its SUB is for a transfer that ends)
                         return;
-                }
-                if (DMAinterruptTX || dma_channel_is_busy(dma_tx_chan) || dma_channel_is_busy(dma_tx_chan2))
-                {
-                        dma_hw->abort = ((1u << dma_tx_chan2) | (1u << dma_tx_chan));
-                        if (dma_channel_is_busy(dma_tx_chan))
-                                dma_channel_abort(dma_tx_chan);
-                        if (dma_channel_is_busy(dma_tx_chan2))
-                                dma_channel_abort(dma_tx_chan2);
                 }
                 if (argc < 7)
                         SyntaxError();
@@ -1243,14 +1222,13 @@ void MIPS16 cmd_pio(void)
                                 error("Interrupt incompatible with continuous running");
                         interrupt = (char *)GetIntAddress(argv[8]);
                 }
-                dma_tx_array = (uint32_t *)aint;
 
                 // Validate buffer alignment and size
                 if (continuous_retrigger)
                 {
                         // Check alignment based on transfer size
                         uint32_t alignment = (1 << dmasize); // 1, 2, or 4 bytes
-                        if ((uint32_t)dma_tx_array & (alignment - 1))
+                        if ((uint32_t)aint & (alignment - 1))
                                 error("Data alignment error");
 
                         // Validate buffer is large enough
@@ -1261,7 +1239,7 @@ void MIPS16 cmd_pio(void)
                 {
                         // Check ring buffer alignment - must align to ring size
                         uint32_t ring_bytes = size << dmasize;
-                        if ((uint32_t)dma_tx_array & (ring_bytes - 1))
+                        if ((uint32_t)aint & (ring_bytes - 1))
                                 error("Data alignment error");
 
                         // Validate buffer is large enough for ring
@@ -1275,9 +1253,13 @@ void MIPS16 cmd_pio(void)
                                 StandardError(17);
                 }
 
+                // now that nothing is wrong, the transfer before this one ends
+                DMAPairStop(dma_tx_chan, dma_tx_chan2);
+                pio_sm_restart(pio, sm); // (before the first word: one that runs already lost what it had taken)
                 dma_tx_pio = pior;
                 dma_tx_sm = sm;
-                DMAinterruptTX = interrupt; // (now that nothing is wrong; NULL, or the one before's was called for this transfer)
+                dma_tx_array = (uint32_t *)aint;
+                DMAinterruptTX = interrupt; // (NULL too, or the one before's was called for this transfer)
                 if (interrupt)
                         IntReady.poll |= INT_POLL_SCAN;
 
@@ -1358,8 +1340,8 @@ void MIPS16 cmd_pio(void)
                                               nbr,
                                               false); // Don't start yet
 
-                        // Start both channels
-                        dma_start_channel_mask((1u << dma_tx_chan) | (1u << dma_tx_chan2));
+                        // Start the control channel, which starts the other (with both started the first words went twice)
+                        dma_start_channel_mask(1u << dma_tx_chan2);
                 }
                 else
                 {
@@ -1374,7 +1356,6 @@ void MIPS16 cmd_pio(void)
                                               true); // Start immediately
                 }
 
-                pio_sm_restart(pio, sm);
                 pio_sm_set_enabled(pio, sm, true);
                 return;
         }

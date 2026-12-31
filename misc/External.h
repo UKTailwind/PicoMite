@@ -401,6 +401,8 @@ extern MMFLOAT ADCscale[4], ADCbottom[4];
  * ============================================================================ */
 void ClearExternalIO(void);
 void UserInterruptsOff(void);
+void ADCStop(void);
+void DMAPairStop(int a, int b);
 void initExtIO(void);
 void ExtCfg(int pin, int cfg, int option);
 void ExtSet(int pin, int val);
