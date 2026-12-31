@@ -1119,10 +1119,11 @@ void DrawBox(int x1, int y1, int x2, int y2, int w, int c, int fill)
         y1 = y2;
         y2 = t;
     }
-    if (w > x2 - x1)
-        w = x2 - x1;
-    if (w > y2 - y1)
-        w = y2 - y1;
+    // (one more than the difference: a box one pixel wide or high had no sides at all)
+    if (w > x2 - x1 + 1)
+        w = x2 - x1 + 1;
+    if (w > y2 - y1 + 1)
+        w = y2 - y1 + 1;
 
     if (w > 0)
     {
@@ -1134,7 +1135,8 @@ void DrawBox(int x1, int y1, int x2, int y2, int w, int c, int fill)
         w++;
     }
 
-    if (fill >= 0)
+    // (sides that meet leave nothing to fill: DrawRectangle takes its corners in either order)
+    if (fill >= 0 && x1 + w <= x2 - w && y1 + w <= y2 - w)
         DrawRectangle(x1 + w, y1 + w, x2 - w, y2 - w, fill);
 }
 
@@ -1174,7 +1176,7 @@ void MIPS16 DrawRBox(int x1, int y1, int x2, int y2, int radius, int c, int fill
         radius = maxr;
     if (radius < 1)
     { // degenerate to an ordinary rectangle (no rounding possible)
-        if (fill >= 0)
+        if (fill >= 0 && x2 - x1 > 1 && y2 - y1 > 1) // (one pixel wide or high, it went outside the box)
             DrawRectangle(x1 + 1, y1 + 1, x2 - 1, y2 - 1, fill);
         DrawRectangle(x1, y1, x2, y1, c); // top side
         DrawRectangle(x1, y2, x2, y2, c); // bottom side
@@ -1270,22 +1272,29 @@ void DrawCircle(int x, int y, int radius, int w, int c, int fill, MMFLOAT aspect
     int asp;
     MMFLOAT aspect2;
 
+    if (aspect < 0)
+        aspect = -aspect; // the same ellipse (a ring of it drew nothing)
     if (w > 1)
     {
+        // a line that is wider than the ellipse is high or wide leaves no centre: what is worked out for one is then
+        // negative, and drew a part of it, or a ring's odd pixels
+        bool centre = (radius >= w && aspect * (MMFLOAT)radius >= (MMFLOAT)w);
         if (fill >= 0)
         {
             // Thick border with filled centre
             DrawCircle(x, y, radius, 0, c, c, aspect);
+            if (!centre || radius == w)
+                return;
             aspect2 = ((aspect * (MMFLOAT)radius) - (MMFLOAT)w) / ((MMFLOAT)(radius - w));
             DrawCircle(x, y, radius - w, 0, fill, fill, aspect2);
         }
-        else
+        else if (radius >= 0) // (as the others: nothing for a negative radius, which was an error for want of memory)
         {
             // OPTIMIZED: Thick border with empty centre - LINE BY LINE
-            int r1 = radius - w;
+            int r1 = centre ? radius - w : -1; // (-1: none)
             int r2 = radius;
 
-            aspect2 = ((aspect * (MMFLOAT)r2) - (MMFLOAT)w) / ((MMFLOAT)r1);
+            aspect2 = (r1 > 0 ? ((aspect * (MMFLOAT)r2) - (MMFLOAT)w) / ((MMFLOAT)r1) : 1.0);
 
             // Use new line-by-line algorithm - DRAMATICALLY reduced memory!
             DrawCircleRingLineByLine(x, y, r1, r2, c, aspect, aspect2);
@@ -6689,8 +6698,11 @@ void DrawCircleRingLineByLine(int x, int y, int r1, int r2, int c, MMFLOAT aspec
     int asp_outer = aspect * (MMFLOAT)(1 << 10);
     int asp_inner = aspect2 * (MMFLOAT)(1 << 10);
 
-    // Process each horizontal line
-    for (int scan_y = 0; scan_y <= (r2 << 1); scan_y++)
+    // Process each horizontal line that is on the screen (each takes the whole circle's steps: with a radius of 3000
+    // the lines above and below it took four seconds)
+    int first = (y_base < 0 ? -y_base : 0);
+    int last = (y_base + (r2 << 1) >= VRes ? VRes - 1 - y_base : (r2 << 1));
+    for (int scan_y = first; scan_y <= last; scan_y++)
     {
         int y_coord = y_base + scan_y;
 
@@ -6702,7 +6714,8 @@ void DrawCircleRingLineByLine(int x, int y, int r1, int r2, int c, MMFLOAT aspec
         generate_circle_scanline(r2, center_x_outer, center_y, scan_y, 1, ints_per_line, line_buf, asp_outer);
 
         // Generate inner circle contributions (to subtract)
-        generate_circle_scanline(r1, center_x_inner, center_y, scan_y, 0, ints_per_line, line_buf, asp_inner);
+        if (r1 >= 0)
+            generate_circle_scanline(r1, center_x_inner, center_y, scan_y, 0, ints_per_line, line_buf, asp_inner);
 
         // Draw this line
         draw_line_from_buffer(line_buf, ints_per_line, x_base, y_coord, c);
