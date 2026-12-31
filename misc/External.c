@@ -382,9 +382,10 @@ static bool codevalid(int pin)
 }
 int codemap(int pin)
 {
-    if (!codevalid(pin))
-        error("Invalid GPIO");
-    return (int)PINMAP[pin];
+    if (codevalid(pin))
+        return (int)PINMAP[pin];
+    error("Invalid GPIO");
+    return 0; // (never: error() does not come back)
 }
 #else
 const uint8_t PINMAP[30] = {1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29, 41, 42, 43, 31, 32, 34, 44};
@@ -398,9 +399,10 @@ static bool codevalid(int pin)
 }
 int codemap(int pin)
 {
-    if (!codevalid(pin))
-        error("Invalid GPIO");
-    return (int)PINMAP[pin];
+    if (codevalid(pin))
+        return (int)PINMAP[pin];
+    error("Invalid GPIO");
+    return 0; // (never: error() does not come back)
 }
 #endif
 int codecheck(unsigned char *line)
@@ -3438,7 +3440,7 @@ static void MIPS16 TakePins(const uint8_t *pins, int n, int cfg, int option)
 
 void cmd_keypad(void)
 {
-    int i, j;
+    int i;
 
     if (checkstring(cmdline, (unsigned char *)"CLOSE"))
         KeypadClose();
@@ -3469,8 +3471,8 @@ void cmd_keypad(void)
             if (VREC(g_VarIndex)->type & T_CONST)
                 StandardError(22);
             if (!(VREC(g_VarIndex)->type & T_NBR))
-                error("Integer variable required");
-            for (i = 0; i < nrows + ncols; i++)
+                error("Floating point variable required");
+            for (int j = 0, i = 0; i < nrows + ncols; i++)
             {
                 if (i == 0 || i == nrows)
                     j = PinDef[getpinarg(argv[i == 0 ? 6 : 10])].GPno;

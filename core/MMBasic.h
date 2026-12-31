@@ -682,6 +682,7 @@ extern "C"
      * ============================================================================ */
     void InitBasic(void);
     void ClearVars(int level, bool all);
+    void ClearVarsOnly(bool all);
     void ClearStack(void);
     void ClearRuntime(bool all);
     void ClearProgram(bool psram);

@@ -9718,7 +9718,7 @@ void MIPS16 fun_info(void)
             long long int i64;
             unsigned char *ss;
             int t = 0;
-            char code, *ptr;
+            char code;
             char *string = GetTempStrMemory();
             skipspace(tp);
 #if defined(CYW43_ON_BOARD)
