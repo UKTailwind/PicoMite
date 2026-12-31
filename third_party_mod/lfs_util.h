@@ -242,6 +242,14 @@ static inline uint32_t lfs_crc(uint32_t crc, const void *buffer, size_t size) {
 uint32_t lfs_crc(uint32_t crc, const void *buffer, size_t size);
 #endif
 
+// PicoMite: with the 2 KB C heap a file's buffer is from MMBasic's heap (core/Memory.c)
+#if defined(PICO_HEAP_SIZE) && PICO_HEAP_SIZE <= 0x800
+extern void *LfsBuffer(int size);
+extern void LfsBufferFree(void *p);
+#define LFS_MALLOC(sz) LfsBuffer(sz)
+#define LFS_FREE(p) LfsBufferFree(p)
+#endif
+
 // Allocate memory, only used if buffers are not provided to littlefs
 //
 // littlefs current has no alignment requirements, as it only allocates

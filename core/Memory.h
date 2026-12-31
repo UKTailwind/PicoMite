@@ -190,6 +190,8 @@ void *CallocMemoryNull(size_t num, size_t size);
 void *GetPSMemoryNull(int msize);
 #endif
 void *GetSystemMemory(int msize);
+void NumbersBegin(void); // round a conversion that uses newlib's big integers (Memory.c)
+void NumbersEnd(void);
 void *GetTempMemory(int NbrBytes);
 #ifdef rp2350
 void *GetTempMemoryNull(int NbrBytes); /* as GetTempMemory, NULL when there is no room (LOAD JPG) */

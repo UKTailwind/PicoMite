@@ -2469,6 +2469,78 @@ void *GetSRAMMemoryNull(int size)
 }
 #endif
 
+#if PICO_HEAP_SIZE <= 0x800
+/* The 256 bytes that littlefs keeps for each open file (lfs_util.h).  They came from the C heap, which has 2 KB on
+   these builds and lies under the stack: with a few files open on A: it went on into the stack's room.  NULL and not
+   an error if there is none: lfs_file_open has the file in its list by then, and takes it out again.  Never PSRAM:
+   the flash is written from here. */
+void *LfsBuffer(int size)
+{
+    return (void *)TopDownFind(size);
+}
+void LfsBufferFree(void *p)
+{
+    FreeMemory(p);
+}
+#endif
+
+/* The memory for long numbers.  strtod (a number with more than 15 digits or a large exponent, in a program, VAL,
+   READ or INPUT) and format_digits (MM_Misc.c) reckon in newlib's big integers, which came from the C heap and were
+   never given back: up to 3.8 KB in time.  The C heap lies under the main stack.  On a build with 2 KB of it they went
+   on into the stack's room, and a stack overflow wrote over them: the board restarted at the next long number.
+   None is wanted after the conversion, so they are made in the room free at that moment, from the end of the C heap
+   up to the main stack, and forgotten after it.  newlib takes them all through _calloc_r (the linker's --wrap). */
+static unsigned char *NumbersNext = NULL; // the next one's place; NULL outside a conversion
+extern void *_sbrk(int);
+extern void *__real__calloc_r(struct _reent *r, size_t n, size_t size);
+extern double __real_strtod(const char *s, char **end);
+extern double __real__strtod_r(struct _reent *r, const char *s, char **end);
+static void NumbersForget(void)
+{
+    struct _reent *r = _REENT;
+    _REENT_MP_FREELIST(r) = NULL;
+    _REENT_MP_P5S(r) = NULL;
+    _REENT_MP_RESULT(r) = NULL;
+}
+void NumbersBegin(void)
+{
+    NumbersForget();
+    NumbersNext = (unsigned char *)(((uint32_t)_sbrk(0) + 7) & ~7);
+}
+void NumbersEnd(void)
+{
+    NumbersForget();
+    NumbersNext = NULL;
+}
+void *__wrap__calloc_r(struct _reent *r, size_t n, size_t size)
+{
+    if (NumbersNext == NULL || __get_current_exception()) // (calloc's own, or an interrupt's during a conversion)
+        return __real__calloc_r(r, n, size);
+    unsigned char *p = NumbersNext;
+    size = (n * size + 7) & ~7;
+    if (p + size + 768 > (unsigned char *)__get_MSP()) // (kept free: the rest of the conversion, and an interrupt)
+    {
+        NumbersEnd();
+        error("Stack overflow, at depth %", g_LocalIndex);
+    }
+    NumbersNext += size;
+    return memset(p, 0, size);
+}
+double __wrap_strtod(const char *s, char **end)
+{
+    NumbersBegin();
+    double x = __real_strtod(s, end);
+    NumbersEnd();
+    return x;
+}
+double __wrap__strtod_r(struct _reent *r, const char *s, char **end) // (sscanf's)
+{
+    NumbersBegin();
+    double x = __real__strtod_r(r, s, end);
+    NumbersEnd();
+    return x;
+}
+
 void __not_in_flash_func (*CallocMemory)(size_t num, size_t size)
 {
     size_t total_size = num * size;

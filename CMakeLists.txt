@@ -898,6 +898,12 @@ endif()
 
 pico_enable_stdio_uart(PicoMite 0)
 pico_add_extra_outputs(PicoMite)
+# The memory of newlib's big integers, for each conversion alone (core/Memory.c, NumbersBegin)
+target_link_options(PicoMite PRIVATE
+	"LINKER:--wrap=strtod"
+	"LINKER:--wrap=_strtod_r"
+	"LINKER:--wrap=_calloc_r"
+)
 pico_set_printf_implementation(PicoMite pico)
 
 # Relocate the SDK's GPIO IRQ dispatcher (gpio_default_irq_handler) into RAM so

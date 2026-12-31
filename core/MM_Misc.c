@@ -10858,6 +10858,7 @@ __attribute__((optimize("Os"))) static int format_digits(char *D, double val, in
         *decpt = 1;
         return 1;
     }
+    NumbersBegin(); // (Memory.c: the big integers' memory)
     r = __d2b(re, val, &e, &bits); // val = r * 2^e
     s = __i2b(re, 1);
     if (e > 0)
@@ -10939,8 +10940,7 @@ __attribute__((optimize("Os"))) static int format_digits(char *D, double val, in
             }
         }
     }
-    _Bfree(re, r);
-    _Bfree(re, s);
+    NumbersEnd();
     while (n > 1 && D[n - 1] == '0')
         n--;
     D[n] = 0;
