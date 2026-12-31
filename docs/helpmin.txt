@@ -9924,7 +9924,9 @@ limits.
 STEPPER POSITION axis, position
 
 Sets the current position of an axis (X/Y/Z in mm; A in degrees) to the
-specified value.
+specified value. Moves already in the buffer keep their length, so they end as
+much further on as the position was changed; they were checked against STEPPER
+LIMITS when they were given.
 
 ~STEPPER POSITION HOME
 STEPPER POSITION HOME

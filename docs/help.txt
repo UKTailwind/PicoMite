@@ -16130,7 +16130,7 @@ Configures a specific axis (X, Y, Z, or A).
 - step_pin/dir_pin: GPIO pins for Step and Direction signals.
 - enable_pin: (Optional) GPIO pin for Enable signal (active low). It starts
 inactive (high): the driver is off until STEPPER RUN or STEPPER ENABLE turns
-it on.
+it on, or on at once if they already have.
 - dir_invert: (Optional) 1 to invert direction, 0 otherwise.
 - steps_per_unit: (Optional) Steps required to move 1mm (X/Y/Z) or 1 degree
 (A).
@@ -16315,7 +16315,8 @@ home_backoff_mm. The hardware position is then zero and the G92 offsets are
 cleared. The A axis is not homed.
 G28 drives the steps itself, not through the timer: its STEP pulses are 10 us
 long with 10 us of DIR set-up before the first. If a switch is not reached G28
-stops with 'Homing failed - limit not reached'.
+stops with 'Homing failed - limit not reached'. The position is then unknown,
+as the axes have moved: give G28 again, or STEPPER POSITION.
 
 Full details: Stepper_Reference.pdf
 
@@ -16407,7 +16408,9 @@ Full details: Stepper_Reference.pdf
 STEPPER POSITION axis, position
 
 Sets the current position of an axis (X/Y/Z in mm; A in degrees) to the
-specified value.
+specified value. Moves already in the buffer keep their length, so they end as
+much further on as the position was changed; they were checked against STEPPER
+LIMITS when they were given.
 
 Full details: Stepper_Reference.pdf
 
@@ -16435,7 +16438,8 @@ STEPPER RESET
 Returns all four axes to their power-on defaults and turns the spindle off.
 Axis configuration, the spindle pin and the E-STOP pin are all cleared, and
 any latched E-STOP trip is released, so the axes must be configured again with
-STEPPER AXIS before motion.
+STEPPER AXIS before motion. Moves still in the buffer are dropped, and motion
+is disarmed: give STEPPER RUN again.
 Unlike STEPPER CLOSE this leaves the subsystem initialised - it is a
 configuration reset, not a shutdown.
 
