@@ -174,6 +174,9 @@ CLOSE #1
   above.
 - Options go after the colon: `OPEN "LPT1:-d" FOR OUTPUT AS #1` prints on both sides of the paper.
 - The heading of each page has the program's name, or `MMBasic` if it is done at the prompt. `CHR$(12)` starts a new page.
+- A job with `LIST ALL` in it is headed with the name of the file listed, or of the program in memory if no file is given (the
+  first, if there are several). This needs firmware later than 8.00.00RC8 on a Colour Maximite 2, or than 8.00.00RC10 on a
+  PicoMite.
 - For another heading use `-t`: `OPEN "LPT1:-t My results" FOR OUTPUT AS #1`. All the words up to the next option are the title, and
   its first 38 characters are printed. (Before printer.app 1.11 it ended at the first space.)
 - `CLOSE` waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.

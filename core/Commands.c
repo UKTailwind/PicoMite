@@ -36,6 +36,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
 #include "TTF.h"
+#include "Lpt.h"
 #include "hardware/flash.h"
 #include "hardware/dma.h"
 #include "hardware/structs/watchdog.h"
@@ -1610,6 +1611,9 @@ void MIPS16 ListFile(char *pp, int all)
 		/* LIST ALL #n, file$: the file as it is - every line, blank ones and tabs included, unwrapped - each line
 		   ended CR LF, for a printer or a copy in another file (the screen's word wrap is for the screen). */
 		int c, midline = 0;
+#ifdef LOADER
+		LptListed(ConsoleRedirect, pp); // (its name heads the pages: Lpt.c)
+#endif
 		while (!FileEOF(fnbr))
 		{
 			c = MMfgetc(fnbr);
@@ -2202,6 +2206,9 @@ static void MIPS16 do_list(void)
 				CurrentX = 0;
 				CurrentY = 0;
 			}
+#ifdef LOADER
+			LptListed(ConsoleRedirect, NULL); // (the program's name heads the pages: Lpt.c)
+#endif
 			ListProgram(ProgMemory, true);
 			checkend(p);
 		}

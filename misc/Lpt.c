@@ -24,6 +24,7 @@ extern int FatFSFileSystemSave;
 int LptFnbr;                                                        // (ForceFileClose clears it)
 static char lptdrive;                                               // printer.app's: 'A' or 'B'
 static char lptoptions[100];                                        // OPEN's words for printer.app
+static char lptlisted[61];                                          // the name of what LIST ALL listed on it first, or ""
 
 #define LPT_NAMES 32                                                // room for either file's name
 static char *lptname(char *s, const char *name)
@@ -59,14 +60,41 @@ void LptOpen(char *name, char *mode, char *ffnbr)
     if (!BasicFileOpen(lptname(s, "printout.txt"), fnbr, FA_WRITE | FA_CREATE_ALWAYS))
         return;
     strcpy(lptoptions, name);
+    lptlisted[0] = 0;
     LptFnbr = fnbr;
 }
 
-// CLOSE of LPT1:'s file number. Its pages are headed with the program's name
+// the name in a path
+static const char *lptbase(const char *path)
+{
+    const char *p;
+    for (p = path; *p; p++)
+        if (*p == '/' || *p == '\\' || *p == ':')
+            path = p + 1;
+    return path;
+}
+
+// the name of the program in memory, or "" (as MM.INFO$(CURRENT))
+static const char *lptprogram(void)
+{
+    if (ProgMemory[0] == T_NEWLINE && ProgMemory[T_NEWLINE_HDR] == '\'' && ProgMemory[T_NEWLINE_HDR + 1] == '#')
+        return lptbase((char *)ProgMemory + T_NEWLINE_HDR + 2);
+    return "";
+}
+
+// LIST ALL #fnbr has the file name, or the program in memory (NULL): on LPT1: the first one heads the pages
+void LptListed(int fnbr, const char *name)
+{
+    if (fnbr && fnbr == LptFnbr && !lptlisted[0])
+        snprintf(lptlisted, sizeof(lptlisted), "%s", name ? lptbase(name) : lptprogram());
+}
+
+// CLOSE of LPT1:'s file number. Its pages are headed with the name of what LIST ALL listed, or else the running program's
 void LptClose(void)
 {
     int fnbr = LptFnbr;
-    char args[STRINGSIZE + sizeof(lptoptions)], app[LPT_NAMES], text[LPT_NAMES], *title = NULL, *p;
+    char args[STRINGSIZE + sizeof(lptoptions)], app[LPT_NAMES], text[LPT_NAMES];
+    const char *title = lptlisted;
     THREAD_MAIN_ONLY();
     lptname(app, "printer.app");
     lptname(text, "printout.txt");
@@ -74,11 +102,9 @@ void LptClose(void)
     FileTable[fnbr].com = 0;
     if (FileSize(text) <= 0)
         return;
-    if (CurrentLinePtr && ProgMemory[0] == T_NEWLINE && ProgMemory[T_NEWLINE_HDR] == '\'' && ProgMemory[T_NEWLINE_HDR + 1] == '#')
-        for (title = p = (char *)ProgMemory + T_NEWLINE_HDR + 2; *p; p++)   // (as MM.INFO$(CURRENT))
-            if (*p == '/' || *p == ':')
-                title = p + 1;
-    snprintf(args, sizeof(args), "-q -t \"%.60s\" %s \"%s\"", title && *title ? title : "MMBasic", lptoptions, text);
+    if (!*title && CurrentLinePtr)
+        title = lptprogram();
+    snprintf(args, sizeof(args), "-q -t \"%.60s\" %s \"%s\"", *title ? title : "MMBasic", lptoptions, text);
     if (LoaderApp(app, args, 0) && !MMAbort)
         error("Not printed. The text is in $", text);
 }
