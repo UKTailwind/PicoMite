@@ -4855,6 +4855,7 @@ void cmd_ctrlval(void)
     cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
     if (*cmdline == '\'')
         SyntaxError();
+    bool ghost = strlen((char *)cmdline) > 3 && cmdline[0] == '"' && cmdline[1] == '#' && cmdline[2] == '#'; // (as it is written)
     ArgsFirst(&cmdline, 1, 0); // (a FUNCTION in the value may delete the control, or make another of its number)
     if (Ctrl[r].type == 0)
         error("Control #% does not exist", r);
@@ -4935,7 +4936,7 @@ void cmd_ctrlval(void)
     }
 
     case CTRL_NBRBOX:
-        if (strlen((char *)cmdline) > 3 && cmdline[0] == '"' && cmdline[1] == '#' && cmdline[2] == '#')
+        if (ghost)
         {
             // the user wants ghost text
             strcpy((char *)Ctrl[r].s, (char *)getCstring(cmdline));

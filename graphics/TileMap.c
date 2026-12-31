@@ -366,9 +366,12 @@ static void tilemap_cmd_create(unsigned char *p)
     int fw, fh;
     uint8_t *base = tilemap_flash_image(slot, &fw, &fh);
 
-    /* The map, and only then is what the slot held given back (as TILEMAP LOAD: an item can end in an error) */
-    uint16_t *map = tilemap_read_data(label, cols * rows);
+    /* The map, and only then is what the slot held given back (as TILEMAP LOAD: an item can end in an error), unless
+       there is no room for both */
     tilemap_t *tm = &tilemaps[id];
+    if (tm->map && LargestContiguousHeap() < cols * rows * (int)sizeof(uint16_t))
+        tilemap_release(tm);
+    uint16_t *map = tilemap_read_data(label, cols * rows);
     KeepTempMemory(map);
     tilemap_release(tm);
     tilemap_install(tm, base, fw, fh, tw, th, tpr, cols, rows, map);
