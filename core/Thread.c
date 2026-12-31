@@ -980,13 +980,13 @@ void ThreadSleepDeaf(long long t) {
    the network's code, so its one timer (Timer4) and its clients' one state each are that thread's, and its waits can
    let the others run (NetYield, Src/net/WebMite_cmm2.c). The one overlap, a thread's first WEB command while the
    main program's is under way, waits for it as THREAD LOCK does (0: an interrupt first, the statement runs again).
-   With no thread, nothing. Bluetooth (k 1) is as the network (k 0): its scan, its serial connection and its keyboard
+   With no thread, only the mark. Bluetooth (k 1) is as the network (k 0): its scan, its serial connection and its keyboard
    each keep one state, so it belongs to one thread too (BLUETOOTH, cmd_bluetooth_threads). */
 int ThreadNetEnter(int k) {
     int me, r;
     WaitAgain();                                                    // (a wait here has no time limit, and k is known; taken
-    if(Cur == NULL) return 1;                                       // also if the last thread has ended since)
-    me = Cur->id + 1;
+    me = (Cur == NULL ? 0 : Cur->id) + 1;                           // also if the last thread has ended since. With no thread
+                                                                    // too: a FUNCTION in the arguments can start the first)
     if(NetOwner[k] && NetOwner[k] != me) error("$ belongs to thread %", NetName[k], NetOwner[k] - 1);
     if(NetBusy[k] && NetBusy[k] != me) {
         if(InterruptReturn != NULL || Held()) error("$ is in use by thread %", NetName[k], NetBusy[k] - 1);
