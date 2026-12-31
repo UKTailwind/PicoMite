@@ -2473,6 +2473,15 @@ static int RBLocalNames(unsigned char *entry, unsigned char *cmdl, uint16_t *off
         }
         while (q < ae && *q != tokenAS && *q != tokenEQUAL)
             q++; // (LENGTH n, which findvar reads too)
+        if (q < ae && *q == tokenAS)
+        {
+            tp = q + 1;
+            skipspace(tp);
+            tp = CheckIfTypeSpecified(tp, &i, true);
+            skipspace(tp);
+            if (checkstring(tp, (unsigned char *)"LENGTH"))
+                return 0; // AS STRING LENGTH n: cmd_dim's
+        }
         val[n] = NULL;
         for (tp = q; tp < ae && *tp != tokenEQUAL; tp++)
             ; // the = of a value, after an AS type too (cmd_dim looks for it after the type)

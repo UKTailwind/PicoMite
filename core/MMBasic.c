@@ -6365,7 +6365,11 @@ void MIPS16 __not_in_flash_func (*findvar)(unsigned char *p, int action)
                 int targ = T_NOTYPE;
                 evaluate(argv[i], &f, &in, (unsigned char **)&s, &targ, false); // get the value and type of the argument
                 if (targ == T_STR)
+                {
+                    if (action & V_DIM_VAR)
+                        error("Dimensions"); // (DIM a("x") made an array of whatever size was left in the integer)
                     dnbr = MAXDIM; // force an error to be thrown later (with the correct message)
+                }
                 if (targ == T_NBR)
                     in = FloatToInt32(f);
                 else if (targ == T_INT && in != (int)in)

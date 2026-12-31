@@ -8732,6 +8732,27 @@ static unsigned char *MIPS16 DimNumbers(unsigned char *arg, int type)
 	return out;
 }
 
+// In a declaration, the next AS, = or comment from p, or the end: past a LENGTH, but not inside its expression's brackets
+// or strings (a comparison is '=', a string may hold a ' - issue #104)
+static unsigned char *MIPS16 DimWord(unsigned char *p)
+{
+	for (int depth = 0; *p && !(depth == 0 && (*p == tokenAS || *p == (unsigned char)'\'' || *p == tokenEQUAL)); p++)
+	{
+		if (*p == '"')
+		{
+			while (p[1] && p[1] != '"')
+				p++;
+			if (p[1])
+				p++; // to the closing quote
+		}
+		else if (*p == '(' || (tokentype(*p) & T_FUN))
+			depth++;
+		else if (*p == ')')
+			depth--;
+	}
+	return p;
+}
+
 // define a variable
 // DIM [AS INTEGER|FLOAT|STRING] var[(d1 [,d2,...]] [AS INTEGER|FLOAT|STRING] [, ..., ...]
 // LOCAL also uses this function the routines only differ in that LOCAL can only be used in a sub/fun
@@ -8766,23 +8787,7 @@ void MIPS16 cmd_dim(void)
 #ifdef STRUCTENABLED
 			StructArg = ImpliedStruct;
 #endif
-			p = skipvar(argv[i], false); // point to after the variable
-			// skip over a LENGTH keyword if there and see if we can find "AS": not inside the LENGTH
-			// expression's brackets or strings (a comparison is '=', a string may hold a ' - issue #104)
-			for (int depth = 0; *p && !(depth == 0 && (*p == tokenAS || *p == (unsigned char)'\'' || *p == tokenEQUAL)); p++)
-			{
-				if (*p == '"')
-				{
-					while (p[1] && p[1] != '"')
-						p++;
-					if (p[1])
-						p++; // to the closing quote
-				}
-				else if (*p == '(' || (tokentype(*p) & T_FUN))
-					depth++;
-				else if (*p == ')')
-					depth--;
-			}
+			p = DimWord(skipvar(argv[i], false)); // point to after the variable, and any LENGTH: to an "AS" or an "="
 			chSave = *p;
 			chPosit = p;
 			*p = 0; // save the char then terminate the string so that LENGTH is evaluated correctly
@@ -8798,6 +8803,18 @@ void MIPS16 cmd_dim(void)
 #ifdef STRUCTENABLED
 				StructArg = g_StructArg;
 #endif
+				skipspace(p);
+				if ((type & T_STR) && checkstring(p, (unsigned char *)"LENGTH"))
+				{ // AS STRING LENGTH n, as in a TYPE: findvar reads the length after the name (it was passed over in silence)
+					unsigned char *to = DimWord(p);
+					int l = strlen((char *)argv[i]);
+					vn = GetTempMemory(l + 1 + (to - p) + 1);
+					memcpy(vn, argv[i], l);
+					vn[l] = ' ';
+					memcpy(vn + l + 1, p, to - p);
+					argv[i] = vn;
+					p = to;
+				}
 			}
 
 			if (cmdtoken == cmdLOCAL)
