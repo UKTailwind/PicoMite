@@ -171,6 +171,7 @@ void *tftp_open(const char *fname, const char *fmode, u8_t write)
     return handle;
 }
 
+bool TftpDone = false;
 void tftp_close(void *handle)
 {
     int fnbr = *(int *)handle;
@@ -179,7 +180,8 @@ void tftp_close(void *handle)
     FileClose(fnbr);
     tftp_guard_leave(&g);
     if (!optionsuppressstatus)
-        MMPrintString("TFTP transfer complete\r\n");
+        MMPrintString(TftpDone ? "TFTP transfer complete\r\n" : "TFTP error: the transfer was not finished\r\n");
+    TftpDone = false;
 }
 int tftp_read(void *handle, void *buf, int bytes)
 {

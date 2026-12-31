@@ -43,7 +43,7 @@ TCP_CLIENT_T *TCP_CLIENT = NULL;
 bool TCPClientKeeps(void) // (Kept, MMBasic.c)
 {
     TCP_CLIENT_T *s = TCP_CLIENT;
-    return s != NULL && s->buffer != NULL && (Kept(s->buffer) || Kept(s->buffer_read) || Kept(s->buffer_write));
+    return s != NULL && s->connected && s->buffer != NULL && (Kept(s->buffer) || Kept(s->buffer_read) || Kept(s->buffer_write));
 }
 int streampointer = 0;
 // Perform initialisation

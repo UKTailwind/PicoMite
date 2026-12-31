@@ -33,25 +33,20 @@ int TCP_PORT;
 #define TCP_RECV_MAX 2048 // a request's segments put together until the program reads them (tcp_server_recv):
                           // a browser's header and a form's body; per connection, so kept small for the RP2040
 const char httpheadersfail[] = "HTTP/1.0 404\r\n\r\n";
-/* The page WEB TRANSMIT PAGE is reading (0: none), and its file's handle, so that one an error in an {expression}
-   left open is closed by the next WEB TRANSMIT PAGE - if it is still that file (Gerad, 7.00.00 review L3) */
-static int page_fn = 0;
-static unsigned int page_file = 0;
-static int page_level = 0; // the call that sends it: while one of its {expressions} is worked out ExplicitOff has that level's bit
-/* The page of file fn (0: none) is the one being read. What is left open of another is closed, but not that of a page that
-   goes on: a FUNCTION in its {expression} sends this one (it closed the file, and that page ended in an error) */
-static void page_is(int fn)
+/* The files of the pages that WEB TRANSMIT PAGE is reading: 1 + the level of the call that sends it, 0 for any other
+   file (ForceFileClose). One that an error in an {expression} left open is closed by the next WEB TRANSMIT PAGE (Gerad,
+   7.00.00 review L3), but not that of a page that goes on, as a FUNCTION in its {expression} sends this one: while an
+   {expression} is worked out ExplicitOff has that level's bit */
+unsigned char WebPageFile[MAXOPENFILES + 1];
+static void pages_left(void)
 {
-        if (page_fn && page_fn != fn && FileTable[page_fn].com == page_file && !(ExplicitOff & (1ull << (page_level & 63))))
-                ForceFileClose(page_fn);
-        page_fn = fn;
-        page_file = FileTable[fn].com;
-        page_level = g_LocalIndex;
+        for (int fn = 1; fn <= MAXOPENFILES; fn++)
+                if (WebPageFile[fn] && !(ExplicitOff & (1ull << ((WebPageFile[fn] - 1) & 63))))
+                        ForceFileClose(fn);
 }
 static void page_error(int fn, char *msg)
 {
         FileClose(fn);
-        page_fn = 0;
         error(msg);
 }
 TCP_SERVER_T *TCPstate = NULL;
@@ -692,7 +687,7 @@ void cmd_transmit(unsigned char *cmd)
                 ctype = (char *)getCstring(argv[4]);
                 if (*fname == 0)
                         error("Cannot find file");
-                if (strlen(ctype) > 128) // (the header has STRINGSIZE)
+                if (strlen(httpheaders) + strlen(ctype) + strlen(httptail) + 10 + strlen(httpend) >= STRINGSIZE) // (10: the length's digits)
                         error("String too long");
                 strcpy(outstr, httpheaders);
                 strcat(outstr, ctype);
@@ -822,7 +817,7 @@ void cmd_transmit(unsigned char *cmd)
                         error("Cannot find file");
                 if (argc == 5)
                         buffersize = getint(argv[4], 0, heap_memory_size);
-                page_is(0); // (one left open by an error in an {expression})
+                pages_left();
                 if (ExistsFile(fname))
                 {
                         fn = FindFreeFileNbr();
@@ -843,8 +838,8 @@ void cmd_transmit(unsigned char *cmd)
                            more than 256 bytes was cut short without a word. CR LF CR LF and a zero follow it. The
                            buffers are temporary memory, which an error frees; the page is still read as it goes (no
                            copy of it: the RP2040's memory), so an error in an {expression} leaves the file open, and
-                           the next WEB TRANSMIT PAGE closes it (page_fn). */
-                        page_is(fn);
+                           the next WEB TRANSMIT PAGE closes it (pages_left). */
+                        WebPageFile[fn] = 1 + g_LocalIndex;
                         int room = Size + buffersize;
                         char *SocketOut = GetTempMainMemory(room + 5);
                         int SocketOutPointer = 0;
@@ -893,7 +888,6 @@ void cmd_transmit(unsigned char *cmd)
                                                 ExplicitOff |= LEVELBIT; // (a name never used is a new variable; an error puts it back)
                                                 evaluate(st, &f, &i64, &s, &t, false);
                                                 ExplicitOff = was;
-                                                page_is(fn); // (a FUNCTION in it can have sent one)
                                                 char *v = valbuf;
                                                 int vlen = 0;
                                                 if (t & T_NBR)
@@ -926,7 +920,6 @@ void cmd_transmit(unsigned char *cmd)
                                 }
                         }
                         FileClose(fn);
-                        page_fn = 0;
                         /* Two CRLF pairs to end the body. This was 10,13,10,13
                            (LF CR reversed) for years; harmless to browsers but
                            wrong on the wire. */

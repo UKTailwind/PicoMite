@@ -100,6 +100,7 @@ struct tftp_state
 };
 
 static struct tftp_state tftp_state;
+extern bool TftpDone; // PicoMite: the transfer that close() ends has all of its file (MMtftp.c)
 
 static void tftp_tmr(void *arg);
 
@@ -274,6 +275,7 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
   }
   opcode = sbuf[0];
 
+  const int was_pkt = tftp_state.last_pkt, was_retries = tftp_state.retries;
   tftp_state.last_pkt = tftp_state.timer;
   tftp_state.retries = 0;
 
@@ -401,6 +403,7 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
           ip_addr_copy(tftp_state.done_addr, *addr);
           tftp_state.done_port = port;
           tftp_state.done_blknum = blknum;
+          TftpDone = true;
         }
         close_handle();
       }
@@ -445,11 +448,17 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
     if (blknum != tftp_state.blknum)
     {
       /* PicoMite: the ACK before this one again (a DATA packet or its ACK was delayed): not an error, and not a reason
-         to send the block again (RFC 1123, 4.2.3.1) */
+         to send the block again (RFC 1123, 4.2.3.1): the timer does that, if the block itself was lost, so this is no
+         sign of life for it */
       if ((u16_t)(blknum + 1) != tftp_state.blknum)
       {
         send_error(addr, port, TFTP_ERROR_UNKNOWN_TRFR_ID, "Wrong block number");
         close_handle();
+      }
+      else
+      {
+        tftp_state.last_pkt = was_pkt;
+        tftp_state.retries = was_retries;
       }
       break;
     }
@@ -468,6 +477,7 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
     }
     else
     {
+      TftpDone = true;
       close_handle();
     }
 
@@ -503,10 +513,12 @@ tftp_tmr(void *arg)
 
   sys_timeout(TFTP_TIMER_MSECS, tftp_tmr, NULL);
 
-  if ((tftp_state.timer - tftp_state.last_pkt) > (TFTP_TIMEOUT_MSECS / TFTP_TIMER_MSECS))
+  /* PicoMite: a block that was sent goes again after 3 s, five times: after 10 s most clients had given up */
+  if ((tftp_state.timer - tftp_state.last_pkt) > (tftp_state.last_data != NULL ? 3000 / TFTP_TIMER_MSECS : TFTP_TIMEOUT_MSECS / TFTP_TIMER_MSECS))
   {
     if ((tftp_state.last_data != NULL) && (tftp_state.retries < TFTP_MAX_RETRIES))
     {
+      tftp_state.last_pkt = tftp_state.timer;
       LWIP_DEBUGF(TFTP_DEBUG | LWIP_DBG_STATE, ("tftp: timeout, retrying\n"));
       resend_data(&tftp_state.addr, tftp_state.port);
       tftp_state.retries++;
