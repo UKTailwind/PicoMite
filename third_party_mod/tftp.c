@@ -100,7 +100,7 @@ struct tftp_state
 };
 
 static struct tftp_state tftp_state;
-extern bool TftpDone; // PicoMite: the transfer that close() ends has all of its file (MMtftp.c)
+extern u8_t TftpDone; // PicoMite: the transfer that close() ends has all of its file (MMtftp.c)
 
 static void tftp_tmr(void *arg);
 
@@ -266,6 +266,16 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
   LWIP_UNUSED_ARG(arg);
   LWIP_UNUSED_ARG(upcb);
 
+  /* PicoMite: a new request from the client that has been sent the last block of its file: the ACK of that was lost, or
+     never sent, and the client has gone on. The transfer is over; the request was refused until it had timed out */
+  if ((sbuf[0] == PP_HTONS(TFTP_RRQ) || sbuf[0] == PP_HTONS(TFTP_WRQ)) && tftp_state.handle != NULL && !tftp_state.mode_write &&
+      tftp_state.last_data != NULL && tftp_state.last_data->tot_len != TFTP_MAX_PAYLOAD_SIZE + TFTP_HEADER_LENGTH &&
+      ip_addr_eq(&tftp_state.addr, addr))
+  {
+    TftpDone = 1;
+    close_handle();
+  }
+
   if (((tftp_state.port != 0) && (port != tftp_state.port)) ||
       (!ip_addr_isany_val(tftp_state.addr) && !ip_addr_eq(&tftp_state.addr, addr)))
   {
@@ -403,7 +413,7 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
           ip_addr_copy(tftp_state.done_addr, *addr);
           tftp_state.done_port = port;
           tftp_state.done_blknum = blknum;
-          TftpDone = true;
+          TftpDone = 1;
         }
         close_handle();
       }
@@ -477,7 +487,7 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
     }
     else
     {
-      TftpDone = true;
+      TftpDone = 1;
       close_handle();
     }
 
