@@ -579,33 +579,7 @@ void edit(unsigned char *cmdline, bool cmdfile)
         SyntaxError();
     ;
     if (!cmdfile)
-    {
-        SaveContext();
-        ContextOut = CONTEXT_EDIT; // (an error from here on puts the variables back)
-        ClearVars(0, FALSE);
-        /* ClearVars only releases user-variable allocations.  When a
-         * sizeable program is in ProgMemory (e.g. ~50KB) PrepareProgram
-         * has also allocated the IF/ELSE jump table (iftab), structure
-         * type definitions (g_structtbl[], if STRUCTENABLED) and on
-         * OPTION PROFILING ON the perf counter arrays - all top-down
-         * GetMemory pages that ClearVars does not touch.  On the
-         * RP2040 VGA build the heap is only 100KB and EDIT_BUFFER_SIZE
-         * is ~96KB (bottom-up, contiguous), so any top-down occupancy
-         * is fatal.  Release them explicitly here; SaveContext has
-         * already snapshotted MMHeap + mmap so RestoreContext at exit
-         * will reinstate the bytes and every C-side pointer.           */
-        IfTableFree();
-#ifdef STRUCTENABLED
-        for (int i = 0; i < MAX_STRUCT_TYPES; i++)
-        {
-            if (g_structtbl[i] != NULL)
-                FreeMemorySafe((void **)&g_structtbl[i]);
-        }
-        g_structcnt = 0;
-#endif
-        ProfilingFree();
-        UserInterruptsOff();
-    }
+        ContextTake(); // (an error from here on puts the variables back)
 #ifdef PICOMITEVGA
     modmode = false;
     editactive = 1;
@@ -817,11 +791,11 @@ void edit(unsigned char *cmdline, bool cmdfile)
         if (ExistsFile(filename))
         {
             int fnbr1;
-            fnbr1 = FindFreeFileNbr();
             fsize = FileSize(filename);
-            BasicFileOpen(filename, fnbr1, FA_READ);
             if (fsize > edit_buff_size - 10)
                 StandardError(29);
+            fnbr1 = FindFreeFileNbr();
+            BasicFileOpen(filename, fnbr1, FA_READ);
             char *q = (char *)EdBuff;
             /* Every line goes into the buffer ending in '\n', as a program's
                do above, and the last one's is erased below: a last line with

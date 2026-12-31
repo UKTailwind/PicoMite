@@ -118,6 +118,17 @@ bool MIPS16 GuiKeeps(void) // (Kept, MMBasic.c)
     return false;
 }
 
+void MIPS16 GuiListsForget(void) // CLEAR at the prompt: a program that has ended left its list boxes, and their arrays go
+{
+    for (int r = 1; r < Option.MaxCtrls; r++)
+        if (Ctrl[r].type == CTRL_LISTBOX && Ctrl[r].s != NULL)
+        {
+            ((struct s_ListBoxS *)Ctrl[r].s)->items = NULL;
+            ((struct s_ListBoxS *)Ctrl[r].s)->count = 0;
+            Ctrl[r].value = -1;
+        }
+}
+
 int SetupPage;
 unsigned int CurrentPages;
 

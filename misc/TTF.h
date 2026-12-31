@@ -18,10 +18,6 @@ int TTFInfo(unsigned char *ep);             // MM.INFO(TEXT WIDTH ...) and (TEXT
 void TTFOff(int n);                         // font n closed, if it is one (the .fnt loader has a font for it)
 void TTFBack(void);                         // the font table was made again: they go back in it
 void TTFDrop(void);                         // every one gone, and the module
-#define TTFSAVE_WORDS 24                    // SAVE CONTEXT's note of them (Commands.c): the fonts and the module are in the
-void TTFSave(uint32_t *a);                  // PSRAM heap, whose map it saves and whose contents it does not
-bool TTFSame(const uint32_t *a);            // LOAD CONTEXT, before the maps are put back: they are as they were (else gone)
-void TTFGone(const uint32_t *a);            // and after, if they were not: the blocks they had then given back
 #else
 #define FontArg(p) ((int)getint(p, 1, FONT_TABLE_SIZE))
 #define TTFDrop() ((void)0)

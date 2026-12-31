@@ -211,15 +211,8 @@ static void stepper_reclaim_retired(void)
     }
 }
 
-/* For SaveContext: free what is pending before the heap is snapshotted. */
-void StepperReclaimRetired(void)
-{
-    stepper_reclaim_retired();
-}
-
-/* InitHeap wipes the heap and its page map, and RestoreContext rolls both
-   back to a snapshot, so anything parked for freeing is gone or its links are
-   stale: drop the list rather than free pages that may now belong to someone
+/* InitHeap wipes the heap and its page map, so anything parked for freeing is
+   gone: drop the list rather than free pages that may now belong to someone
    else. */
 void StepperForgetRetired(void)
 {

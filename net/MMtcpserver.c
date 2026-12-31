@@ -296,6 +296,8 @@ err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
                         int old = (state->inttrig[pcb] && state->buffer_recv[pcb]) ? state->recv_len[pcb] : 0;
                         if (old && old + p->tot_len > TCP_RECV_MAX)
                                 return ERR_MEM;
+                        if (ContextOut) // (EDIT FILE: the program's variables go back into this heap)
+                                return ERR_MEM;
                         /* GetMemoryNull, not GetMemory: an error() here would longjmp out of lwIP. (This used to set
                            OptionErrorSkip = 1 first, which also made the program skip every later error of its own
                            when ON ERROR SKIP had not been used since reset, and could longjmp to a stale ErrNext.) */

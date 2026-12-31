@@ -369,7 +369,12 @@ static void tilemap_cmd_create(unsigned char *p)
     /* The map, and only then is what the slot held given back (as TILEMAP LOAD: an item can end in an error), unless
        there is no room for both */
     tilemap_t *tm = &tilemaps[id];
-    if (tm->map && LargestContiguousHeap() < cols * rows * (int)sizeof(uint16_t))
+    int room = LargestFreeSRAMBlock();
+#ifdef rp2350
+    if (LargestFreePSRAMBlock() > room)
+        room = LargestFreePSRAMBlock();
+#endif
+    if (tm->map && room < cols * rows * (int)sizeof(uint16_t))
         tilemap_release(tm);
     uint16_t *map = tilemap_read_data(label, cols * rows);
     KeepTempMemory(map);

@@ -223,7 +223,6 @@ int LargestFreeSRAMBlock(void);
 #ifdef rp2350
 int LargestFreePSRAMBlock(void);
 #endif
-int LargestContiguousHeap(void);
 int MemSize(void *addr);
 int MemRemaining(void *addr);
 static inline uint32_t __get_MSP(void)

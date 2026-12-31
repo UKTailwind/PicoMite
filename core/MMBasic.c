@@ -1306,7 +1306,8 @@ void VarChunksForget(void)
 
 // A command about to take nearly the whole heap as one buffer (EDIT, LIBRARY
 // SAVE, LOAD, AUTOSAVE APPEND, XMODEM) gives back first what is made again
-// before it is next needed: the index of names and the symbol bindings with
+// before it is next needed (RestoreContext the same, for the variables that
+// come back): the index of names and the symbol bindings with
 // the parameter layouts (PrepareProgram makes them, RestoreContext too), the
 // table of multi-line IFs (PrepareProgram's too: the prompt has made it again
 // even when no program has run), and the chunks of variables' records (RUN
@@ -1587,6 +1588,8 @@ static void MIPS16 FontsChanged(unsigned char *selected)
         PromptFont = Option.DefaultFont;
 }
 
+uint32_t ProgramStamp; // which program the tables made here are of, and which time (LOAD CONTEXT, Commands.c)
+
 // SymPreparing tells SymDamaged that a damaged image met here is to be
 // discarded (error() clears it too, for an error that leaves through it)
 int MIPS16 PrepareProgram(int ErrAbort)
@@ -1615,6 +1618,7 @@ static int MIPS16 PrepareProgramWalk(int ErrAbort)
 #ifdef rp2350
     RBLive = 0; // a compiled stream is trusted only after RUN checks its stamp (see Stream.h)
 #endif
+    ProgramStamp = time_us_32() | 1;
     // Clear any previous error state
     PreprogramErrMsg[0] = 0;
     PreprogramErrLine = NULL;
@@ -1630,16 +1634,7 @@ static int MIPS16 PrepareProgramWalk(int ErrAbort)
     // IMPORTANT: When called from command prompt (not after ClearProgram/InitHeap),
     // memory may have been previously allocated but not freed. We must free it
     // to prevent memory leaks from repeated command line entries.
-    for (int i = 0; i < MAX_STRUCT_TYPES; i++)
-    {
-        if (g_structtbl[i] != NULL)
-        {
-            // Validate pointer is within valid heap memory before freeing
-            // FreeMemorySafe checks both MMHeap and PSRAM ranges
-            FreeMemorySafe((void **)&g_structtbl[i]);
-        }
-    }
-    g_structcnt = 0;
+    StructTableFree();
 #endif
 
     NbrFuncts = 0;
@@ -2810,7 +2805,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
     if (setjmp(ErrNext) != 0)
     {
         if (ContextOut)
-            ContextBack(); // (the error was in FILES or EDIT FILE, which had the variables saved)
+            ContextBack(); // (the error was in EDIT FILE, which had the variables saved)
         if (SkipLevels != -1)
         {
             g_LocalIndex = SkipLevels & 0xFFFF; // restore so that we can clean up any memory leaks
@@ -8256,17 +8251,55 @@ void MIPS16 LiveFromHere(void)
     LiveCalls = gosubindex;
     LiveLocals = g_hashlistpointer;
 }
-// the block of the heap or the PSRAM that the global r has its data in, and its size: 0 if it has none
-static int MIPS16 VarBlock(struct s_vartbl *r, unsigned char **data)
+// the block of the heap or the PSRAM that the variable r has its data in, or NULL
+unsigned char *MIPS16 VarData(struct s_vartbl *r)
 {
 #ifdef STRUCTENABLED
     if (!((r->type & (T_STR | T_STRUCT)) || DimIsAllocated(RAW_DIM((*r), 0))) || (r->type & T_PTR) || VAR_INLINE_STR(r))
 #else
     if (!((r->type & T_STR) || DimIsAllocated(RAW_DIM((*r), 0))) || (r->type & T_PTR) || VAR_INLINE_STR(r))
 #endif
-        return 0;
-    *data = r->val.s;
-    return MemSize(r->val.s);
+        return NULL;
+    return r->val.s;
+}
+// and its size: 0 if it has none
+static int MIPS16 VarBlock(struct s_vartbl *r, unsigned char **data)
+{
+    *data = VarData(r);
+    return *data ? MemSize(*data) : 0;
+}
+// the variable that the address p is in, or -1
+int MIPS16 VarAt(const void *p)
+{
+    unsigned char *data;
+    for (int i = 0; i < MAXVARS; i++)
+    {
+        if (!VarRecordReal(VREC(i)))
+            continue;
+        uint32_t size = VarBlock(VREC(i), &data);
+        if ((uint32_t)p - (uint32_t)VREC(i) < sizeof(struct s_vartbl) || (uint32_t)p - (uint32_t)data < size)
+            return i;
+    }
+    return -1;
+}
+// is the block at p the program's: a variable's data, a chunk of variables' records, or a string it is working with
+bool MIPS16 VarOwns(const void *p)
+{
+    extern int g_StrTmpIndex;
+    int i;
+    for (i = 0; i < g_varmem.chunks; i++)
+        if (p == g_varmem.chunk[i])
+            return true;
+    for (i = 0; i < (int)(sizeof(g_varmem.lchunk) / sizeof(g_varmem.lchunk[0])); i++)
+        if (p == g_varmem.lchunk[i])
+            return true;
+    for (i = 0; i < g_StrTmpIndex; i++)
+        if (p == g_StrTmp[i])
+            return true;
+    for (i = 0; i < MAXVARS; i++)
+        if (VarRecordReal(VREC(i)) && p == VarData(VREC(i)))
+            return true;
+    return false;
 }
 static bool MIPS16 VarInUse(int slot, int from) // a global's slot: does a running SUB's parameter point at it
 {
@@ -8322,35 +8355,51 @@ static const char *MIPS16 KeptBy(void)
             return "PID";
     if (AudioKeeps())
         return "PLAY";
-#ifdef GUICONTROLS
-    if (GuiKeeps())
-        return "GUI LISTBOX";
-#endif
 #ifdef PICOMITEWEB
     if (TCPClientKeeps())
         return "WEB TCP CLIENT";
 #endif
-    return ExtKeeps() ? ExtKeeps() : DmaKeeps() ? "PIO DMA" : NULL;
+    if (ExtKeeps())
+        return ExtKeeps();
+    if (DmaKeeps())
+        return "PIO DMA";
+#ifdef GUICONTROLS
+    if (GuiKeeps())
+        return "GUI LISTBOX"; // (the last: see ContextTake)
+#endif
+    return NULL;
 }
-static void MIPS16 NotKept(int slot, const char *name) // (slot -1: any of them, CLEAR)
+const char *MIPS16 AnyKept(void) // what uses any of the variables, or NULL
+{
+    KeptAt = 1;
+    KeptSize = 0xFFFFFFFF;
+    return KeptBy();
+}
+const char *MIPS16 KeptIn(int slot) // and what uses that one
 {
     const char *by;
-    KeptAt = slot < 0 ? 1 : (uint32_t)VREC(slot);
-    KeptSize = slot < 0 ? 0xFFFFFFFF : sizeof(struct s_vartbl);
-    by = KeptBy();
-    if (by == NULL && slot >= 0)
-    {
-        unsigned char *data = NULL;
-        KeptSize = VarBlock(VREC(slot), &data);
-        KeptAt = (uint32_t)data;
-        by = KeptBy();
-    }
+    unsigned char *data;
+    if (!VarRecordReal(VREC(slot)))
+        return NULL;
+    KeptAt = (uint32_t)VREC(slot);
+    KeptSize = sizeof(struct s_vartbl);
+    if ((by = KeptBy()) != NULL)
+        return by;
+    KeptSize = VarBlock(VREC(slot), &data);
+    KeptAt = (uint32_t)data;
+    return KeptBy();
+}
+static void MIPS16 NotKept(int slot, const char *name)
+{
+    const char *by = KeptIn(slot);
     if (by)
         error("$ is in use by $", name, by);
 }
 void MIPS16 NoneKept(void)
 {
-    NotKept(-1, "A variable");
+    const char *by = AnyKept();
+    if (by)
+        error("A variable is in use by $", by);
 }
 /***********************************************************************************************
  * FUNCTION: erase(char *p) - Erase named global variables

@@ -2522,17 +2522,6 @@ const void *LoaderOwnTable(int m) { return ldo[m].head; }
 // the bytes of module m's own heap (its C library's: SQLite's pool is in it)
 uint32_t LoaderOwnHeapSize(int m) { return ldo[m].head ? ldo[m].st->start.heap_size : 0; }
 
-// (TTFSave: no module of its has an SRAM part)
-uint32_t *LoaderOwnBlocks(int m, uint32_t *a)
-{
-    const struct ldown *o = &ldo[m];
-    *a++ = (uint32_t)o->area;
-    *a++ = (uint32_t)o->heap;
-    *a++ = (uint32_t)o->stack;
-    *a++ = (uint32_t)o->st;
-    return a;
-}
-
 // module m gone: its forget() called (SQL's database closed), its files closed, its memory freed
 void LoaderOwnDrop(int m)
 {

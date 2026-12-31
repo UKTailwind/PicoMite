@@ -433,7 +433,7 @@ extern "C"
      * ============================================================================ */
     extern struct s_vartbl s_vartbl_val;
     void NameIndexForget(void);  // the heap has been wiped (InitHeap)
-    void NameIndexFree(void);    // SaveContext: kept out of the snapshot
+    void NameIndexFree(void);    // before RestoreContext puts back another heap
     void NameIndexRebuild(void); // RestoreContext has put back another heap
     /* A variable's record is reached through its number: VREC(i).  Every
        record is in a chunk of VARCHUNK records in the SRAM heap - in PSRAM
@@ -530,9 +530,15 @@ extern "C"
     /* is q in the variable that is to go; and what each has of the program's variables while its command goes on */
     bool Kept(const volatile void *q);
     void NoneKept(void);
+    const char *AnyKept(void), *KeptIn(int slot);
+    unsigned char *VarData(struct s_vartbl *r);
+    int VarAt(const void *p);
+    bool VarOwns(const void *p);
+    extern uint32_t ProgramStamp;
     bool AudioKeeps(void), DmaKeeps(void);
 #ifdef GUICONTROLS
     bool GuiKeeps(void);
+    void GuiListsForget(void);
 #endif
 #ifdef PICOMITEWEB
     bool TCPClientKeeps(void);
@@ -896,6 +902,7 @@ int str_equal(const unsigned char *s1, const unsigned char *s2);
     void IfTableForget(void);                              // after InitHeap: the pointer is dangling
 #ifdef STRUCTENABLED
     void StructTableForget(void);                         // ditto for the TYPE definitions
+    void StructTableFree(void);
     void JsonArenaForget(void);                           // ditto for JSON$'s parse arena (WEB builds)
 #endif
     void IfTableFree(void);                                // free all entries

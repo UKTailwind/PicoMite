@@ -2485,6 +2485,8 @@ void *LfsBuffer(int size)
 }
 void LfsBufferFree(void *p)
 {
+    if (p == NULL)
+        return; // (a file that was not opened)
     if ((uint32_t)p - (uint32_t)MMHeap < heap_memory_size)
         FreeMemory(p);
     else
@@ -2707,21 +2709,6 @@ int LargestFreePSRAMBlock(void)
     return best * PAGESIZE;
 }
 #endif
-
-int LargestContiguousHeap(void)
-{
-    unsigned int nbr;
-    unsigned char *addr;
-    nbr = 0;
-    for (addr = MMHeap; addr < MMHeap + heap_memory_size - PAGESIZE; addr += PAGESIZE)
-    {
-        if (!(MBitsGet(addr) & PUSED))
-            nbr++;
-        else
-            break;
-    }
-    return nbr * PAGESIZE;
-}
 
 unsigned int UsedHeap(void)
 {

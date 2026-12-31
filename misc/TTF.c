@@ -23,8 +23,7 @@ kept with the font and not in gui_font, whose low four bits are a scale of 1 to 
 share its size.
 
 Everything is in the PSRAM heap: the module, its heap and its stack, the files (one under two numbers once) and this file's own
-record of them. SAVE CONTEXT, FILES in a program and CHAIN put the SRAM heap back as it was some time before; the module and what it
-has worked out since would no longer agree. They leave the PSRAM's contents alone and put its map back: TTFSave, TTFSame, TTFGone.
+record of them. LOAD CONTEXT leaves them as they are (Commands.c).
 
 On HDMI the module draws straight into the framebuffer. A panel's text is drawn in a block of memory, over what is read back from
 the panel if its background is to show, and sent from there: whatever sort it is, it has a DrawBuffer.
@@ -62,7 +61,6 @@ static struct ttfstate                          // in the PSRAM heap; NULL: no s
 {
     ttffont f[FONT_TABLE_SIZE];
     const ttfmod *mod;                          // the module's table
-    uint32_t serial;                            // another number after each change of the blocks
     uint32_t last;                              // the letter that PRINT put last (0: none),
     struct place
     {
@@ -136,7 +134,6 @@ static void drop(int i)
     f->data = NULL;
     freefile(data);
     T->last = 0;
-    T->serial = time_us_32() | 1;
 }
 
 void TTFDrop(void)
@@ -181,39 +178,6 @@ void TTFBack(void)
                 T->f[i].under = FontTable[i];
                 FontTable[i] = T->f[i].hdr;
             }
-}
-
-/* SAVE CONTEXT's note: the serial number, then the blocks there are, 0 after the last. The map that LOAD CONTEXT puts back has
-   them as used. If no font has been loaded or closed since, all is still there; else those there are now are dropped before the map
-   changes under them, and the note's are given back after it. */
-void TTFSave(uint32_t *a)
-{
-    memset(a, 0, TTFSAVE_WORDS * 4);
-    if (T == NULL)
-        return;
-    *a++ = T->serial;
-    *a++ = (uint32_t)T;
-    a = LoaderOwnBlocks(LOADER_OWN_TTF, a);
-    for (int i = 0, k; i < FONT_TABLE_SIZE; i++)
-    {
-        for (k = 0; T->f[k].data != T->f[i].data; k++)
-            ;
-        if (k == i && T->f[i].data)             // (a file under two numbers once)
-            *a++ = (uint32_t)T->f[i].data;
-    }
-}
-bool TTFSame(const uint32_t *a)
-{
-    if ((T ? T->serial : 0) == a[0])
-        return true;
-    TTFDrop();
-    return false;
-}
-void TTFGone(const uint32_t *a)
-{
-    if (a[0])
-        while (*++a)
-            FreeMemory((void *)*a);
 }
 
 static void need(void)
@@ -330,7 +294,6 @@ static void load(char *path, int i, int px, int smooth)
     t->size = size;
     t->px = px;
     T->last = 0;
-    T->serial = time_us_32() | 1;
     setsize(i, px);
     refont();
 }

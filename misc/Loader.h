@@ -29,7 +29,6 @@ const void *LoaderOwnTable(int m);          // its table, or NULL if it is not l
 uint32_t LoaderOwnHeapSize(int m);          // its C library's heap's bytes
 void *LoaderOwnFn(int m, const void *fn);   // fn of module m, to be called on its own stack: cast to fn's type
 void LoaderOwnDrop(int m);                  // it is gone: its forget(), its memory freed
-uint32_t *LoaderOwnBlocks(int m, uint32_t *a);  // its blocks of the heap into a: the place after them
 int LoaderGet(int fnbr, void *dst, uint32_t n); // the open file's next n bytes into dst, in the PSRAM or not: 0 if not all read
 void cmd_tts(unsigned char *p);             // PLAY TTS (TTS.c)
 void TTSCheck(void);                        // the housekeeping's part: more speech made, the end seen
