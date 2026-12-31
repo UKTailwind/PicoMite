@@ -93,6 +93,10 @@ struct tftp_state
   u8_t retries;
   u8_t mode_write;
   u8_t tftp_mode;
+  /* the last file received to its end: its sender, and its last block (done_port 0: none) */
+  ip_addr_t done_addr;
+  u16_t done_port;
+  u16_t done_blknum;
 };
 
 static struct tftp_state tftp_state;
@@ -335,6 +339,7 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
 
     ip_addr_copy(tftp_state.addr, *addr);
     tftp_state.port = port;
+    tftp_state.done_port = 0;
 
     if (opcode == PP_HTONS(TFTP_WRQ))
     {
@@ -357,7 +362,13 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
 
     if (tftp_state.handle == NULL)
     {
-      send_error(addr, port, TFTP_ERROR_ACCESS_VIOLATION, "No connection");
+      /* PicoMite: the last block again, as its ACK was lost: the file is complete and closed, and this was "No
+         connection", so the sender reported a failure */
+      if (tftp_state.done_port == port && port != 0 && ip_addr_eq(&tftp_state.done_addr, addr) &&
+          lwip_ntohs(sbuf[1]) == tftp_state.done_blknum)
+        send_ack(addr, port, tftp_state.done_blknum);
+      else
+        send_error(addr, port, TFTP_ERROR_ACCESS_VIOLATION, "No connection");
       break;
     }
 
@@ -385,6 +396,12 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
 
       if (p->tot_len < TFTP_MAX_PAYLOAD_SIZE)
       {
+        if (ret >= 0)
+        {
+          ip_addr_copy(tftp_state.done_addr, *addr);
+          tftp_state.done_port = port;
+          tftp_state.done_blknum = blknum;
+        }
         close_handle();
       }
       else
@@ -399,7 +416,10 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
     }
     else
     {
+      /* PicoMite: an ERROR ends the transfer (RFC 1350), so it ends here too: it was left open, and every other
+         request was refused until it timed out */
       send_error(addr, port, TFTP_ERROR_UNKNOWN_TRFR_ID, "Wrong block number");
+      close_handle();
     }
     break;
   }
@@ -424,7 +444,13 @@ tftp_recv(void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr
     blknum = lwip_ntohs(sbuf[1]);
     if (blknum != tftp_state.blknum)
     {
-      send_error(addr, port, TFTP_ERROR_UNKNOWN_TRFR_ID, "Wrong block number");
+      /* PicoMite: the ACK before this one again (a DATA packet or its ACK was delayed): not an error, and not a reason
+         to send the block again (RFC 1123, 4.2.3.1) */
+      if ((u16_t)(blknum + 1) != tftp_state.blknum)
+      {
+        send_error(addr, port, TFTP_ERROR_UNKNOWN_TRFR_ID, "Wrong block number");
+        close_handle();
+      }
       break;
     }
 
