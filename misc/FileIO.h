@@ -567,6 +567,9 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
         extern bool SuppressOptionFlash;
         void BuildDefaultOptions(struct option_s *dst);
         extern unsigned char filesource[MAXOPENFILES + 1];
+#ifdef PICOMITEWEB
+        extern unsigned char WebPageFile[MAXOPENFILES + 1]; // MMtcpserver.c
+#endif
         extern int FileCharPos[MAXOPENFILES + 1];
 
         /* ============================================================================

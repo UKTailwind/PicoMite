@@ -4928,6 +4928,9 @@ uint32_t testPSRAM(void)
                 ContinueLocalIndex = g_LocalIndex; // and its level: a break in a SUB goes on in it (the prompt runs at 0)
                 ContinueLine = CurrentLinePtr;
                 ContinueProgram = ProgMemory;
+                for (int i = LiveCalls; i < gosubindex; i++)
+                    if (gosubstack[i] == NULL)
+                        ContinuePoint = NULL; // (in a FUNCTION: the statement that called it is gone, and the program ended)
             }
             else if (CurrentLinePtr)
                 ContinuePoint = NULL;

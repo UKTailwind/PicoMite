@@ -2473,14 +2473,25 @@ void *GetSRAMMemoryNull(int size)
 /* The 256 bytes that littlefs keeps for each open file (lfs_util.h).  They came from the C heap, which has 2 KB on
    these builds and lies under the stack: with a few files open on A: it went on into the stack's room.  NULL and not
    an error if there is none: lfs_file_open has the file in its list by then, and takes it out again.  Never PSRAM:
-   the flash is written from here. */
+   the flash is written from here.  With the heap full (its program's next arrays go to the PSRAM), up to four are the
+   C heap's again. */
+static uint8_t LfsBuffersC = 0;
 void *LfsBuffer(int size)
 {
-    return (void *)TopDownFind(size);
+    void *p = TopDownFind(size);
+    if (p == NULL && LfsBuffersC < 4 && (p = malloc(size)) != NULL)
+        LfsBuffersC++;
+    return p;
 }
 void LfsBufferFree(void *p)
 {
-    FreeMemory(p);
+    if ((uint32_t)p - (uint32_t)MMHeap < heap_memory_size)
+        FreeMemory(p);
+    else
+    {
+        free(p);
+        LfsBuffersC--;
+    }
 }
 #endif
 

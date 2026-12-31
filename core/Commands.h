@@ -171,7 +171,12 @@ struct sa_data
     int SaveNextData;
 };
 extern void SaveContext(void);
-extern void RestoreContext(bool keep);
+extern void RestoreContext(bool keep, bool files); // files: those open go on (LOAD CONTEXT and EDIT FILE)
+#define CONTEXT_FILES 1
+#define CONTEXT_EDIT 2
+extern unsigned char ContextOut; // FILES or EDIT FILE has the program's variables in the saved context
+extern void ContextBack(void);	 // and they are put back: at its end, or after an error in it
+extern uint32_t FileBlock(int f, int k); // FileIO.c
 extern void do_end(bool ecmd);
 #ifdef USE_THREADS
 extern struct sa_data *datastore, datastore_main[MAXRESTORE];

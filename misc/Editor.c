@@ -581,6 +581,7 @@ void edit(unsigned char *cmdline, bool cmdfile)
     if (!cmdfile)
     {
         SaveContext();
+        ContextOut = CONTEXT_EDIT; // (an error from here on puts the variables back)
         ClearVars(0, FALSE);
         /* ClearVars only releases user-variable allocations.  When a
          * sizeable program is in ProgMemory (e.g. ~50KB) PrepareProgram
@@ -7738,7 +7739,7 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
 #ifdef MMBASIC_FM
                     fm_edit_wants_run = (fm_exit_key == F2 || fm_exit_key == CTRLKEY('W')) ? 1 : 0;
 #endif
-                    RestoreContext(false);
+                    ContextBack();
                     return;
                 }
                 if (c == ESC || c == CTRLKEY('Q') || c == F1 || fname)

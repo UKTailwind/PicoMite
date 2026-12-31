@@ -2903,9 +2903,13 @@ void MIPS16 cmd_clear(void)
 	checkend(cmdline);
 	if (g_LocalIndex)
 		error("Invalid in a subroutine");
+	if (CurrentLinePtr == NULL)
+	{ // (at the prompt: a program that has ended leaves these on, for CONTINUE)
+		UserInterruptsOff();
+		for (int i = 0; i <= MAXPID; i++)
+			PIDchannels[i].interrupt = NULL;
+	}
 	NoneKept();
-	if (ContinueLocalIndex)
-		ContinuePoint = NULL; // (typed at the prompt: the SUB that stopped has lost its variables)
 	ClearVars(0, true);
 }
 
@@ -3682,6 +3686,7 @@ void do_end(bool ecmd)
 		THREADS_STOP(); // END, actual or implied: no other thread runs from here on (Thread.c; not an error's
 						// do_end, whose landing lists where each thread was)
 	ConsoleRedirect = 0; // a Ctrl-C in LIST ALL #n etc: what follows is for the console
+	ContextBack();		 // an error or a Ctrl-C in FILES or EDIT FILE: the program's variables, before its files are closed
 #ifdef rp2350
 	// On runtime error termination, abort steppers to a safe state.
 	// Keeps the 100kHz IRQ running and preserves axis configuration.
@@ -3692,21 +3697,9 @@ void do_end(bool ecmd)
 		stepper_abort_to_safe_state_on_error();
 #endif
 
-	dma_hw->abort = ((1u << dma_rx_chan2) | (1u << dma_rx_chan));
-	if (dma_channel_is_busy(dma_rx_chan))
-		dma_channel_abort(dma_rx_chan);
-	if (dma_channel_is_busy(dma_rx_chan2))
-		dma_channel_abort(dma_rx_chan2);
-	dma_hw->abort = ((1u << dma_tx_chan2) | (1u << dma_tx_chan));
-	if (dma_channel_is_busy(dma_tx_chan))
-		dma_channel_abort(dma_tx_chan);
-	if (dma_channel_is_busy(dma_tx_chan2))
-		dma_channel_abort(dma_tx_chan2);
-	dma_hw->abort = ((1u << ADC_dma_chan2) | (1u << ADC_dma_chan));
-	if (dma_channel_is_busy(ADC_dma_chan))
-		dma_channel_abort(ADC_dma_chan);
-	if (dma_channel_is_busy(ADC_dma_chan2))
-		dma_channel_abort(ADC_dma_chan2);
+	DMAPairStop(dma_rx_chan, dma_rx_chan2);
+	DMAPairStop(dma_tx_chan, dma_tx_chan2);
+	DMAPairStop(ADC_dma_chan, ADC_dma_chan2);
 #ifdef PICOMITE
 	if (mergerunning)
 	{
@@ -3806,12 +3799,11 @@ void do_end(bool ecmd)
 	}
 	AbortEnd = false;
 	CloseAllFiles();
-	ADCDualBuffering = 0;
+	ADCStop(); // (ADC RUN's DMA went on into its arrays)
 	WatchdogSet = false;
 	WDTimer = 0;
 	hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
 	_excep_code = 0;
-	dmarunning = false;
 	multi = false;
 	WAVInterrupt = NULL;
 	WAVcomplete = 0;
@@ -4101,7 +4093,7 @@ extern bool g_TempMemoryIsChanged;
 								   sizeof(g_hashlist_main) +                                      \
 								   ((heap) + 256) + sizeof(mmap) + sizeof(psmap) + sizeof(LoadedFont) + \
 								   TTFSAVE_BYTES)
-_Static_assert(CONTEXT_FIXED_BYTES(HEAP_MEMORY_SIZE) <= CONTEXT_BYTES,
+_Static_assert(CONTEXT_FIXED_BYTES(HEAP_MEMORY_SIZE) <= CONTEXT_BYTES - 4, // (its mark is the last word)
 			   "the SaveContext image no longer fits below the RAM slots");
 /* A chunk of variables' records in PSRAM (GetVarMemory puts one there when
    the SRAM heap is full) is not in the heap's copy, and the program can go on
@@ -4131,6 +4123,57 @@ static int ContextPSChunks(uint8_t **p, bool save)
 	return n;
 }
 #endif
+/* The blocks that the open files had in the heap at SAVE CONTEXT (FileBlock). LOAD CONTEXT puts back the heap but for
+   those of the files that are still open: with the saved ones a file lost what had been written to it since, and littlefs's
+   list of its open files pointed at what was there before. */
+static uint32_t ContextFiles[MAXOPENFILES + 1][2];
+unsigned char ContextOut = 0;
+void MIPS16 ContextBack(void)
+{
+	int out = ContextOut, e = FSerror;
+	ContextOut = 0;
+	if (out)
+		RestoreContext(false, out == CONTEXT_EDIT); // (FILES has cleared the heap, the files' blocks too)
+	FSerror = e;
+}
+// the heap, from the file f, or from the copy at from: not the nown blocks own[]
+static void MIPS16 ContextHeap(lfs_file_t *f, const uint8_t *from, const uint32_t *own, int nown)
+{
+	uint32_t a = (uint32_t)MMHeap, n;
+	const uint32_t end = a + heap_memory_size + 256;
+	for (; a < end; a += n, from += n)
+	{
+		bool mine = false;
+		n = nown ? PAGESIZE : end - a;
+		for (int i = 0; i < nown; i++)
+			if (a - (own[i] & ~0xFFu) < (own[i] & 0xFF) * PAGESIZE)
+				mine = true;
+		if (f == NULL)
+		{
+			if (!mine)
+				memcpy((void *)a, from, n);
+		}
+		else if (mine)
+			lfs_file_seek(&lfs, f, n, LFS_SEEK_CUR);
+		else
+			lfs_file_read(&lfs, f, (void *)a, n);
+	}
+}
+// the saved context's last word: of this firmware, whose memory is laid out as it was
+static uint32_t MIPS16 ContextMark(void)
+{
+	return 0x5A000000 ^ (uint32_t)MMHeap ^ ((uint32_t)&g_varmem << 3) ^ heap_memory_size;
+}
+// what the file /.vars holds (SaveContext)
+#define CONTEXT_FILE_BYTES (sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) + sizeof(g_StrTmp_main) + sizeof(g_StrTmpLocalIndex_main) +                                     \
+							sizeof(g_LocalIndex) + sizeof(g_OptionBase) + sizeof(g_DimUsed) + sizeof(g_varcnt) + sizeof(g_Globalvarcnt) + sizeof(g_Localvarcnt) +                  \
+							sizeof(g_hashlistpointer) + sizeof(g_forindex) + sizeof(g_doindex) + sizeof(struct s_forstack) * MAXFORLOOPS + sizeof(struct s_dostack) * MAXDOLOOPS + \
+							sizeof(g_slotrec) + sizeof(g_varmem) + sizeof(g_hashlist_main) + heap_memory_size + 256 + sizeof(mmap) + CONTEXT_FONT_BYTES + 4)
+#ifdef PICOMITEMIN
+#define CONTEXT_FONT_BYTES 0
+#else
+#define CONTEXT_FONT_BYTES sizeof(LoadedFont)
+#endif
 static void MIPS16 ContextWrite(lfs_file_t *f, bool *bad, const void *p, int n)
 {
 	if (lfs_file_write(&lfs, f, p, n) != n)
@@ -4143,10 +4186,13 @@ void SaveContext(void)
 #if defined(rp2350)
 	/* before anything changes: the chunks of records in PSRAM must fit after
 	   the heap's copy (only a program whose arrays filled the SRAM heap has any) */
-	if (PSRAMsize && CONTEXT_FIXED_BYTES(heap_memory_size) + ContextPSChunks(NULL, true) * VARCHUNK * sizeof(struct s_vartbl) > CONTEXT_BYTES)
+	if (PSRAMsize && CONTEXT_FIXED_BYTES(heap_memory_size) + ContextPSChunks(NULL, true) * VARCHUNK * sizeof(struct s_vartbl) > CONTEXT_BYTES - 4)
 		error("Not enough room to save the context: % chunks of variables are in PSRAM", ContextPSChunks(NULL, true));
 #endif
 	CloseAudio(1);
+	for (int i = 1; i <= MAXOPENFILES; i++)
+		for (int k = 0; k < 2; k++)
+			ContextFiles[i][k] = FileBlock(i, k);
 	/* the symbol bindings live in the heap and belong to this program: keep
 	   them out of the snapshot (see the end of RestoreContext) */
 	SymBindFree();
@@ -4213,27 +4259,30 @@ void SaveContext(void)
 		p += TTFSAVE_BYTES;
 #endif
 		ContextPSChunks(&p, true); // (checked above to fit)
+		*(uint32_t *)(PSRAMbase + PSRAMsize + CONTEXT_BYTES - 4) = ContextMark();
 	}
 	else
 	{
 #endif
 		lfs_file_t lfs_file;
+		/* (its buffer is not littlefs's own, which is a page of the heap on some builds (LfsBuffer): the heap's copy had
+		   it as in use, and putting the heap back wrote over it, or gave back a page that was an array's) */
+		struct lfs_file_config cfg = {.buffer = malloc(256)};
 		struct lfs_info lfsinfo = {0};
 		FSerror = lfs_stat(&lfs, "/.vars", &lfsinfo);
 		if (lfsinfo.type == LFS_TYPE_REG)
 			lfs_remove(&lfs, "/.vars");
-		int sizeneeded = sizeof(g_StrTmpIndex) + sizeof(g_TempMemoryIsChanged) + sizeof(g_StrTmp_main) + sizeof(g_StrTmpLocalIndex_main) +
-						 sizeof(g_LocalIndex) + sizeof(g_OptionBase) + sizeof(g_DimUsed) + sizeof(g_varcnt) + sizeof(g_Globalvarcnt) + sizeof(g_Localvarcnt) +
-						 sizeof(g_hashlistpointer) + sizeof(g_forindex) + sizeof(g_doindex) + sizeof(struct s_forstack) * MAXFORLOOPS + sizeof(struct s_dostack) * MAXDOLOOPS +
-						 sizeof(g_slotrec) + sizeof(g_varmem) + sizeof(g_hashlist_main) + heap_memory_size + 256 + sizeof(mmap) + sizeof(LoadedFont);
+		int sizeneeded = CONTEXT_FILE_BYTES;
 		if (sizeneeded >= Option.FlashSize - FlashStoreStart - lfs_fs_size(&lfs) * 4096)
 		{
 			full = sizeneeded;
+			free(cfg.buffer);
 			goto done;
 		}
-		if (lfs_file_open(&lfs, &lfs_file, ".vars", LFS_O_RDWR | LFS_O_CREAT) < 0)
+		if (cfg.buffer == NULL || lfs_file_opencfg(&lfs, &lfs_file, ".vars", LFS_O_RDWR | LFS_O_CREAT, &cfg) < 0)
 		{
 			bad = true;
+			free(cfg.buffer);
 			goto done;
 		}
 		//		int dt=get_fattime();
@@ -4262,8 +4311,11 @@ void SaveContext(void)
 #ifndef PICOMITEMIN
 		ContextWrite(&lfs_file, &bad, &LoadedFont, sizeof(LoadedFont)); // (its block is in the heap)
 #endif
+		uint32_t mark = ContextMark();
+		ContextWrite(&lfs_file, &bad, &mark, 4);
 		if (lfs_file_close(&lfs, &lfs_file) < 0)
 			bad = true;
+		free(cfg.buffer);
 		if (bad)
 			lfs_remove(&lfs, "/.vars"); // (part of a context cannot be put back)
 #if defined(rp2350)
@@ -4277,16 +4329,28 @@ done:
 	if (bad)
 		error("Cannot save the context"); // (so SAVE CONTEXT CLEAR deletes nothing)
 }
-void RestoreContext(bool keep)
+void RestoreContext(bool keep, bool files)
 {
 #ifndef PICOMITEMIN
 	unsigned char *font = NULL; // LOAD FONT's, in the heap that is put back
 #endif
+	uint32_t own[MAXOPENFILES * 2]; // the blocks of the open files, that go on where they are
+	int nown = 0;
+	for (int i = 1; files && i <= MAXOPENFILES; i++)
+		for (int k = 0; k < 2; k++)
+			if (FileBlock(i, k))
+			{ // (one opened since can be where the saved heap has a variable)
+				if (FileBlock(i, k) != ContextFiles[i][k])
+					error("File #% was opened after SAVE CONTEXT", i);
+				own[nown++] = FileBlock(i, k);
+			}
 	CloseAudio(1);
 #if defined(rp2350)
 	if (PSRAMsize)
 	{
 		uint8_t *p = (uint8_t *)PSRAMbase + PSRAMsize;
+		if (*(uint32_t *)(p + CONTEXT_BYTES - 4) != ContextMark())
+			error("There is no saved context"); // (what the PSRAM held at power on went over the heap)
 #ifdef LOADER
 		uint32_t ttf[TTFSAVE_WORDS];
 		memcpy(ttf, p + CONTEXT_FIXED_BYTES(heap_memory_size) - TTFSAVE_BYTES, TTFSAVE_BYTES);
@@ -4328,7 +4392,7 @@ void RestoreContext(bool keep)
 		p += sizeof(g_varmem);
 		memcpy(g_hashlist, p, sizeof(g_hashlist_main));
 		p += sizeof(g_hashlist_main);
-		memcpy(MMHeap, p, heap_memory_size + 256);
+		ContextHeap(NULL, p, own, nown);
 		p += heap_memory_size + 256;
 		memcpy(mmap, p, sizeof(mmap));
 		p += sizeof(mmap);
@@ -4350,11 +4414,24 @@ void RestoreContext(bool keep)
 	{
 #endif
 		lfs_file_t lfs_file;
+		struct lfs_file_config cfg = {.buffer = malloc(256)}; // (not in the heap: SaveContext)
 		struct lfs_info lfsinfo = {0};
 		FSerror = lfs_stat(&lfs, "/.vars", &lfsinfo);
-		if (lfsinfo.type != LFS_TYPE_REG)
-			error("Internal error");
-		lfs_file_open(&lfs, &lfs_file, "/.vars", LFS_O_RDONLY);
+		uint32_t mark = 0;
+		if (lfsinfo.type == LFS_TYPE_REG && lfsinfo.size == CONTEXT_FILE_BYTES && cfg.buffer != NULL &&
+			lfs_file_opencfg(&lfs, &lfs_file, "/.vars", LFS_O_RDONLY, &cfg) >= 0)
+		{
+			lfs_file_seek(&lfs, &lfs_file, CONTEXT_FILE_BYTES - 4, LFS_SEEK_SET);
+			lfs_file_read(&lfs, &lfs_file, &mark, 4);
+			lfs_file_seek(&lfs, &lfs_file, 0, LFS_SEEK_SET);
+			if (mark != ContextMark())
+				lfs_file_close(&lfs, &lfs_file);
+		}
+		if (mark != ContextMark())
+		{
+			free(cfg.buffer);
+			error("There is no saved context"); // (or another firmware's, whose memory is laid out in another way)
+		}
 		lfs_file_read(&lfs, &lfs_file, &g_StrTmpIndex, sizeof(g_StrTmpIndex));
 		lfs_file_read(&lfs, &lfs_file, &g_TempMemoryIsChanged, sizeof(g_TempMemoryIsChanged));
 		lfs_file_read(&lfs, &lfs_file, (void *)g_StrTmp, sizeof(g_StrTmp_main));
@@ -4373,10 +4450,10 @@ void RestoreContext(bool keep)
 		lfs_file_read(&lfs, &lfs_file, g_slotrec, sizeof(g_slotrec));
 		lfs_file_read(&lfs, &lfs_file, &g_varmem, sizeof(g_varmem));
 		lfs_file_read(&lfs, &lfs_file, g_hashlist, sizeof(g_hashlist_main));
-		lfs_file_read(&lfs, &lfs_file, MMHeap, heap_memory_size + 256);
+		ContextHeap(&lfs_file, NULL, own, nown);
 		lfs_file_read(&lfs, &lfs_file, mmap, sizeof(mmap));
 #ifndef PICOMITEMIN
-		lfs_file_read(&lfs, &lfs_file, &font, sizeof(font)); // (NULL still if a firmware before LOAD FONT wrote the file)
+		lfs_file_read(&lfs, &lfs_file, &font, sizeof(font));
 #endif
 		HeapHintsReset(); /* the page map was replaced wholesale */
 #if defined(rp2350)
@@ -4386,6 +4463,7 @@ void RestoreContext(bool keep)
 		}
 #endif
 		lfs_file_close(&lfs, &lfs_file);
+		free(cfg.buffer);
 		if (!keep)
 			lfs_remove(&lfs, "/.vars");
 #if defined(rp2350)
@@ -4408,6 +4486,10 @@ void RestoreContext(bool keep)
 	SymBindForget();
 	SymBindInit();
 	NameIndexRebuild(); // (so is the index of names)
+	for (int i = 1; i <= MAXOPENFILES; i++)
+		for (int k = 0; k < 2; k++)
+			if (ContextFiles[i][k] && ContextFiles[i][k] != FileBlock(i, k))
+				FreeMemory((unsigned char *)(ContextFiles[i][k] & ~0xFFu)); // (a file closed since: in use in the saved heap)
 }
 extern void chdir(char *p);
 void MIPS16 do_chain(unsigned char *cmdline)
@@ -4478,7 +4560,7 @@ void MIPS16 do_chain(unsigned char *cmdline)
 	if (PrepareProgram(true))
 	{
 		// Error in program - print message and don't run
-		RestoreContext(false);
+		RestoreContext(false, false);
 		IfTableForget(); /* both were built from the heap just rolled back: see below */
 #ifdef STRUCTENABLED
 		StructTableForget();
@@ -4486,7 +4568,7 @@ void MIPS16 do_chain(unsigned char *cmdline)
 		PrintPreprogramError();
 		return;
 	}
-	RestoreContext(false);
+	RestoreContext(false, false);
 	/* PrepareProgram above built the TYPE definitions and the IF jump table
 	   from the heap SaveContext had emptied, and RestoreContext has just copied
 	   the old heap back over them: both tables now point into the old program's
@@ -5140,6 +5222,9 @@ void __not_in_flash_func(cmd_for)(void)
 		while (*vname && vname[strlen((char *)vname) - 1] == ' ')
 			vname[strlen((char *)vname) - 1] = 0;
 		vlen = strlen((char *)vname);
+		for (test = 0; test < g_forindex; test++) // (left without its NEXT, and now its variable can be the error: ForPush)
+			if (g_forstack[test].forptr == nextstmt + 1 && g_forstack[test].level == g_LocalIndex)
+				g_forstack[test].forptr = g_forstack[test].nextptr = ForHalf;
 		vptr = findvar(argv[0], V_FIND); // create the variable
 		if (VREC(g_VarIndex)->type & T_CONST)
 			StandardError(22);

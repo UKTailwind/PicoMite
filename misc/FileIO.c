@@ -163,6 +163,37 @@ static uint32_t lastfptr[MAXOPENFILES + 1] = {[0 ... MAXOPENFILES] = -1};
 uint8_t fmode[MAXOPENFILES + 1] = {0};
 static unsigned int bw[MAXOPENFILES + 1] = {[0 ... MAXOPENFILES] = -1};
 unsigned char filesource[MAXOPENFILES + 1] = {0};
+/* Block k (0 or 1) that open disk file f has in the heap or the PSRAM: its address, with the number of its pages in the
+   low byte. 0: none. SAVE CONTEXT and LOAD CONTEXT ask (Commands.c). */
+uint32_t MIPS16 FileBlock(int f, int k)
+{
+    uint32_t a, n;
+    if (FileTable[f].com <= MAXCOMPORTS)
+        return 0;
+    if (filesource[f] == FATFSFILE)
+    {
+        a = k ? (uint32_t)SDbuffer[f] : FileTable[f].com;
+        n = k ? SDbufferSize : sizeof(FIL);
+    }
+    else
+    {
+        a = k ? (uint32_t)FileTable[f].lfsptr->cache.buffer : FileTable[f].com;
+        n = k ? 256 : sizeof(lfs_file_t);
+    }
+#ifdef rp2350
+    if (a - (uint32_t)MMHeap >= heap_memory_size && !(PSRAMsize && a - (uint32_t)PSRAMbase < PSRAMsize))
+#else
+    if (a - (uint32_t)MMHeap >= heap_memory_size)
+#endif
+        return 0; // (littlefs's buffer, from the C heap)
+    return a | (n + PAGESIZE - 1) / PAGESIZE;
+}
+// a FLASH or RAM command, LIST apart, may write over the slot's program that CONTINUE would go on with (as FlashWriteInit)
+static void MIPS16 ContinueSlot(void)
+{
+    if (ContinueProgram != (unsigned char *)flash_progmemory && !checkstring(cmdline, (unsigned char *)"LIST"))
+        ContinuePoint = NULL;
+}
 /* True while the read buffer, and not FatFS's own offset, holds this file's
    logical read position: positionfile and FileGetChar both fill the buffer by
    reading bw bytes ahead, so the position is buffpointer bytes into it rather
@@ -1043,8 +1074,7 @@ void MIPS16 cmd_psram(void)
     if (!PSRAMsize)
         error("PSRAM not enabled");
     unsigned char *p;
-    if (ContinueProgram != (unsigned char *)flash_progmemory)
-        ContinuePoint = NULL; // (a slot's program, which this may write over: as FlashWriteInit)
+    ContinueSlot();
     if ((p = checkstring(cmdline, (unsigned char *)"ERASE ALL")))
     {
         RamLibRelease();
@@ -1196,6 +1226,7 @@ void MIPS16 cmd_psram(void)
         uint8_t *q = (uint8_t *)(PSRAMblock + ((i - 1) * MAX_PROG_SIZE));
         if (!(*q == T_NEWLINE))
             error("RAM slot empty");
+        ContinuePoint = NULL; // (it is a place in the program this writes over)
         disable_interrupts_pico();
         safe_flash_range_erase(PROGSTART, MAX_PROG_SIZE);
         enable_interrupts_pico();
@@ -1451,6 +1482,7 @@ static bool writetoramcallback(int *imagewidth, int *imageheight, uint32_t *line
 void MIPS16 cmd_flash(void)
 {
     unsigned char *p;
+    ContinueSlot();
     if ((p = checkstring(cmdline, (unsigned char *)"ERASE ALL")))
     {
         if (CurrentLinePtr)
@@ -1840,6 +1872,7 @@ void MIPS16 cmd_flash(void)
             error("Flash slot empty");
         if (Option.LIBRARY_FLASH_SIZE == MAX_PROG_SIZE && i == MAXFLASHSLOTS)
             StandardErrorParam(25, MAXFLASHSLOTS);
+        ContinuePoint = NULL; // (it is a place in the program this writes over)
         disable_interrupts_pico();
         safe_flash_range_erase(PROGSTART, MAX_PROG_SIZE);
         enable_interrupts_pico();
@@ -3588,7 +3621,10 @@ void MIPS16 cmd_save(void)
         THREADS_NONE(); // (the main program's state alone is saved: Thread.c)
         p = checkstring(p, (unsigned char *)"CLEAR");
         if (p)
-            EraseAllowed(); // (before anything is saved)
+        { // (before anything is saved)
+            EraseAllowed();
+            NoneKept();
+        }
         SaveContext();
         if (p)
             ClearVars(0, false);
@@ -5815,10 +5851,8 @@ void MIPS16 cmd_load(void)
     {
         THREADS_NONE(); // (it puts back the main program's stacks: Thread.c)
         EraseAllowed();
-        if (checkstring(p, (unsigned char *)"KEEP"))
-            RestoreContext(true);
-        else
-            RestoreContext(false);
+        RestoreContext(checkstring(p, (unsigned char *)"KEEP") != NULL, true);
+        ContinuePoint = NULL; // (typed at the prompt: the variables are not those of the place it stopped at)
         return;
     }
     p = checkstring(cmdline, (unsigned char *)"IMAGE");
@@ -6174,6 +6208,9 @@ int ForceFileClose(int fnbr)
 {
     FatFSFileSystem = FatFSFileSystemSave;
     int type = NONEFILE;
+#ifdef PICOMITEWEB
+    WebPageFile[fnbr] = 0; // (WEB TRANSMIT PAGE's: MMtcpserver.c)
+#endif
 #ifdef LOADER
     if (fnbr && fnbr == LptFnbr)
         LptFnbr = 0; // (LPT1:'s: nothing is printed unless CLOSE does it)
@@ -7408,6 +7445,7 @@ void MIPS16 cmd_files(void)
     {
         CloseAudio(1);
         SaveContext();
+        ContextOut = CONTEXT_FILES; // (an error from here on puts the variables back)
         ClearVars(0, false);
         InitHeap(false);
     }
@@ -7654,8 +7692,7 @@ void MIPS16 cmd_files(void)
                     ShowCursor(false);
                     FatFSFileSystem = FatFSFileSystemSave;
                     PromptFont = oldfont;
-                    if (CurrentLinePtr)
-                        RestoreContext(false);
+                    ContextBack();
                     MMAbort = false;
                     return;
                     //                        longjmp(mark, 1);
@@ -7705,8 +7742,7 @@ void MIPS16 cmd_files(void)
     Option.NoScroll = noscroll;
     PromptFont = oldfont;
     ConsoleRedirect = 0;
-    if (CurrentLinePtr && !stream)
-        RestoreContext(false);
+    ContextBack();
     return;
     //        longjmp(mark, 1);
 }
