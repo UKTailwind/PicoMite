@@ -4102,7 +4102,7 @@ static uint32_t CtxProgram;	   // and which program it was (ProgramStamp): the n
 #define CTXVARS(X)                                                                                               \
 	X(CtxFont) X(CtxProgram) X(iftab) X(iftab_count) X(iftab_capacity) X(iftab_lib_count) CTXSTRUCTS(X)          \
 	X(g_StrTmpIndex) X(g_TempMemoryIsChanged) X(g_StrTmp_main) X(g_StrTmpLocalIndex_main) X(g_OptionBase)        \
-	X(g_DimUsed) X(g_varcnt) X(g_Globalvarcnt) X(g_Localvarcnt) X(g_hashlistpointer) X(g_hashlist_main)          \
+	X(g_DimUsed) X(maxlocalvars) X(maxglobalvars) X(g_varcnt) X(g_Globalvarcnt) X(g_Localvarcnt) X(g_hashlistpointer) X(g_hashlist_main)          \
 	X(g_varmem) X(g_slotrec)
 #define CTXITEM(v) {(void *)&v, sizeof(v)},
 #define CTXSIZE(v) +sizeof(v)
@@ -4119,7 +4119,7 @@ static const struct
 #define CTX_PSMAP (CTX_MAP + sizeof(mmap))
 #define CTX_FILE_BYTES (CTX_PSMAP + 4) // the file /.vars: its last word is the mark
 static lfs_file_t *CtxFile;			   // it, open, or NULL: the copy is in the PSRAM
-static uint32_t CtxCleared;			   // the program (ProgramStamp) whose arrays in PSRAM SAVE CONTEXT CLEAR left there, or 0
+bool CtxCleared = false;			   // the arrays in PSRAM are there still, with no variable: SAVE CONTEXT CLEAR left them
 #if defined(rp2350)
 /* There it is the 384 KB at the base of the reserve, immediately under RAM slot 1, and nothing else checked that it
    fits - an overflow would run into that slot in silence.  heap_memory_size is a variable, but the only paths that
@@ -4236,7 +4236,7 @@ static bool MIPS16 CtxWalk(uint8_t *m, const uint8_t *s, uint32_t base, uint32_t
 			q++;
 		if (op == CTX_CHECK)
 		{
-			if (over && !(same && base != (uint32_t)MMHeap && CtxCleared == ProgramStamp) && !CtxOwns((void *)(base + p * PAGESIZE)))
+			if (over && !(same && base != (uint32_t)MMHeap && CtxCleared) && !CtxOwns((void *)(base + p * PAGESIZE)))
 				return false;
 		}
 		else if (op == CTX_LOSE ? over : !CtxOwns((void *)(base + p * PAGESIZE)))
@@ -4311,7 +4311,7 @@ void MIPS16 SaveContext(void)
 	CloseAudio(1);
 	ClearTempMemory();
 	CtxProgram = ProgramStamp;
-	CtxCleared = 0;
+	CtxCleared = false;
 #ifndef PICOMITEMIN
 	CtxFont = LoadedFont;
 #endif
@@ -4359,8 +4359,60 @@ void MIPS16 ClearVarsOnly(bool all)
 void MIPS16 SaveContextClear(void)
 {
 	SaveContext();
-	CtxCleared = ProgramStamp;
+	CtxCleared = true;
 	ClearVarsOnly(false);
+}
+// The block at *at, if it is where a variable has to go, is moved to where nothing is, now or in the copy (whose map is was).
+// Only for those that a program has no way to close, and that nothing but *at points to
+static void MIPS16 CtxMove(void **at, const uint8_t *was)
+{
+	uint8_t had[sizeof(mmap)];
+	uint32_t p = ((uint32_t)*at - (uint32_t)MMHeap) / PAGESIZE, k, n;
+	void *to;
+	if (*at == NULL || (uint32_t)*at - (uint32_t)MMHeap >= heap_memory_size)
+		return;
+	n = MemSize(*at) / PAGESIZE;
+	for (k = 0; k < n && !CTXPAGE(was, p + k); k++)
+		;
+	if (k == n)
+		return;
+	memcpy(had, mmap, sizeof(had));
+	for (k = 0; k < sizeof(had); k++)
+		((uint8_t *)mmap)[k] |= was[k];
+	HeapHintsReset();
+	to = GetMemoryNull(n * PAGESIZE);
+	memcpy(mmap, had, sizeof(had));
+	HeapHintsReset();
+	if (to == NULL)
+		return; // (no room: LOAD CONTEXT is an error)
+	p = (uint32_t)to - (uint32_t)MMHeap;
+	if (p < heap_memory_size)
+		for (p /= PAGESIZE, k = 0; k < n; k++, p++)
+			((uint8_t *)mmap)[p >> 2] |= (k + 1 == n ? PUSED | PLAST : PUSED) << (p & 3) * PAGEBITS;
+	memcpy(to, *at, n * PAGESIZE);
+	FreeMemory(*at);
+	*at = to;
+}
+static void MIPS16 CtxMakeRoom(const uint8_t *was)
+{
+	extern struct bbcstate *bbc;
+	CtxMove((void **)&g_myrand, was);	   // MATH(RAND)
+	CtxMove((void **)&ds18b20Timers, was); // TEMPR START
+	CtxMove((void **)&bbc, was);		   // PLAY BBC's envelopes (the sound has stopped)
+#ifdef HAS_TURTLE
+	extern void **TurtleBlock(int i);
+	CtxMove(TurtleBlock(0), was);
+	if (TurtleBlock(1) != NULL)
+		CtxMove(TurtleBlock(1), was);
+#endif
+#if defined(PICOMITEVGA) || defined(GUICONTROLS)
+	extern uint8_t *cursor_save_buf;
+	CtxMove((void **)&cursor_save_buf, was);
+#endif
+#ifdef PICOMITEWEB
+	for (int i = 0; TCPstate != NULL && i < MaxPcb; i++)
+		CtxMove((void **)&TCPstate->buffer_recv[i], was); // a request that came
+#endif
 }
 // what LOAD CONTEXT must not do now, or NULL
 static const char *MIPS16 CtxRefused(uint8_t *was)
@@ -4370,6 +4422,7 @@ static const char *MIPS16 CtxRefused(uint8_t *was)
 		for (int i = 0; i < MAXVARS; i++)
 			if ((by = KeptIn(i)) != NULL && !CtxSame(i))
 				return by;
+	CtxMakeRoom(was);
 	if (!CtxWalk((uint8_t *)mmap, was, (uint32_t)MMHeap, heap_memory_size / PAGESIZE, CTX_CHECK))
 		return "";
 #if defined(rp2350)
@@ -4436,6 +4489,9 @@ void MIPS16 RestoreContext(int mode)
 		for (int i = 0; i < sizeof(CtxItem) / sizeof(CtxItem[0]); at += CtxItem[i++].n)
 			if (mode == CONTEXT_BACK || i >= CTXPLACES)
 				CtxRead(at, CtxItem[i].p, CtxItem[i].n);
+#ifdef USE_THREADS
+		LocalLimit = maxlocalvars; // (another program's OPTION LOCAL VARIABLES came with its variables)
+#endif
 		for (p = 0; p < heap_memory_size / PAGESIZE; p = q)
 		{
 			for (q = p; q < heap_memory_size / PAGESIZE && CTXPAGE(was, q); q++)
@@ -4498,7 +4554,7 @@ void MIPS16 RestoreContext(int mode)
 			for (int i = 0; i < dos; i++)
 				g_dostack[i].fast_state = DOFAST_UNTRIED; // (its variable is looked for again)
 		}
-		CtxCleared = 0;
+		CtxCleared = false;
 #ifndef PICOMITEMIN
 		if (CtxFont != NULL)
 		{ // LOAD FONT's font as it was; one loaded since has gone
@@ -4560,6 +4616,9 @@ void MIPS16 ContextTake(void)
 	const char *by;
 	CloseAudio(1);
 	UserInterruptsOff();
+#if defined(PICOMITEVGA) || defined(GUICONTROLS)
+	CursorBufferFree(); // (it is made again when the cursor is next drawn: in the editor too, where the variables were)
+#endif
 	if ((by = AnyKept()) != NULL && *by != 'G') // (a GUI LISTBOX only reads its array, and not in the editor)
 		error("A variable is in use by $", by);
 	SaveContext();
@@ -4588,6 +4647,9 @@ void MIPS16 ContextBack(void)
 	for (int i = 1; i <= MAXOPENFILES; i++)
 		if (FileTable[i].com && !(CtxOpen & 1 << i))
 			ForceFileClose(i); // (the editor's: an error came while it had one)
+#if defined(PICOMITEVGA) || defined(GUICONTROLS)
+	CursorBufferFree();
+#endif
 	RestoreContext(CONTEXT_BACK);
 	FSerror = e;
 }

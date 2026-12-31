@@ -403,6 +403,7 @@ extern void (*DrawBufferFast)(int x1, int y1, int x2, int y2, int blank, unsigne
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)
 void CursorHide(void);
 void CursorRefresh(void);
+void CursorBufferFree(void);
 void CursorOnHeapWipe(void);   /* called by ClearRuntime before InitHeap(true) */
 bool cursor_handle_gui_subcommand(unsigned char *cmdline_in);
 extern volatile bool CursorSuspend;

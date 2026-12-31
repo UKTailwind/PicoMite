@@ -535,6 +535,7 @@ extern "C"
     int VarAt(const void *p);
     bool VarOwns(const void *p);
     extern uint32_t ProgramStamp;
+    extern int maxlocalvars, maxglobalvars; // (OPTION LOCAL VARIABLES)
     bool AudioKeeps(void), DmaKeeps(void);
 #ifdef GUICONTROLS
     bool GuiKeeps(void);

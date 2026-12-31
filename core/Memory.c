@@ -2169,6 +2169,9 @@ void InitHeap(bool all)
     /* LOAD FONT's font too: the built-in font 8 is back.  With this heap full it
        is in the PSRAM, whose blocks stay unless all is to go. */
 #ifdef rp2350
+    extern bool CtxCleared; // (what SAVE CONTEXT CLEAR left in the PSRAM goes with the rest)
+    if (all)
+        CtxCleared = false;
     if (LoadedFont != NULL && (all || LoadedFont >= MMHeap))
 #else
     if (LoadedFont != NULL)

@@ -174,7 +174,7 @@ static struct
    Lifetime: nulled by CursorOnHeapWipe() during ClearRuntime because
    InitHeap(true) wipes the underlying allocation. */
 #define CURSOR_SAVE_BUF_BYTES (MAX_CURSOR_W * MAX_CURSOR_H * 3)
-static uint8_t *cursor_save_buf = NULL;
+uint8_t *cursor_save_buf = NULL; // (LOAD CONTEXT can move it: Commands.c)
 
 static bool cursor_painted = false;        /* true while pixels are on screen */
 static int cursor_saved_x, cursor_saved_y; /* top-left of saved rect on screen */
@@ -359,7 +359,7 @@ static void CursorPaintAt(int x, int y)
        the heap on RUN (CursorOnHeapWipe nulls our reference). */
     if (cursor_save_buf == NULL)
     {
-        cursor_save_buf = (uint8_t *)GetMemory(CURSOR_SAVE_BUF_BYTES);
+        cursor_save_buf = (uint8_t *)GetMemoryNull(CURSOR_SAVE_BUF_BYTES);
         if (cursor_save_buf == NULL)
         {
             /* Out of heap — give up silently rather than failing the
@@ -532,6 +532,15 @@ void CursorRefresh(void)
     cursor_target_x = cursor_x;
     cursor_target_y = cursor_y;
     CursorPaintAt(cursor_x, cursor_y);
+}
+
+/* EDIT FILE (Commands.c): the cursor off the screen, and its memory given
+   back. The next refresh takes some again. */
+void CursorBufferFree(void)
+{
+    CursorErase();
+    FreeMemorySafe((void **)&cursor_save_buf);
+    cursor_target_x = cursor_target_y = INT_MIN;
 }
 
 /* Force the next CursorRefresh to repaint, even if the position

@@ -124,6 +124,12 @@ static void turtle_allocate(void)
     turtle->poly_recording = 0;
 }
 
+// for LOAD CONTEXT, which can move them (Commands.c): where the pointer to the state is, and in it the one to the cursor's
+void **TurtleBlock(int i)
+{
+    return i == 0 ? (void **)&turtle : turtle != NULL ? (void **)&turtle->cursor_buffer : NULL;
+}
+
 // Free turtle state
 void turtle_free(void)
 {

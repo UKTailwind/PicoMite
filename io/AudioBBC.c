@@ -147,7 +147,7 @@ struct bbcstate
 	uint16_t cs_acc; /* 100 Hz tick accumulator */
 };
 
-static struct bbcstate *bbc = NULL;
+struct bbcstate *bbc = NULL; // (LOAD CONTEXT can move it: Commands.c)
 
 /* Command context only: GetMemory errors out of the command if the heap
  * is exhausted, which is the right answer to a PLAY with no room.  It

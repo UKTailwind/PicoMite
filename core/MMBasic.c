@@ -70,8 +70,8 @@ const struct s_tokentbl tokentbl[] = {
 #include "Hardware_Includes.h"
 };
 #undef INCLUDE_TOKEN_TABLE
-static int maxlocalvars = MAXLOCALVARS;
-static int maxglobalvars = MAXGLOBALVARS;
+int maxlocalvars = MAXLOCALVARS;
+int maxglobalvars = MAXGLOBALVARS;
 // these are initialised at startup
 int CommandTableSize, TokenTableSize;
 #ifdef rp2350

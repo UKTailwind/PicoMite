@@ -7648,9 +7648,10 @@ void MIPS16 cmd_files(void)
                         FatFSFileSystem = FatFSFileSystemSave;
                         PromptFont = oldfont;
                         Option.NoScroll = noscroll;
+                        if (CurrentLinePtr)
+                            CheckAbort(); // (a Ctrl-C ends the program, here as anywhere)
                         MMAbort = false;
                         return;
-                        //                        longjmp(mark, 1);
                     }
                     c = -1;
                     if (ConsoleRxBufHead != ConsoleRxBufTail)

@@ -914,6 +914,7 @@ void cmd_edit(void)
 }
 void cmd_editfile(void)
 {
+    THREADS_NONE(); // (another thread would go on at a question of the editor's, with no variables)
     edit(cmdline, FALSE);
 }
 
