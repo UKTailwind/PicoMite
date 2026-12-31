@@ -68,7 +68,21 @@ static float planner_z = 0.0f;
 static float planner_a = 0.0f;
 
 // Global stepper system instance (must be defined before helpers that use it)
-static stepper_system_t stepper_system = {0};
+// No pins until STEPPER INIT: 0 would be GP0, which an error or STEPPER ENABLE would then switch
+#define AXIS_NO_PINS {.step_pin = 0xFF, .dir_pin = 0xFF, .enable_pin = 0xFF}
+static stepper_system_t stepper_system = {
+    .x = AXIS_NO_PINS,
+    .y = AXIS_NO_PINS,
+    .z = AXIS_NO_PINS,
+    .a = AXIS_NO_PINS,
+    .x_min_limit_pin = 0xFF,
+    .x_max_limit_pin = 0xFF,
+    .y_min_limit_pin = 0xFF,
+    .y_max_limit_pin = 0xFF,
+    .z_min_limit_pin = 0xFF,
+    .z_max_limit_pin = 0xFF,
+    .spindle_pin = 0xFF,
+    .estop_pin = 0xFF};
 
 static inline void stepper_spindle_set(bool on)
 {
@@ -1018,6 +1032,12 @@ bool gcode_buffer_is_empty(gcode_buffer_t *buffer)
     return buffer->count == 0;
 }
 
+// A block that moves the axes: not a dwell, nor the spindle on or off
+static inline bool block_is_move(int type)
+{
+    return type != GCODE_DWELL && type != GCODE_SPINDLE_ON && type != GCODE_SPINDLE_OFF;
+}
+
 // Add a block to the buffer (ISR-safe)
 // Disables stepper interrupt during modification to prevent race conditions
 bool gcode_buffer_add(gcode_buffer_t *buffer, gcode_block_t *block)
@@ -1031,8 +1051,7 @@ bool gcode_buffer_add(gcode_buffer_t *buffer, gcode_block_t *block)
     uint32_t save = save_and_disable_interrupts();
 
     // (nor a move after a limit switch or the E-STOP has just emptied the buffer: it would be made at the next STEPPER RUN)
-    bool is_move = block->type != GCODE_DWELL && block->type != GCODE_SPINDLE_ON && block->type != GCODE_SPINDLE_OFF;
-    if (gcode_buffer_is_full(buffer) || (is_move && !stepper_system.position_known))
+    if (gcode_buffer_is_full(buffer) || (block_is_move(block->type) && !stepper_system.position_known))
     {
         stepper_release_runtime_block_payload(&packed);
         restore_interrupts(save);
@@ -1665,6 +1684,8 @@ void stepper_abort_to_safe_state_on_error(void)
     restore_interrupts(save);
 }
 
+static void stepper_no_pins(void);
+
 // Fully shut down the stepper subsystem (stop timer IRQ and free resources).
 // Safe to call at any time; if STEPPER INIT has never been run then this is a no-op.
 void stepper_close_subsystem(void)
@@ -1721,6 +1742,12 @@ void stepper_close_subsystem(void)
     stepper_armed = false;
     stepper_system.motion_active = false;
     stepper_system.homing_active = false;
+
+    // Its pins are for others from now on: no error or command may switch them, nor the first tick after the next INIT
+    stepper_no_pins();
+    stepper_drivers_enabled = false;
+    stepper_pending_step_mask = 0;
+    stepper_pending_dir_update = false;
 
     // Stepper offline => report no usable buffer space.
     stepper_gcode_buffer_space = 0;
@@ -3462,6 +3489,27 @@ static void stepper_axis_init(stepper_axis_t *axis)
     axis->homing_dir = false;
 }
 
+// The axes at their defaults, and no pin for them, the spindle, the E-STOP or the limit switches
+static void __attribute__((noinline)) stepper_no_pins(void)
+{
+    stepper_axis_t *const axes[] = {&stepper_system.x, &stepper_system.y, &stepper_system.z, &stepper_system.a};
+    for (int i = 0; i < 4; i++)
+        stepper_axis_init(axes[i]);
+    stepper_system.x_min_limit_pin = 0xFF;
+    stepper_system.x_max_limit_pin = 0xFF;
+    stepper_system.y_min_limit_pin = 0xFF;
+    stepper_system.y_max_limit_pin = 0xFF;
+    stepper_system.z_min_limit_pin = 0xFF;
+    stepper_system.z_max_limit_pin = 0xFF;
+    stepper_system.limit_switch_mask = 0;
+    stepper_system.limit_active_high_mask = 0;
+    stepper_system.limits_enabled = false;
+    stepper_system.spindle_pin = 0xFF;
+    stepper_system.spindle_invert = false;
+    stepper_system.spindle_on = false;
+    stepper_system.estop_pin = 0xFF;
+}
+
 // Helper function to check if an axis is configured
 static bool axis_is_configured(stepper_axis_t *axis)
 {
@@ -3773,13 +3821,12 @@ static void cmd_stepper_home_axes(int argc, unsigned char **argv)
 
     for (int i = 2; i < argc; i += 4)
     {
-        if (i + 2 >= argc)
-            break;
-
-        int axis_idx = checkparam((char *)argv[i], 3, "X", "Y", "Z");
-        if (axis_idx != 0)
-            explicit_axis_word = true;
-        float value = getnumber(argv[i + 2]);
+        // A cannot be homed, but it is an axis that was named: G28 A is not all the others
+        int axis_idx = checkparam((char *)argv[i], 4, "X", "Y", "Z", "A");
+        if (axis_idx == 0)
+            stepper_error("Unknown parameter");
+        explicit_axis_word = true;
+        float value = (i + 2 < argc) ? getnumber(argv[i + 2]) : 1.0f; // (G28, X is G28, X, 1)
         if (value != 0.0f)
         {
             if (axis_idx == 1 && axis_is_configured(&stepper_system.x))
@@ -4005,12 +4052,19 @@ static void axis_workspace(const stepper_axis_t *axis, float **offset, float **p
 }
 
 // With no move waiting or running the planner starts from where the axes are. With one it is not to be touched: the
-// moves to come are planned from where the last one ends
+// moves to come are planned from where the last one ends. A dwell or an M3 or M5 that waits is no move: after a limit
+// trip the planner is still where the lost moves would have ended
 static void planner_settle(void)
 {
     uint32_t save = save_and_disable_interrupts();
-    if (gcode_buffer.count == 0 && !stepper_system.motion_active && current_move.phase == MOVE_PHASE_IDLE &&
-        !stepper_dwell_active)
+    bool moves = stepper_system.motion_active || current_move.phase != MOVE_PHASE_IDLE;
+    uint16_t idx = gcode_buffer.tail;
+    for (uint16_t n = gcode_buffer.count; n > 0 && !moves; n--)
+    {
+        moves = block_is_move(gcode_buffer.blocks[idx].type);
+        idx = (uint16_t)((idx + 1) % gcode_buffer.size);
+    }
+    if (!moves)
         planner_sync_to_physical();
     restore_interrupts(save);
 }
@@ -4037,19 +4091,20 @@ static void position_set(stepper_axis_t *axis, int32_t pos, bool home)
     axis->current_pos = pos;
     axis->target_pos = pos;
     restore_interrupts(save);
-    if (axis->steps_per_mm > 0.0f)
-        *planned += (float)shift / axis->steps_per_mm;
+    // (counted from the step they end on, as in g92_set())
+    int32_t end = axis->steps_per_mm > 0.0f ? mm_to_steps_rounded(*planned - *offset, axis->steps_per_mm) + shift : 0;
     if (home)
-    {
-        *planned -= *offset;
         *offset = 0.0f;
-    }
+    *planned = *offset + (end != 0 ? (float)end / axis->steps_per_mm : 0.0f);
 }
 
 // An axis goes back to its defaults, at step 0 for the planner too, and its pins are free (STEPPER AXIS can have them)
 static void axis_clear(stepper_axis_t *axis)
 {
-    position_set(axis, 0, true);
+    float *offset, *planned;
+    axis_workspace(axis, &offset, &planned);
+    *offset = 0.0f;
+    *planned = 0.0f;
     if (stepper_initialized) // (before INIT and after CLOSE the pins noted here are not STEPPER's)
     {
         stepper_release_gp_pin(axis->step_pin);
@@ -4175,27 +4230,13 @@ void MIPS16 cmd_stepper(void)
         }
 #endif
 
-        // Initialize all axes to defaults
-        stepper_axis_init(&stepper_system.x);
-        stepper_axis_init(&stepper_system.y);
-        stepper_axis_init(&stepper_system.z);
-        stepper_axis_init(&stepper_system.a);
+        // Initialize all axes to defaults, with no pins
+        stepper_no_pins();
 
         // Derive per-axis minimum step tick spacing from configured limits.
         stepper_recompute_axis_step_tick_limits();
         stepper_system.motion_active = false;
         stepper_system.step_interval = 10; // 10 microseconds base interval
-
-        // Initialize limit switches to disabled
-        stepper_system.x_min_limit_pin = 0xFF;
-        stepper_system.x_max_limit_pin = 0xFF;
-        stepper_system.y_min_limit_pin = 0xFF;
-        stepper_system.y_max_limit_pin = 0xFF;
-        stepper_system.z_min_limit_pin = 0xFF;
-        stepper_system.z_max_limit_pin = 0xFF;
-        stepper_system.limit_switch_mask = 0;
-        stepper_system.limit_active_high_mask = 0;
-        stepper_system.limits_enabled = false;
 
         // Initialize homing parameters
         stepper_system.homing_active = false;
@@ -4208,12 +4249,6 @@ void MIPS16 cmd_stepper(void)
         stepper_system.z_g92_offset = 0.0f;
         stepper_system.a_g92_offset = 0.0f;
         stepper_system.position_known = false;
-
-        // Initialize spindle control
-        stepper_system.spindle_pin = 0xFF;
-        stepper_system.spindle_invert = false;
-        stepper_system.spindle_on = false;
-        stepper_system.estop_pin = 0xFF;
 
         if (estop_pin_cfg != 0)
         {
@@ -5489,7 +5524,7 @@ void MIPS16 cmd_stepper(void)
             bool home_y = word_y && (!word_y_has || (word_y_val != 0.0));
             bool home_z = word_z && (!word_z_has || (word_z_val != 0.0));
 
-            unsigned char *hargv[16];
+            unsigned char *hargv[17];
             int hargc = 0;
             hargv[hargc++] = (unsigned char *)"G28";
             // (X0 is passed on as 0: G28 X0 alone is an error, as in STEPPER GCODE, and does not home all the axes)
@@ -5513,6 +5548,13 @@ void MIPS16 cmd_stepper(void)
                 hargv[hargc++] = (unsigned char *)"Z";
                 hargv[hargc++] = (unsigned char *)",";
                 hargv[hargc++] = (unsigned char *)(home_z ? "1" : "0");
+            }
+            if (word_a)
+            {
+                hargv[hargc++] = (unsigned char *)",";
+                hargv[hargc++] = (unsigned char *)"A"; // (which homes nothing)
+                hargv[hargc++] = (unsigned char *)",";
+                hargv[hargc++] = (unsigned char *)"0";
             }
 
             cmd_stepper_home_axes(hargc, hargv);
@@ -6115,7 +6157,7 @@ void MIPS16 cmd_stepper(void)
                 for (int i = 2; i < argc; i += 4)
                 {
                     if (i + 2 >= argc)
-                        break;
+                        stepper_error("Missing value");
 
                     float value = getnumber(argv[i + 2]);
 
