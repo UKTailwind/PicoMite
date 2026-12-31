@@ -493,9 +493,21 @@ void __not_in_flash_func(on_pwm_wrap_1)(void)
 
 #endif
 
+extern volatile int ConsoleTxBufHead;
+extern volatile int ConsoleTxBufTail;
 void SoftReset(int code)
 {
     _excep_code = code;
+    // The serial console's text first: up to 255 characters are waiting for the UART, which its interrupt sends (not in
+    // a fault, which may have come with interrupts off). At 115200 they take 22 ms, and CPU RESTART waited 10.
+    if (Option.SerialConsole && !__get_current_exception())
+    {
+        uint32_t start = time_us_32();
+        while (ConsoleTxBufTail != ConsoleTxBufHead && time_us_32() - start < 500000)
+        {
+        }
+        busy_wait_us(2500); // (and the last two, which are in the UART)
+    }
 #ifdef USBKEYBOARD
     USBenabled = false;
     // busy_wait_us, not uSec: on the WiFi builds uSec polls the network, and SoftReset ends the fault handler,
