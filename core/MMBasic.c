@@ -906,7 +906,13 @@ static int MIPS16 NameIndexBuild(int nsubs, int ErrAbort)
         return 0; // (NameNone)
     for (size = 16; size < 2 * n; size <<= 1)
         ;
-    if ((NameIndex = (struct s_nameslot *)GetMemoryNull(size * sizeof(struct s_nameslot))) == NULL)
+    NameIndex = (struct s_nameslot *)GetMemoryNull(size * sizeof(struct s_nameslot));
+    if (NameIndex == NULL)
+    { // the program can do without the bindings, but not without the index
+        SymBindFree();
+        NameIndex = (struct s_nameslot *)GetMemoryNull(size * sizeof(struct s_nameslot));
+    }
+    if (NameIndex == NULL)
     {
         FreeMemorySafe((void **)&targets);
         if (ErrAbort)

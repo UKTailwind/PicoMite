@@ -7817,7 +7817,7 @@ void cmd_autosave(void)
         if (TCPstate)
         {
             for (int i = 0; i < MaxPcb; i++)
-                FreeMemory(TCPstate->buffer_recv[i]);
+                FreeMemorySafe((void **)&TCPstate->buffer_recv[i]);
         }
 #endif
         HeapReleaseForBuffer(); // (the variables are cleared and ClearExternalIO has stopped the interrupts)
@@ -7954,13 +7954,6 @@ readin:;
     SaveProgramToFlash(buf, true, PROGRAM_FLASH);
     ClearSavedVars(); // clear any saved variables
     ClearTempMemory();
-#ifdef PICOMITEWEB
-    if (TCPstate)
-    {
-        for (int i = 0; i < MaxPcb; i++)
-            TCPstate->buffer_recv[i] = GetMemory(TCP_READ_BUFFER_SIZE);
-    }
-#endif
     if (c == F2)
     {
         ClearVars(0, true);

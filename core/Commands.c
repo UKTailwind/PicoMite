@@ -2874,12 +2874,12 @@ void MIPS16 cmd_continue(void)
 	LiveCalls = LiveLocals = 0;		   // (its calls run on: LiveFromHere)
 	g_LocalIndex = ContinueLocalIndex; // a break in a SUB: its locals, and its END SUB clears its level, not level 0 (every variable)
 	nextstmt = ContinuePoint;
-	CurrentLinePtr = ContinueLine;
 	if (ProgMemory != ContinueProgram)
 	{ // a slot's program (FLASH RUN): the prompt has made the program memory's ready for the line typed
 		ProgMemory = ContinueProgram;
 		PrepareProgram(false);
 	}
+	CurrentLinePtr = ContinueLine; // (PrepareProgram leaves NULL)
 }
 
 void MIPS16 cmd_new(void)
@@ -4236,7 +4236,12 @@ static bool MIPS16 CtxWalk(uint8_t *m, const uint8_t *s, uint32_t base, uint32_t
 			q++;
 		if (op == CTX_CHECK)
 		{
-			if (over && !(same && base != (uint32_t)MMHeap && CtxCleared) && !CtxOwns((void *)(base + p * PAGESIZE)))
+			void *a = (void *)(base + p * PAGESIZE);
+#ifndef PICOMITEMIN
+			if (a == CtxFont)
+				same = false; // (LOAD FONT's: another one frees it)
+#endif
+			if (over && !(same && base != (uint32_t)MMHeap && CtxCleared) && !CtxOwns(a))
 				return false;
 		}
 		else if (op == CTX_LOSE ? over : !CtxOwns((void *)(base + p * PAGESIZE)))
@@ -4362,57 +4367,74 @@ void MIPS16 SaveContextClear(void)
 	CtxCleared = true;
 	ClearVarsOnly(false);
 }
-// The block at *at, if it is where a variable has to go, is moved to where nothing is, now or in the copy (whose map is was).
-// Only for those that a program has no way to close, and that nothing but *at points to
-static void MIPS16 CtxMove(void **at, const uint8_t *was)
+// The block at *at, if it is where a variable has to go, is moved to where nothing is, now or in the copy (whose map is was);
+// false: there is no such place. Only for those that a program has no way to close, and that nothing but *at points to
+static bool MIPS16 CtxMove(void **at, const uint8_t *was)
 {
-	uint8_t had[sizeof(mmap)];
-	uint32_t p = ((uint32_t)*at - (uint32_t)MMHeap) / PAGESIZE, k, n;
+	const struct
+	{
+		uint8_t *map;
+		const uint8_t *was;
+		uint32_t base, pages;
+	} heap[] = {
+		{(uint8_t *)mmap, was, (uint32_t)MMHeap, heap_memory_size / PAGESIZE},
+#if defined(rp2350)
+		{(uint8_t *)psmap, (uint8_t *)PSRAMbase + PSRAMsize + CTX_PSMAP, PSRAMbase, PSRAMsize / PAGESIZE},
+#endif
+	};
+	uint32_t p, k, n;
 	void *to;
-	if (*at == NULL || (uint32_t)*at - (uint32_t)MMHeap >= heap_memory_size)
-		return;
-	n = MemSize(*at) / PAGESIZE;
-	for (k = 0; k < n && !CTXPAGE(was, p + k); k++)
-		;
-	if (k == n)
-		return;
-	memcpy(had, mmap, sizeof(had));
-	for (k = 0; k < sizeof(had); k++)
-		((uint8_t *)mmap)[k] |= was[k];
-	HeapHintsReset();
-	to = GetMemoryNull(n * PAGESIZE);
-	memcpy(mmap, had, sizeof(had));
-	HeapHintsReset();
-	if (to == NULL)
-		return; // (no room: LOAD CONTEXT is an error)
-	p = (uint32_t)to - (uint32_t)MMHeap;
-	if (p < heap_memory_size)
-		for (p /= PAGESIZE, k = 0; k < n; k++, p++)
-			((uint8_t *)mmap)[p >> 2] |= (k + 1 == n ? PUSED | PLAST : PUSED) << (p & 3) * PAGEBITS;
-	memcpy(to, *at, n * PAGESIZE);
-	FreeMemory(*at);
-	*at = to;
+	if (*at == NULL || (n = MemSize(*at) / PAGESIZE) == 0)
+		return true;
+	for (int h = 0; h < sizeof(heap) / sizeof(heap[0]); h++)
+	{
+		p = ((uint32_t)*at - heap[h].base) / PAGESIZE;
+		if (p >= heap[h].pages)
+			continue;
+		for (k = 0; k < n && !CTXPAGE(heap[h].was, p + k); k++)
+			;
+		if (k == n)
+			return true;
+	}
+	for (int h = 0; h < sizeof(heap) / sizeof(heap[0]); h++)
+	{
+		for (k = 0, p = heap[h].pages; k < n && p-- > 0;)
+			k = CTXPAGE(heap[h].map, p) || CTXPAGE(heap[h].was, p) ? 0 : k + 1;
+		if (k < n)
+			continue;
+		to = (void *)(heap[h].base + p * PAGESIZE);
+		for (; k > 0; k--, p++)
+			heap[h].map[p >> 2] |= (k == 1 ? PUSED | PLAST : PUSED) << (p & 3) * PAGEBITS;
+		memcpy(to, *at, n * PAGESIZE);
+		FreeMemory(*at);
+		HeapHintsReset();
+		*at = to;
+		return true;
+	}
+	return false;
 }
-static void MIPS16 CtxMakeRoom(const uint8_t *was)
+static bool MIPS16 CtxMakeRoom(const uint8_t *was)
 {
+	bool good;
 	extern struct bbcstate *bbc;
-	CtxMove((void **)&g_myrand, was);	   // MATH(RAND)
-	CtxMove((void **)&ds18b20Timers, was); // TEMPR START
-	CtxMove((void **)&bbc, was);		   // PLAY BBC's envelopes (the sound has stopped)
+	good = CtxMove((void **)&g_myrand, was);	   // MATH(RAND)
+	good &= CtxMove((void **)&ds18b20Timers, was); // TEMPR START
+	good &= CtxMove((void **)&bbc, was);		   // PLAY BBC's envelopes (the sound has stopped)
 #ifdef HAS_TURTLE
 	extern void **TurtleBlock(int i);
-	CtxMove(TurtleBlock(0), was);
+	good &= CtxMove(TurtleBlock(0), was);
 	if (TurtleBlock(1) != NULL)
-		CtxMove(TurtleBlock(1), was);
+		good &= CtxMove(TurtleBlock(1), was);
 #endif
 #if defined(PICOMITEVGA) || defined(GUICONTROLS)
 	extern uint8_t *cursor_save_buf;
-	CtxMove((void **)&cursor_save_buf, was);
+	good &= CtxMove((void **)&cursor_save_buf, was);
 #endif
 #ifdef PICOMITEWEB
 	for (int i = 0; TCPstate != NULL && i < MaxPcb; i++)
-		CtxMove((void **)&TCPstate->buffer_recv[i], was); // a request that came
+		good &= CtxMove((void **)&TCPstate->buffer_recv[i], was); // a request that came
 #endif
+	return good;
 }
 // what LOAD CONTEXT must not do now, or NULL
 static const char *MIPS16 CtxRefused(uint8_t *was)
@@ -4422,7 +4444,6 @@ static const char *MIPS16 CtxRefused(uint8_t *was)
 		for (int i = 0; i < MAXVARS; i++)
 			if ((by = KeptIn(i)) != NULL && !CtxSame(i))
 				return by;
-	CtxMakeRoom(was);
 	if (!CtxWalk((uint8_t *)mmap, was, (uint32_t)MMHeap, heap_memory_size / PAGESIZE, CTX_CHECK))
 		return "";
 #if defined(rp2350)
@@ -4440,6 +4461,7 @@ void MIPS16 RestoreContext(int mode)
 	int calls = 0; // how many of the calls that are open now were open at the SAVE
 	uint32_t var[MAXFORLOOPS + 1];
 	const char *by = NULL;
+	bool room = true;
 	lfs_file_t file;
 	struct lfs_file_config cfg = {0};
 	CloseAudio(1);
@@ -4464,7 +4486,9 @@ void MIPS16 RestoreContext(int mode)
 	else
 	{
 		CtxRead(CTX_MAP, was, sizeof(was));
-		SymBindFree(); // (these two are made again below)
+		SymBindFree(); // (it and the index of names are made again below)
+		if (load)
+			room = CtxMakeRoom(was); // (before the index goes: what is moved must not have its place)
 		NameIndexFree();
 		if (load && (by = CtxRefused(was)) != NULL)
 		{
@@ -4574,7 +4598,7 @@ void MIPS16 RestoreContext(int mode)
 	if (by != NULL)
 	{
 		if (*by == 0)
-			error("Close what was opened after SAVE CONTEXT first");
+			error(room ? "Close what was opened after SAVE CONTEXT first" : "Not enough memory");
 		if (*by == ' ')
 			error("There is no saved context");
 		error("A variable is in use by $", by);
@@ -4598,6 +4622,7 @@ void MIPS16 RestoreContext(int mode)
 #endif
 	if (load)
 	{
+		unsigned char *line = CurrentLinePtr; // (the program goes on in this line)
 #ifdef rp2350
 		int live = RBLive; // (the program itself is as it was)
 		PrepareProgram(false);
@@ -4605,6 +4630,7 @@ void MIPS16 RestoreContext(int mode)
 #else
 		PrepareProgram(false);
 #endif
+		CurrentLinePtr = line;
 	}
 }
 /* EDIT FILE has the heap for its buffer while the program's variables are aside, and ContextBack puts them back: at its end,
