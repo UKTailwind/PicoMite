@@ -3473,7 +3473,7 @@ This gives its memory back.
 
 All of it is in the PSRAM: none of the memory inside the chip, which fast programs need, is used. A font takes the size of its file (340 to 760 KB for the four here), and the same file loaded under two numbers takes it once. The module takes about 400 KB with the memory that it works in.
 
-LOAD CONTEXT closes the fonts if any has been loaded or closed since the SAVE CONTEXT.
+LOAD CONTEXT leaves the fonts as they are.
 
 ### Colours
 

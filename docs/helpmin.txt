@@ -2323,8 +2323,8 @@ EXIT FUNCTION
 EXIT SUB
 
 EXIT DO provides an early exit from a DO..LOOP EXIT FOR provides an early exit
-from a FOR..NEXT loop. EXIT FUNCTION provides an early exit from a defined
-function.
+from a FOR..NEXT loop. The loop that EXIT DO or EXIT FOR leaves must be in the
+same subroutine or function as the command.
 
 ~EXIT FOR
 EXIT FOR
@@ -9172,8 +9172,7 @@ Described with the rest of its family:  HELP SAVE IMAGE
 ~SAVE CONTEXT
 SAVE CONTEXT [CLEAR]
 
-Saves the variable space and optionally clears it - command should be used in
-top level program and not from within a subroutine. This saves the entire
+Saves the variable space and optionally clears it. This saves the entire
 variable space to the A: drive.
 
 See also: LOAD CONTEXT

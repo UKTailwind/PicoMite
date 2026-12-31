@@ -934,7 +934,8 @@ ADC START array1!() [,array2!()] [,array3!()] [,array4!()] [,C1min] [,C1max]
 
 This starts conversion into the specified arrays. The arrays must be floating
 point and the same size. The size of the arrays defines the number of
-conversions.   Start can be called repeatedly once the ADC is OPEN
+conversions.   Start can be called repeatedly once the ADC is OPEN. There must
+be an array for each of the channels that ADC OPEN was given.
 'Cxmin' and 'Cxmax' will scale the readings.  For example, C1min=200 and
 C1max=100 will create values ranging from 200 to 100 for equivalent voltages
 of 0 - 3.3.  If the scaling is not used the results are returned as a voltage
@@ -1956,6 +1957,11 @@ CLEAR
 
 Delete all variables and recover the memory used by them.
 See ERASE for deleting specific array variables.
+In a program the loops that it is used in go on, but a FOR loop has lost its
+variable: its NEXT is an error, and EXIT FOR leaves it.
+CLEAR cannot be used while something in the background still uses a variable
+of the program (see ERASE). At the command prompt CLEAR first turns off
+KEYPAD, IR and MATH PID.
 
 See also: ERASE
 
@@ -2170,10 +2176,18 @@ CONTINUE
 
 Resume running a program that has been stopped by an END statement, an error,
 or CTRL-C.  The program will restart with the next statement following the
-previous stopping point.
+previous stopping point. Commands can be typed at the prompt first, for
+example to print a variable or to change it.
 Note that it is not always possible to resume the program correctly - this
 particularly applies to complex programs with graphics, nested loops and/or
 nested subroutines and functions.
+The error is "Cannot continue" when the program has been changed or another
+one loaded, and after anything that clears the variables: CLEAR, EDIT without
+FILE, FILES without #, LOAD CONTEXT and SAVE CONTEXT CLEAR. It is also the
+error if the program stopped in a subroutine and a subroutine has been called
+at the prompt since, because the local variables of the one that stopped have
+then gone, and if it stopped in a function, or in a subroutine that a function
+had called.
 
 ~CONTINUE DO
 CONTINUE DO
@@ -2182,6 +2196,7 @@ CONTINUE FOR
 
 Skip to the end of a DO/LOOP or a FOR/NEXT loop.  The loop condition will then
 be tested and if still valid the loop will continue with the next iteration.
+The loop must be in the same subroutine or function as the command.
 
 ~CONTINUE FOR
 CONTINUE FOR
@@ -2377,7 +2392,7 @@ DATE$="YYYY/MM/DD"
 
 Set the date of the internal clock/calendar.  The date given is the local date
 (see OPTION TIMEZONE).
-DD, MM and YY are numbers, for example:   DATE$ = "28-7-2014"
+DD, MM and YY are numbers, for example:   DATE$ = "28-7-2014"   A date that does not exist, such as "31-04-2026", is an error.
 With OPTION RTC AUTO ENABLE the PicoMite firmware starts with the DATE$
 programmed in RTC. Without OPTION RTC AUTO ENABLE the PicoMite firmware starts
 with the date set to "01-01-2024" on power up.
@@ -2407,7 +2422,7 @@ Returns the day of the week for a given date as a string.  For example,
 "Monday", "Tuesday" etc.
 'date$' is a string and its format can be DD-MM-YY or DD-MM-YYYY or
 YYYY-MM-DD.  You can also use NOW to get the day for the current date, eg,
-PRINT DAY$(NOW)
+PRINT DAY$(NOW). A date that does not exist is an error.
 
 ~DEFINEFONT
 DEFINEFONT #Nbr
@@ -2767,7 +2782,7 @@ keyword act exactly the same as other string arrays.  This keyword can also be
 used with non-array string variables but it will not save any memory.
 In the above example you can also use the Microsoft syntax of specifying the
 type after the length qualifier.  For example:
-  DIM s(5, 10) LENGTH 20 AS STRING
+  DIM s(5, 10) LENGTH 20 AS STRING   or   DIM s(5, 10) AS STRING LENGTH 20
 The length parameter can be used for simple (non arrayed) strings with the
 following limitations, For the RP2040, if length is greater than 9 it will be
 ignored and the default 255 bytes allocated. For the RP2350, if the length is
@@ -3424,13 +3439,15 @@ to be edited without corruption during the tokenising process that happens
 when stored to flash.
 EDIT and EDIT fname$ can only be invoked at the command prompt.
 If you wish to edit a file in a program you can use the EDIT FILE fname$
-command. The command must be used in the top level program and not from within
-a subroutine.
+command.
 EDIT FILE fname$ differs from EDIT fname$ in that it will automatically save
 the entire variable space to the A: drive and restores it on exit. The command
 will fail if there is not enough free space on the A: drive. In the case of an
 RP2350 with PSRAM the variable space will be saved to a reserved area in the
-PSRAM and the A: drive is not used.
+PSRAM and the A: drive is not used. It uses the same place as SAVE CONTEXT, so
+a context that was saved before it is lost, as it is after CHAIN. It cannot be
+used while something in the background, such as ADC, MATH PID or PIO DMA, uses
+a variable of the program, nor while a thread is running.
 See the chapter Full Screen Editor for details of how to use the editor.
 
 ~EDIT FILE
@@ -3554,7 +3571,7 @@ Returns the epoch number (number of seconds that have elapsed since midnight
 GMT on January 1, 1970) for the supplied DATETIME$ string.
 The format for DATETIME$ is "dd-mm-yyyy hh:mm:ss", "dd-mm-yy hh:mm:ss",  or
 "yyyy-mm-dd hh:mm:ss",. Use NOW to get the epoch number for the current date
-and time, i.e. PRINT EPOCH(NOW)
+and time, i.e. PRINT EPOCH(NOW). A date that does not exist is an error.
 EPOCH(NOW) is the number for the local date and time.  EPOCH(UTC) is the
 number for the current date and time in UTC, which is "Unix time"; the two
 differ by the time zone (see OPTION TIMEZONE).
@@ -3570,6 +3587,11 @@ Use CLEAR to delete all variables at the same time (including arrays).
 ERASE cannot be used in a FUNCTION, or in a SUB that a FUNCTION calls.  A SUB
 cannot erase a variable that was given to it, or to a SUB that called it, as
 an argument.
+A variable that something still uses in the background cannot be erased, for
+example the arrays of PLAY ARRAY or a sound table, the variables of KEYPAD and
+IR, the arrays of ADC, MATH PID and PIO DMA, the list of a GUI LISTBOX, or the
+buffer of a WEB TCP client. The error is "X is in use by KEYPAD", with the
+names of the variable and of the command. Stop or close it first.
 
 ~ERROR
 ERROR [error_msg$]
@@ -3637,7 +3659,8 @@ EXIT FUNCTION
 EXIT SUB
 
 EXIT DO provides an early exit from a DO..LOOP
-EXIT FOR provides an early exit from a FOR..NEXT loop.
+EXIT FOR provides an early exit from a FOR..NEXT loop. The loop that EXIT DO
+or EXIT FOR leaves must be in the same subroutine or function as the command.
 EXIT FUNCTION provides an early exit from a defined function.
 EXIT SUB provides an early exit from a defined subroutine.
 The old standard of EXIT on its own (exit a do loop) is also supported.
@@ -3703,6 +3726,9 @@ NOT PICOMITEMIN FILES #nbr sends the listing to the serial port or file opened
 as 'nbr'.  The entries are then listed in the order they are stored in the
 directory, and 'sort' cannot be used.  At the command prompt FILES on its own
 clears the variables and closes any open files; FILES #nbr does neither.
+In a program FILES leaves the variables, the open files and the sound as they
+are. It needs about 2 KB of free memory, and is slower with a large directory
+when little is free.
 
 ~FILL
 FILL x, y, fillcolour [,bordercolour]
@@ -6890,7 +6916,7 @@ Example: With a keypad consisting of 3 columns and 4 rows (ie, 123 / 456 / 789
 right, then the 4 rows from top to bottom to GP4 to GP7.
 The program could be:
   OPTION BASE 1
-  DIM keymap(3,4)=(1,4,7,10, 4,5,6,0, 3,6,9,11)
+  DIM keymap(3,4)=(1,4,7,10, 2,5,8,0, 3,6,9,11)
   KEYPAD keymap(), keyret, myint, GP1, 3, GP4, 4
   DO
   ' main program processing loop
@@ -7405,6 +7431,26 @@ LOAD CONTEXT [KEEP]
 Restores the variable space to the previously saved state and optionally
 preserves the stored variables to allow a second LOAD if required.
 LOAD CONTEXT cannot be used in a FUNCTION, or in a SUB that a FUNCTION calls.
+Only the program's own variables and structure types come back. Everything
+else stays as it is now: open files, serial ports, sprites and BLIT buffers, a
+database, fonts and so on. The program goes on with the statement after LOAD
+CONTEXT, in the subroutine and the loops that it is in now. A variable that
+counts a FOR loop gets back the value that it had at the SAVE CONTEXT, as any
+other does.
+If LOAD CONTEXT is used in another subroutine than the SAVE CONTEXT, that
+subroutine's own local variables and parameters are gone after it. The local
+variables of a subroutine that was running at the SAVE CONTEXT come back only
+if it is still running.
+If something was opened or created since the SAVE CONTEXT, and its memory is
+now where a variable was, the error is "Close what was opened after SAVE
+CONTEXT first" and nothing has changed. Close a file or a serial port, or
+delete a sprite, for example, and use LOAD CONTEXT again. This can only happen
+after SAVE CONTEXT CLEAR, or if variables were erased. The error is "There is
+no saved context" if nothing has been saved, or if it was saved by another
+version of the firmware. A sound that is playing is stopped.
+The contents of arrays that are in PSRAM are not saved, only where they are:
+after SAVE CONTEXT CLEAR they are as they were, but what has been written to
+them after a SAVE CONTEXT without CLEAR stays.
 See also SAVE CONTEXT
 
 See also: SAVE CONTEXT
@@ -14491,6 +14537,8 @@ allocated to the original array is freed as the command exits.
 REDIM cannot be used in a FUNCTION, or in a SUB that a FUNCTION calls.  A SUB
 cannot resize an array that was given to it, or to a SUB that called it, as an
 argument, whether the whole array or one element.
+An array that something still uses in the background cannot be resized (see
+ERASE).
 
 ~REFRESH
 REFRESH
@@ -14727,8 +14775,7 @@ Described with the rest of its family:  HELP SAVE IMAGE
 ~SAVE CONTEXT
 SAVE CONTEXT [CLEAR]
 
-Saves the variable space and optionally clears it - command should be used in
-top level program and not from within a subroutine. This saves the entire
+Saves the variable space and optionally clears it. This saves the entire
 variable space to the A: drive. The command will fail if there is not enough
 free space on the A: drive. In the case of an RP2350 with PSRAM the variable
 space will be saved to a reserved area in the PSRAM and the A: drive is not
@@ -14737,6 +14784,9 @@ memory was full are saved too; in the rare case that there are too many of
 them the command fails with "Not enough room to save the context".
 SAVE CONTEXT CLEAR cannot be used in a FUNCTION, or in a SUB that a FUNCTION
 calls.
+SAVE CONTEXT CLEAR deletes the variables only: the loops and the subroutine
+that it is used in go on. It cannot be used while something in the background
+still uses a variable of the program (see ERASE).
 See also LOAD CONTEXT
 
 See also: LOAD CONTEXT
