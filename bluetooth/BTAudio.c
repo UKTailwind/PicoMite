@@ -1904,7 +1904,7 @@ void cmd_bluetooth(void)
     unsigned char *tp;
 #ifdef PICOMITEPC3
     if (!btc_available())
-        error("Bluetooth is off (OPTION RADIO)");
+        error(Option.Radio & RADIO_BT_OFF ? "Bluetooth is off (OPTION RADIO)" : "Bluetooth not available");
 #endif
     if ((tp = checkstring(cmdline, (unsigned char *)"SCAN")))
         bta_scan(tp);

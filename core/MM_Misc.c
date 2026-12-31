@@ -7981,7 +7981,7 @@ void MIPS16 cmd_option(void)
                 idle = getint(p, 0, 250);
 #ifdef PICOMITEPC3
             if (!btc_available())
-                error("Bluetooth is off (OPTION RADIO)");
+                error(Option.Radio & RADIO_BT_OFF ? "Bluetooth is off (OPTION RADIO)" : "Bluetooth not available");
 #endif
             if (AUDIO_BLUETOOTH)
             { /* already the output: just the timeout changes, no restart */
