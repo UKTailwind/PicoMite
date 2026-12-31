@@ -70,7 +70,8 @@ void ThreadDelay(int ms);                           // a wait in a command that 
    the first time it is asked at a shallower depth, which only happens once the call is over. */
 extern int ThreadHoldDepth;
 #define THREAD_HOLD_BEGIN() int threadhold_ = ThreadHoldDepth; if(ExecDepth + 1 < ThreadHoldDepth) ThreadHoldDepth = ExecDepth + 1
-#define THREAD_HOLD_END() ThreadHoldDepth = threadhold_
+#define THREAD_HOLD_END() ThreadHoldEnd(threadhold_)
+void ThreadHoldEnd(int depth);
 void cmd_thread(void);
 void ThreadSchedule(void);                          // the statement tail's call: another thread's turn (check_interrupt)
 void ThreadSleepUntil(long long t);                 // PAUSE: the other threads run until the microsecond clock reads t

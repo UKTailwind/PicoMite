@@ -43,11 +43,15 @@ static const uint8_t telnet_init_options[] =
 
         0};
 
+/* A telnet connection's callbacks are given its own place in client_pcb[] (starttelnet), not the server's block: telnet_pcb_no
+   is the newest client's, and an older connection that failed late (its acknowledgements never came) had the new client
+   forgotten in its place. That one was sent nothing more, and the old place kept a connection lwIP had freed. */
+#define TELNET_SLOT(arg) ((int)((struct tcp_pcb **)(arg) - TCPstate->client_pcb))
+
 static err_t tcp_telnet_sent(void *arg, struct tcp_pcb *tpcb, u16_t len)
 {
-        TCP_SERVER_T *state = (TCP_SERVER_T *)arg;
-        //    DEBUG_printf("telnet_server_sent %u\n", len);
-        state->sent_len[state->telnet_pcb_no] = len;
+        if (arg)
+                TCPstate->sent_len[TELNET_SLOT(arg)] = len;
         return ERR_OK;
 }
 void TelnetPutCommand(int command, int option)
@@ -65,8 +69,8 @@ void TelnetPutCommand(int command, int option)
 void __not_in_flash_func(TelnetPutC)(int c, int flush)
 {
         TCP_SERVER_T *state = (TCP_SERVER_T *)TCPstate;
-        if (state->telnet_pcb_no == 99 || !WIFIconnected)
-                return;
+        if (state == NULL || state->telnet_pcb_no == 99 || !WIFIconnected) // (NULL: the server has not been started, as while
+                return;                                                    // "WiFi connected" is printed, or had no memory)
         if (!(flush == -1))
         {
                 Telnetbuff[Telnetpos] = c;
@@ -102,14 +106,8 @@ err_t tcp_telnet_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
         //        int pcb=state->telnet_pcb_no;
         if (!p)
         { // the client has closed: close our side too and free its slot
-                TCP_SERVER_T *state = (TCP_SERVER_T *)arg;
-                for (int i = 0; state && i < MaxPcb; i++)
-                        if (state->client_pcb[i] == tpcb)
-                        {
-                                if (i == state->telnet_pcb_no)
-                                        state->telnet_pcb_no = 99;
-                                return tcp_server_close(state, i); // ERR_ABRT if it had to abort the pcb
-                        }
+                if (arg && *(struct tcp_pcb **)arg == tpcb)
+                        return tcp_server_close(TCPstate, TELNET_SLOT(arg)); // ERR_ABRT if it had to abort the pcb
                 return ERR_OK;
         }
         //        cyw43_arch_lwip_check();
@@ -184,17 +182,12 @@ err_t tcp_telnet_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err
 
 void tcp_telnet_err(void *arg, err_t err)
 {
-        TCP_SERVER_T *state = (TCP_SERVER_T *)arg;
-        //    if (err != ERR_ABRT) {
-        //        char buff[STRINGSIZE]={0};
-        //        DEBUG_printf("Telnet disconnected %d\r\n", err);
-        if (!state)
+        if (!arg)
                 return;
-        tcp_server_forget(state, state->telnet_pcb_no); // the pcb is freed or about to be: forget it, never close it
-        state->telnet_pcb_no = 99;
-        //        if(!CurrentLinePtr) longjmp(mark, 1);
-        //        else longjmp(ErrNext,1) ;
-        //    }
+        int pcb = TELNET_SLOT(arg);
+        tcp_server_forget(TCPstate, pcb); // the pcb is freed or about to be: forget it, never close it
+        if (pcb == TCPstate->telnet_pcb_no)
+                TCPstate->telnet_pcb_no = 99;
 }
 
 /*static err_t tcp_telnet_poll(void *arg, struct tcp_pcb *tpcb) {
@@ -208,20 +201,22 @@ void tcp_telnet_err(void *arg, err_t err)
         return tcp_server_close(argstate->telnet_pcb_no); // no activity so close the connection
 }*/
 
-void starttelnet(struct tcp_pcb *client_pcb, int pcb, void *arg)
+// the accept callback's: ERR_ABRT if the connection had to be aborted, which lwIP must then not touch again
+err_t starttelnet(struct tcp_pcb *client_pcb, int pcb, void *arg)
 {
         TCP_SERVER_T *state = (TCP_SERVER_T *)arg;
-        //        DEBUG_printf("Telnet Client connected %x on pcb %d\r\n",(uint32_t)client_pcb,pcb);
-        tcp_arg(client_pcb, state);
+        /* The console is the newest client's. The one before it is closed (it was left open, sent nothing more, until the
+           next RUN closed it, and got nothing back when the newer one left) */
+        if (state->telnet_pcb_no != 99)
+                tcp_server_close(state, state->telnet_pcb_no);
+        tcp_arg(client_pcb, &state->client_pcb[pcb]); // (TELNET_SLOT)
         tcp_sent(client_pcb, tcp_telnet_sent);
         tcp_recv(client_pcb, tcp_telnet_recv);
         tcp_err(client_pcb, tcp_telnet_err);
         state->telnet_pcb_no = pcb;
         state->keepalive[pcb] = 1;
         telnet_iac = 0;
+        Telnetpos = 0; // (what the last client was not sent is not this one's)
         err_t err = tcp_write(client_pcb, telnet_init_options, sizeof(telnet_init_options), 0);
-        if (err != ERR_OK)
-        {
-                tcp_server_close(state, pcb);
-        }
+        return err == ERR_OK ? ERR_OK : tcp_server_close(state, pcb);
 }

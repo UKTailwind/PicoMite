@@ -124,7 +124,7 @@ struct s_thread {
     char *profline;                                                 // OPTION PROFILING: the line it was running (ProfileSwitch)
     unsigned char doing;                                            // in PAUSE (1) or THREAD WAIT or LOCK (2): for the list, while
                                                                     // it is the one running (its state is then T_READY)
-    unsigned char deaf;                                             // in a wait that takes no interrupt (Deaf)
+    unsigned char deaf;                                             // in a wait that takes no interrupt (Deaf); 2: for a frame
     unsigned char prio;                                             // THREAD PRIORITY: the time slices in its turn (Turn)
     unsigned char *ifresume;                                        // the IF that an interrupt cut short (IfResume, Commands.c)
     int pauseint, waitresume;                                       // PAUSE's and THREAD WAIT's state for an interrupt that
@@ -181,6 +181,7 @@ static int RotLast = 0;                                             // the threa
 static struct s_thread *Handed = NULL;                              // switched to for its interrupt routine alone, and
 static struct s_thread *GiveBack = NULL, *GiveBackTo = NULL;        // the thread whose turn that cut: it has the rest of
 static int GiveBackLeft = 0;                                        // it (GiveBackLeft ticks) when the routine ends (#167)
+static int NetDepth[2];                                             // the ExecDepth of the command that NetBusy is for
 static int NetOwner[2], NetBusy[2];                                 // [0] the network, [1] Bluetooth: the thread it belongs to
                                                                     // and the thread in a command of it, + 1; 0 none
 static const char *const NetName[2] = {"The network", "Bluetooth"};
@@ -574,6 +575,7 @@ static void ThreadsOff(void) {
     FreeMemory(Thr[0]);
     Thr[0] = Cur = NULL;
     Stopping = 0;
+    ThreadFrameWaiters = 0;
     ThreadSliceLeft = 0;
     ThreadWakeMs = 0;
     RotLast = 0;
@@ -596,14 +598,10 @@ static void StackReport(struct s_thread *t) {
 #endif
 
 static void ThreadReap(void) {
-    int i, any = 0;
+    int i, any = 0, over = 0;
     for(i = 1; i <= MAXTHREADS; i++)
         if(Thr[i] != NULL && Thr[i]->state == T_DONE) {
-            if(*(uint32_t *)Thr[i]->stack != STACK_MARK) {          // its stack went past its guard
-                int n = i;
-                Thr[i]->state = T_FREE;                             // (not reported twice)
-                error("Thread % overflowed its stack", n);
-            }
+            if(*(uint32_t *)Thr[i]->stack != STACK_MARK) over = i;  // its stack went past its guard (said below)
             STACK_REPORT(Thr[i]);
             FreeMemory(Thr[i]->stack);
             if(Thr[i]->tknbuf != NULL) FreeMemory(Thr[i]->tknbuf);
@@ -614,6 +612,7 @@ static void ThreadReap(void) {
     if(!any) return;
     MainLimit();
     if(ThreadCount == 0 && Cur == Thr[0]) ThreadsOff();
+    if(over) error("Thread % overflowed its stack", over);          // (once its blocks are free: the error can be skipped)
 }
 
 // what a thread waits for is so: the lock is free, the thread has ended, the flag is set
@@ -630,6 +629,19 @@ static void Resignal(void) {
     if(!Deferred) return;
     Deferred = 0;
     IntSignal();
+}
+
+// THREAD_HOLD_END: the BASIC a CSUB or a module ran is over. An interrupt that came due in it for another thread was held
+// back, and is looked for again here: nothing else need happen for a while, with that thread in a long PAUSE
+void ThreadHoldEnd(int depth) {
+    ThreadHoldDepth = depth;
+    if(depth == INT_MAX) Resignal();
+}
+
+// t's record is about to be freed: a turn cut short for its interrupt, or its own, is not gone back to (ThreadIntHere)
+static void GiveUp(struct s_thread *t) {
+    if(t == Handed) Handed = GiveBack = GiveBackTo = NULL;
+    if(t == GiveBack || t == GiveBackTo) GiveBack = GiveBackTo = NULL;
 }
 
 // a thread has ended: its locks are free, and its hold is over
@@ -650,8 +662,16 @@ static void Disown(int id) {
 // The running thread goes into (1) or comes out of (0) a wait that takes no interrupt: INPUT, a frame wait, SYNC. Into
 // it, it looks once for the other threads' interrupts, since no statement tail may run until one of them does (a
 // thread in THREAD WAIT FLAG while the main program is in INPUT); out of it, its own that waited are looked for again.
+/* The last thread can end during any wait: the main program's record is freed then (ThreadsOff) and Cur is NULL when the
+   wait's switch returns. Nothing is written through it, and no interrupt is taken for another thread: there is none, and
+   the main program takes its own at the next statement tail. (Taken here it was handed to nobody and lost: with a thread
+   that ends during each FRAMEBUFFER WAIT, every one of a SETTICK's.) */
 static void ScanForOthers(void);
 static void Deaf(int on) {
+    if(Cur == NULL) {
+        if(!on) Resignal();
+        return;
+    }
     Cur->deaf = on;
     if(on) ScanForOthers();
     else Resignal();
@@ -730,7 +750,7 @@ static void ArmWake(void) {
 // running from inside a CSUB or a module's call, a loadable program has the machine, the program is ending, or the
 // running thread is between THREAD HOLD and THREAD RELEASE
 static int Held(void) {
-    if(ExecDepth < ThreadHoldDepth) ThreadHoldDepth = INT_MAX;      // (a call that held has ended: Thread.h)
+    if(ExecDepth < ThreadHoldDepth) ThreadHoldEnd(INT_MAX);         // (a call that held has ended: Thread.h)
     return Stopping || InterruptReturn != NULL || LoaderActive || ThreadHoldDepth != INT_MAX || HoldCount;
 }
 
@@ -767,6 +787,7 @@ static void ThreadSwitchTo(struct s_thread *to) {
 __attribute__((noreturn)) static void ThreadFinish(void) {
     struct s_thread *old = Cur, *to;
     old->state = T_DONE;
+    GiveUp(old);
     ThreadCount--;
     Disown(old->id);
     ScrewUpTimer = 0;
@@ -814,7 +835,7 @@ void ThreadSleepUntil(long long t) {
     Cur->state = T_SLEEP;
     to = NextReady();
     if(to != Cur) ThreadSwitchTo(to);
-    Cur->state = T_READY;
+    if(Cur != NULL) Cur->state = T_READY;                           // (NULL: the last thread has ended meanwhile, Deaf)
 }
 
 // the running thread waits: the others run until what it waits for is so, its time is up, or (the main program) an
@@ -827,7 +848,7 @@ static void WaitSwitch(int kind, int arg, long long limit) {
     Cur->state = T_WAIT;
     to = NextReady();
     if(to != Cur) ThreadSwitchTo(to);
-    Cur->state = T_READY;
+    if(Cur != NULL) Cur->state = T_READY;                           // (NULL: the last thread has ended meanwhile, Deaf)
 }
 
 /* THREAD LOCK and THREAD WAIT: the running thread waits until the thing is so (1), or for us microseconds (0); no
@@ -855,7 +876,7 @@ static int WaitAgain(void) {
 static int WaitFor(int kind, int arg, long long us, char *token) {
     if(WaitOver(kind, arg)) return 1;
     if(InterruptReturn != NULL) error("Cannot wait in an interrupt routine");
-    if(ExecDepth < ThreadHoldDepth) ThreadHoldDepth = INT_MAX;      // (a call that held has ended: as Held)
+    if(ExecDepth < ThreadHoldDepth) ThreadHoldEnd(INT_MAX);         // (a call that held has ended: as Held)
     if(HoldCount || ThreadHoldDepth != INT_MAX) error("Cannot wait while the threads are held");
     if(us != SAMETIME) WaitLimit = us < 0 ? NOLIMIT : time_us_64() + us;
     if(Cur != NULL) {                                               // (for the list after Ctrl-C, while this one runs)
@@ -928,9 +949,15 @@ void ThreadFrameWait(void) {
         Cur->warg = (int)f;
         Cur->wake = NOLIMIT;
         Cur->state = T_WAIT;
+        Cur->deaf = 2;                                              // (counted: an error or THREAD STOP counts it out)
         ThreadFrameWaiters++;
         to = NextReady();
         if(to != Cur) ThreadSwitchTo(to);
+        if(Cur == NULL) {                                           // the last thread has ended meanwhile: the rest of the
+            Deaf(0);                                                // frame is waited for alone
+            while(FrameCount == f) CheckAbort();
+            return;
+        }
         ThreadFrameWaiters--;
         Cur->state = T_READY;
         Deaf(0);
@@ -968,20 +995,27 @@ int ThreadNetEnter(int k) {
         if(NetOwner[k] && NetOwner[k] != me) error("$ belongs to thread %", NetName[k], NetOwner[k] - 1);
     }
     if(me != 1 && NetOwner[k] == 0) NetOwner[k] = me;               // (the first thread other than the main program)
-    NetBusy[k] = me;
+    if(NetBusy[k] != me) NetDepth[k] = ExecDepth;                   // (it is already in a FUNCTION that a WEB command's
+    NetBusy[k] = me;                                                // argument calls: the network is that command's)
     return 1;
 }
 
+// Cur is NULL if the last thread ended during the main program's command, which is over all the same: left as busy, the
+// next thread's WEB command waited for the main program for ever. Deeper than that command nothing is over: a WEB command,
+// or an error skipped, in a FUNCTION its argument calls
 void ThreadNetLeave(int k) {
-    if(Cur != NULL && NetBusy[k] == Cur->id + 1) NetBusy[k] = 0;
+    if(NetBusy[k] == (Cur == NULL ? 0 : Cur->id) + 1 && ExecDepth <= NetDepth[k]) NetBusy[k] = 0;
 }
 
-// error(), before it leaves the command: the network's or Bluetooth's command over, if this thread was in one
+// error(), before it leaves the command: the network's or Bluetooth's command over, if this thread was in one, and its
+// wait (an error in a wait, skipped, left it taking no interrupt from then on)
 void ThreadErrorRelease(void) {
     int k;
+    for(k = 0; k < 2; k++) ThreadNetLeave(k);
     if(Cur == NULL) return;
-    for(k = 0; k < 2; k++)
-        if(NetBusy[k] == Cur->id + 1) NetBusy[k] = 0;
+    if(Cur->state == T_SLEEP || Cur->state == T_WAIT) Cur->state = T_READY;
+    if(Cur->deaf == 2) ThreadFrameWaiters--;
+    if(Cur->deaf) Deaf(0);
 }
 
 /* A command's own wait of ms milliseconds (TEMPR's conversion): the other threads run meanwhile. No interrupt is
@@ -1582,10 +1616,10 @@ static void ThreadStop(int n) {
     g_LocalIndex = 0;
     ClearTempMemory();
     ContextLoad(Cur);
-    if(t->state == T_WAIT && t->wkind == W_FRAME) ThreadFrameWaiters--;
+    if(t->deaf == 2) ThreadFrameWaiters--;                          // (in a frame wait)
     t->state = T_DONE;
-    if(t == GiveBack || t == GiveBackTo) GiveBack = GiveBackTo = NULL;   // (a routine stopped the thread whose turn it cut:
-    ThreadCount--;                                                  // its record is freed below, and nobody has the rest)
+    GiveUp(t);                                                      // (a routine can stop the thread whose turn it cut)
+    ThreadCount--;
     Disown(n);
     ThreadReap();
 }

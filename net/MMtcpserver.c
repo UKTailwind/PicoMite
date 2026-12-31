@@ -119,6 +119,7 @@ void tcp_server_forget(TCP_SERVER_T *state, int pcb)
         state->recv_len[pcb] = 0;
         state->client_pcb[pcb] = NULL;
         FreeMemorySafe((void **)&state->buffer_recv[pcb]);
+        state->inttrig[pcb] = 0; // (its request went with it: the next client here has made none yet)
 }
 
 static err_t tcp_server_result(void *arg, int status)
@@ -212,6 +213,7 @@ err_t tcp_server_send_data(void *arg, struct tcp_pcb *tpcb, int pcb)
            the other connections. Inside lwIP's callback (WebInCallback) a refusal is final: a poll there would run lwIP
            again inside itself. */
         const int telnet = pcb == state->telnet_pcb_no, most = telnet ? 6 : 4;
+        const uint16_t client = state->connection[pcb];
         uint64_t limit = time_us_64() + 5000000;
         for (;;)
         {
@@ -230,7 +232,7 @@ err_t tcp_server_send_data(void *arg, struct tcp_pcb *tpcb, int pcb)
                         requests_wait(state);
                         CheckAbort();
                 }
-                if (state->client_pcb[pcb] != tpcb || (!telnet && !tcp_answering(state, pcb)))
+                if (state->client_pcb[pcb] != tpcb || state->connection[pcb] != client || (!telnet && !tcp_answering(state, pcb)))
                         return ERR_OK; // reset or aborted while we waited: tpcb is freed, or already the next client's
         }
         state->pcbopentime[pcb] = time_us_64();
@@ -446,8 +448,7 @@ static err_t tcp_server_accept(void *arg, struct tcp_pcb *client_pcb, err_t err)
 
         if (client_pcb->local_port == 23 && Option.Telnet)
         {
-                starttelnet(client_pcb, pcb, arg);
-                return ERR_OK;
+                return starttelnet(client_pcb, pcb, arg);
         }
         else if (client_pcb->local_port == TCP_PORT && TCP_PORT)
         {

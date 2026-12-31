@@ -289,7 +289,7 @@ void BootNTP(void)
     extern uint32_t DefinedSubFunMem;
     jmp_buf save;
     char msg[MAXERRMSG];
-    int skip = OptionErrorSkip, en = MMerrno, quiet = optionsuppressstatus;
+    int skip = OptionErrorSkip, en = MMerrno, quiet = optionsuppressstatus, depth = ExecDepth;
     uint32_t sub = DefinedSubFunMem;
     volatile int failed = 0;
     memcpy(save, ErrNext, sizeof(jmp_buf));
@@ -297,10 +297,12 @@ void BootNTP(void)
     OptionErrorSkip = 1;
     DefinedSubFunMem = 0;
     optionsuppressstatus = 1;
+    ExecDepth = depth + 1; // (deeper than the WEB command that waits for the join: a failure here does not end that)
     if (setjmp(ErrNext) == 0)
         NtpSetClock(5000);
     else
         failed = 1;
+    ExecDepth = depth;
     memcpy(ErrNext, save, sizeof(jmp_buf));
     optionsuppressstatus = quiet;
     if (failed)
