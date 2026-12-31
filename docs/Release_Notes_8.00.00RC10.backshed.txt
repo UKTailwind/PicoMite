@@ -1,0 +1,302 @@
+[CENTER][SIZE=5][COLOR=BLUE][B]PicoMite: MMBasic 8.00.00RC10 (release candidate) release notes[/B][/COLOR][/SIZE][/CENTER]
+[I]31 December 2026. Compared with 8.00.00RC9, the last version released.[/I]
+
+This is the ninth published release candidate of MMBasic 8.00 for the PicoMite (release candidate 4 was not published). Please report problems on the Back Shed forum.
+
+[B]The firmware, the manuals and the programs:[/B] https://github.com/UKTailwind/PicoMite/releases/tag/PicoMite-V8.00.00RC10
+
+There are 21 firmware files, each as a .uf2 for the BOOTSEL drive and a .bin for a debug probe:
+
+• [B]RP2040:[/B] PicoMiteRP2040, PicoMiteRP2040MIN, PicoMiteRP2040USB, PicoMiteRP2040VGA, PicoMiteRP2040VGAUSB, WebMiteRP2040.
+• [B]RP2350:[/B] PicoMiteRP2350, PicoMiteRP2350USB, PicoMiteRP2350VGA, PicoMiteRP2350VGAUSB, PicoMiteRP2350BT, PicoMiteRP2350BTH, WebMiteRP2350, WebMiteRP2350USB, PicoMiteHDMI, PicoMiteHDMIUSB, PicoMiteHDMIWEB, PicoMiteHDMIUSBWEB, PicoMiteHDMIBTH, PicoMitePC3, PicoMitePicoCalc.
+
+8.00.00RC10 brings:
+
+• [B]Every fault that we knew of is corrected.[/B] A list was kept of them, those reported on GitHub (issues 191 to 194) and on the forum among them, and more were found while working through it. Most are old, and are in 8.00.00RC9 and the versions before it.
+• [B]Right results when an argument is worked out with a function,[/B] with joined strings or with a FUNCTION of the program's own. FORMAT$, INSTR, ON ERROR SKIP and many others could go wrong.
+• [B]Printing on a network printer.[/B] A program opens "LPT1:" as it opens a file, and what it writes there is printed when it closes it.
+• [B]TrueType fonts,[/B] the .ttf files that a PC uses, for TEXT, FONT, PRINT and the GUI controls: any size from 6 to 250 pixels, with smooth edges.
+• [B]LOAD FONT[/B] makes a font from a file font 8, as on the Colour Maximite 2.
+• [B]More programs:[/B] a Game Boy and Game Boy Color emulator, a ZX81 and ZX80 emulator, and the printing program.
+• [B]A web server that goes on,[/B] when a request is not answered or an answer is long, and [B]a Wi-Fi network that is joined again by itself[/B] when it has been lost.
+• [B]SAVE CONTEXT and LOAD CONTEXT[/B] bring back your program's variables and leave everything else alone, and FILES in a program no longer disturbs it.
+
+A few programs may need a change: see What behaves differently.
+
+
+[SIZE=4][COLOR=BLUE][B]Before you update[/B][/COLOR][/SIZE]
+[B]From 8.00.00RC7, RC8 or RC9 nothing resets:[/B] every build keeps its options, flash slots, saved variables, programs and A: drive. A context that an earlier version saved with SAVE CONTEXT cannot be loaded.
+
+[B]From 8.00.00RC5 or RC6, six builds reset at their first boot of this one,[/B] as they did with 8.00.00RC7: the WebMiteRP2040, WebMiteRP2350, PicoMiteHDMIWEB, PicoMitePicoCalc, PicoMiteHDMIBTH and PicoMiteRP2350USB. Their options return to their defaults, and the flash slots, saved variables and program memory are cleared. The A: drive is cleared too, except on an RP2350 board with 16MB of flash. Save what you need first:
+
+[CODE]OPTION LIST
+OPTION DISK SAVE "B:/myoptions"[/CODE]
+
+and copy the files off A:. Then write the firmware, and, on a board with an SD card:
+
+[CODE]OPTION DISK LOAD "B:/myoptions"[/CODE]
+
+On the PicoMiteRP2350USB, programs saved before 8.00.00RC7 must also be loaded again from their .bas files. The other builds keep everything.
+
+[B]From earlier versions:[/B] read the boxes at the top of V8.00.00_release_notes.md first, which is posted with this release: coming from release candidate 3 or earlier, programs saved on some builds must be loaded again, and coming from V7.00.00 every build resets.
+
+[B]If you use HELP,[/B] copy the new help file over the old one: help.txt, helpmin.txt or helptiny.txt, whichever you have, as help.txt.
+
+[B]To print, or to use TrueType fonts,[/B] copy the printer and ttf folders of the new programs zip to the SD card, as B:/printer and B:/ttf. The programs of 8.00.00RC9's zip run as they are.
+
+[B]The USB Wi-Fi adapter's firmware is version 0.8.[/B] With the earlier ones a web server could be out of reach for up to two minutes after a restart, and a network that vanished was not always reported, so that it is joined again. An adapter with an earlier version goes on working. To load 0.8 on one that you have already, hold down its BOOTSEL button while you plug it into a PC, and copy usbwifi_adapter_picow_v0.8.uf2 (a Pico W) or usbwifi_adapter_pico2w_v0.8.uf2 (a Pico 2 W) to the drive that appears.
+
+
+[SIZE=4][COLOR=BLUE][B]What is new[/B][/COLOR][/SIZE]
+[SIZE=3][B]OPEN "LPT1:": printing from a BASIC program[/B][/SIZE]
+[CODE]OPEN "LPT1:" FOR OUTPUT AS #1
+PRINT #1, "Temperature: "; t
+LIST PINS #1
+CLOSE #1[/CODE]
+
+• [B]It is in[/B] the PicoMitePC3, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB. It needs PSRAM, Wi-Fi (OPTION WIFI) and the printer folder of the programs zip on A: or B:.
+• [B]Set the printer's address once,[/B] with printer.app. Which printers can be used is under The programs, below:
+
+[CODE]RUN "B:/printer/printer.app", "-a 192.168.1.20"[/CODE]
+
+• [B]CLOSE prints it.[/B] The program waits until the printer has everything, and then goes on. CLOSE stops any sound that is playing.
+• [B]If it cannot be printed[/B] the reason is shown and CLOSE gives an error. The text stays in printout.txt, beside printer.app.
+• [B]Nothing is printed without CLOSE,[/B] if the program ends or stops with an error for example.
+• [B]Options[/B] go after the colon: OPEN "LPT1:-d" FOR OUTPUT AS #1 prints on both sides of the paper, if the printer can, and "LPT1:-t My results" gives the pages a title.
+• [B]Only text[/B] can be written to it, 80 characters to a line. For a picture, or the screen, save it with SAVE IMAGE and give its name to printer.app.
+
+[SIZE=3][B]Listings to a file or the printer[/B][/SIZE]
+LIST OPTIONS, LIST VARIABLES, LIST COLLISIONS, LIST TYPE, LIST SYSTEM I2C, LIST COMMANDS, LIST FUNCTIONS and MEMORY take a file number, as LIST PINS #n and OPTION LIST #n did already. With one they do not stop at each page, and they work in a program without ALL. This is in every build but the PicoMiteRP2040MIN.
+
+[CODE]OPEN "B:/vars.txt" FOR OUTPUT AS #1
+LIST VARIABLES #1
+MEMORY #1
+CLOSE #1[/CODE]
+
+[SIZE=3][B]TrueType fonts[/B][/SIZE]
+[CODE]LOAD FONT "DejaVuSans", 10, 24
+TEXT 160, 100, "Hello", "CM", 10
+TEXT 160, 200, "Hello", "CM", 10, 60, RGB(yellow), -1[/CODE]
+
+• [B]LOAD FONT file$ [, [#]font [, size [, smooth]]][/B] loads a .ttf file as font 2 to 5 or 8 to 16.
+• [B]TEXT and FONT[/B] take the font's number, or its name in quotes. The size is 6 to 250 pixels, or 1 to 5 times the size it was loaded with. A background of -1 draws only the letters, with their edges mixed into the picture.
+• [B]PRINT and the GUI controls[/B] write with it after FONT. PRINT's commas still line up in columns.
+• [B]FONT CLOSE[/B] gives a font's memory back.
+• [B]MM.INFO(TEXT WIDTH text$, font, size)[/B] is how wide a text is, and [B]MM.INFO(TEXT FIT text$, pixels, font, size)[/B] how many of its characters go into a width. Both work with the built-in fonts too.
+• [B]Four free fonts[/B] are in the zip's ttf folder: DejaVu Sans, Sans Bold, Serif and Sans Mono. You can add your own .ttf files. OpenType fonts in .otf files cannot be used.
+• [B]The command prompt[/B] stays in the built-in fonts, and so does what is typed to INPUT.
+
+It is in the PicoMitePC3, PicoMiteHDMIUSB, PicoMiteHDMIUSBWEB, PicoMitePicoCalc and WebMiteRP2350USB, and needs PSRAM and the ttf folder on A: or B:. The more colours the screen has, the smoother the edges: on HDMI, MODE 4 is the best. RUN "B:/ttf/ttfdemo.bas" shows what it can do, and the App User Guide has a chapter on it.
+
+[SIZE=3][B]LOAD FONT with a .fnt file[/B][/SIZE]
+LOAD FONT file$ makes a font from a file font 8. It reads the Colour Maximite 2's font files, takes no program memory, and a program can load one after the other. The built-in font 8 is back when a program starts or is loaded. This is in every build but the PicoMiteRP2040MIN, which has no room for it.
+
+[SIZE=3][B]HELP[/B][/SIZE]
+The help files now have every form of every command in the User Manual. Only the first of the forms that the manual lists together was in them, so that GIT PUSH, PLAY RESUME and many others were missing. There are 1,582 entries, where there were 1,247.
+
+[SIZE=3][B]Loadable programs[/B][/SIZE]
+• [B]A program can save the screen,[/B] as SAVE PNG and SAVE IMAGE do, with the colours that it has set. This is gfx_save, for those who write them: the same service as on the Colour Maximite 2.
+
+
+[SIZE=4][COLOR=BLUE][B]Fixes[/B][/COLOR][/SIZE]
+[SIZE=3][B]An argument worked out with a function[/B][/SIZE]
+[B]Wrong results.[/B] Many commands and functions could go wrong when one of their arguments had a string function, joined strings or a FUNCTION of the program's own in it: FORMAT$(LEN(STR$(12345)), "%g") gave 12345, not 5. All of MMBasic was searched for faults of this kind, and those found are corrected:
+
+• [B]An empty or wrong string, or a wrong number,[/B] from FORMAT$, BIN2STR$, DATETIME$, DAY$, DIR$, INPUT$, JSON$, ABS, DISTANCE, MATH(C_MOD), MATH(C_PHASE), and MM.INFO with MODIFIED, PIN, THREAD ARG or VALID CPUSPEED.
+• [B]Memory spoilt, or a restart,[/B] from an array's name inside an index, such as a(BOUND(b())), and from POLYGON, LOAD JPG, SPRITE LOADBMP, BLIT LOADBMP, the LONGSTRING commands and an array's element as an SQL value.
+• [B]ON ERROR SKIP[/B] with an error in an argument of a call, when another of its arguments had called a FUNCTION first: the SUB that the program was in returned twice, and the variables could be cleared.
+• [B]A structure's member with an index,[/B] such as s(0).v(i), given to a SUB.
+• [B]A command whose own object is closed or replaced by a FUNCTION in its arguments,[/B] such as a sprite, a tilemap, a 3-D object, a frame, a GUI control, or an ADC, PIO or network connection: it could use memory that had been given back. Arguments are now worked out first.
+
+[B]A FUNCTION that was called more than once.[/B] It matters if the FUNCTION does something each time, such as counting or reading a serial port. READ a(NextOne()) called it twice, and so did many others: MID$( )= and BYTE( )=, INSTR, the graphics commands with an array's element, a BYVAL argument's index, the sizes in STATIC, TIME$ =, PLAY SOUND, and KILL and COPY with wildcards. PAUSE, CPU SLEEP, THREAD WAIT and THREAD LOCK called it again after every interrupt that came during the wait. Each argument is now worked out once.
+
+[B]A string that a FUNCTION changes in the same statement[/B] could give its new text, where a number gives its old value. Here Change$() sets s$ to "new" and returns "-end":
+
+[CODE]s$ = "old"
+PRINT s$ + Change$()     ' now prints old-end[/CODE]
+
+A string now keeps the text that it had when the statement reached it: in joins and comparisons, in INC and CASE, and in LEFT$, RIGHT$, MID$, INSTR and the like. A variable given to a SUB or FUNCTION without BYVAL is still the variable itself, so a change to it shows.
+
+[SIZE=3][B]The language[/B][/SIZE]
+• [B]EXIT FOR, EXIT DO, CONTINUE FOR and CONTINUE DO in a SUB or FUNCTION[/B] that has no such loop of its own ended, or went round, the loop of the program that had called it. See What behaves differently.
+• [B]A FOR loop that was left without its NEXT[/B] could run again when the program came back to the same FOR, or its NEXT could give "Cannot find a matching FOR".
+• [B]An array with the name of a command,[/B] such as box%(1) = 5, gave "Argument count" or another error, where a plain variable such as box% = 5 was all right. It works if the name has its type letter. DATA% = 5 and FLAGS%(1) = 5 were taken as the DATA and FLAGS commands without an error, and help = 5 as the HELP command.
+• [B]LIST and SAVE left out a LET that was needed:[/B] LET box(1) = 5 was listed as box(1) = 5, which is the BOX command when the program is read again.
+• [B]PAUSE between THEN and ELSE on one line,[/B] as in IF f() THEN PAUSE 300 ELSE PRINT "no", stopped the program with an error if an interrupt came during the pause. THREAD WAIT and others in that place did the same.
+• [B]ON n GOSUB[/B] to a line that is not there kept a place on the GOSUB stack.
+• [B]DIM s AS STRING LENGTH 10[/B] ignored the LENGTH, and s held 255 characters. [B]DIM a("x")[/B] was taken without an error.
+• [B]An element given for a SUB's array parameter,[/B] as in MySub a(3) for SUB MySub b(), kept the size of the whole array. BOUND was wrong, and the SUB could write past the array's end. A structure's number or string was taken for an array of structures.
+• [B]READ of a text that is longer than its string[/B] could restart the board. It now gives "String too long". [B]READ with OPTION ESCAPE[/B] read "\&41" as D, not A.
+• [B]MID$(s$, ...) = with a FUNCTION that makes s$ shorter[/B] restarted the board, and MID$(a$, 2) = a$ read what it had just written.
+• [B]ARRAY SET and ARRAY ADD[/B] of an element of the array being written, and ARRAY SET of a text that is longer than the array's LENGTH.
+• [B]LONGSTRING REPLACE, TRIM and MID,[/B] and LONGSTRING COPY, AES128 and BASE64 with the same array as source and destination.
+• [B]Numbers:[/B] STR$(-1E15) gave -10e+14, and 9.99999999999E20 was printed as 10e+20. -2^63 with a width given to STR$ came out wrong.
+• [B]DATE$, DAY$ and EPOCH[/B] took a date that does not exist, such as 31-04-2026.
+• [B]BASE64 DECODE[/B] took the ends of lines as data. [B]MATH SENSORFUSION MAHONY[/B] gave nothing more after one value that was not a number. [B]A CRC of an empty string[/B] was an error.
+• [B]STRUCT(FIND ...) with a pattern, and SQL(SELECT ...) into an array of structures,[/B] used more memory for every element or row, until there was none left.
+
+[SIZE=3][B]Memory[/B][/SIZE]
+• [B]After a "Stack overflow" error the board restarted[/B] at the next long number that it read or printed. This was on most builds.
+• [B]A file that could not be opened on the SD card[/B] cost 512 bytes of memory each time.
+• [B]ERASE, REDIM and CLEAR of a variable that something still uses,[/B] such as PLAY, ADC, IR, KEYPAD, MATH PID, PIO DMA or a GUI LISTBOX: it went on in memory that had been given back. They are now refused.
+• [B]ERASE of the variable that a running FOR counts in[/B] made the loop go on for ever.
+
+[SIZE=3][B]SAVE CONTEXT, LOAD CONTEXT, FILES and EDIT FILE[/B][/SIZE]
+LOAD CONTEXT put back all of the memory as it was at the SAVE CONTEXT, and not only the program's variables:
+
+• [B]Files, serial ports, sprites, BLIT buffers, databases and speech[/B] opened or made since then lost their memory to variables, or were put back as they had been. Now they stay as they are.
+• [B]LOAD CONTEXT in another SUB than the SAVE CONTEXT[/B] deleted every variable at the END SUB, and in a loop begun since then it ended in "Cannot find a matching FOR" or "No DO loop is in effect".
+• [B]FILES in a program[/B] used the same way to save its variables. It lost the TYPE definitions, stopped the sound, took 4 seconds on a board without PSRAM, and lost the variables if it was interrupted. It now needs none of this, and lists a directory of any size.
+• [B]EDIT FILE[/B] of a file that is too large lost the variables too, under ON ERROR SKIP.
+
+[SIZE=3][B]CONTINUE, the prompt and the editor[/B][/SIZE]
+• [B]CONTINUE did nothing[/B] after a command had been typed at the prompt, such as PRINT of a variable. With OPTION COMPILE ON it ran the statement in error again. A program in a flash or RAM slot went on without its labels and SUBs.
+• [B]MM.PROMPT:[/B] a SUB that prints a number, or a long line, could leave text in the command line or write past its end.
+• [B]The editor drew the screen shifted sideways[/B] after End on a line that is wider than the screen, followed by some other keys. Reported on the Back Shed forum.
+• [B]A mouse click in the editor[/B] after End on such a line put the cursor on the wrong character. Marking text there drew the other lines unscrolled.
+• [B]AUTOSAVE[/B] on the builds with WiFi kept 16 KB of memory until the next RUN.
+• [B]CPU RESTART,[/B] or an option that restarts the board, could cut off the last text on a serial console.
+
+[SIZE=3][B]Files and transfers[/B][/SIZE]
+• [B]An SD card on SPI that pauses for more than 0.1 second[/B] gave an error, and every later read of that file failed too. It now has a second. Reported on the Back Shed forum.
+• [B]TFTP[/B] refused every new transfer for two minutes after a lost or a wrong block, or reported a failure for a file that had arrived whole. A lost block is now sent again, and each transfer ends with one message.
+• [B]XMODEM[/B] that ended with an error left Ctrl-C off, and its file open.
+
+[SIZE=3][B]The web server and the network[/B][/SIZE]
+• [B]A program stopped with "No response to request from connection no. n"[/B] when it did not answer a request in time, and with it the web server. It is now a warning, and that connection is closed.
+• [B]Long answers were cut short[/B] on every build with WiFi: more than about 8.7 KB by WEB TCP SEND, or 7.3 KB by WEB TRANSMIT PAGE.
+• [B]WEB TRANSMIT FILE of a file that is not there[/B] could keep the client waiting for 5 seconds.
+• [B]After eight requests that nobody answered,[/B] every new client was kept out for up to half a minute.
+• [B]The rest of an answer[/B] could go to the next client, if the first left in the middle of it.
+• [B]An error in a page's {expression}[/B] left OPTION EXPLICIT off, and a page that sends another page in an expression was cut short.
+• [B]WEB TCP CLIENT STREAM and REQUEST[/B] sent their request about half a second late.
+• [B]Telnet:[/B] with two clients one after the other the console could be left with neither, and a new client was sent text meant for the last one.
+
+[SIZE=3][B]Threads[/B][/SIZE]
+• [B]Interrupts were lost[/B] when the last thread ended while the main program was in FRAMEBUFFER WAIT or TEMPR, and when an interrupt fell due while a module or a CSUB called a FUNCTION of the program.
+• [B]A WEB command waited for ever[/B] if the last thread before it had ended during a WEB command of the main program.
+• [B]Two WEB commands could run at once[/B] if a FUNCTION in the first one's arguments used the network itself or started a thread.
+
+[SIZE=3][B]Drawing and the GUI[/B][/SIZE]
+• [B]CIRCLE with a line wider than its radius,[/B] or than a narrow ellipse, left holes in the disc or painted the fill where the sides meet. A large ring took seconds: one with a radius of 3000 took 4.3, and now takes 0.3.
+• [B]CIRCLE with arrays[/B] drew every radius one smaller than given.
+• [B]BOX one pixel wide or high[/B] drew nothing but its fill, and a BOX whose sides are thick enough to meet was painted over with its fill. RBOX one pixel wide or high, with a fill, painted outside itself.
+• [B]GUI HIDE, DISABLE, DELETE and PAGE[/B] of a control whose keypad is open left it on the screen, and a control under a keypad could be drawn over it.
+• [B]DRAW3D CREATE[/B] needed the line colours, which the manual says can be left out.
+• [B]TILEMAP CREATE and ATTR[/B] with an error in their DATA moved READ's position and lost memory.
+
+[SIZE=3][B]Sound and devices[/B][/SIZE]
+• [B]PLAY TTS with an interrupt SUB[/B] that waits for the end of the sound waited for ever, if there were more texts to say.
+• [B]PLAY SOUND refused while a WAV file plays[/B] lost the file, and the board could stop. A sound table of your own that began with 97, 98 or 99 was not played.
+• [B]PIO DMA:[/B] the transfer after an endless one often did not run on an RP2350, the repeating TX sent its first two words twice, and a transfer without an interrupt called the one of the transfer before.
+• [B]ADC START[/B] with fewer arrays than channels wrote to address 0. ADC RUN and ADC START now stop what the other had going, and END stops the sampling.
+• [B]STEPPER G92[/B] put the axis in the wrong place: at 10 mm, G92 X5 made it 15, not 5. With moves waiting it also forgot where the last of them ends, so that the next move went wrong.
+• [B]STEPPER CLEAR, POSITION with moves waiting, AXIS given again, RESET, and a G28 that failed[/B] left the next move to start from the wrong place. After a G28 that failed the limit switches were ignored too. An arc that was waiting for room in the buffer when a limit switch tripped is no longer kept for the next STEPPER RUN.
+• [B]STEPPER AXIS, SPINDLE and HWLIMITS given again,[/B] or after STEPPER RESET, said that the pins were in use. G90, G91, G61 and G64 alone on a STEPPER GC line gave "Syntax". STEPPER GC G28 X0 and G28 A homed all the axes: they are now errors. STEPPER GCODE G28, X homes X only.
+• [B]STEPPER after CLOSE, or before INIT,[/B] could still switch pins that were in use for something else.
+• [B]IR CLOSE[/B] left IR open: the next IR said "Already open".
+• [B]A device command that ends with an error,[/B] passed over by ON ERROR SKIP, no longer leaves pins, memory or a file in use. This was so for SETPIN, SETTICK, ADC, FRAMEBUFFER LAYER, the GUI controls, SAVE DATA, LOAD DATA and others.
+
+
+[SIZE=4][COLOR=BLUE][B]What behaves differently[/B][/COLOR][/SIZE]
+• [B]EXIT FOR, EXIT DO, CONTINUE FOR and CONTINUE DO in a SUB or FUNCTION[/B] work only on a loop in that same SUB or FUNCTION. If the loop is the caller's they are an error, where they used to end the caller's loop. A GOSUB can still leave the loop that it is in. If a SUB of yours does this, let it set a flag, and test that in the loop.
+• [B]ERASE, REDIM, SAVE CONTEXT CLEAR and LOAD CONTEXT are errors inside a FUNCTION,[/B] and in a SUB that a FUNCTION calls: "Invalid in a function". The statement that called the FUNCTION may still be using the variable. An interrupt's SUB counts too, if it comes while a FUNCTION is running. In any other SUB they work as before, except on a variable that a SUB still running was given as an argument. If a FUNCTION of yours does this, move the ERASE or REDIM into a SUB and call that first. In an interrupt, set a flag and do it in the main program.
+• [B]ERASE, REDIM and CLEAR are refused for a variable that something still uses:[/B] "A is in use by PID", for example. Stop or close that first.
+• [B]An element given for an array parameter[/B] is the start of a smaller array. With MySub a(3), b(0) in the SUB is a(3), and BOUND(b()) counts what is left from there.
+• [B]DIM s AS STRING LENGTH 10[/B] gives a string of 10 characters. A longer text is then "String too long".
+• [B]G92[/B] now does what it does elsewhere. If a program of yours gives it another value to make up for the fault, take that out. [B]STEPPER RESET[/B] now drops the moves that are waiting, and needs STEPPER RUN again. After a [B]G28[/B] that failed, the position is unknown until STEPPER POSITION or another G28. [B]STEPPER AXIS[/B] before STEPPER INIT is an error.
+• [B]DATA% = 5, FLAGS% = 5, CASE% = 5 and RUN$ = "x"[/B] are now variables, as the names have their type letter. Without it they are the commands, as before.
+• [B]LOAD CONTEXT[/B] brings back only the program's own variables. A file that was open at the SAVE CONTEXT goes on from where it is now. If something opened since then is in the way, the error is "Close what was opened after SAVE CONTEXT first", and nothing has changed.
+• [B]CONTINUE gives "Cannot continue"[/B] after anything that has cleared the variables or changed the program, and for a program that stopped in a FUNCTION.
+• [B]Dates that do not exist[/B] give "Invalid date".
+• [B]Circles drawn from arrays[/B] are one pixel larger in radius, which is now the radius given.
+• [B]A box one pixel wide or high[/B] draws its line.
+• [B]EDIT FILE[/B] in a program is refused while a thread is running: "Not allowed while a thread is running".
+• [B]A web request that the program does not answer in time[/B] gives a warning, and the connection is closed. It used to be an error, which ended the program.
+• [B]A Wi-Fi network that is lost is joined again by itself.[/B] If it has gone for more than 10 seconds, as when a router restarts, the board tries to join it again, at first every second or so and then every 30, until it is back. The program and its web server run on. Before, it stayed without a network until WEB CONNECT or a restart.
+• [B]A telnet client that connects while another is there[/B] closes the older one.
+
+
+[SIZE=4][COLOR=BLUE][B]The programs[/B][/COLOR][/SIZE]
+PicoMite_Programs-8.00.00RC10.zip is 8.00.00RC9's zip with:
+
+• [B]printer[/B] (new): printer.app 1.11, which prints text files, .BAS listings and pictures (JPG, PNG and BMP) on a printer on your network. It is what OPEN "LPT1:" uses. The App User Guide has a chapter on it.
+• [B]ttf[/B] (new): the TrueType fonts' module, four fonts and a demonstration.
+• [B]gameboy[/B] (new): the Game Boy and Game Boy Color emulator pico-gameboy. It needs no boot ROM, and no game comes with it. It is the same program as the one in Game_Boy_Emulator.zip on the Back Shed forum.
+• [B]zx81[/B] (new): the Sinclair ZX81 and ZX80 emulator picozx81. Its ROMs are not in the zip, as they are still copyright: roms.bas fetches them.
+• [B]roms.bas[/B] also fetches the ROMs of the ZX81 and the ZX80, and the "Big Bang" ROM, a ZX81 whose BASIC is faster.
+• [B]README.txt[/B] and [B]GETTING_STARTED.txt[/B] for this version.
+
+The other programs are the same files.
+
+[SIZE=3][B]printer.app[/B][/SIZE]
+[CODE]RUN "B:/printer/printer.app", "listing.bas"
+RUN "B:/printer/printer.app", "photo.jpg"[/CODE]
+
+Tell it once what your printer is, and it is kept:
+
+• [B]An Epson inkjet that takes ESC/P-R:[/B] "-a 192.168.1.20"
+• [B]Any make with AirPrint or IPP Everywhere,[/B] as most sold since about 2012 have: "-a ipp:192.168.1.20"
+• [B]A laser printer that takes PCL 5e,[/B] as most that say PCL 6 do: "-p pcl -a 192.168.1.20". It prints in black only.
+
+It prints on A4 or US letter paper, and on both sides if the printer can turn the paper over. LPR, and older LaserJets, are in the guide. A printer that is connected only by USB, that takes only encrypted connections, or that works only with its maker's own Windows driver cannot be used.
+
+[SIZE=3][B]The Game Boy[/B][/SIZE]
+It plays .gb, .gbc and .sgb files, or a .zip with one of them in it, at the Game Boy's own speed and with its sound. It has eight saved states for each game, fast forward and Game Genie codes, and keeps a cartridge's saved game in a .sav file. It needs an RP2350 with PSRAM, and HDMI (OPTION RESOLUTION 640x480) or a PicoCalc. Copy your games to B:/gameboy, or try the free ones at https://hh.gbdev.io. Esc shows its menu, and F12 leaves.
+
+[SIZE=3][B]The ZX81 and ZX80[/B][/SIZE]
+It runs at the ZX81's own speed, with 1 to 48KB of memory, high resolution graphics, the ZonX and QuickSilva sound boards, Chroma's colours, LOAD and SAVE to the SD card, and snapshots. F5 shows the ZX81's keyboard, F2 lists your programs, and F8 and then Enter leaves. If you have tried a test version from the forum: since the first one, F2's list moves one file for each press of an arrow, and a program's name that starts with ../ or a damaged .p81 file no longer hangs it.
+
+Posted with the firmware:
+
+• [B]help.txt,[/B] [B]helpmin.txt[/B] and [B]helptiny.txt:[/B] the files of the HELP command, in three sizes. Copy the one that fits.
+• [B]usbwifi_adapter_picow_v0.8.uf2[/B] and [B]usbwifi_adapter_pico2w_v0.8.uf2:[/B] the USB Wi-Fi adapter's firmware, new in this release.
+• [B]usbwifi_adapter_LICENCES.txt,[/B] and Realtek's [B]rtl8761bu_fw.bin[/B] and [B]rtl8761bu_config.bin[/B] for a USB Bluetooth dongle with their licence, [B]LICENCE.rtlwifi-firmware.txt:[/B] as with 8.00.00RC9.
+• [B]SHA256SUMS.txt:[/B] the checksums of those files.
+• [B]V8.00.00_release_notes.md:[/B] the full notes, with everything that has changed since V7.00.00.
+
+
+[SIZE=4][COLOR=BLUE][B]Tested[/B][/COLOR][/SIZE]
+[B]The conformance suite[/B] (https://github.com/UKTailwind/mmbasic-conformance) was run on four boards on 31 December, with the firmware as posted. It has 19 new modules, most of them for the corrections above:
+
+• [B]Pico Computer 3 version 3.4, PicoMitePC3,[/B] its own WiFi: 116 modules, 2,737 checks passed and none failed, 5 skipped.
+• [B]A Pico Computer 2, PicoMiteHDMIUSBWEB,[/B] with a Pico 2 W as its USB Wi-Fi adapter: 114 modules, 2,695 checks passed and none failed, 6 skipped.
+• [B]A Pico 2, PicoMiteRP2350,[/B] with an ILI9341 panel: 96 modules, 2,256 checks passed and none failed, 8 skipped.
+• [B]An RP2040, PicoMiteRP2040VGA,[/B] with an SD card: 93 modules, 2,198 checks passed and none failed, 1 skipped.
+
+The checks skipped need wiring, files or devices that those boards do not have.
+
+[B]The corrections[/B] were each tried on one or more of the first three of these boards with test builds, most of them before and after the change, but for those named under Known problems.
+
+[B]OPEN "LPT1:"[/B] passed 18 checks on a Pico Computer 3 and on a Pico Computer 2: the listings, the options, the errors and a missing printer.app.
+
+[B]printer.app[/B] has printed on paper on an Epson Stylus Photo PX720WD, and, as people on the Back Shed forum have reported, on an Epson ET-7700, an Epson XP-3100, an HP Color LaserJet Pro M252n (by AirPrint and by PCL), an HP ENVY 6400, a Canon PIXMA TS8351a and a Lexmark C431adw, the last of them from a PicoCalc.
+
+[B]TrueType fonts[/B] passed their own tests on a Pico Computer 3, in MODE 1 to 5, and on a PicoCalc. They were tried briefly on a Pico Computer 2.
+
+[B]Joining a lost Wi-Fi network again[/B] was tried with a router switched off, on a Pico Computer 3 with its own WiFi, and with the Wi-Fi off for two minutes on a Pico Computer 2 with a Pico 2 W as its adapter. Both joined by themselves when it came back.
+
+[B]The Game Boy[/B] ran at full speed, 59.7 pictures a second, on a Pico Computer 3 at 315 MHz, with 18% to 63% of its time to spare, and on a PicoCalc at 436 MHz, with 25% to 54%. On a Pico Computer 2 at 315 MHz one game ran at full speed with 20% to 38% to spare. The PicoCalc shows every second picture, as its screen takes that long to fill.
+
+[B]The ZX81[/B] ran at full speed on a Pico Computer 3 at 315 MHz, on a Pico Computer 2 at the same speed, and on a PicoCalc at 436 MHz, with a third or more of its time to spare.
+
+
+[SIZE=4][COLOR=BLUE][B]Known problems[/B][/COLOR][/SIZE]
+• [B]Not tried on a board:[/B] an RP2040 with another version than PicoMiteVGA; a VS1053; the camera; the PicoMiteHDMIUSB and WebMiteRP2350USB; OPEN "LPT1:" on the PicoCalc, but for a job written to a file; a file that cannot be opened on C:; joining a lost network again with a static address.
+• [B]Corrected from reading the source only,[/B] as the fault was not seen on a board: the rest of an answer going to the next web client; the end of the text cut off by CPU RESTART; some faults of threads and telnet when there is no memory left.
+• [B]A printer that is switched off, or loses its network, at the very end of a job[/B] on port 9100 (-a with a plain address) is not noticed. AirPrint and LPR jobs are answered by the printer.
+• [B]A printer that is asleep[/B] may give "no answer". Try again, or switch it off and on.
+• [B]An Epson that prints both sides on separate sheets[/B] may need "-p escp2", which prints text only. The PX720WD does.
+• [B]A FUNCTION in a WEB command's argument[/B] that starts a thread and then waits for it waits for ever, if that thread uses WEB itself. Ctrl-C ends it.
+• The known problems of 8.00.00RC9 remain, but for the circles drawn from arrays.
+
+
+[SIZE=4][COLOR=BLUE][B]The manuals[/B][/COLOR][/SIZE]
+• [B]The User Manual[/B] is for 8.00.00RC10 (PicoMite_User_ManualV8.00.00RC10.pdf). It has OPEN "LPT1:" and the listings that take a file number, LOAD FONT, TrueType fonts and FONT CLOSE, and an entry for each SQL and STRUCT command. ERASE, REDIM, SAVE CONTEXT, LOAD CONTEXT, FILES, EDIT FILE, CONTINUE, CLEAR and others say what has changed. The help files are made from it.
+• [B]The App User Guide[/B] has chapters on printing, TrueType fonts, the Game Boy, and the ZX81 and ZX80.
+• [B]The Stepper Reference[/B] describes AXIS, POSITION, RESET, G28 and G92 as they are now.
+• [B]SQL Databases[/B] and the [B]FRAME User Manual[/B] have small corrections.
+
+
+[SIZE=4][COLOR=BLUE][B]Licences[/B][/COLOR][/SIZE]
+The firmware's own licence is unchanged, and no third-party component has been added to it since 8.00.00RC9. In the programs zip, printer.app uses libjpeg, libpng and zlib, under their own licences; the TrueType module is FreeType 2.15.0, under the FreeType License, and the DejaVu fonts are free to use and pass on; pico-gameboy is under the MIT licence, and picozx81 under the GPL, version 2 or later.

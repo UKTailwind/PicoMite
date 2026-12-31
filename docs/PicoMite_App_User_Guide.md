@@ -774,7 +774,7 @@ The same keys work there, except Tab, the right Shift, and Ctrl or Alt with a fu
 
 On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has no gaps in it on either, and has been listened to on the PicoCalc. With V8.00.00RC10 one game has been run on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 20% to 38% to spare.
 
-Not yet tried here: a USB keyboard, the PicoCalc's own keys, a gamepad, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
+Not yet tried here: the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 pico-gameboy's picture frames, its demo, its recording of a game and its palette editor are not in this version.
 
@@ -1070,7 +1070,7 @@ What is typed on the serial console is typed on the ZX81. A program can be paste
 
 On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: BASIC, the menus, loading and saving, snapshots, the ZX80, the Big Bang ROM, 16 KB and 48 KB of memory, and Chroma's colours. Its first testers, on the Back Shed forum, have used it too. A smooth scroll is slightly uneven, as the ZX81 makes 50 pictures a second and the display shows more. With V8.00.00RC10 it has been run briefly on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 46% to spare.
 
-Not yet tried here: a USB keyboard, a gamepad, the PicoMiteHDMIUSB and the WebMiteRP2350USB.
+Not yet tried here: the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
 ## The Commodore 64
 

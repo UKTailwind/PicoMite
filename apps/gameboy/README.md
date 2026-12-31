@@ -19,7 +19,7 @@ There is no game in it, and no boot ROM: it needs none.
 | PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every one shown in steady running, 18% to 63% to spare, no gaps in the sound in steady running |
 | PicoCalc | 436 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every second one shown (see below), 25% to 54% to spare, no gaps in the sound |
 
-Not tried yet, on any board: its own or a USB keyboard, and a gamepad (the serial console typed). The sound has been listened to only on the PicoCalc, where it works.
+The sound has been listened to only on the PicoCalc, where it works.
 
 ## Building
 

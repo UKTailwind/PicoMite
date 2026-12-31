@@ -16,7 +16,7 @@ It needs a Colour Maximite 2 whose firmware has the loader, or an RP2350 PicoMit
 | Colour Maximite 2 | Generation 3 at 480 MHz, 8.00.00RC7: 50 steps a second, 72% to 76% to spare (73% with Chroma), no gaps in the sound in steady running. BASIC, menus, LOAD and SAVE, a snapshot, ZonX (listened to), Chroma, the ZX80, the Big Bang ROM. Not a Generation 2 |
 | Colour Maximite 2, Generation 1 | 400 MHz, 8.00.00RC8 (29 December 2026): 50 steps a second, 72% to 73% to spare with a BASIC program. LOAD and RUN with names that start with ../, .p81 files and damaged ones, from the serial console |
 
-Not tried here on any board: the USB keyboard, the PicoCalc's keys and a gamepad (the serial console typed). The sound has been listened to only on the Colour Maximite 2. Few real games have been tried anywhere.
+The sound has been listened to only on the Colour Maximite 2. Few real games have been tried anywhere.
 
 ## Building
 
