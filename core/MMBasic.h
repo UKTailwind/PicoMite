@@ -789,6 +789,7 @@ long long int FloatToInt64(MMFLOAT x);
      * Function declarations - Tokenization and execution
      * ============================================================================ */
     int tokenise(int console);
+    int LetNeeded(const unsigned char *p);
     void ExecuteProgram(unsigned char *);
     void AddProgramLine(int append);
     int GetCommandValue(unsigned char *n);

@@ -11301,7 +11301,7 @@ static unsigned char *MIPS16 ListExpand(listline_t *l, unsigned char *p, bool ti
 				CommandToken tkn = commandtbl_decode(p);
 				p += sizeof(CommandToken);
 				firstnonwhite = false;
-				if (tkn == GetCommandValue((unsigned char *)"Let"))
+				if (tkn == GetCommandValue((unsigned char *)"Let") && !LetNeeded(p))
 					continue; // use nothing if it LET
 				if (tight && tkn == GetCommandValue((unsigned char *)"Print"))
 				{

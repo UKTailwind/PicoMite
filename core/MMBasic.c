@@ -2084,20 +2084,52 @@ int MIPS16 PrepareProgramExt(unsigned char *p, int i, unsigned char **CFunPtr, i
 // A command's name as a variable's (#149): at the start of a statement NAME = x (and NAME$, NAME% or NAME! = x) is an
 // assignment, so a program that used the name before the command came still runs. tokenise() leaves the name as text
 // and the line runs as any assignment does; nothing changes at run time. Not where the name is a keyword, an operator
-// or a function as well (FOR, GOTO, TIMER, DATE$: the variable could not be read back), nor where NAME = is the
-// command's own (FLAGS = n; CASE = 5, CASE's operator; REM, RUN and DATA, whose argument is text). Not an array:
-// IF (x) = y THEN and the like are the commands.
-static int CmdNameVar(int i)
+// or a function as well (FOR, GOTO, TIMER, DATE$: the variable could not be read back), nor, without a type letter,
+// where NAME = is the command's own (FLAGS = n; CASE = 5, CASE's operator; RUN and DATA, whose argument is text); a
+// REM is always a REM. An array only with its type letter (BOX%(1) = 5): without one IF (x) = y THEN, PRINT (a) = b
+// and the like are the commands. LetNeeded() has the same rules.
+static int CmdNameVar(int i, int typed)
 {
     const unsigned char *c = commandtbl[i].name;
-    static const char *const own[] = {"Flags", "Case", "Rem", "Run", "Data"};
-    for (int k = 0; k < (int)(sizeof(own) / sizeof(own[0])); k++)
+    static const char *const own[] = {"Rem", "Flags", "Case", "Run", "Data"};
+    for (int k = 0; k < (typed ? 1 : (int)(sizeof(own) / sizeof(own[0]))); k++)
         if (str_equal(c, (const unsigned char *)own[k]))
             return false;
     for (int k = 0; k < TokenTableSize - 1; k++)
         if (str_equal(c, tokentbl[k].name))
             return false;
     return true;
+}
+
+// The listing leaves LET out, but not where what follows would be read back as a command: LET box(1) = 5,
+// LET data = 5. p is after the LET, in the stored program
+int MIPS16 LetNeeded(const unsigned char *p)
+{
+    unsigned char name[MAXVARLEN + 1];
+    int n = 0;
+    while (*p == ' ')
+        p++;
+    if (issymbol(*p))
+    {
+        n = SymExpand(name, p, symbolsize(*p), MAXVARLEN);
+        p += symbolsize(*p);
+    }
+    else
+        while (n < MAXVARLEN && isnamechar(*p))
+            name[n++] = *p++;
+    if (n <= 0)
+        return false;
+    name[n] = 0;
+    int typed = (*p == '$' || *p == '%' || *p == '!');
+    if (typed)
+        p++;
+    while (*p == ' ')
+        p++;
+    for (int i = 0; i < CommandTableSize - 1; i++)
+        if (str_equal(name, commandtbl[i].name))
+            return (*p == '(' && !typed) || !CmdNameVar(i, typed);
+    // (DEVICE's other name, and the only command with the bracket in its name that is not a function as well)
+    return *p == '(' && !typed && (str_equal(name, (const unsigned char *)"Bitbang") || str_equal(name, (const unsigned char *)"LMid"));
 }
 
 int MIPS16 tokenise(int console)
@@ -2141,7 +2173,7 @@ int MIPS16 tokenise(int console)
     {
         unsigned char *q = &tp[5];
         skipspace(q);
-        if (*q != '"' && strlen((char *)inpbuf) < MAXSTRLEN) // (there must be room for the quote)
+        if (*q != '"' && *q != '=' && strlen((char *)inpbuf) < MAXSTRLEN) // (help = 5 is a variable's; there must be room for the quote)
         {
             int end = strlen((char *)q);
             memmove(&q[1], q, strlen((char *)q));
@@ -2417,14 +2449,33 @@ int MIPS16 tokenise(int console)
                 }
             }
 
-            // flash = 1, out% = 0: a variable called after a command (CmdNameVar)
+            // flash = 1, out% = 0, box%(1) = 5: a variable called after a command (CmdNameVar)
             if (match_i > -1 && isnamestart(*cmdstart))
             {
                 unsigned char *q = match_p;
-                if (*q == '$' || *q == '%' || *q == '!')
+                int typed = (*q == '$' || *q == '%' || *q == '!');
+                if (typed)
+                {
                     q++;
+                    skipspace(q);
+                    if (*q == '(')
+                    { // an array's element: to its closing bracket, not counting those in a string
+                        int depth = 0;
+                        bool quoted = false;
+                        do
+                        {
+                            if (*q == '"')
+                                quoted = !quoted;
+                            else if (!quoted && *q == '(')
+                                depth++;
+                            else if (!quoted && *q == ')')
+                                depth--;
+                            q++;
+                        } while (*q && depth);
+                    }
+                }
                 skipspace(q);
-                if (*q == '=' && CmdNameVar(match_i))
+                if (*q == '=' && CmdNameVar(match_i, typed))
                 {
                     match_i = -1;
                     p = cmdstart; // the name is copied as text, as any variable's
