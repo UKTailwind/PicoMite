@@ -19,7 +19,7 @@ called from the housekeeping (routinechecks: TTSCheck) while the sound is on. Th
 The module and the voices are in A:/tts or else B:/tts. PLAY STOP, PAUSE, RESUME and VOLUME, and MM.INFO(SOUND), "TTS" while any
 of it is to be heard, are as for PLAY WAV; so is the interrupt of the text being said, which PLAY STOP calls too.
 
-Copyright 2026 Peter Mather. (The firmware's licence: see the other files.)
+Copyright 2026-2027 Peter Mather. (The firmware's licence: see the other files.)
 ***************************************************************************/
 #ifdef LOADER
 #include <string.h>

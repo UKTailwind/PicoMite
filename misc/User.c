@@ -21,7 +21,7 @@ GIT (below, in the builds with Wi-Fi) is a module of the same kind, A:/git/git.m
 With no module, USER and USER( give the error "USER LOAD first". LOAD and CLOSE are the firmware's words, so a module's
 own command cannot be called either of them.
 
-Copyright 2026 Peter Mather. (The firmware's licence: see the other files.)
+Copyright 2026-2027 Peter Mather. (The firmware's licence: see the other files.)
 ***************************************************************************/
 #include <stdio.h>
 #include <string.h>

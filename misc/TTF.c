@@ -28,7 +28,7 @@ record of them. LOAD CONTEXT leaves them as they are (Commands.c).
 On HDMI the module draws straight into the framebuffer. A panel's text is drawn in a block of memory, over what is read back from
 the panel if its background is to show, and sent from there: whatever sort it is, it has a DrawBuffer.
 
-Copyright 2026 Peter Mather. (The firmware's licence: see the other files.)
+Copyright 2026-2027 Peter Mather. (The firmware's licence: see the other files.)
 ***************************************************************************/
 #ifdef LOADER
 #include <string.h>

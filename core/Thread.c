@@ -5,7 +5,7 @@ Thread.c
 Threads for a BASIC program: THREAD START, EXIT, YIELD, STOP, PAUSE, RESUME, SLICE and SIZE (docs/Threads_Plan.md,
 Stages 1 and 2).
 
-Copyright 2011-2026 Geoff Graham, Peter Mather and Gerry Allardice.
+Copyright 2011-2027 Geoff Graham, Peter Mather and Gerry Allardice.
 See MMBasic.h for the licence.
 
 A thread is a SUB running on a C stack of its own with its own copy of the interpreter's per-call state. The program

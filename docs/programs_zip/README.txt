@@ -1213,7 +1213,7 @@ git.mod           The GIT command's module: MIT licence, with its source in
                   Mozilla's certificate authorities that GitHub uses, from
                   curl's file, MPL 2.0 (licences/MPL-2.0.txt).
 orchestra.app     The Maximite Orchestra, its styles and its own songs:
-                  copyright 2026 Peter Mather, the MIT licence. Its instruments
+                  copyright 2026-2027 Peter Mather, the MIT licence. Its instruments
                   are made from MuseScore_General.sf2 by S. Christian Collins,
                   from the work of Frank Wen, Michael Cowgill and others: the
                   MIT licence. Its lettering is the DejaVu fonts, under their
@@ -1231,7 +1231,7 @@ and the fonts     License (ttf/LICENSE-FreeType.txt): portions of this software
                   DejaVu fonts are under their own licence
                   (ttf/LICENSE-DejaVu.txt). The rest is under the MIT licence.
                   Its source is apps/ttf of the firmware's repository.
-printer.app       Copyright 2026 Peter Mather, the MIT licence. It has the DejaVu
+printer.app       Copyright 2026-2027 Peter Mather, the MIT licence. It has the DejaVu
                   Sans Mono font under its own licence
                   (licences/DejaVu-LICENSE.txt), libpng 1.6.59
                   (licences/libpng-LICENSE.txt) and zlib 1.3.1

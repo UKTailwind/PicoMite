@@ -4002,7 +4002,7 @@ CP/M 2.2, and its own programs on drive A, are Digital Research's: free to copy 
 
 ### The Maximite Orchestra
 
-`orchestra.app`, its styles, its demonstration and its own songs: copyright 2026 Peter Mather, the MIT licence. The instruments are made from MuseScore_General.sf2 by S. Christian Collins, from Frank Wen's FluidR3 and Michael Cowgill's mono version of it: the MIT licence. The lettering is the DejaVu fonts, under their own licence, free to use, copy and change. The licences are in its folder, in `orchestra/licences`.
+`orchestra.app`, its styles, its demonstration and its own songs: copyright 2026-2027 Peter Mather, the MIT licence. The instruments are made from MuseScore_General.sf2 by S. Christian Collins, from Frank Wen's FluidR3 and Michael Cowgill's mono version of it: the MIT licence. The lettering is the DejaVu fonts, under their own licence, free to use, copy and change. The licences are in its folder, in `orchestra/licences`.
 
 ### Text to Speech
 

@@ -6,7 +6,7 @@
  * are both built from this file; tools/sdk/examples/user/proforma.c is a module to start from. The names are the
  * Colour Maximite 2's (its Inc/cmm2user.h), so that a module's source builds for either.
  *
- * MIT License. Copyright (c) 2026 Peter Mather.
+ * MIT License. Copyright (c) 2026-2027 Peter Mather.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy of this file, to deal in it without
  * restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,

@@ -28,8 +28,8 @@ list all
 ************************************************************************************************************************/
 
 #define VERSION "8.00.00RC10" // define the version number
-#define YEAR "2011-2026"     // and the year
-#define YEAR2 "2016-2026"
+#define YEAR "2011-2027"     // and the year
+#define YEAR2 "2016-2027"
 #ifdef rp2350
 #define CHIP "RP2350 "
 #else

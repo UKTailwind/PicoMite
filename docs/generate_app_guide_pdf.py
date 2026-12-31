@@ -43,7 +43,7 @@ FRONT = [
      'Questions should be raised on the Back Shed forum ( http://www.thebackshed.com/forum/Microcontrollers ), '
      'and problems with the programs reported as issues of the repository above.'),
     ('Copyright',
-     'This guide is copyright 2026 Peter Mather and is distributed under a Creative Commons '
+     'This guide is copyright 2026-2027 Peter Mather and is distributed under a Creative Commons '
      'Attribution-NonCommercial-ShareAlike 3.0 Australia license (CC BY-NC-SA 3.0), as the PicoMite User Manual is. '
      'The programs have their own licences (see Appendix A).'),
 ]

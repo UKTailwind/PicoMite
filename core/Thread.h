@@ -4,7 +4,7 @@ Thread.h
 
 Threads for a BASIC program (Src/Thread.c, docs/Threads_Plan.md).
 
-Copyright 2011-2026 Geoff Graham, Peter Mather and Gerry Allardice.
+Copyright 2011-2027 Geoff Graham, Peter Mather and Gerry Allardice.
 See MMBasic.h for the licence.
 ***************************************************************************/
 #ifndef THREAD_H
