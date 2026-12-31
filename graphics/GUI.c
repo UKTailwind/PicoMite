@@ -267,7 +267,7 @@ int GetCtrlParams(int type, unsigned char *p)
     struct s_GaugeS *GaugeS; // in case we are dealing with a GAUGE control
     if (!Option.MaxCtrls)
         StandardError(13);
-    getcsargs(&p, 40);
+    getcsvaluesbut(&p, 40, type == CTRL_CAPTION ? ARG_WORD(4) : type == CTRL_FMTBOX ? ARG_WORD(1) : type == CTRL_LISTBOX ? ARG_LEAVE(1) : 0);
     if ((argc & 1) != 1)
         StandardError(2);
     if (*argv[0] == '#')
@@ -300,6 +300,9 @@ int GetCtrlParams(int type, unsigned char *p)
     Ctrl[r].font = gui_font;
 
     // get string space
+    FreeMemorySafe((void **)&Ctrl[r].s); // (there if the last attempt at this number ended in an error)
+    FreeMemorySafe((void **)&Ctrl[r].fmt);
+    Ctrl[r].fmt = NULL; // (a built-in format is no memory, and stays)
     Ctrl[r].s = GetMemory(MAXSTRLEN);
 
     // and the caption if the control needs it
@@ -4596,7 +4599,8 @@ void HideAllControls(void)
 // This routine should be called repeatedly during long delays.
 void ServiceInterrupts(void)
 {
-    char *ttp, *s, tcmdtoken;
+    char *ttp, *s;
+    int tcmdtoken; // (as a char it lost the top of it)
     char p[4] = {0};
 
     CheckAbort();
@@ -4848,12 +4852,12 @@ void cmd_ctrlval(void)
     if (*cmdline == '#')
         cmdline++;
     r = getint(cmdline, 1, Option.MaxCtrls - 1);
-    if (Ctrl[r].type == 0)
-        error("Control #% does not exist", r);
     cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
     if (*cmdline == '\'')
         SyntaxError();
-    ;
+    ArgsFirst(&cmdline, 1, 0); // (a FUNCTION in the value may delete the control, or make another of its number)
+    if (Ctrl[r].type == 0)
+        error("Control #% does not exist", r);
     switch (Ctrl[r].type)
     {
     case CTRL_BUTTON:

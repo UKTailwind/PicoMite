@@ -935,7 +935,7 @@ void MIPS16 cmd_pio(void)
         if (tp)
         {
                 int i;
-                getcsargs(&tp, (MAX_ARG_COUNT * 2) - 1);
+                getcsvalues(&tp, (MAX_ARG_COUNT * 2) - 1);
                 if ((argc & 0x01) == 0)
                         SyntaxError();
                 ;
@@ -959,7 +959,7 @@ void MIPS16 cmd_pio(void)
         if (tp)
         {
                 int i = 6;
-                getcsargs(&tp, (MAX_ARG_COUNT * 2) - 1);
+                getcsvalues(&tp, (MAX_ARG_COUNT * 2) - 1);
                 if ((argc & 0x01) == 0)
                         SyntaxError();
                 ;
@@ -987,7 +987,7 @@ void MIPS16 cmd_pio(void)
         tp = checkstring(cmdline, (unsigned char *)"DMA RX");
         if (tp)
         {
-                getcsargs(&tp, 13);
+                getcsvaluesbut(&tp, 13, ARG_WORD(0) | ARG_WORD(4) | ARG_LEAVE(3));
                 if (checkstring(argv[0], (unsigned char *)"OFF"))
                 {
                         dma_hw->abort = ((1u << dma_rx_chan2) | (1u << dma_rx_chan));
@@ -995,6 +995,7 @@ void MIPS16 cmd_pio(void)
                                 dma_channel_abort(dma_rx_chan);
                         if (dma_channel_is_busy(dma_rx_chan2))
                                 dma_channel_abort(dma_rx_chan2);
+                        DMAinterruptRX = NULL; // (its SUB is for a transfer that ends)
                         return;
                 }
                 if (DMAinterruptRX || dma_channel_is_busy(dma_rx_chan) || dma_channel_is_busy(dma_rx_chan2))
@@ -1015,8 +1016,6 @@ void MIPS16 cmd_pio(void)
                 PIO pio = (pior == 0 ? pio0 : pio1);
 #endif
                 int sm = getint(argv[2], 0, 3);
-                dma_rx_pio = pior;
-                dma_rx_sm = sm;
                 /* Unsigned (Gerad, 7.00.00 review C7): as an int, a count of &H20000000 or more shifted by the
                    transfer size passed the array test below as negative or 0, and the DMA wrote past the array. Any
                    count stays allowed - a ring, or a transfer size of 1, never leaves the array, whatever the count
@@ -1029,15 +1028,14 @@ void MIPS16 cmd_pio(void)
 #endif
                 uint32_t s_nbr = nbr;
                 int64_t *aint = NULL;
+                char *interrupt = NULL;
                 int toarraysize = parseintegerarray(argv[6], &aint, 4, 1, dims, true, NULL);
                 RequireGlobal(aint); // DMA uses it after the command returns
-                dma_rx_array = (uint32_t *)aint;
                 if (argc >= 9 && *argv[8])
                 {
                         if (nbr == 0)
-                                error("Interrupt incopmpatible with continuous running");
-                        DMAinterruptRX = (char *)GetIntAddress(argv[8]);
-                        IntReady.poll |= INT_POLL_SCAN;
+                                error("Interrupt incompatible with continuous running");
+                        interrupt = (char *)GetIntAddress(argv[8]);
                 }
                 int dmasize = DMA_SIZE_32;
                 if (argc >= 11 && *argv[10])
@@ -1052,6 +1050,16 @@ void MIPS16 cmd_pio(void)
                         else if (dmasize == 32)
                                 dmasize = DMA_SIZE_32;
                 }
+                int size = 0;
+                if (argc == 13)
+                {
+                        size = getinteger(argv[12]);
+                        if (!(size == 1 || size == 2 || size == 4 || size == 8 || size == 16 || size == 32 || size == 64 || size == 128 || size == 256 || size == 512 || size == 1024 || size == 2048 || size == 4096 || size == 8192 || size == 16384 || size == 32768))
+                                error("Not power of 2");
+                }
+                dma_rx_pio = pior; // (the arguments are right, as far as they go by themselves)
+                dma_rx_sm = sm;
+                dma_rx_array = (uint32_t *)aint;
                 dma_channel_config c = dma_channel_get_default_config(dma_rx_chan);
                 channel_config_set_read_increment(&c, false);
                 channel_config_set_transfer_data_size(&c, dmasize);
@@ -1061,9 +1069,6 @@ void MIPS16 cmd_pio(void)
                 channel_config_set_dreq(&c, pio_get_dreq(pio, sm, false));
                 if (argc == 13)
                 {
-                        int size = getinteger(argv[12]);
-                        if (!(size == 1 || size == 2 || size == 4 || size == 8 || size == 16 || size == 32 || size == 64 || size == 128 || size == 256 || size == 512 || size == 1024 || size == 2048 || size == 4096 || size == 8192 || size == 16384 || size == 32768))
-                                error("Not power of 2");
                         if (size != 1)
                         {
                                 int i = 0, j = size;
@@ -1109,6 +1114,9 @@ void MIPS16 cmd_pio(void)
                                 StandardError(17);
                         channel_config_set_write_increment(&c, true);
                 }
+                DMAinterruptRX = interrupt; // (now that nothing is wrong; NULL, or the one before's was called for this transfer)
+                if (interrupt)
+                        IntReady.poll |= INT_POLL_SCAN;
                 if (s_nbr == 0)
                         channel_config_set_chain_to(&c, dma_rx_chan2); // When this channel completes, it will trigger the channel indicated by chain_to
                 dma_channel_configure(dma_rx_chan,
@@ -1128,7 +1136,7 @@ void MIPS16 cmd_pio(void)
         tp = checkstring(cmdline, (unsigned char *)"DMA TX");
         if (tp)
         {
-                getcsargs(&tp, 13);
+                getcsvaluesbut(&tp, 13, ARG_WORD(0) | ARG_WORD(4) | ARG_LEAVE(3));
                 if (checkstring(argv[0], (unsigned char *)"OFF"))
                 {
                         dma_hw->abort = ((1u << dma_tx_chan2) | (1u << dma_tx_chan));
@@ -1136,6 +1144,7 @@ void MIPS16 cmd_pio(void)
                                 dma_channel_abort(dma_tx_chan);
                         if (dma_channel_is_busy(dma_tx_chan2))
                                 dma_channel_abort(dma_tx_chan2);
+                        DMAinterruptTX = NULL; // (its SUB is for a transfer that ends)
                         return;
                 }
                 if (DMAinterruptTX || dma_channel_is_busy(dma_tx_chan) || dma_channel_is_busy(dma_tx_chan2))
@@ -1156,8 +1165,6 @@ void MIPS16 cmd_pio(void)
                 PIO pio = (pior == 0 ? pio0 : pio1);
 #endif
                 int sm = getint(argv[2], 0, 3);
-                dma_tx_pio = pior;
-                dma_tx_sm = sm;
                 uint32_t nbr = getint(argv[4], 0, 0xFFFFFFFF);
 #ifdef rp2350
                 if (nbr > 0x0FFFFFFF && nbr != 0xFFFFFFFF) // (the top 4 bits are the RP2350's count mode: see DMA RX)
@@ -1167,7 +1174,7 @@ void MIPS16 cmd_pio(void)
                 int64_t *aint = NULL;
                 int toarraysize = parseintegerarray(argv[6], &aint, 4, 1, dims, true, NULL);
                 RequireGlobal(aint); // DMA uses it after the command returns
-                dma_tx_array = (uint32_t *)aint;
+                char *interrupt = NULL;
 
                 // Get optional size parameter (argc == 13)
                 uint32_t size = 0;
@@ -1234,9 +1241,9 @@ void MIPS16 cmd_pio(void)
                 {
                         if (ring_mode || continuous_retrigger)
                                 error("Interrupt incompatible with continuous running");
-                        DMAinterruptTX = (char *)GetIntAddress(argv[8]);
-                        IntReady.poll |= INT_POLL_SCAN;
+                        interrupt = (char *)GetIntAddress(argv[8]);
                 }
+                dma_tx_array = (uint32_t *)aint;
 
                 // Validate buffer alignment and size
                 if (continuous_retrigger)
@@ -1267,6 +1274,12 @@ void MIPS16 cmd_pio(void)
                         if (((uint64_t)nbr << dmasize) > (uint64_t)toarraysize * 8) // (64 bits: a count from &H40000000 wrapped - Gerad, C13)
                                 StandardError(17);
                 }
+
+                dma_tx_pio = pior;
+                dma_tx_sm = sm;
+                DMAinterruptTX = interrupt; // (now that nothing is wrong; NULL, or the one before's was called for this transfer)
+                if (interrupt)
+                        IntReady.poll |= INT_POLL_SCAN;
 
                 // Configure primary DMA channel
                 dma_channel_config c = dma_channel_get_default_config(dma_tx_chan);
@@ -1368,7 +1381,7 @@ void MIPS16 cmd_pio(void)
         tp = checkstring(cmdline, (unsigned char *)"INTERRUPT");
         if (tp)
         {
-                getcsargs(&tp, 7);
+                getcsvaluesbut(&tp, 7, ARG_WORD(2) | ARG_WORD(3));
                 if ((argc & 0x01) == 0)
                         SyntaxError();
                 ;
@@ -1377,20 +1390,13 @@ void MIPS16 cmd_pio(void)
                 ;
                 int pior = getPIOblock(argv[0]);
                 int sm = getint(argv[2], 0, 3);
+                char *rx = pioRXinterrupts[sm][pior], *tx = pioTXinterrupts[sm][pior];
                 if (*argv[4])
-                {
-                        if (checkstring(argv[4], (unsigned char *)"0"))
-                                pioRXinterrupts[sm][pior] = NULL;
-                        else
-                                pioRXinterrupts[sm][pior] = (char *)GetIntAddress(argv[4]);
-                }
+                        rx = checkstring(argv[4], (unsigned char *)"0") ? NULL : (char *)GetIntAddress(argv[4]);
                 if (argc == 7)
-                {
-                        if (checkstring(argv[6], (unsigned char *)"0"))
-                                pioTXinterrupts[sm][pior] = NULL;
-                        else
-                                pioTXinterrupts[sm][pior] = (char *)GetIntAddress(argv[6]);
-                }
+                        tx = checkstring(argv[6], (unsigned char *)"0") ? NULL : (char *)GetIntAddress(argv[6]);
+                pioRXinterrupts[sm][pior] = rx;
+                pioTXinterrupts[sm][pior] = tx;
                 piointerrupt = 0;
                 for (int i = 0; i < 4; i++)
                 {

@@ -772,12 +772,12 @@ void MIPS16 loadsprite(unsigned char *p)
     char *q, *fname;
     unsigned char buff[256], *z;
     uint32_t data;
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     int mode = 0;
-    fnbr = FindFreeFileNbr();
     if (!InitSDCard())
         return;
     fname = (char *)getFstring(argv[0]);
+    fnbr = FindFreeFileNbr();
     if (argc >= 3 && *argv[2])
         startsprite = (int)getint(argv[2], 1, 64);
     if (argc == 5)
@@ -892,7 +892,7 @@ void MIPS16 loadarray(unsigned char *p)
     char *q;
     //    uint16_t* qq;
     //    uint32_t* qqq;
-    getcsargs(&p, 7);
+    getcsvaluesbut(&p, 7, ARG_LEAVE(3));
     if (*argv[0] == '#')
         argv[0]++;
     bnbr = (int)getint(argv[0], 1, MAXBLITBUF);
@@ -1214,7 +1214,7 @@ void cmd_sprite(void)
     if ((p = checkstring(cmdline, (unsigned char *)"SHOW SAFE")))
     {
         int layer, mode = 1;
-        getcsargs(&p, 11);
+        getcsvalues(&p, 11);
         if (!(argc == 7 || argc == 9 || argc == 11))
             SyntaxError();
         if (hideall)
@@ -1291,7 +1291,7 @@ void cmd_sprite(void)
     else if ((p = checkstring(cmdline, (unsigned char *)"SHOW")))
     {
         int layer, mode = 1;
-        getcsargs(&p, 9);
+        getcsvalues(&p, 9);
         if (!(argc == 7 || argc == 9))
             SyntaxError();
         if (hideall)
@@ -1449,7 +1449,7 @@ void cmd_sprite(void)
     else if ((p = checkstring(cmdline, (unsigned char *)"SWAP")))
     {
         int rbnbr = 0, mode = 2;
-        getcsargs(&p, 5);
+        getcsvalues(&p, 5);
         if (argc < 3)
             SyntaxError();
         if (hideall)
@@ -1460,6 +1460,7 @@ void cmd_sprite(void)
         if (*argv[2] == '#')
             argv[2]++;
         rbnbr = (int)getint(argv[2], 1, MAXBLITBUF); // get the number
+        int rotation = argc == 5 ? (int)getint(argv[4], 0, 7) : 0; // (4-7 opaque: BlitShowBuffer)
         if (spritebuff[bnbr] == NULL || spritebuff[bnbr]->spritebuffptr == NULL || spritebuff[bnbr]->active == false)
             error((char *)"Original buffer not displayed");
         //        if (spritebuff[bnbr]->master == -1)error((char *)"Can't swap a copy");
@@ -1490,10 +1491,7 @@ void cmd_sprite(void)
         spritebuff[bnbr]->next_y = SPRITE_POS_INACTIVE;
         spritebuff[bnbr]->active = 0;
         spritebuff[bnbr]->lastcollisions = 0;
-        if (argc == 5)
-            spritebuff[rbnbr]->rotation = (int)getint(argv[4], 0, 7);
-        else
-            spritebuff[rbnbr]->rotation = 0; // (4-7 opaque: BlitShowBuffer)
+        spritebuff[rbnbr]->rotation = rotation;
         BlitShowBuffer(rbnbr, spritebuff[rbnbr]->x, spritebuff[rbnbr]->y, mode);
         if (sprites_in_use != LIFOpointer + zeroLIFOpointer || sprites_in_use != sumlayer())
             error((char *)"sprite internal error");
@@ -1538,7 +1536,7 @@ void cmd_sprite(void)
     else if ((p = checkstring(cmdline, (unsigned char *)"COPY")))
     {
         int cpy, nbr, c1, n1;
-        getcsargs(&p, 5);
+        getcsvalues(&p, 5);
         if (argc != 5)
             SyntaxError();
         if (*argv[0] == '#')
@@ -1608,7 +1606,7 @@ void cmd_sprite(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"STATIC")))
     {
-        getcsargs(&p, 9);
+        getcsvaluesbut(&p, 9, ARG_WORD(1));
         if (*argv[0] == '#')
             argv[0]++;
         int stnum = (int)getint(argv[0], 1, MAXSTOBJECTS);
@@ -1729,7 +1727,7 @@ void cmd_sprite(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"NEXT")))
     {
-        getcsargs(&p, 5);
+        getcsvalues(&p, 5);
         if (!(argc == 5))
             SyntaxError();
         if (*argv[0] == '#')
@@ -1744,7 +1742,7 @@ void cmd_sprite(void)
     else if ((p = checkstring(cmdline, (unsigned char *)"WRITE")))
     {
         int mode = 4;
-        getcsargs(&p, 7);
+        getcsvalues(&p, 7);
         if (!(argc == 5 || argc == 7))
             SyntaxError();
         if (*argv[0] == '#')
@@ -1777,7 +1775,7 @@ void cmd_sprite(void)
         int w, h, xoff = 0, yoff = 0, sw = -1, sh = -1;
         upng_t *upng;
         // get the command line arguments
-        getcsargs(&p, 15); // this MUST be the first executable line in the function
+        getcsvalues(&p, 15); // this MUST be the first executable line in the function
         if (*argv[0] == '#')
             argv[0]++;                         // check if the first arg is prefixed with a #
         bnbr = getint(argv[0], 1, MAXBLITBUF); // get the buffer number
@@ -1865,7 +1863,7 @@ void cmd_sprite(void)
         //        int xOrigin, yOrigin, xlen, ylen;
         s_ReadBMP state;
         // get the command line arguments
-        getcsargs(&p, 11); // this MUST be the first executable line in the function
+        getcsvalues(&p, 11); // this MUST be the first executable line in the function
         if (*argv[0] == '#')
             argv[0]++;                         // check if the first arg is prefixed with a #
         bnbr = getint(argv[0], 1, MAXBLITBUF); // get the buffer number
@@ -2163,6 +2161,7 @@ void fun_sprite(void)
 #endif
     int bnbr = 0, w = -1, h = -1, t = 0, x = SPRITE_POS_INACTIVE, y = SPRITE_POS_INACTIVE, l = 0, n, c = 0;
     getcsargs(&ep, 5);
+    ArgsFirst(argv, argc, checkstring(argv[0], (unsigned char *)"ST") ? ARG_WORD(0) | ARG_WORD(1) | ARG_WORD(2) : ARG_WORD(0));
     // Static object queries
     if (checkstring(argv[0], (unsigned char *)"ST"))
     {

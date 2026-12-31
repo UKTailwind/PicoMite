@@ -39,6 +39,7 @@ typedef struct
     int len, at;                 // the length of line, and how much of it has been given
     char line[STRINGSIZE + 2];   // a line as text, with its CR LF
 } progtext_t;
+void XmodemOver(void);           // an XMODEM transfer has ended, or an error has
 progtext_t *ProgTextOpen(char *name);
 int ProgTextRead(progtext_t *t, char *to, int n);
 void ProgTextSeek(progtext_t *t, int pos);

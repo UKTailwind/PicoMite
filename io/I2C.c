@@ -404,20 +404,21 @@ void __not_in_flash_func(i2c1_irq_handler)(void)
 void i2cSlave(unsigned char *p)
 {
   int addr;
-  getcsargs(&p, 5);
+  getcsvaluesbut(&p, 5, ARG_WORD(1) | ARG_WORD(2));
   if (argc != 5)
     StandardError(2);
   if (I2C_Status & I2C_Status_Slave)
     error("Slave already open");
   addr = getinteger(argv[0]);
+  char *send = (char *)GetIntAddress(argv[2]), *receive = (char *)GetIntAddress(argv[4]); // (an error in one left the pins reserved)
   ExtCfg(I2C0SDApin, EXT_COM_RESERVED, 0);
   ExtCfg(I2C0SCLpin, EXT_COM_RESERVED, 0);
   gpio_pull_up(PinDef[I2C0SDApin].GPno);
   gpio_pull_up(PinDef[I2C0SCLpin].GPno);
   i2c_init(i2c0, 400000);
   I2C_Slave_Addr = addr;
-  I2C_Slave_Send_IntLine = (char *)GetIntAddress(argv[2]);    // get the interrupt routine's location
-  I2C_Slave_Receive_IntLine = (char *)GetIntAddress(argv[4]); // get the interrupt routine's location
+  I2C_Slave_Send_IntLine = send;
+  I2C_Slave_Receive_IntLine = receive;
   IntSignal();
   i2c_set_slave_mode(i2c0, true, I2C_Slave_Addr);
   // Enable the I2C interrupts we want to process
@@ -431,20 +432,21 @@ void i2cSlave(unsigned char *p)
 void i2c2Slave(unsigned char *p)
 {
   int addr;
-  getcsargs(&p, 5);
+  getcsvaluesbut(&p, 5, ARG_WORD(1) | ARG_WORD(2));
   if (argc != 5)
     StandardError(2);
   if (I2C2_Status & I2C_Status_Slave)
     error("Slave already open");
   addr = getinteger(argv[0]);
+  char *send = (char *)GetIntAddress(argv[2]), *receive = (char *)GetIntAddress(argv[4]); // (an error in one left the pins reserved)
   ExtCfg(I2C1SDApin, EXT_COM_RESERVED, 0);
   ExtCfg(I2C1SCLpin, EXT_COM_RESERVED, 0);
   gpio_pull_up(PinDef[I2C1SDApin].GPno);
   gpio_pull_up(PinDef[I2C1SCLpin].GPno);
   i2c_init(i2c1, 400000);
   I2C2_Slave_Addr = addr;
-  I2C2_Slave_Send_IntLine = (char *)GetIntAddress(argv[2]);    // get the interrupt routine's location
-  I2C2_Slave_Receive_IntLine = (char *)GetIntAddress(argv[4]); // get the interrupt routine's location
+  I2C2_Slave_Send_IntLine = send;
+  I2C2_Slave_Receive_IntLine = receive;
   IntSignal();
   i2c_set_slave_mode(i2c1, true, I2C2_Slave_Addr);
   // Enable the I2C interrupts we want to process
@@ -1197,7 +1199,8 @@ void MIPS16 cmd_rtc(void)
     ptr = findvar(argv[2], V_FIND);
     if (VREC(g_VarIndex)->type & T_CONST)
       StandardError(22);
-    if (VREC(g_VarIndex)->type & T_STR)
+    int type = FoundType(); // (a structure's member has its own)
+    if (type & T_STR)
       StandardError(6);
 
     // Detect RTC
@@ -1209,7 +1212,7 @@ void MIPS16 cmd_rtc(void)
     if (!RtcReadRegister(reg, &value))
       StandardError(30);
 
-    if (VREC(g_VarIndex)->type & T_NBR)
+    if (type & T_NBR)
       *(MMFLOAT *)ptr = value;
     else
       *(long long int *)ptr = value;
@@ -1218,7 +1221,7 @@ void MIPS16 cmd_rtc(void)
 
   if ((p = checkstring(cmdline, (unsigned char *)"SETREG")) != NULL)
   {
-    getcsargs(&p, 3);
+    getcsvalues(&p, 3);
     if (argc != 3)
       StandardError(2);
 
@@ -2056,11 +2059,13 @@ void MIPS16 cmd_Classic(void)
   uint32_t id = 0;
   if ((tp = checkstring(cmdline, (unsigned char *)"OPEN")))
   {
-    getcsargs(&tp, 3);
+    getcsvaluesbut(&tp, 3, ARG_WORD(0));
     if (!(I2C0locked || I2C1locked))
       StandardError(44);
     if (classic1 || nunchuck1)
       StandardError(31);
+    char *interrupt = argc >= 1 ? (char *)GetIntAddress(argv[0]) : NULL; // (an error in them left it armed)
+    int mask = argc == 3 ? getint(argv[2], 0, 0b111111111111111) : 0b111111111111111;
     memset((void *)&nunstruct[0].x, 0, sizeof(nunstruct[0]));
     int retry = 5;
     int status;
@@ -2093,11 +2098,9 @@ void MIPS16 cmd_Classic(void)
     {
       if (nunInterruptc[0] == NULL)
         nunfoundc[0] = 0; // a press only counts while armed: not one from before or an earlier run
-      nunInterruptc[0] = (char *)GetIntAddress(argv[0]); // get the interrupt location
+      nunstruct[0].x1 = mask;
+      nunInterruptc[0] = interrupt;
       IntSignal();
-      nunstruct[0].x1 = 0b111111111111111;
-      if (argc == 3)
-        nunstruct[0].x1 = getint(argv[2], 0, 0b111111111111111);
     }
     classic1 = 1;
     while (classic1 == 1)
@@ -3215,6 +3218,8 @@ void MIPS16 cmd_camera(void)
     // If omitted, default to OV7670 for backward compatibility.
     unsigned char *ct;
     int gotkw = 0;
+    if (XCLK)
+      error("Camera already open"); // (before its type and size are changed)
     CameraType = CAM_OV7670;
     camera_address = ov7670_address;
     if ((ct = checkstring(tp, (unsigned char *)"OV2640")))
@@ -3243,7 +3248,7 @@ void MIPS16 cmd_camera(void)
       if (*tp == ',')
         tp++;
     }
-    getcsargs(&tp, 13);
+    getcsvaluesbut(&tp, 13, ARG_WORD(6));
     if (!(argc == 11 || argc == 13))
       SyntaxError();
     ;
@@ -3474,14 +3479,16 @@ void MIPS16 cmd_camera(void)
   }
   else if ((tp = checkstring(cmdline, (unsigned char *)"TEST")))
   {
+    getcsvalues(&tp, 1);
+    if (!XCLK)
+      error("Camera not open");
     if (CameraType != CAM_OV7670)
       error("TEST not supported on this camera");
-    getcsargs(&tp, 1);
     OV7670_test_pattern(getint(argv[0], 0, 3));
   }
   else if ((tp = checkstring(cmdline, (unsigned char *)"REGISTER")))
   {
-    getcsargs(&tp, 3);
+    getcsvalues(&tp, 3);
     if (!XCLK)
       error("Camera not open");
     int a, b, c;
@@ -3519,9 +3526,7 @@ void MIPS16 cmd_camera(void)
     int size = 0;
     unsigned char *cp = NULL;
     int totaldifference = 0, difference;
-    if (!XCLK)
-      error("Camera not open");
-    getcsargs(&tp, 9);
+    getcsvaluesbut(&tp, 9, ARG_LEAVE(0) | ARG_LEAVE(1));
     if (!(argc == 3 || argc == 5 || argc == 9))
       SyntaxError();
     ;
@@ -3621,11 +3626,11 @@ void MIPS16 cmd_camera(void)
   else if ((tp = checkstring(cmdline, (unsigned char *)"CAPTURE JPEG")))
   {
     // Capture a 640x480 JPEG using the OV2640's hardware JPEG engine and save it to a file.
+    getcsvaluesbut(&tp, 5, ARG_WORD(1) | ARG_WORD(2));
     if (!XCLK)
       error("Camera not open");
     if (CameraType != CAM_OV2640 && CameraType != CAM_OV5640)
       error("JPEG capture requires the OV2640 or OV5640");
-    getcsargs(&tp, 5);
     if (!(argc == 1 || argc == 3 || argc == 5))
       error("Filename [, resolution [, quality]] expected");
     // Optional 2nd arg: resolution keyword. jpegmax sizes the non-HDMI capture buffer;
@@ -3917,7 +3922,7 @@ void MIPS16 cmd_camera(void)
 #endif // rp2350 (CAMERA CAPTURE JPEG)
   else if ((tp = checkstring(cmdline, (unsigned char *)"CAPTURE")))
   {
-    getcsargs(&tp, 5);
+    getcsvalues(&tp, 5);
     int xs = 0, ys = 0;
     if (!XCLK)
       error("Camera not open");

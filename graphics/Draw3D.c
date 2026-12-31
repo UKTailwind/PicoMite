@@ -838,8 +838,8 @@ void MIPS16 cmd_3D(void)
         MMFLOAT *vertex;
         TFLOAT tmp;
         long long int *faces, *facecount, *facecountindex, *colours, *linecolour = NULL, *fillcolour = NULL;
-        getcsargs(&p, 19);
-        if (argc < 17)
+        getcsvaluesbut(&p, 19, ARG_LEAVE(4) | ARG_LEAVE(5) | ARG_LEAVE(6) | ARG_LEAVE(7) | ARG_LEAVE(8) | ARG_LEAVE(9));
+        if (argc < 15) // (the line and the fill colours can be left out)
             StandardError(2);
         int c, colourcount = 0, vp, v, f, fc = 0, n = getint(argv[0], 1, MAX3D);
         if (struct3d[n] != NULL)
@@ -1042,7 +1042,7 @@ void MIPS16 cmd_3D(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"DIAGNOSE")))
     {
-        getcsargs(&p, 9);
+        getcsvalues(&p, 9);
         if (argc < 7)
             StandardError(2);
         int n = getint(argv[0], 1, MAX3D);
@@ -1061,7 +1061,7 @@ void MIPS16 cmd_3D(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"LIGHT")))
     {
-        getcsargs(&p, 9);
+        getcsvalues(&p, 9);
         if (argc != 9)
             StandardError(2);
         int n = getint(argv[0], 1, MAX3D);
@@ -1075,7 +1075,7 @@ void MIPS16 cmd_3D(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"SHOW")))
     {
-        getcsargs(&p, 11);
+        getcsvalues(&p, 11);
         if (argc < 7)
             StandardError(2);
         int n = getint(argv[0], 1, MAX3D);
@@ -1105,7 +1105,7 @@ void MIPS16 cmd_3D(void)
     else if ((p = checkstring(cmdline, (unsigned char *)"SET FLAGS")))
     {
         int i, face, nbr;
-        getcsargs(&p, ((MAX_ARG_COUNT - 1) * 2) - 1);
+        getcsvalues(&p, ((MAX_ARG_COUNT - 1) * 2) - 1);
         if ((argc & 0b11) != 0b11)
             SyntaxError();
         int n = getint(argv[0], 1, MAX3D);
@@ -1287,7 +1287,7 @@ void MIPS16 cmd_3D(void)
     }
     else if ((p = checkstring(cmdline, (unsigned char *)"CAMERA")))
     {
-        getcsargs(&p, 11);
+        getcsvalues(&p, 11);
         if (argc < 3)
             StandardError(2);
         int n = getint(argv[0], 1, MAXCAM);

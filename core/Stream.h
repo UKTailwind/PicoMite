@@ -66,7 +66,7 @@ unsigned char *RunStream(unsigned char *p);  // run from p; returns where the te
 // code, reach its handler as T_VALUE and a letter each in the text it parses
 // (never program text: tokenise turns control characters into spaces);
 // getvalue reads one with RBSpliceValue.
-#define T_VALUE 0x10
+// (T_VALUE: MMBasic.h)
 unsigned char *RBSpliceValue(unsigned char *p, MMFLOAT *fa, long long int *ia, unsigned char **sa, int *ta);
 #else
 // Route B is RP2350-only (Peter, 27 September 2026).  The RP2040 has no page

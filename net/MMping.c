@@ -110,7 +110,7 @@ static void ping_send(struct raw_pcb *pcb, PING_T *state)
 
 void cmd_ping(unsigned char *tp)
 {
-    getcsargs(&tp, 7);
+    getcsvaluesbut(&tp, 7, ARG_LEAVE(3));
     if (!(argc == 1 || argc == 3 || argc == 5 || argc == 7))
         SyntaxError();
     if (ping_pcb) // previous invocation ended in error() - clean it up

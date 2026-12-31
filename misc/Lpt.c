@@ -38,6 +38,9 @@ void LptOpen(char *name, char *mode, char *ffnbr)
     char s[LPT_NAMES];
     int fnbr;
     THREAD_MAIN_ONLY();                                             // (as RUN of a loadable program, which CLOSE does)
+    if (*ffnbr == '#')
+        ffnbr++;
+    fnbr = getint((unsigned char *)ffnbr, 1, MAXOPENFILES);         // (first: a FUNCTION in it can open LPT1: itself)
     if (!str_equal((unsigned char *)mode, (unsigned char *)"OUTPUT"))
         error("LPT1: is for OUTPUT");
     if (LptFnbr)
@@ -52,9 +55,6 @@ void LptOpen(char *name, char *mode, char *ffnbr)
         if (!SDCardConfigured() || ExistsFile(lptname(s, "printer.app")) != 1)
             error("LPT1: needs printer.app in A:/printer or B:/printer");
     }
-    if (*ffnbr == '#')
-        ffnbr++;
-    fnbr = getint((unsigned char *)ffnbr, 1, MAXOPENFILES);
     FatFSFileSystemSave = FatFSFileSystem;
     if (!BasicFileOpen(lptname(s, "printout.txt"), fnbr, FA_WRITE | FA_CREATE_ALWAYS))
         return;

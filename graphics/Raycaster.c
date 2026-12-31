@@ -711,24 +711,15 @@ static int ray_decode_map_char(unsigned char ch)
  * ============================================================================ */
 static void ray_cmd_map(unsigned char *p)
 {
-    getcsargs(&p, 5);
+    getcsvaluesbut(&p, 5, ARG_LEAVE(2));
     if (argc < 5)
         error("Expected: RAY MAP w, h, map@() or map@()", '%', '$'); // error()'s codes as text go in as @ arguments (issue #111)
 
     int w = getint(argv[0], 1, RAY_MAX_MAP_W);
     int h = getint(argv[2], 1, RAY_MAX_MAP_H);
 
-    ray_alloc();
-
-    /* (Re)allocate map storage */
-    if (rstate->map)
-    {
-        FreeMemory((unsigned char *)rstate->map);
-        rstate->map = NULL;
-    }
-    rstate->map = (uint8_t *)GetMemory(w * h);
-    rstate->map_w = w;
-    rstate->map_h = h;
+    /* The new map takes the old one's place when it is complete: an error leaves that as it was */
+    uint8_t *map = (uint8_t *)GetTempMainMemory(w * h);
 
     /* Probe the variable type to decide integer vs string array */
     findvar(argv[4], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
@@ -765,7 +756,7 @@ static void ray_cmd_map(unsigned char *p)
                           (int)elem[1 + col], row, col);
                 if (v >= RAY_MAX_WALLDEFS)
                     v = RAY_MAX_WALLDEFS - 1;
-                rstate->map[row * w + col] = (uint8_t)v;
+                map[row * w + col] = (uint8_t)v;
             }
         }
     }
@@ -784,9 +775,17 @@ static void ray_cmd_map(unsigned char *p)
                 v = 0;
             if (v >= RAY_MAX_WALLDEFS)
                 v = RAY_MAX_WALLDEFS - 1; // the last wall type, as the string form (NUM_PATTERNS, 32, read past walldefs[])
-            rstate->map[i] = (uint8_t)v;
+            map[i] = (uint8_t)v;
         }
     }
+
+    ray_alloc();
+    KeepTempMemory(map);
+    if (rstate->map)
+        FreeMemory((unsigned char *)rstate->map);
+    rstate->map = map;
+    rstate->map_w = w;
+    rstate->map_h = h;
 }
 
 /* ============================================================================
@@ -794,7 +793,7 @@ static void ray_cmd_map(unsigned char *p)
  * ============================================================================ */
 static void ray_cmd_camera(unsigned char *p)
 {
-    getcsargs(&p, 7);
+    getcsvalues(&p, 7);
     if (argc < 5)
         error("Expected: RAY CAMERA x, y, angle [, fov]");
 
@@ -817,7 +816,7 @@ static void ray_cmd_camera(unsigned char *p)
  * ============================================================================ */
 static void ray_cmd_colour(unsigned char *p)
 {
-    getcsargs(&p, 11);
+    getcsvalues(&p, 11);
     if (argc < 3)
         error("Expected: RAY COLOUR floor, ceiling [, floor_bg, ceiling_bg, floor_pat, ceiling_pat]");
 
@@ -893,7 +892,7 @@ static int ray_get_walltype(unsigned char *arg, int lo, int hi)
  * ============================================================================ */
 static void ray_cmd_define(unsigned char *p)
 {
-    getcsargs(&p, 9);
+    getcsvalues(&p, 9);
     if (argc < 7)
         error("Expected: RAY DEFINE type, fg, bg, pattern [, door]");
 
@@ -919,7 +918,7 @@ static void ray_cmd_define(unsigned char *p)
  * ============================================================================ */
 static void ray_cmd_cell(unsigned char *p)
 {
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     if (argc < 5)
         error("Expected: RAY CELL x, y, value");
 
@@ -1050,7 +1049,7 @@ static void ray_do_cast(float angle_deg)
  * ============================================================================ */
 static void ray_cmd_cast(unsigned char *p)
 {
-    getcsargs(&p, 1);
+    getcsvalues(&p, 1);
     if (argc < 1)
         error("Expected: RAY CAST angle");
 
@@ -1105,7 +1104,7 @@ static int ray_is_blocked(float x, float y, float radius)
  * ============================================================================ */
 static void ray_cmd_move(unsigned char *p)
 {
-    getcsargs(&p, 3);
+    getcsvalues(&p, 3);
     if (argc < 1)
         error("Expected: RAY MOVE speed [, strafe]");
 
@@ -1164,7 +1163,7 @@ static void ray_cmd_move(unsigned char *p)
  * ============================================================================ */
 static void ray_cmd_turn(unsigned char *p)
 {
-    getcsargs(&p, 1);
+    getcsvalues(&p, 1);
     if (argc < 1)
         error("Expected: RAY TURN degrees");
 
@@ -1200,7 +1199,7 @@ static void ray_cmd_sprite(unsigned char *p)
     }
     if ((q = checkstring(p, (unsigned char *)"REMOVE")))
     {
-        getcsargs(&q, 1);
+        getcsvalues(&q, 1);
         if (argc < 1)
             error("Expected: RAY SPRITE REMOVE id");
         int id = getint(argv[0], 0, RAY_MAX_SPRITES - 1);
@@ -1210,7 +1209,7 @@ static void ray_cmd_sprite(unsigned char *p)
     }
 
     /* RAY SPRITE id, spritenum, x!, y! */
-    getcsargs(&p, 7);
+    getcsvalues(&p, 7);
     if (argc < 7)
         error("Expected: RAY SPRITE id, spritenum, x, y");
 
@@ -1356,7 +1355,7 @@ static void ray_render_minimap(uint8_t *buf, int hres, int vres,
 
 static void ray_cmd_minimap(unsigned char *p)
 {
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     if (argc < 5)
         error("Expected: RAY MINIMAP x, y, size");
 
@@ -1388,7 +1387,7 @@ static void ray_cmd_door(unsigned char *p)
     }
     if ((q = checkstring(p, (unsigned char *)"CLOSE")))
     {
-        getcsargs(&q, 3);
+        getcsvalues(&q, 3);
         if (argc < 3)
             error("Expected: RAY DOOR CLOSE x, y");
         if (rstate == NULL || rstate->map == NULL)
@@ -1409,7 +1408,7 @@ static void ray_cmd_door(unsigned char *p)
     }
 
     /* RAY DOOR x, y, offset! */
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     if (argc < 5)
         error("Expected: RAY DOOR x, y, offset");
     if (rstate == NULL || rstate->map == NULL)
@@ -1591,7 +1590,7 @@ void MIPS16 fun_ray(void)
     }
     else if ((p = checkstring(ep, (unsigned char *)"DIST")))
     {
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         int col = getint(argv[0], 0, (rstate && rstate->num_cols > 0) ? rstate->num_cols - 1 : 0);
         fret = (rstate && rstate->col_dist) ? (MMFLOAT)rstate->col_dist[col] : 0.0;
         targ = T_NBR;
@@ -1599,13 +1598,13 @@ void MIPS16 fun_ray(void)
     }
     else if ((p = checkstring(ep, (unsigned char *)"WALL")))
     {
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         int col = getint(argv[0], 0, (rstate && rstate->num_cols > 0) ? rstate->num_cols - 1 : 0);
         iret = (rstate && rstate->col_wall) ? rstate->col_wall[col] : 0;
     }
     else if ((p = checkstring(ep, (unsigned char *)"CELL")))
     {
-        getcsargs(&p, 3);
+        getcsvalues(&p, 3);
         if (argc < 3)
             error("Expected: RAY(CELL x, y)");
         if (rstate == NULL || rstate->map == NULL)
@@ -1643,7 +1642,7 @@ void MIPS16 fun_ray(void)
     }
     else if ((p = checkstring(ep, (unsigned char *)"DOOR")))
     {
-        getcsargs(&p, 3);
+        getcsvalues(&p, 3);
         if (argc < 3)
             error("Expected: RAY(DOOR x, y)");
         if (rstate == NULL || rstate->map == NULL)
@@ -1674,7 +1673,7 @@ void MIPS16 fun_ray(void)
     }
     else if ((p = checkstring(ep, (unsigned char *)"DEFINE")))
     {
-        getcsargs(&p, 3);
+        getcsvalues(&p, 3);
         if (argc < 3)
             error("Expected: RAY(DEFINE type, property)");
         int wtype = ray_get_walltype(argv[0], 1, RAY_MAX_WALLDEFS - 1);
@@ -1718,7 +1717,7 @@ void MIPS16 fun_ray(void)
     }
     else if ((p = checkstring(ep, (unsigned char *)"SPRITEX")))
     {
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         int id = getint(argv[0], 0, RAY_MAX_SPRITES - 1);
         fret = (rstate && rstate->sprites[id].active) ? (MMFLOAT)rstate->sprites[id].x : 0.0;
         targ = T_NBR;
@@ -1726,7 +1725,7 @@ void MIPS16 fun_ray(void)
     }
     else if ((p = checkstring(ep, (unsigned char *)"SPRITEY")))
     {
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         int id = getint(argv[0], 0, RAY_MAX_SPRITES - 1);
         fret = (rstate && rstate->sprites[id].active) ? (MMFLOAT)rstate->sprites[id].y : 0.0;
         targ = T_NBR;

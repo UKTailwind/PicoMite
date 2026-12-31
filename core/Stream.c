@@ -4500,6 +4500,8 @@ extern char CMM1; // Draw.c: OPTION LEGACY
 RBSPLICETEXT unsigned char *RBSpliceValue(unsigned char *p, MMFLOAT *fa, long long int *ia, unsigned char **sa, int *ta)
 {
     unsigned char k = p[1];
+    if (k == T_WORKEDOUT)
+        return WorkedOut(p, fa, ia, sa, ta);
     if (RBSplice == NULL)
         SyntaxError(); // (never met in program text: tokenise makes control characters spaces)
     if (k >= 'a')

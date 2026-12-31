@@ -115,14 +115,12 @@ void cmd_spi(void)
 
     { // start a new block for getcsargs()
         int mode;
-        getcsargs(&p, 5);
+        getcsvalues(&p, 5);
         if (argc < 3)
             StandardError(2);
         mode = getinteger(argv[2]);
         speed = getinteger(argv[0]);
-        spibits = 8;
-        if (argc == 5)
-            spibits = getint(argv[4], 4, 16);
+        spibits = argc == 5 ? getint(argv[4], 4, 16) : 8;
         spi_init(spi0, speed);
         spi_set_format(spi0, spibits, (mode & 2 ? true : false), (mode & 1 ? true : false), SPI_MSB_FIRST);
         ExtCfg(SPI0TXpin, EXT_COM_RESERVED, 0);
@@ -247,14 +245,12 @@ void cmd_spi2(void)
 
     { // start a new block for getcsargs()
         int mode;
-        getcsargs(&p, 5);
+        getcsvalues(&p, 5);
         if (argc < 3)
             StandardError(2);
         mode = getinteger(argv[2]);
         speed = getinteger(argv[0]);
-        spi2bits = 8;
-        if (argc == 5)
-            spi2bits = getint(argv[4], 4, 16);
+        spi2bits = argc == 5 ? getint(argv[4], 4, 16) : 8;
         spi_init(spi1, speed);
         spi_set_format(spi1, spi2bits, (mode & 2 ? true : false), (mode & 1 ? true : false), SPI_MSB_FIRST);
         ExtCfg(SPI1TXpin, EXT_COM_RESERVED, 0);

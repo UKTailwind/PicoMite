@@ -307,7 +307,7 @@ int cmd_mqtt(void)
   unsigned char *tp = checkstring(cmdline, (unsigned char *)"MQTT CONNECT");
   if (tp)
   {
-    getcsargs(&tp, 9);
+    getcsvaluesbut(&tp, 9, ARG_WORD(4));
     char *IP = GetTempStrMemory();
     char *ID = GetTempStrMemory();
     if (mqtt_client)
@@ -410,7 +410,7 @@ int cmd_mqtt(void)
   tp = checkstring(cmdline, (unsigned char *)"MQTT SUBSCRIBE");
   if (tp)
   {
-    getcsargs(&tp, 3);
+    getcsvalues(&tp, 3);
     if (!(argc >= 1))
       SyntaxError();
     ;

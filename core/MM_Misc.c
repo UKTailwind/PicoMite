@@ -2657,12 +2657,12 @@ void MIPS16 cmd_library(void)
         ;
         if (CurrentLinePtr)
             StandardError(10);
-        int fnbr = FindFreeFileNbr();
         if (!InitSDCard())
             return;
         if (!LibPresent())
             error("No library to store");
         char *pp = (char *)getFstring(argv[0]);
+        int fnbr = FindFreeFileNbr();
         AppendDefaultExtension((char *)pp, ".lib");
         if (!BasicFileOpen((char *)pp, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
             return;
@@ -2720,10 +2720,10 @@ void MIPS16 cmd_library(void)
         ;
         if (CurrentLinePtr)
             StandardError(10);
-        int fnbr = FindFreeFileNbr();
         if (!InitSDCard())
             return;
         char *pp = (char *)getFstring(argv[0]);
+        int fnbr = FindFreeFileNbr();
         AppendDefaultExtension((char *)pp, ".lib");
         fsize = FileSize((char *)pp);
         if (!BasicFileOpen((char *)pp, fnbr, FA_READ))
@@ -2789,8 +2789,8 @@ void cmd_settick(void)
     }
     else
     {
-        TickPeriod[irq] = period;
         TickInt[irq] = GetIntAddress(argv[2]); // get a pointer to the interrupt routine
+        TickPeriod[irq] = period;              // (after it: with an error in the name nothing is changed)
         TickTimer[irq] = 0;                    // set the timer running (the 1 ms timer signals when it is due)
         TickActive[irq] = 1;
     }
@@ -8638,10 +8638,10 @@ void MIPS16 cmd_option(void)
         ;
         if (CurrentLinePtr)
             StandardError(10);
-        int fnbr = FindFreeFileNbr();
         if (!InitSDCard())
             return;
         char *pp = (char *)getFstring(argv[0]);
+        int fnbr = FindFreeFileNbr();
         AppendDefaultExtension((char *)pp, ".opt");
         if (!BasicFileOpen((char *)pp, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
             return;
@@ -8658,11 +8658,11 @@ void MIPS16 cmd_option(void)
         if (!(argc == 1))
             SyntaxError();
         ;
-        int fnbr = FindFreeFileNbr();
         int fsize;
         if (!InitSDCard())
             return;
         char *pp = (char *)getFstring(argv[0]);
+        int fnbr = FindFreeFileNbr();
         AppendDefaultExtension((char *)pp, ".opt");
         fsize = FileSize((char *)pp);
         if (!BasicFileOpen((char *)pp, fnbr, FA_READ))

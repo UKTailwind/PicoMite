@@ -1341,7 +1341,7 @@ bool cursor_handle_gui_subcommand(unsigned char *cmdline_in)
 
         if (*q != 0 && *q != '\'')
         {
-            getcsargs(&q, 7);
+            getcsvalues(&q, 7);
             /* Allowed shapes: <no> | <no>,<x>,<y> | <no>,<x>,<y>,<colour> */
             if (!(argc == 1 || argc == 5 || argc == 7))
                 SyntaxError();
@@ -1385,8 +1385,10 @@ bool cursor_handle_gui_subcommand(unsigned char *cmdline_in)
     getcsargs(&p, 3);
     if (argc != 3)
         SyntaxError();
-    cursor_x = getint(argv[0], 0, (HRes > 0 ? HRes - 1 : 0x7FFFFFFF));
-    cursor_y = getint(argv[2], 0, (VRes > 0 ? VRes - 1 : 0x7FFFFFFF));
+    int new_x = getint(argv[0], 0, (HRes > 0 ? HRes - 1 : 0x7FFFFFFF));
+    int new_y = getint(argv[2], 0, (VRes > 0 ? VRes - 1 : 0x7FFFFFFF));
+    cursor_x = new_x; // (together: an error in the second left half a move)
+    cursor_y = new_y;
     if (cursor_linked)
         cursor_sync_mouse_to_cursor();
     cursor_invalidate();
@@ -1580,8 +1582,10 @@ bool click_handle_gui_subcommand(unsigned char *cmdline_in)
             getcsargs(&p, 3);
             if (argc != 3)
                 SyntaxError();
-            cursor_x = getint(argv[0], 0, (HRes > 0 ? HRes - 1 : 0x7FFFFFFF));
-            cursor_y = getint(argv[2], 0, (VRes > 0 ? VRes - 1 : 0x7FFFFFFF));
+            int new_x = getint(argv[0], 0, (HRes > 0 ? HRes - 1 : 0x7FFFFFFF));
+            int new_y = getint(argv[2], 0, (VRes > 0 ? VRes - 1 : 0x7FFFFFFF));
+            cursor_x = new_x;
+            cursor_y = new_y;
             if (cursor_linked)
                 cursor_sync_mouse_to_cursor();
             cursor_invalidate();

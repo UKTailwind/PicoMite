@@ -682,8 +682,8 @@ int cmd_tcpclient(void)
         int64_t *dest = NULL;
         uint8_t *q = NULL;
         int size = 0, timeout = 5000;
+        getcsvaluesbut(&tp, 5, ARG_LEAVE(1));
         TCP_CLIENT_T *state = TCP_CLIENT;
-        getcsargs(&tp, 5);
         if (!state)
             error("No connection");
         if (!state->connected)
@@ -710,6 +710,7 @@ int cmd_tcpclient(void)
         err_t err = altcp_write((struct altcp_pcb *)state->tcp_pcb, &request[1], (uint32_t)request[0], 0);
         if (err)
             error("write failed %", err);
+        altcp_output((struct altcp_pcb *)state->tcp_pcb); /* now, not at TCP's next look at the connection */
         Timer4 = timeout;
         while (!state->buffer_len && Timer4)
             { ProcessWeb(0); NetYield(); }
@@ -738,8 +739,8 @@ int cmd_tcpclient(void)
         int64_t *dest = NULL;
         uint8_t *q = NULL;
         int size = 0, timeout = 5000;
+        getcsvaluesbut(&tp, 3, ARG_LEAVE(0));
         TCP_CLIENT_T *state = TCP_CLIENT;
-        getcsargs(&tp, 3);
         if (!state)
             error("No connection");
         if (!state->connected && !state->kept) // (what a server sent before it closed can still be read)
@@ -791,8 +792,8 @@ int cmd_tcpclient(void)
     {
         int64_t *src = NULL;
         int timeout = 10000;
+        getcsvaluesbut(&tp, 3, ARG_LEAVE(0));
         TCP_CLIENT_T *state = TCP_CLIENT;
-        getcsargs(&tp, 3);
         if (!state)
             error("No connection");
         if (!state->connected)
@@ -872,12 +873,8 @@ int cmd_tcpclient(void)
         int64_t *dest = NULL;
         uint8_t *q = NULL;
         int size = 0;
-        TCP_CLIENT_T *state = TCP_CLIENT;
+        int *where[2]; // where in the array the program reads next, and the data goes next
         getcsargs(&tp, 7);
-        if (!state)
-            error("No connection");
-        if (!state->connected)
-            error("No connection");
         if (argc != 7)
             SyntaxError();
         ;
@@ -902,34 +899,28 @@ int cmd_tcpclient(void)
         if (size < 8)
             error("Array too small");
         RequireGlobal(dest); /* written by the receive callback in the background */
-        dest[0] = 0;
         q = (uint8_t *)&dest[1];
-        ptr1 = findvar(argv[4], V_FIND | V_NOFIND_ERR);
-        RequireGlobal(ptr1);
-        if (VREC(g_VarIndex)->type & T_INT)
+        for (int i = 0; i < 2; i++)
         {
-            if (DimIsAllocated(RAW_DIM((*VREC(g_VarIndex)), 0)))
-                error("Argument 3 must be an integer");
-            state->buffer_read = (int *)ptr1;
+            ptr1 = findvar(argv[4 + i * 2], V_FIND | V_NOFIND_ERR);
+            RequireGlobal(ptr1);
+            if (!(VREC(g_VarIndex)->type & T_INT) || DimIsAllocated(RAW_DIM((*VREC(g_VarIndex)), 0)))
+                error("Argument % must be an integer", 3 + i);
+            where[i] = (int *)ptr1;
         }
-        else
-            error("Argument 3 must be an integer");
-        ptr1 = findvar(argv[6], V_FIND | V_NOFIND_ERR);
-        RequireGlobal(ptr1);
-        if (VREC(g_VarIndex)->type & T_INT)
-        {
-            if (DimIsAllocated(RAW_DIM((*VREC(g_VarIndex)), 0)))
-                error("Argument 4 must be an integer");
-            state->buffer_write = (int *)ptr1;
-        }
-        else
-            error("Argument 4 must be an integer");
+        TCP_CLIENT_T *state = TCP_CLIENT; // (now: a FUNCTION in the arguments can close it)
+        if (!state || !state->connected)
+            error("No connection");
+        dest[0] = 0;
+        state->buffer_read = where[0];
+        state->buffer_write = where[1];
         state->BUF_SIZE = size;
         state->buffer = q;
         state->buffer_len = 0;
         err_t err = altcp_write((struct altcp_pcb *)state->tcp_pcb, &request[1], (uint32_t)request[0], 0);
         if (err)
             error("write failed %", err);
+        altcp_output((struct altcp_pcb *)state->tcp_pcb); /* now: it went half a second later, at TCP's next look at the connection */
         return 1;
     }
     tp = checkstring(cmdline, (unsigned char *)"CLOSE TCP CLIENT");
@@ -973,8 +964,8 @@ int cmd_tls(void)
         getcsargs(&tp, 1);
         if (argc != 1)
             SyntaxError();
-        tls_config_not_in_use();
         char *fname = (char *)getCstring(argv[0]);
+        tls_config_not_in_use();
         if (*fname == 0)
             error("Filename required");
         if (!ExistsFile(fname))

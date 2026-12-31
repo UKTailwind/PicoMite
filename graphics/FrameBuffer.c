@@ -1763,6 +1763,7 @@ void cmd_framebuffer(void)
                 if (SecondLayer >= (uint8_t *)PSRAMbase && SecondLayer < (uint8_t *)(PSRAMbase + 1024 * 1024 * 16))
                 {
                     FreeMemory((void *)SecondLayer);
+                    SecondLayer = DisplayBuf;
                     error("Not enough RAM for the second layer (% bytes)", ScreenSize);
                 }
                 colour = transparents | (transparents << 4);
@@ -1772,14 +1773,15 @@ void cmd_framebuffer(void)
                 SecondLayer = GetMemory(ScreenSize);
                 break;
             case SCREENMODE5:
+                if (argc == 1) // (before the memory is taken: an error left a layer that was never cleared)
+                    transparents = getint(argv[0], 0, 255);
                 SecondLayer = GetSystemMemory(ScreenSize); // SRAM, as for MODE 3 above
                 if (SecondLayer >= (uint8_t *)PSRAMbase && SecondLayer < (uint8_t *)(PSRAMbase + 1024 * 1024 * 16))
                 {
                     FreeMemory((void *)SecondLayer);
+                    SecondLayer = DisplayBuf;
                     error("Not enough RAM for the second layer (% bytes)", ScreenSize);
                 }
-                if (argc == 1)
-                    transparents = getint(argv[0], 0, 255);
                 colour = transparents;
                 break;
 #endif
@@ -1825,19 +1827,16 @@ void cmd_framebuffer(void)
                 break;
 #ifdef HDMI
             case SCREENMODE4:
+                RGBtransparent = argc == 1 ? RGB555(getColour((char *)argv[0], 0)) : 0; // (before the memory, as above)
                 LayerBuf = GetSystemMemory(ScreenSize);
-                if (argc == 1)
-                    RGBtransparent = RGB555(getColour((char *)argv[0], 0));
-                else
-                    RGBtransparent = 0;
                 break;
             case SCREENMODE5:
+                if (argc == 1)
+                    transparent = getint(argv[0], 0, 255);
                 if (shared_slot() && SecondFrame != shared_slot())
                     LayerBuf = shared_slot();
                 else
                     LayerBuf = GetSystemMemory(ScreenSize);
-                if (argc == 1)
-                    transparent = getint(argv[0], 0, 255);
                 colour = transparent;
                 break;
 #endif
@@ -1847,6 +1846,7 @@ void cmd_framebuffer(void)
             if (LayerBuf >= (uint8_t *)PSRAMbase && LayerBuf < (uint8_t *)(PSRAMbase + 1024 * 1024 * 16))
             { // only when the SRAM heap could not hold it (see SCREENMODE1 above)
                 FreeMemory((void *)LayerBuf);
+                LayerBuf = DisplayBuf;
                 error("Not enough RAM for the layer (% bytes)", ScreenSize);
             }
 #endif

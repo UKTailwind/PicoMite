@@ -3998,9 +3998,6 @@ void MIPS16 cmd_stepper(void)
     // STEPPER INIT [arc_tolerance] [,buffer_size] [,estop_pin] [,estop_keep_enabled] - Initialize stepper system, G-code buffer, and 100KHz timer interrupt
     if ((tp = checkstring(cmdline, (unsigned char *)"INIT")) != NULL)
     {
-        if (stepper_initialized)
-            stepper_error("Stepper already initialized");
-
         float tol = DEFAULT_ARC_TOLERANCE_MM;
         bool tol_set = false;
         int buf_size = GCODE_BUFFER_DEFAULT_SIZE;
@@ -4017,7 +4014,9 @@ void MIPS16 cmd_stepper(void)
         //   STEPPER INIT 64
         //   STEPPER INIT 0.25,64
         //   STEPPER INIT 64,0.25
-        getcsargs(&tp, 7);
+        getcsvalues(&tp, 7);
+        if (stepper_initialized)
+            stepper_error("Stepper already initialized");
         if (!(argc == 0 || argc == 1 || argc == 3 || argc == 5 || argc == 7))
             stepper_error("Syntax: STEPPER INIT [arc_tolerance] [,buffer_size] [,estop_pin] [,estop_keep_enabled]");
 
@@ -4292,7 +4291,7 @@ void MIPS16 cmd_stepper(void)
     // STEPPER AXIS X|Y|Z, step_pin, dir_pin [, enable_pin] [, dir_invert] [, steps_per_mm] [, max_velocity] [, max_accel] [, home_backoff_mm]
     if ((tp = checkstring(cmdline, (unsigned char *)"AXIS")) != NULL)
     {
-        getcsargs(&tp, 17);
+        getcsvaluesbut(&tp, 17, ARG_WORD(0));
         if (argc < 5)
             stepper_error("Syntax");
 
@@ -4451,6 +4450,7 @@ void MIPS16 cmd_stepper(void)
     // further motion can be queued.
     if ((tp = checkstring(cmdline, (unsigned char *)"TUNE")) != NULL)
     {
+        getcsvaluesbut(&tp, 11, ARG_WORD(0));
         if (!stepper_initialized)
             stepper_error("Stepper not initialized");
 
@@ -4459,7 +4459,6 @@ void MIPS16 cmd_stepper(void)
             stepper_dwell_active || gcode_buffer.count > 0)
             stepper_error("Cannot tune while motion active or G-code queued");
 
-        getcsargs(&tp, 11);
         if (argc < 1)
             stepper_error("Syntax: STEPPER TUNE axis [,dir_invert] [,steps_per_mm] [,max_velocity] [,max_accel] [,home_backoff_mm]");
 
@@ -4683,7 +4682,7 @@ void MIPS16 cmd_stepper(void)
             return;
         }
 
-        getcsargs(&tp, 5);
+        getcsvalues(&tp, 5);
         if (!(argc == 1 || argc == 3 || argc == 5))
             stepper_error("Syntax: STEPPER ARC tolerance[,angle_deg][,max_segments]");
 
@@ -4756,10 +4755,9 @@ void MIPS16 cmd_stepper(void)
     // STEPPER SPINDLE pin [,invert] - Configure spindle enable output
     if ((tp = checkstring(cmdline, (unsigned char *)"SPINDLE")) != NULL)
     {
+        getcsvalues(&tp, 3);
         if (!stepper_initialized)
             stepper_error("Stepper not initialized");
-
-        getcsargs(&tp, 3);
         if (!(argc == 1 || argc == 3))
             stepper_error("Syntax: STEPPER SPINDLE pin [,invert]");
 
@@ -4783,8 +4781,8 @@ void MIPS16 cmd_stepper(void)
                 stepper_error("Spindle pin conflicts with existing stepper IO pin");
         }
 
-        stepper_system.spindle_pin = spindle_gp;
         stepper_system.spindle_invert = (argc == 3) ? (getint(argv[2], 0, 1) != 0) : false;
+        stepper_system.spindle_pin = spindle_gp;
         stepper_system.spindle_on = false;
 
         gpio_init(stepper_system.spindle_pin);
@@ -4806,10 +4804,9 @@ void MIPS16 cmd_stepper(void)
     //   bit 3 = X_MAX   bit 4 = Y_MAX   bit 5 = Z_MAX
     if ((tp = checkstring(cmdline, (unsigned char *)"HWLIMITS")) != NULL)
     {
+        getcsvalues(&tp, 13);
         if (!stepper_initialized)
             stepper_error("Stepper not initialized");
-
-        getcsargs(&tp, 13);
         if (argc < 5)
             stepper_error("Syntax: STEPPER HWLIMITS x_min, y_min, z_min [,x_max, y_max, z_max [,invert_mask]]");
 
@@ -4974,10 +4971,9 @@ void MIPS16 cmd_stepper(void)
     // Limits are in mm (or user units). Motion commands that would exceed limits generate an error.
     if ((tp = checkstring(cmdline, (unsigned char *)"LIMITS")) != NULL)
     {
+        getcsvaluesbut(&tp, 5, ARG_WORD(0));
         if (!stepper_initialized)
             stepper_error("Stepper not initialized");
-
-        getcsargs(&tp, 5);
         if (argc < 5)
             stepper_error("Syntax: STEPPER LIMITS axis, min_mm, max_mm");
 
@@ -5016,7 +5012,7 @@ void MIPS16 cmd_stepper(void)
     // STEPPER ENABLE X|Y|Z|A|ALL [, 0|1]
     if ((tp = checkstring(cmdline, (unsigned char *)"ENABLE")) != NULL)
     {
-        getcsargs(&tp, 3);
+        getcsvaluesbut(&tp, 3, ARG_WORD(0));
         if (argc < 1)
             stepper_error("Syntax");
 
@@ -5059,7 +5055,7 @@ void MIPS16 cmd_stepper(void)
     // STEPPER INVERT X|Y|Z|A, 0|1 - Invert direction for an axis
     if ((tp = checkstring(cmdline, (unsigned char *)"INVERT")) != NULL)
     {
-        getcsargs(&tp, 3);
+        getcsvaluesbut(&tp, 3, ARG_WORD(0));
         if (argc != 3)
             stepper_error("Syntax");
 
@@ -5110,7 +5106,7 @@ void MIPS16 cmd_stepper(void)
             return;
         }
 
-        getcsargs(&tp, 3);
+        getcsvaluesbut(&tp, 3, ARG_WORD(0));
         if (argc != 3)
             stepper_error("Syntax");
 
@@ -5882,9 +5878,11 @@ void MIPS16 cmd_stepper(void)
         // Parse arguments: command, then optional coordinate pairs.
         // Max tokens needed for: G1, X, x, Y, y, Z, z, F, f, I, i, J, j, K, k, R, r
         // (1 command + up to 8 parameters + comma tokens) => 17+ entries.
-        getcsargs(&tp, 35);
+        getcsvaluesbut(&tp, 35, ARG_WORD(0) | ARG_WORD(1) | ARG_WORD(3) | ARG_WORD(5) | ARG_WORD(7) | ARG_WORD(9) | ARG_WORD(11) | ARG_WORD(13) | ARG_WORD(15));
         if (argc < 1)
             stepper_error("Syntax");
+        if (!stepper_initialized) // (closed by a FUNCTION in the arguments)
+            stepper_error("Stepper not initialized");
 
         // First argument is the G-code or M-code command.
         int gcode = -1;
@@ -7110,7 +7108,7 @@ void cmd_TMC22xx(void)
     {
         if (TX_pin == -1)
             stepper_error("TMC22xx not initialized");
-        getcsargs(&p, 3);
+        getcsvalues(&p, 3);
         if (argc != 3)
             stepper_error("Syntax");
         int slave = getint(argv[0], 0, 3);
@@ -7124,7 +7122,7 @@ void cmd_TMC22xx(void)
     {
         if (TX_pin == -1)
             stepper_error("TMC22xx not initialized");
-        getcsargs(&p, 3);
+        getcsvalues(&p, 3);
         if (argc != 3)
             stepper_error("Syntax");
         int slave = getint(argv[0], 0, 3);
@@ -7134,7 +7132,7 @@ void cmd_TMC22xx(void)
         return;
     }
 
-    getcsargs(&cmdline, 15);
+    getcsvalues(&cmdline, 15);
 
     TX_pin = parse_pin(argv[0]);
     CheckPin(TX_pin, CP_IGNORE_INUSE);

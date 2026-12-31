@@ -688,7 +688,7 @@ int blitother(void)
         unsigned char *d = NULL;
         unsigned char *s = NULL;
         int blank = -1;
-        getcsargs(&p, 17);
+        getcsvaluesbut(&p, 17, ARG_WORD(1));
         if (!(argc == 15 || argc == 17))
             SyntaxError();
         ;
@@ -751,7 +751,7 @@ int blitother(void)
         volatile unsigned char c, *to;
 #endif
         volatile unsigned char *s = NULL, *d = NULL;
-        getcsargs(&p, 17);
+        getcsvaluesbut(&p, 17, ARG_WORD(0) | ARG_WORD(1));
         if (argc < 15)
             SyntaxError();
         ;
@@ -1266,7 +1266,7 @@ void cmd_blit(void)
     if (p)
     {
         // get the command line arguments
-        getcsargs(&p, 11); // this MUST be the first executable line in the function
+        getcsvalues(&p, 11); // this MUST be the first executable line in the function
         s_ReadBMP state;
         state.img_x_offset = 0;
         state.img_y_offset = 0;
@@ -1329,12 +1329,12 @@ void cmd_blit(void)
 #ifndef PICOMITEVGA
     if ((p = checkstring(cmdline, (unsigned char *)"MERGE")))
     { // merge the layer onto the physical display
+        uint8_t colour = 0;
+        getcsvaluesbut(&p, 13, ARG_WORD(5));
         if (!LayerBuf)
             error("Layer not created");
         if (!FrameBuf)
             error("Framebuffer not created");
-        uint8_t colour = 0;
-        getcsargs(&p, 13);
         if (argc >= 1 && *argv[0])
         {
             colour = getint(argv[0], 0, 15);
@@ -1416,7 +1416,7 @@ void cmd_blit(void)
         int transparent = -1;
         int start_x, start_y, end_x, end_y;
 
-        getcsargs(&p, 21);
+        getcsvaluesbut(&p, 21, ARG_WORD(0) | ARG_WORD(1));
         if (!(argc == 19 || argc == 21))
             SyntaxError();
 
@@ -1642,7 +1642,7 @@ void cmd_blit(void)
     else if ((p = checkstring(cmdline, (unsigned char *)"WRITE")))
     {
         int mode = 0;
-        getcsargs(&p, 7);
+        getcsvalues(&p, 7);
         if (!(argc == 5 || argc == 7))
             SyntaxError();
         if (*argv[0] == '#')

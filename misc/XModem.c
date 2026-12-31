@@ -198,10 +198,29 @@ void cmd_ymodem(void)
 }
 #endif
 
+static unsigned char BreakKeySave, XmodemOn = false;
+// a transfer has ended, or an error has: Ctrl-C and the serial console work again
+void MIPS16 XmodemOver(void)
+{
+    if (!XmodemOn)
+        return;
+    XmodemOn = false;
+    BreakKey = BreakKeySave;
+    if (rcvnoint)
+        uart_set_irq_enables((Option.SerialConsole & 3) == 1 ? uart0 : uart1, true, false);
+    rcvnoint = false;
+}
+static void MIPS16 XmodemFail(char *msg, int fnbr)
+{
+    if (fnbr)
+        ForceFileClose(fnbr);
+    error(msg);
+}
+
 void MIPS16 cmd_xmodem(void)
 {
     THREAD_MAIN_ONLY(); // (the main program's only: Thread.c)
-    char *buf, BreakKeySave;
+    char *buf;
     int rcv = 0, fnbr, crunch = false;
     char *fname;
     rcvnoint = false;
@@ -219,14 +238,14 @@ void MIPS16 cmd_xmodem(void)
         cmdline++; // find the filename (if it is there)
     skipspace(cmdline);
 
-    BreakKeySave = BreakKey;
-    BreakKey = 0;
-
     if (*cmdline == 0 || *cmdline == '\'')
     {
         // no file name, so this is a transfer to/from program memory
         if (CurrentLinePtr)
             StandardError(10);
+        BreakKeySave = BreakKey;
+        XmodemOn = true;
+        BreakKey = 0;
         if (rcv)
         {
             int size;
@@ -247,12 +266,15 @@ void MIPS16 cmd_xmodem(void)
             error("Invalid command");
         if (!InitSDCard())
             return;
+        fname = (char *)getFstring(cmdline); // get the file name (a FUNCTION in it can open a file)
         fnbr = FindFreeFileNbr();
-        fname = (char *)getFstring(cmdline); // get the file name
+        if (!BasicFileOpen(fname, fnbr, rcv ? FA_WRITE | FA_CREATE_ALWAYS : FA_READ))
+            return;
+        BreakKeySave = BreakKey;
+        XmodemOn = true;
+        BreakKey = 0;
         if (rcv)
         {
-            if (!BasicFileOpen(fname, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
-                return;
             if (Option.SerialConsole && filesource[fnbr] != FATFSFILE)
             {
                 while (ConsoleTxBufTail != ConsoleTxBufHead) // drain any outgoing chracters
@@ -262,18 +284,12 @@ void MIPS16 cmd_xmodem(void)
                 uart_set_irq_enables((Option.SerialConsole & 3) == 1 ? uart0 : uart1, false, false);
             }
             xmodemReceive(NULL, 0, fnbr, false);
-            if (rcvnoint)
-                uart_set_irq_enables((Option.SerialConsole & 3) == 1 ? uart0 : uart1, true, false);
         }
         else
-        {
-            if (!BasicFileOpen(fname, fnbr, FA_READ))
-                return;
             xmodemTransmit(NULL, fnbr);
-        }
         FileClose(fnbr);
     }
-    BreakKey = BreakKeySave;
+    XmodemOver();
     cmdline = NULL;
     do_end(false);
     longjmp(mark, 1); // jump back to the input prompt
@@ -459,14 +475,14 @@ void xmodemReceive(char *sp, int maxbytes, int fnbr, int crunch)
                     if (sp != NULL)
                     {
                         if (maxbytes <= 0)
-                            error("Not enough memory");
+                            XmodemFail("Not enough memory", fnbr);
                         *sp++ = 0; // terminate the data
                     }
                     return; // no more data
                 case CAN:
                     flushinput();
                     _outbyte(ACK, 1);
-                    error("Cancelled by remote");
+                    XmodemFail("Cancelled by remote", fnbr);
                     break;
                 default:
                     break;
@@ -477,7 +493,7 @@ void xmodemReceive(char *sp, int maxbytes, int fnbr, int crunch)
         _outbyte(CAN, 1);
         _outbyte(CAN, 1);
         _outbyte(CAN, 1);
-        error("Remote did not respond"); // no sync
+        XmodemFail("Remote did not respond", fnbr); // no sync
 
     start_recv:
         trychar = 0;
@@ -525,7 +541,7 @@ void xmodemReceive(char *sp, int maxbytes, int fnbr, int crunch)
                 _outbyte(CAN, 1);
                 _outbyte(CAN, 1);
                 _outbyte(CAN, 1);
-                error("Too many errors");
+                XmodemFail("Too many errors", fnbr);
             }
             _outbyte(ACK, 1);
             continue;
@@ -563,14 +579,14 @@ void xmodemTransmit(progtext_t *text, int fnbr)
         }
         else if (c == CAN)
         {
-            error("Cancelled by remote");
+            XmodemFail("Cancelled by remote", fnbr);
             return;
         }
     }
 
     if (retry >= 60)
     {
-        error("Receiver did not respond");
+        XmodemFail("Receiver did not respond", fnbr);
         return;
     }
 
@@ -638,7 +654,7 @@ void xmodemTransmit(progtext_t *text, int fnbr)
             }
             else if (c == CAN)
             {
-                error("Cancelled by remote");
+                XmodemFail("Cancelled by remote", fnbr);
                 return;
             }
             else if (c == NAK)
@@ -654,7 +670,7 @@ void xmodemTransmit(progtext_t *text, int fnbr)
             _outbyte(CAN, 0);
             _outbyte(CAN, 0);
             _outbyte(CAN, 1); // Flush on last byte
-            error("Too many errors");
+            XmodemFail("Too many errors", fnbr);
             return;
         }
 

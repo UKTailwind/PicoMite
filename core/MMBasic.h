@@ -272,6 +272,19 @@ extern "C"
     makeargs(x, y, argbuf, argv, &argc, (unsigned char *)",")
 #endif
 
+/* The same for a command that holds something (a record, a buffer, a setting) while it works out its arguments: if a
+   FUNCTION is called in one, it and the values before it are worked out here, before the command has looked at anything
+   (ArgsFirst). getcsvaluesbut: which arguments are not values, ARG_LEAVE() of an array or a variable to be written and
+   ARG_WORD() of one that can be a word, such as OFF. */
+#define getcsvalues(x, y) getcsvaluesbut(x, y, 0)
+#define getcsvaluesbut(x, y, not) \
+    getcsargs(x, y);              \
+    ArgsFirst(argv, argc, not)
+#define ARG_LEAVE(n) (1u << (n)) // (0 the first, to 15)
+#define ARG_WORD(n) (0x10000u << (n))
+#define T_VALUE 0x10   // in an argument's text a value already worked out follows: a letter (Stream.h), or
+#define T_WORKEDOUT '!' // this, its type and the value itself (ArgsFirst)
+
     /* ============================================================================
      * Type definitions
      * ============================================================================ */
@@ -746,6 +759,8 @@ long long int FloatToInt64(MMFLOAT x);
     int FunctionType(unsigned char *p);
     void cmd_localvars(unsigned char *p);
     int GetLocalVarHashSize(void);
+    void ArgsFirst(unsigned char **argv, int argc, unsigned int not);                                // the arguments' values, if one calls a FUNCTION (getcsvalues)
+    unsigned char *WorkedOut(unsigned char *p, MMFLOAT *fa, long long int *ia, unsigned char **sa, int *ta);
     int CallsFunction(unsigned char *p, int o);                                                       // can the expression at p run a FUNCTION (o: E_END, or the operator before it)
     unsigned char *StringKept(unsigned char *s, unsigned char *p, int o);                             // s, or a copy of it if so
     unsigned char *getstringkept(unsigned char **argv, int argc, int i);                              // getstring(argv[i]), safe from FUNCTIONs in the arguments after it

@@ -1848,6 +1848,8 @@ void MIPS16 cmd_play(void)
 		if (!(CurrentlyPlaying == P_NOTHING || CurrentlyPlaying == P_STOP || CurrentlyPlaying == P_WAVOPEN || CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_PAUSE_ARRAY))
 			PlayInUse(); // the buffers below belong to whatever is playing
 		PlayArrays(argv, size); // (last: a FUNCTION in the others can ERASE them)
+		if (CurrentlyPlaying == P_ARRAY || CurrentlyPlaying == P_PAUSE_ARRAY)
+			AudioStopInterrupt(); // (as PLAY SAMPLE: the one heard fades out before its buffers go)
 		arraypos = start;
 		arraysize = end;
 		PlaySetInt(routine);
@@ -2653,8 +2655,8 @@ void MIPS16 cmd_play(void)
 	{
 		if (!Option.AUDIO_MISO_PIN)
 			error("Only available with VS1053 audio");
-		int fnbr = FindFreeFileNbr();
 		char *p = (char *)getFstring(tp);
+		int fnbr = FindFreeFileNbr();
 		char *buff = GetTempStrMemory();
 		if (strchr(p, '/') || strchr(p, ':') || strchr(p, '\\') || strchr(p, '.'))
 			error("Track name");

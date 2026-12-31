@@ -107,7 +107,7 @@ static void tilemap_draw_tile(tilemap_t *tm, unsigned char *dest, int tile, int 
 /* ---- SPRITE CREATE id, tilemapRef, tileIndex, x, y ---- */
 static void sprite_cmd_create(unsigned char *p)
 {
-    getcsargs(&p, 9);
+    getcsvalues(&p, 9);
     if (argc != 9)
         SyntaxError();
 
@@ -132,7 +132,7 @@ static void sprite_cmd_create(unsigned char *p)
 /* ---- SPRITE MOVE id, x, y ---- */
 static void sprite_cmd_move(unsigned char *p)
 {
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     if (argc != 5)
         SyntaxError();
 
@@ -148,7 +148,7 @@ static void sprite_cmd_move(unsigned char *p)
 /* ---- SPRITE SET id, tileIndex ---- */
 static void sprite_cmd_set(unsigned char *p)
 {
-    getcsargs(&p, 3);
+    getcsvalues(&p, 3);
     if (argc != 3)
         SyntaxError();
 
@@ -163,7 +163,7 @@ static void sprite_cmd_set(unsigned char *p)
 /* ---- SPRITE DRAW dest, transparent ---- */
 static void sprite_cmd_draw(unsigned char *p)
 {
-    getcsargs(&p, 3);
+    getcsvaluesbut(&p, 3, ARG_WORD(0));
     if (argc != 3)
         SyntaxError();
 
@@ -195,7 +195,7 @@ static void sprite_cmd_draw(unsigned char *p)
 /* ---- SPRITE DESTROY id ---- */
 static void sprite_cmd_destroy(unsigned char *p)
 {
-    getcsargs(&p, 1);
+    getcsvalues(&p, 1);
     if (argc != 1)
         SyntaxError();
     int id = getint(argv[0], 1, MAX_SPRITES) - 1;
@@ -351,7 +351,7 @@ static void tilemap_cmd_create(unsigned char *p)
         SyntaxError();
     p++; /* skip comma */
 
-    getcsargs(&p, 13);
+    getcsvalues(&p, 13);
     if (argc != 13)
         SyntaxError();
 
@@ -431,7 +431,7 @@ static int tilemap_file_value(int fnbr, int *value)
  * first, then width * height tile numbers, row by row. */
 static void tilemap_cmd_load(unsigned char *p)
 {
-    getcsargs(&p, 11);
+    getcsvalues(&p, 11);
     if (argc != 11)
         SyntaxError();
 
@@ -510,7 +510,7 @@ static void tilemap_cmd_attr(unsigned char *p)
         SyntaxError();
     p++; /* skip comma */
 
-    getcsargs(&p, 3);
+    getcsvalues(&p, 3);
     if (argc != 3)
         SyntaxError();
 
@@ -535,7 +535,7 @@ static void tilemap_cmd_attr(unsigned char *p)
 /* ---- TILEMAP DESTROY id ---- */
 static void tilemap_cmd_destroy(unsigned char *p)
 {
-    getcsargs(&p, 1);
+    getcsvalues(&p, 1);
     if (argc != 1)
         SyntaxError();
     int id = getint(argv[0], 1, MAX_TILEMAPS) - 1;
@@ -563,7 +563,7 @@ void tilemap_closeall(void)
 /* ---- TILEMAP SET id, col, row, tileIndex ---- */
 static void tilemap_cmd_set(unsigned char *p)
 {
-    getcsargs(&p, 7);
+    getcsvalues(&p, 7);
     if (argc != 7)
         SyntaxError();
 
@@ -582,7 +582,7 @@ static void tilemap_cmd_set(unsigned char *p)
 /* ---- TILEMAP DRAW id, dest, viewX, viewY, screenX, screenY, viewW, viewH [, transparent] ---- */
 static void tilemap_cmd_draw(unsigned char *p)
 {
-    getcsargs(&p, 17);
+    getcsvaluesbut(&p, 17, ARG_WORD(1));
     if (!(argc == 15 || argc == 17))
         SyntaxError();
 
@@ -655,7 +655,7 @@ static void tilemap_cmd_draw(unsigned char *p)
 /* ---- TILEMAP SCROLL id, dx, dy ---- */
 static void tilemap_cmd_scroll(unsigned char *p)
 {
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     if (argc != 5)
         SyntaxError();
 
@@ -686,7 +686,7 @@ static void tilemap_cmd_scroll(unsigned char *p)
 /* ---- TILEMAP VIEW id, x, y ---- */
 static void tilemap_cmd_view(unsigned char *p)
 {
-    getcsargs(&p, 5);
+    getcsvalues(&p, 5);
     if (argc != 5)
         SyntaxError();
 
@@ -781,7 +781,7 @@ void MIPS16 fun_tilemap(void)
     if ((p = checkstring(ep, (unsigned char *)"TILE")))
     {
         /* TILEMAP(TILE id, pixelX, pixelY) - returns tile index at world pixel coords */
-        getcsargs(&p, 5);
+        getcsvalues(&p, 5);
         if (argc != 5)
             SyntaxError();
 
@@ -808,7 +808,7 @@ void MIPS16 fun_tilemap(void)
     else if ((p = checkstring(ep, (unsigned char *)"COLLISION")))
     {
         /* TILEMAP(COLLISION id, x, y, w, h [, mask]) - returns first matching tile in bounding box */
-        getcsargs(&p, 11);
+        getcsvalues(&p, 11);
         if (!(argc == 9 || argc == 11))
             SyntaxError();
 
@@ -858,7 +858,7 @@ void MIPS16 fun_tilemap(void)
     else if ((p = checkstring(ep, (unsigned char *)"ATTR")))
     {
         /* TILEMAP(ATTR id, tileIndex) - returns attribute flags for a tile type */
-        getcsargs(&p, 3);
+        getcsvalues(&p, 3);
         if (argc != 3)
             SyntaxError();
 
@@ -877,7 +877,7 @@ void MIPS16 fun_tilemap(void)
     else if ((p = checkstring(ep, (unsigned char *)"VIEWX")))
     {
         /* TILEMAP(VIEWX id) - returns current viewport X */
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         if (argc != 1)
             SyntaxError();
         int id = getint(argv[0], 1, MAX_TILEMAPS) - 1;
@@ -890,7 +890,7 @@ void MIPS16 fun_tilemap(void)
     else if ((p = checkstring(ep, (unsigned char *)"VIEWY")))
     {
         /* TILEMAP(VIEWY id) - returns current viewport Y */
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         if (argc != 1)
             SyntaxError();
         int id = getint(argv[0], 1, MAX_TILEMAPS) - 1;
@@ -903,7 +903,7 @@ void MIPS16 fun_tilemap(void)
     else if ((p = checkstring(ep, (unsigned char *)"COLS")))
     {
         /* TILEMAP(COLS id) - returns map column count */
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         if (argc != 1)
             SyntaxError();
         int id = getint(argv[0], 1, MAX_TILEMAPS) - 1;
@@ -916,7 +916,7 @@ void MIPS16 fun_tilemap(void)
     else if ((p = checkstring(ep, (unsigned char *)"ROWS")))
     {
         /* TILEMAP(ROWS id) - returns map row count */
-        getcsargs(&p, 1);
+        getcsvalues(&p, 1);
         if (argc != 1)
             SyntaxError();
         int id = getint(argv[0], 1, MAX_TILEMAPS) - 1;
@@ -932,7 +932,7 @@ void MIPS16 fun_tilemap(void)
         if ((q = checkstring(p, (unsigned char *)"X")))
         {
             /* TILEMAP(SPRITE X id) */
-            getcsargs(&q, 1);
+            getcsvalues(&q, 1);
             if (argc != 1)
                 SyntaxError();
             int id = getint(argv[0], 1, MAX_SPRITES) - 1;
@@ -944,7 +944,7 @@ void MIPS16 fun_tilemap(void)
         else if ((q = checkstring(p, (unsigned char *)"Y")))
         {
             /* TILEMAP(SPRITE Y id) */
-            getcsargs(&q, 1);
+            getcsvalues(&q, 1);
             if (argc != 1)
                 SyntaxError();
             int id = getint(argv[0], 1, MAX_SPRITES) - 1;
@@ -956,7 +956,7 @@ void MIPS16 fun_tilemap(void)
         else if ((q = checkstring(p, (unsigned char *)"TILE")))
         {
             /* TILEMAP(SPRITE TILE id) */
-            getcsargs(&q, 1);
+            getcsvalues(&q, 1);
             if (argc != 1)
                 SyntaxError();
             int id = getint(argv[0], 1, MAX_SPRITES) - 1;
@@ -968,7 +968,7 @@ void MIPS16 fun_tilemap(void)
         else if ((q = checkstring(p, (unsigned char *)"HIT")))
         {
             /* TILEMAP(SPRITE HIT id1, id2) - bounding-box overlap test */
-            getcsargs(&q, 3);
+            getcsvalues(&q, 3);
             if (argc != 3)
                 SyntaxError();
             int id1 = getint(argv[0], 1, MAX_SPRITES) - 1;
@@ -995,7 +995,7 @@ void MIPS16 fun_tilemap(void)
         else if ((q = checkstring(p, (unsigned char *)"W")))
         {
             /* TILEMAP(SPRITE W id) - tile width from parent tilemap */
-            getcsargs(&q, 1);
+            getcsvalues(&q, 1);
             if (argc != 1)
                 SyntaxError();
             int id = getint(argv[0], 1, MAX_SPRITES) - 1;
@@ -1007,7 +1007,7 @@ void MIPS16 fun_tilemap(void)
         else if ((q = checkstring(p, (unsigned char *)"H")))
         {
             /* TILEMAP(SPRITE H id) - tile height from parent tilemap */
-            getcsargs(&q, 1);
+            getcsvalues(&q, 1);
             if (argc != 1)
                 SyntaxError();
             int id = getint(argv[0], 1, MAX_SPRITES) - 1;

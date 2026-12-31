@@ -1712,10 +1712,10 @@ void MIPS16 cmd_flash(void)
         if (!(argc == 1))
             SyntaxError();
         ;
-        int fnbr = FindFreeFileNbr();
         if (!InitSDCard())
             return;
         char *pp = (char *)getFstring(argv[0]);
+        int fnbr = FindFreeFileNbr();
         fsize = FileSize((char *)pp);
         if (!BasicFileOpen((char *)pp, fnbr, FA_READ))
             return;
@@ -1765,10 +1765,10 @@ void MIPS16 cmd_flash(void)
         uint32_t *c = (uint32_t *)(flash_target_contents + (i - 1) * MAX_PROG_SIZE);
         if (*c != 0xFFFFFFFF && overwrite == 0)
             error("Already programmed");
-        int fnbr = FindFreeFileNbr();
         if (!InitSDCard())
             return;
         char *pp = (char *)getFstring(argv[2]);
+        int fnbr = FindFreeFileNbr();
         fsize = FileSize((char *)pp);
         if (!BasicFileOpen((char *)pp, fnbr, FA_READ))
             return;
@@ -3576,7 +3576,6 @@ void MIPS16 cmd_save(void)
     int maxW = HRes;
     if (!InitSDCard())
         return;
-    fnbr = FindFreeFileNbr();
     if ((p = checkstring(cmdline, (unsigned char *)"PERSISTENT")))
     {
         _persistent = getinteger(p);
@@ -3599,10 +3598,12 @@ void MIPS16 cmd_save(void)
         if (argc != 5)
             SyntaxError();
         pp = getFstring(argv[0]);
+        int size = getint(argv[4], 1, 0x7FFFFFFF); // (before the file is opened: an error left it open, and empty)
+        outbuf = (unsigned char *)GetPeekAddr(argv[2]);
+        fnbr = FindFreeFileNbr(); // (after the name: a FUNCTION in it can open a file)
         if (!BasicFileOpen((char *)pp, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
             return;
-        outbuf = (unsigned char *)GetPeekAddr(argv[2]);
-        FilePutData((char *)outbuf, fnbr, getint(argv[4], 1, 0x7FFFFFFF));
+        FilePutData((char *)outbuf, fnbr, size);
         FileClose(fnbr);
         return;
     }
@@ -3632,6 +3633,7 @@ void MIPS16 cmd_save(void)
             w = getint(argv[6], 1, maxW - x);
             h = getint(argv[8], 1, maxH - y);
         }
+        fnbr = FindFreeFileNbr(); // (after the name: a FUNCTION in it can open a file)
         if (!BasicFileOpen((char *)pp, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
             return;
         bool mapped = MapRGBValid && (ReadBuffer == ReadBuffer16 || ReadBuffer == ReadBuffer2); // (SaveImageRow)
@@ -3679,6 +3681,7 @@ void MIPS16 cmd_save(void)
             w = getint(argv[6], 1, maxW - x);
             h = getint(argv[8], 1, maxH - y);
         }
+        fnbr = FindFreeFileNbr(); // (after the name: a FUNCTION in it can open a file)
         if (!BasicFileOpen((char *)pp, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
             return;
         bool mapped = MapRGBValid && (ReadBuffer == ReadBuffer16 || ReadBuffer == ReadBuffer2); // (SaveImageRow)
@@ -3710,6 +3713,7 @@ void MIPS16 cmd_save(void)
         unsigned char b[STRINGSIZE];
         p = getFstring(cmdline); // get the file name and change to the directory
         AppendDefaultExtension((char *)p, ".bas");
+        fnbr = FindFreeFileNbr(); // (after the name: a FUNCTION in it can open a file)
         if (!BasicFileOpen((char *)p, fnbr, FA_WRITE | FA_CREATE_ALWAYS))
             return;
         p = ProgMemory;
@@ -3818,7 +3822,6 @@ void importfile(char *pp, char *tp, char **p, uint32_t buf, int convertdebug, bo
     int ignore = 0;
     char *fname, *sbuff, *op, *ip;
     int c, slen, data;
-    fnbr = FindFreeFileNbr();
     char *q;
     if ((q = strchr((char *)tp, 34)) == 0)
         SyntaxError();
@@ -4048,8 +4051,8 @@ int FileLoadCMM2Program(char *fname, bool message)
     if (!InitSDCard())
         return false;
     ClearProgram(true); // clear any leftovers from the previous program
-    fnbr = FindFreeFileNbr();
     p = (char *)getFstring((unsigned char *)fname);
+    fnbr = FindFreeFileNbr();
     AppendDefaultExtension((char *)p, ".bas");
     char q[FF_MAX_LFN] = {0};
     FatFSFileSystemSave = FatFSFileSystem;
@@ -4924,8 +4927,8 @@ int FileLoadProgram(unsigned char *fname, bool chain, bool crunch)
     ProgramChanged = false;
     TraceOn = false;
     RestoreFontAfterLoad(oldfont);
-    fnbr = FindFreeFileNbr();
     p = (char *)getFstring(fname);
+    fnbr = FindFreeFileNbr();
     AppendDefaultExtension(p, ".bas");
     { // a loadable program (a name ending .APP, the loader's rule) is code: read as BASIC it was "Line is too long"
         size_t n = strlen(p);
@@ -5831,11 +5834,12 @@ void MIPS16 cmd_load(void)
         getcsargs(&p, 3);
         if (argc != 3)
             SyntaxError();
-        pp = getFstring(argv[0]);
+        pp = getstringkept(argv, argc, 0);
+        q = (unsigned char *)GetPokeAddr(argv[2]); // (before the file is opened: an error left it open)
+        pp = Fstring(pp);
         fnbr = FindFreeFileNbr();
         if (!BasicFileOpen((char *)pp, fnbr, FA_READ))
             return;
-        q = (unsigned char *)GetPokeAddr(argv[2]);
         while (!FileEOF(fnbr))
         {
             *q++ = FileGetChar(fnbr);

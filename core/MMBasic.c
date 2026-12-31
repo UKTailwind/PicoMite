@@ -4347,10 +4347,11 @@ int MIPS16 CallsFunction(unsigned char *p, int o)
             if ((p = (unsigned char *)strchr((char *)p + 1, '"')) == NULL)
                 return false;
         }
-#ifdef rp2350
         else if (*p == T_VALUE)
-            p++; // (Stream.h: a letter follows it)
-#endif
+        {
+            if (*++p == T_WORKEDOUT) // (else Stream.h's: a letter follows it)
+                p += 1 + sizeof(long long int);
+        }
         else if (isnamestartsym(*p))
         {
             unsigned char *name = p;
@@ -4377,6 +4378,68 @@ int MIPS16 CallsFunction(unsigned char *p, int o)
         p++;
     }
     return false;
+}
+/* An argument is worked out when its command comes to it, and a FUNCTION in it can do anything: close the sprite whose size
+   the command has just looked up, change the pin it is setting up. So a command that holds such things has its values
+   worked out first (getcsvalues): if an argument calls a FUNCTION, that and each before it, in their order, and each is
+   replaced by its value, as getvalue reads one. Most commands have none, and need no more than the look for it. */
+void MIPS16 ArgsFirst(unsigned char **argv, int argc, unsigned int not)
+{
+    int last, i;
+    unsigned char *v;
+    for (last = argc & 1 ? argc - 1 : argc - 2; last >= 0; last -= 2)
+        if (!(last < 32 && (not & ARG_LEAVE(last / 2))) && CallsFunction(argv[last], E_END))
+            break;
+    if (last < 0 || *argv[0] == ',') // (with no first argument the comma is argv[0], and the places are others)
+        return;
+    v = GetTempMainMemory((last / 2 + 1) * (4 + sizeof(long long int)));
+    for (i = 0; i <= last; i += 2, v += 4 + sizeof(long long int))
+    {
+        MMFLOAT f;
+        long long int i64;
+        unsigned char *s, *p = argv[i];
+        int t = T_NOTYPE;
+        if (*p == '#')
+            p++;
+        if (*p == 0 || codecheck(p) == 0 || strspn((char *)p, "0123456789.") == strlen((char *)p)) // (GP5 and 27 are no values to work out)
+            continue;
+        if ((i < 32 && ((not & ARG_LEAVE(i / 2)) || ((not & ARG_WORD(i / 2)) && !CallsFunction(p, E_END)))))
+            continue;
+        evaluate(p, &f, &i64, &s, &t, false);
+        if (!(t & (T_NBR | T_INT | T_STR)))
+            continue; // (a structure)
+        if ((t & T_STR) && i < last)
+        { // (a variable's own, which a later FUNCTION may change)
+            unsigned char *copy = GetTempStrMemory();
+            Mstrcpy(copy, s);
+            s = copy;
+        }
+        v[0] = T_VALUE;
+        v[1] = T_WORKEDOUT;
+        v[2] = t & (T_NBR | T_INT | T_STR);
+        if (t & T_NBR)
+            memcpy(v + 3, &f, sizeof(f));
+        else if (t & T_INT)
+            memcpy(v + 3, &i64, sizeof(i64));
+        else
+            memcpy(v + 3, &s, sizeof(s));
+        v[3 + sizeof(long long int)] = 0;
+        argv[i] = v;
+    }
+}
+// the value at p that ArgsFirst has put there; returns the byte after it
+unsigned char *WorkedOut(unsigned char *p, MMFLOAT *fa, long long int *ia, unsigned char **sa, int *ta)
+{
+    if (p[1] != T_WORKEDOUT)
+        SyntaxError();
+    *ta = p[2];
+    if (p[2] & T_NBR)
+        memcpy(fa, p + 3, sizeof(*fa));
+    else if (p[2] & T_INT)
+        memcpy(ia, p + 3, sizeof(*ia));
+    else
+        memcpy(sa, p + 3, sizeof(*sa));
+    return p + 3 + sizeof(long long int);
 }
 // the string s, as a copy if the expression at p can run a FUNCTION (CallsFunction). The last temporary string made is no
 // variable's, and stays as it is, if this level made it: one of a lower level can be the result of the FUNCTION that is
@@ -4936,9 +4999,11 @@ unsigned char MIPS16 __not_in_flash_func (*getvalue)(unsigned char *p, MMFLOAT *
             CtoM(s);
             t = T_STR;
         }
+        else if (c == T_VALUE) // a value already worked out: ArgsFirst's, or one Route B's compiled code has spliced in (Stream.h)
 #ifdef rp2350
-        else if (c == T_VALUE)
-            p = RBSpliceValue(p, &f, &i64, &s, &t); // a value Route B's compiled code has spliced in (Stream.h)
+            p = RBSpliceValue(p, &f, &i64, &s, &t);
+#else
+            p = WorkedOut(p, &f, &i64, &s, &t);
 #endif
         else
         {
@@ -7298,6 +7363,7 @@ void MIPS16 error(char *msg, ...)
 #endif
     SymPreparing = 0; // (see PrepareProgram)
     ScrewUpTimer = 0;
+    XmodemOver();
 #ifdef USE_THREADS
     ThreadErrorRelease(); // (the network or Bluetooth, if this thread's command had it: Thread.c)
 #endif

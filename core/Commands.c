@@ -2783,9 +2783,9 @@ void cmd_help(void)
 		MMPrintString("Enter help and the name of the command or function\r\nUse * for multicharacter wildcard or ? for single character wildcard\r\n");
 		return;
 	}
-	int fnbr = FindFreeFileNbr();
 	char *buff = GetTempStrMemory();
 	char *p = (char *)getCstring(argv[0]);
+	int fnbr = FindFreeFileNbr();
 	skipspace(p);
 	if (!BasicFileOpen(name, fnbr, FA_READ))
 		return;
@@ -6591,7 +6591,7 @@ void MIPS16 cmd_frame(void)
 		else
 		{
 			// FRAME CURSOR panel_id, x, y â€” set the logical cursor position in a panel
-			getcsargs(&p, 5);
+			getcsvalues(&p, 5);
 			volatile int nargs = argc;
 			if (nargs < 5)
 				SyntaxError();
@@ -6616,7 +6616,7 @@ void MIPS16 cmd_frame(void)
 		int fc = gui_fcolour;
 		int cols = 1, rows = 1;
 		bool dual = false;
-		getcsargs(&p, 17);
+		getcsvaluesbut(&p, 17, ARG_WORD(7));
 		if (argc < 7)
 			SyntaxError();
 		int x = getint(argv[0], 0, framex - 1);
@@ -6646,7 +6646,7 @@ void MIPS16 cmd_frame(void)
 	{
 		// FRAME TITLE panel_id, text$ [, colour]
 		// Centres text in the top border of the panel or overlay.
-		getcsargs(&p, 5);
+		getcsvalues(&p, 5);
 		if (argc < 3)
 			SyntaxError();
 		int panel_id = getint(argv[0], 1, num_panels);
@@ -6688,7 +6688,7 @@ void MIPS16 cmd_frame(void)
 		// with T-junction characters connecting to the left and right borders.
 		int hfc = gui_fcolour;
 		bool hdual = false;
-		getcsargs(&p, 7);
+		getcsvaluesbut(&p, 7, ARG_WORD(3));
 		if (argc < 3)
 			SyntaxError();
 		int panel_id = getint(argv[0], 1, num_panels);
@@ -6744,7 +6744,7 @@ void MIPS16 cmd_frame(void)
 		// With WRAP:    text wraps to the next line within the panel.
 		// Newline characters (\n) move to the start of the next line within the panel.
 		bool wrap = false;
-		getcsargs(&p, 7);
+		getcsvaluesbut(&p, 7, ARG_WORD(3));
 		if (argc < 3)
 			SyntaxError();
 		int panel_id = getint(argv[0], 1, num_panels);
@@ -6844,7 +6844,7 @@ void MIPS16 cmd_frame(void)
 		// Handles backspace and wrapping. Enter terminates input.
 		// Result is stored in the specified variable (string, integer, or float).
 		// Works with both main-frame panels and visible overlays.
-		getcsargs(&p, 7);
+		getcsvaluesbut(&p, 7, ARG_LEAVE(1));
 		if (argc < 3)
 			SyntaxError();
 		int panel_id = getint(argv[0], 1, num_panels);
@@ -7145,7 +7145,7 @@ void MIPS16 cmd_frame(void)
 	{
 		// FRAME COLOUR panel_id, fg [, bg]
 		// Sets default foreground and optional background colour for a panel.
-		getcsargs(&p, 5);
+		getcsvalues(&p, 5);
 		if (argc < 3)
 			SyntaxError();
 		int panel_id = getint(argv[0], 1, num_panels);
@@ -7265,7 +7265,7 @@ void MIPS16 cmd_frame(void)
 	{
 		// FRAME PANEL id, x, y, w, h
 		// Manually define a panel at arbitrary frame buffer coordinates.
-		getcsargs(&p, 9);
+		getcsvalues(&p, 9);
 		if (argc < 9)
 			SyntaxError();
 		int id = getint(argv[0], 1, framex * framey);
@@ -7302,7 +7302,7 @@ void MIPS16 cmd_frame(void)
 		// Width and height include the border. Panel interior is (w-2) x (h-2).
 		int fc = gui_fcolour;
 		bool dual = false;
-		getcsargs(&p, 9);
+		getcsvaluesbut(&p, 9, ARG_WORD(4));
 		if (argc < 5)
 			SyntaxError();
 		int id = getint(argv[0], 1, framex * framey);
@@ -7393,7 +7393,7 @@ void MIPS16 cmd_frame(void)
 	{
 		// FRAME SHOW panel_id, x, y
 		// Shows an overlay at position (x, y) on the main frame.
-		getcsargs(&p, 5);
+		getcsvalues(&p, 5);
 		if (argc < 5)
 			SyntaxError();
 		int id = getint(argv[0], 1, num_panels);
@@ -7437,7 +7437,7 @@ void MIPS16 cmd_frame(void)
 		// Allocate a virtual buffer larger than the visible panel area.
 		// Content is written into the vbuf; a viewport is flushed to the
 		// frame/overlay buffer before rendering.
-		getcsargs(&p, 5);
+		getcsvalues(&p, 5);
 		if (argc < 5)
 			SyntaxError();
 		int id = getint(argv[0], 1, num_panels);
@@ -7466,7 +7466,7 @@ void MIPS16 cmd_frame(void)
 	{
 		// FRAME SCROLL panel_id, sx, sy
 		// Set the viewport scroll offset for a vbuf panel.
-		getcsargs(&p, 5);
+		getcsvalues(&p, 5);
 		if (argc < 5)
 			SyntaxError();
 		int id = getint(argv[0], 1, num_panels);
@@ -7506,7 +7506,7 @@ void MIPS16 cmd_frame(void)
 	{
 		// Legacy: FRAME x, y, text$ [, fc [, bc]]
 		int bc = 0, fc = gui_fcolour;
-		getcsargs(&cmdline, 9);
+		getcsvalues(&cmdline, 9);
 		if (argc < 5)
 			SyntaxError();
 		int x = getint(argv[0], 0, framex - 1);

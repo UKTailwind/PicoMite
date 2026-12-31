@@ -141,7 +141,7 @@ void cmd_udp(unsigned char *p)
     tp = checkstring(p, (unsigned char *)"SEND");
     if (tp)
     {
-        getcsargs(&tp, 5);
+        getcsvalues(&tp, 5);
         if (argc != 5)
             SyntaxError();
         ;

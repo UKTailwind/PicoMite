@@ -629,7 +629,7 @@ void cmd_transmit(unsigned char *cmd)
         tp = checkstring(cmd, (unsigned char *)"CODE");
         if (tp)
         {
-                getcsargs(&tp, 3);
+                getcsvalues(&tp, 3);
                 if (argc != 3)
                         StandardError(2);
                 TCP_SERVER_T *state = (TCP_SERVER_T *)TCPstate;
@@ -661,7 +661,7 @@ void cmd_transmit(unsigned char *cmd)
                 char p[10] = {0};
                 int Size;
                 UINT n_read;
-                getcsargs(&tp, 5);
+                getcsvalues(&tp, 5);
                 if (argc != 5)
                         StandardError(2);
                 TCP_SERVER_T *state = (TCP_SERVER_T *)TCPstate;
@@ -783,7 +783,7 @@ void cmd_transmit(unsigned char *cmd)
                 int Size;
                 int buffersize = 4096;
                 char p[10] = {0};
-                getcsargs(&tp, 5);
+                getcsvalues(&tp, 5);
                 if (argc < 3)
                         StandardError(2);
                 char *outstr = GetTempStrMemory();
@@ -856,7 +856,7 @@ void cmd_transmit(unsigned char *cmd)
                                         {
                                                 vartest[vartestp] = 0;
                                                 unsigned char *s;
-                                                strcpy((char *)temp_tknbuf, (char *)tknbuf); // first save the current token buffer in case we are in immediate mode
+                                                memcpy(temp_tknbuf, tknbuf, STRINGSIZE); // first save the current token buffer in case we are in immediate mode (all of it: a zero byte ends each statement)
                                                 // we have to fool the tokeniser into thinking that it is processing a program line entered at the console
                                                 inpbuf[0] = 'r';
                                                 inpbuf[1] = '='; // place a dummy assignment in the input buffer to keep the tokeniser happy
@@ -886,7 +886,7 @@ void cmd_transmit(unsigned char *cmd)
                                                         v = (char *)&s[1];
                                                         vlen = s[0];
                                                 }
-                                                strcpy((char *)tknbuf, (char *)temp_tknbuf); // restore the saved token buffer
+                                                memcpy(tknbuf, temp_tknbuf, STRINGSIZE); // restore the saved token buffer
                                                 if (SocketOutPointer + vlen > room)
                                                         page_error(fn, "Page too large for its buffer");
                                                 memcpy(&SocketOut[SocketOutPointer], v, vlen);
@@ -1020,7 +1020,7 @@ int cmd_tcpserver(void)
                 uint8_t *q = NULL;
                 int size = 0;
                 TCP_SERVER_T *state = TCPstate;
-                getcsargs(&tp, 3);
+                getcsvaluesbut(&tp, 3, ARG_LEAVE(1));
                 if (!state)
                         error("Server not open");
                 if (argc != 3)
@@ -1061,7 +1061,7 @@ int cmd_tcpserver(void)
                 TCP_SERVER_T *state = (TCP_SERVER_T *)TCPstate;
                 int64_t *dest = NULL;
                 uint8_t *q = NULL;
-                getcsargs(&tp, 3);
+                getcsvaluesbut(&tp, 3, ARG_LEAVE(1));
                 if (!TCPstate)
                         error("Server not open");
                 if (argc != 3)
