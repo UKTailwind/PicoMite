@@ -256,6 +256,8 @@ static bool cond_failed_link_down(void)
     return !drop_failed_link && hci_connection_for_bd_addr_and_type(failed_addr, BD_ADDR_TYPE_ACL) == NULL;
 }
 
+static bool cond_call_over(void) { return spk_state != SPK_CONNECTING && (spk_state != SPK_NONE || cond_failed_link_down()); }
+
 /* Major device class Audio/Video (0x04): speakers, headphones, car kits. */
 static bool cod_is_audio(uint32_t cod)
 {
@@ -495,11 +497,26 @@ bool bt_audio_packet_waiting(void) /* a packet made, and not yet taken by the co
     return spk_state == SPK_STREAMING && sbc_ready_to_send;
 }
 
-/* The sound that is due encoded, and a packet of it queued once there is one */
+/* The sound that is due encoded, and a packet of it queued once there is one. When one has waited for BTA_STUCK_TICKS the
+   link is dropped, and the speaker connected again as after any loss: the dongle had stopped saying that packets had gone,
+   so no more were made, and BLUETOOTH STATUS said "streaming" for good. In ticks, not by the clock: a program that polls
+   seldom has few of them. */
+#define BTA_STUCK_TICKS 2000 /* 10 s: a speaker that comes back into range sooner goes on by itself */
 static void queue_media_packet(void)
 {
+    static int stuck;
     if (sbc_ready_to_send)
+    {
+        if (++stuck >= BTA_STUCK_TICKS)
+        {
+            hci_connection_t *link = hci_connection_for_bd_addr_and_type(speaker_addr, BD_ADDR_TYPE_ACL);
+            if (link)
+                gap_disconnect(link->con_handle);
+            stuck = 0;
+        }
         return;
+    }
+    stuck = 0;
     fill_sbc_audio_buffer();
     if (packet_full())
     {
@@ -1038,9 +1055,17 @@ void bt_audio_service(void)
     {
         bta_lock();
         hci_connection_t *link = hci_connection_for_bd_addr_and_type(failed_addr, BD_ADDR_TYPE_ACL);
-        if (link && spk_state == SPK_NONE)
+        if (!link || spk_state != SPK_NONE)
+            drop_failed_link = false;
+        else if (link->con_handle != HCI_CON_HANDLE_INVALID)
+        { /* (without a handle it is a call that has been given up, and the controller's report that ends it is still to
+             come. gap_disconnect(0xFFFF) then hid that report from btstack, which kept the connection for ever: the
+             speaker could not be called again until a restart) */
             gap_disconnect(link->con_handle);
-        drop_failed_link = false;
+            drop_failed_link = false;
+        }
+        else if (auto_reconnect && (link->state == RECEIVED_CONNECTION_REQUEST || link->state == ACCEPTED_CONNECTION_REQUEST))
+            drop_failed_link = false; /* (the speaker is calling us meanwhile: btstack uses the same connection for it) */
         bta_unlock();
     }
     if (!bta_ready || !AUDIO_BLUETOOTH)
@@ -1297,6 +1322,15 @@ static void bta_scan(unsigned char *tp)
     bta_require_ready();
     if (inquiry_active || name_request_active)
         error("Scan already running");
+    if (spk_state == SPK_CONNECTING)
+    { /* The remembered speaker is being called, and some dongles (a UGREEN CM656) look for nothing while they call: the
+         call is given up, and made again after the scan */
+        bta_lock();
+        reconnect_after(BTA_RECONNECT_MIN_RETRY_MS);
+        hci_send_cmd(&hci_create_connection_cancel, remembered_speaker); // (refused, and no harm, if it has just answered)
+        bta_unlock();
+        bta_wait(cond_call_over, 10000);
+    }
 
     found_count = 0;
     inquiry_active = true;
@@ -1695,11 +1729,14 @@ static void bta_forget(unsigned char *tp)
         if (link)
         {
             memcpy(failed_addr, target, sizeof(bd_addr_t));
-            gap_disconnect(link->con_handle);
+            if (link->con_handle != HCI_CON_HANDLE_INVALID)
+                gap_disconnect(link->con_handle);
+            else
+                drop_failed_link = true; /* a call given up by DISCONNECT, not ended yet (bt_audio_service()) */
         }
         bta_unlock();
         if (link)
-            bta_wait(cond_failed_link_down, 3000);
+            bta_wait(cond_failed_link_down, 6000);
         if (one)
             break;
     }

@@ -1448,7 +1448,7 @@ static uint32_t hid_extract_bits(
 {
     uint32_t value = 0;
 
-    for (uint32_t i = 0; i < bit_count; i++)
+    for (uint32_t i = 0; i < bit_count && i < 32; i++) // (a descriptor may have more: 40 buttons, an axis of 64 bits)
     {
         uint32_t bit =
             (data[(bit_offset + i) / 8] >>
@@ -1475,7 +1475,7 @@ static int32_t hid_extract_signed_bits(
     /*
      * Sign extend
      */
-    if (bit_count < 32)
+    if (bit_count && bit_count < 32)
     {
         uint32_t sign_bit =
             1u << (bit_count - 1);
@@ -2260,6 +2260,7 @@ void bt_keyboard_poll(void)
     if (btc_radio_up()) /* (BTstack is on a USB dongle, and OPTION RADIO NONE) */
         cyw43_arch_poll();
     btc_poll();
+    lastusec = time_us_64() + 1000; // (a millisecond from its end: one that is as long as that, 4 ms at most, let none pass)
 #else
     cyw43_arch_poll();
 #endif

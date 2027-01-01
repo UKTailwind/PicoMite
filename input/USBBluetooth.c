@@ -35,9 +35,11 @@ static uint16_t acl_len;
 static bool acl_ready;          // acl_in holds one whole packet: not read again until acl_next()
 static bool cmd_busy, acl_busy; // BTstack's packet is being sent
 static bool cmd_sent, acl_sent; // it has gone, and BTstack has not been told
+static bool acl_lost;           // the dongle has not had it
+static uint8_t acl_handle[2];   // the connection it is for
 static uint8_t *cmd_packet;
 static int cmd_size; // a command waiting for usbbt_poll()
-static uint32_t errors;
+static uint32_t errors, acl_us; // acl_us: when the last packet's sending began
 
 static void evt_listen(void)
 {
@@ -141,7 +143,7 @@ static void took(uint8_t ep_addr, xfer_result_t result, uint32_t n)
     if (ep_addr == bt.ep_out)
     {
         if (result != XFER_RESULT_SUCCESS)
-            errors++;
+            errors++, acl_lost = true;
         acl_sent = true;
         return;
     }
@@ -415,9 +417,9 @@ bool usbbt_can_send(uint8_t type)
     return bt.daddr && linked && !(type == BTC_CMD ? cmd_busy : acl_busy);
 }
 
-bool usbbt_sending(void)
+bool usbbt_sending(void) // (btc_poll waits for it, but not for one that the dongle does not take: under a millisecond else)
 {
-    return bt.daddr && acl_busy;
+    return bt.daddr && acl_busy && time_us_32() - acl_us < 20000;
 }
 
 int usbbt_send(uint8_t type, uint8_t *packet, int size)
@@ -434,10 +436,13 @@ int usbbt_send(uint8_t type, uint8_t *packet, int size)
     if (type != BTC_ACL)
         return -1;
     acl_busy = true;
+    acl_lost = false;
+    acl_handle[0] = packet[0], acl_handle[1] = packet[1] & 0x0F;
+    acl_us = time_us_32();
     if (!usbh_edpt_claim(bt.daddr, bt.ep_out))
-        errors++, acl_sent = true;
+        errors++, acl_sent = acl_lost = true;
     else if (!usbh_edpt_xfer(bt.daddr, bt.ep_out, packet, size))
-        usbh_edpt_release(bt.daddr, bt.ep_out), errors++, acl_sent = true;
+        usbh_edpt_release(bt.daddr, bt.ep_out), errors++, acl_sent = acl_lost = true;
     return 0;
 }
 
@@ -462,10 +467,23 @@ bool usbbt_poll(btc_handler to_stack)
         if (!tuh_control_xfer(&x))
             errors++, cmd_sent = true; // (BTstack's own timeouts ask again)
     }
+    if (bt.daddr && acl_busy && !acl_sent && time_us_32() - acl_us > 1000000)
+    { // the dongle does not take it: given up, or nothing more would go to it until it was plugged in again
+        tuh_edpt_abort_xfer(bt.daddr, bt.ep_out);
+        errors++, acl_sent = acl_lost = true;
+    }
     if (cmd_sent)
         cmd_sent = cmd_busy = false, any = true, to_stack(BTC_EVT, sent, 2);
     if (acl_sent)
+    {
+        if (acl_lost)
+        { // the dongle will never report it as completed, and BTstack sends nothing more once it waits for three
+            uint8_t gone[7] = {0x13 /* HCI_EVENT_NUMBER_OF_COMPLETED_PACKETS */, 5, 1, acl_handle[0], acl_handle[1], 1, 0};
+            acl_lost = false;
+            to_stack(BTC_EVT, gone, 7);
+        }
         acl_sent = acl_busy = false, any = true, to_stack(BTC_EVT, sent, 2);
+    }
     if (evt_ready)
         any = true, to_stack(BTC_EVT, evt, evt_len), evt_next();
     if (acl_ready)

@@ -933,7 +933,8 @@ static int scan_result(void *env, const cyw43_ev_scan_result_t *result)
                         memcpy((char *)&scan_dups[32 * scan_dups[32 * 100]], result->bssid, 6);
                         scan_dups[32 * 100]++;
                 }
-                sprintf(buff, "ssid: %-32s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u\r\n",
+                // (.32: a name of 32 characters has no zero after it)
+                sprintf(buff, "ssid: %-32.32s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u\r\n",
                         result->ssid, result->rssi, result->channel,
                         result->bssid[0], result->bssid[1], result->bssid[2], result->bssid[3], result->bssid[4], result->bssid[5],
                         result->auth_mode);

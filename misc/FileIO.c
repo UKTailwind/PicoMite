@@ -561,15 +561,15 @@ static void __not_in_flash_func(qspi_range_erase)(uint32_t flash_offs, size_t co
     xip_cache_invalidate_range(flash_offs, count);
 }
 
-// count bytes (a multiple of 256) of data programmed at flash_offs (a multiple of 256), a page at a time: each copied
-// to the SRAM first, while the flash and the PSRAM (data may be in either) can be read
+// count bytes of data programmed at flash_offs (a multiple of 256), a page at a time: each copied to the SRAM first,
+// while the flash and the PSRAM (data may be in either) can be read; the rest of the last page (the options') stays erased
 static void __not_in_flash_func(qspi_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
     uint32_t csr = qspi_csr();
     for (uint32_t done = 0; done < count; done += QSPI_PAGE)
     {
         for (uint32_t k = 0; k < QSPI_PAGE; k++)
-            flash_page_buf[k] = data[done + k];
+            flash_page_buf[k] = done + k < count ? data[done + k] : 0xFF;
         qspi_begin(csr);
         qspi_wren(csr);
         qspi_cmd_addr(csr, 0x02, flash_offs + done, flash_page_buf, QSPI_PAGE);
@@ -7222,8 +7222,12 @@ int resolve_path(char *path, char *result, char *pos)
         {
             pos--;
             if (pos != result && path[0] && path[1])
-                while (*--pos != '/')
+            { /* "..": back to the '/' before, but never above a drive's root ("X:"): from "A:/" it went below result,
+                 and wrote at the first '/' that it met there (CHDIR ".." at the root; MKDIR "A:/../x" made "A:/") */
+                char *root = (result[0] && result[1] == ':') ? result + 2 : result;
+                while (pos > root && *--pos != '/')
                     ;
+            }
         }
         else
         {

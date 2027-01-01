@@ -135,6 +135,7 @@ typedef struct TCP_SERVER_T_
    volatile int telnet_pcb_no;
    volatile int telnet_init_sent;
 } TCP_SERVER_T;
+int LongStringSent(const int64_t *a, int n); // the length of the long string in a, n elements; an error if it is not in them
 
 /* A server slot whose idle connection the housekeeping closed (WiFi.c) is kept from reuse for a while
    with this mark in it: it holds no connection. pcb_live() is true only for a real connection. */

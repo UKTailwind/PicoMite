@@ -71,13 +71,18 @@ typedef struct mqtt_subs_t_
 mqtt_subs_t mqtt_subs = {
     "",
     0};
+/* The lookup that WEB MQTT CONNECT waits for (0: none). Each passes its own number, as WEB UDP SEND's do: an answer that
+   came after its CONNECT had given up was taken for the next one's, which then went to the earlier broker's address */
+static uint32_t mqtt_dns_wait;
 static void mqtt_dns_found(const char *hostname, const ip_addr_t *ipaddr, void *arg)
 {
-  mqtt_dns_t *dns = (mqtt_dns_t *)arg;
+  if ((uintptr_t)arg != mqtt_dns_wait)
+    return;
+  mqtt_dns_wait = 0;
   if (ipaddr)
   {
-    dns->remote = *ipaddr;
-    dns->complete = 1;
+    mqtt_dns.remote = *ipaddr;
+    mqtt_dns.complete = 1;
     char buff[STRINGSIZE] = {0};
     sprintf(buff, "tcp address %s\r\n", ip4addr_ntoa(ipaddr));
     if (!optionsuppressstatus)
@@ -357,6 +362,7 @@ int cmd_mqtt(void)
     IntToStr(&ID[strlen(ID)], time_us_64(), 16);
     mqtt_client_info.client_id = ID;
 
+    mqtt_dns_wait = 0; // (an earlier CONNECT's, left by Ctrl-C)
     int dots = 0;
     for (const char *p = IP; *p; p++) if (*p == '.') dots++;
     if (dots == 3 && ip4addr_aton(IP, &remote_addr))
@@ -365,16 +371,24 @@ int cmd_mqtt(void)
     }
     else
     {
-      int err = dns_gethostbyname(IP, &remote_addr, mqtt_dns_found, &mqtt_dns);
+      static uint32_t count;
+      if (++count == 0)
+        count = 1;
+      mqtt_dns_wait = count;
+      mqtt_dns.complete = 0;
+      int err = dns_gethostbyname(IP, &remote_addr, mqtt_dns_found, (void *)(uintptr_t)count);
       if (err == ERR_OK)
+      { // known already: no callback comes
         mqtt_dns.remote = remote_addr;
+        mqtt_dns.complete = 1;
+      }
       Timer4 = timeout;
-      while (!mqtt_dns.complete && Timer4 && !(err == ERR_OK))
+      while (err == ERR_INPROGRESS && mqtt_dns_wait && Timer4) // (the answer, found or not, clears mqtt_dns_wait)
         if (startupcomplete)
           { cyw43_arch_poll(); NetYield(); }
-      if (!Timer4)
+      mqtt_dns_wait = 0;
+      if (!mqtt_dns.complete)
         error("Failed to convert web address");
-      mqtt_dns.complete = 0;
     }
     mqtt_example_init(&mqtt_dns.remote, port);
     return 1;

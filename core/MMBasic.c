@@ -1519,6 +1519,7 @@ void MIPS16 InitBasic(void)
     cmdENDSUB = GetCommandValue((unsigned char *)"End Sub");
     cmdENDFUNCTION = GetCommandValue((unsigned char *)"End Function");
     cmdDO = GetCommandValue((unsigned char *)"Do");
+    cmdWHILE = GetCommandValue((unsigned char *)"While"); // (it was never set, and 0 is Call's)
     cmdFOR = GetCommandValue((unsigned char *)"For");
     cmdNEXT = GetCommandValue((unsigned char *)"Next");
     cmdIRET = GetCommandValue((unsigned char *)"IReturn");

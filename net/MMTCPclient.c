@@ -46,6 +46,14 @@ bool TCPClientKeeps(void) // (Kept, MMBasic.c)
     return s != NULL && s->connected && s->buffer != NULL && (Kept(s->buffer) || Kept(s->buffer_read) || Kept(s->buffer_write));
 }
 int streampointer = 0;
+/* The length of the long string that WEB TCP SEND or WEB TCP CLIENT WRITE is to send, from the array a of n elements. Its
+   first element is the program's to set, and was taken as it is: with one too long, what lies after the array went out */
+int LongStringSent(const int64_t *a, int n)
+{
+    if (a[0] < 0 || a[0] > (n - 1) * 8)
+        error("Invalid long string length");
+    return a[0];
+}
 // Perform initialisation
 TCP_CLIENT_T *tcp_client_init(void)
 {
@@ -801,10 +809,10 @@ int cmd_tcpclient(void)
         if (argc < 1)
             SyntaxError();
         ;
-        parseintegerarray(argv[0], &src, 1, 1, NULL, true, NULL);
+        uint32_t len = parseintegerarray(argv[0], &src, 1, 1, NULL, true, NULL);
         if (argc == 3)
             timeout = getint(argv[2], 1, 100000);
-        uint32_t len = (uint32_t)src[0];        // LongString length is held in element [0]
+        len = LongStringSent(src, len);
         uint8_t *data = (uint8_t *)&src[1];     // payload bytes start after the length word
         uint32_t sent = 0;
         Timer4 = timeout;

@@ -1069,10 +1069,10 @@ int cmd_tcpserver(void)
                         memset(ptr1, 0, size);
                         return 1;
                 }
-                if (size - 8 < state->recv_len[pcb])
-                        error("array too small");
-                memcpy(q, state->buffer_recv[pcb], state->recv_len[pcb]);
-                dest[0] = state->recv_len[pcb];
+                /* What the array has room for, as the manual says. It was an error, and the client decides how much it
+                   sends: any client could end the program */
+                dest[0] = size - 8 < state->recv_len[pcb] ? size - 8 : state->recv_len[pcb];
+                memcpy(q, state->buffer_recv[pcb], dest[0]);
                 state->inttrig[pcb] = 0;
                 return 1;
         }
@@ -1088,12 +1088,12 @@ int cmd_tcpserver(void)
                 if (argc != 3)
                         StandardError(2);
                 int pcb = getint(argv[0], 1, MaxPcb) - 1;
-                parseintegerarray(argv[2], &dest, 2, 1, NULL, false, NULL);
+                int bufflen = parseintegerarray(argv[2], &dest, 2, 1, NULL, false, NULL);
+                bufflen = LongStringSent(dest, bufflen);
                 tcp_answer(state, pcb);
                 q = (uint8_t *)&dest[1];
                 //                int j=(DimUpper(RAW_DIM((*VREC(g_VarIndex)), 0)) - g_OptionBase);
                 state->buffer_sent[pcb] = q;
-                int bufflen = dest[0];
                 state->to_send[pcb] = state->total_sent[pcb] = state->sent_len[pcb] = 0;
                 while (bufflen > TCP_MSS)
                 {

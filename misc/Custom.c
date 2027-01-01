@@ -2532,7 +2532,7 @@ void fun_pio(void)
         {
                 int64_t myret = 0;
                 getcsargs(&tp, 13);
-                if (argc < 3)
+                if (argc < 1)
                         SyntaxError();
                 ;
                 myret = (getint(argv[0], 0, 5) << 29); // no of side set pins
@@ -2645,7 +2645,8 @@ void fun_pio(void)
                 ;
                 int64_t myret = 0;
                 myret = (getint(argv[0], 0, 31) << 20);  // push threshold
-                myret |= (getint(argv[2], 0, 31) << 25); // pull threshold
+                if (argc > 1 && *argv[2])
+                        myret |= (getint(argv[2], 0, 31) << 25); // pull threshold
                 if (argc > 3 && *argv[4])
                         myret |= (getint(argv[4], 0, 1) << 16); // autopush
                 if (argc > 5 && *argv[6])

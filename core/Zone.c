@@ -51,6 +51,14 @@ static long long RuleUTC(unsigned r, int y, int std, int end) {
     return at - std - (end ? 3600 : 0);
 }
 
+// 1 if the rule in the options is one that OPTION TIMEZONE takes, or none: those of a file may be anything
+int ZoneRuleOK(void) {
+    unsigned r = DstStart() | DstEnd() << 16;
+    for(int i = 0; r && i < 2; i++, r = r >> 16 | r << 16)
+        if((r & 15) - 1 > 11 || (r >> 4 & 7) - 1 > 4 || (r >> 7 & 7) > 6) return 0;
+    return 1;
+}
+
 // 1 if OPTION TIMEZONE's rule has daylight saving in force at utc
 static int ZoneDaylight(long long utc, int std) {
     struct tm t;

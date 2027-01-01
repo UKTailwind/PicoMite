@@ -5508,7 +5508,8 @@ static void OptionSaveText(int fnbr)
         else if (m->type == OPT_FLT)
         {
             char fb[40];
-            double v = *(float *)((char *)&Option + m->off);
+            float v;
+            memcpy(&v, (char *)&Option + m->off, sizeof(v)); // (mousespeed is not at a multiple of 4)
             FloatToStr(fb, v, 0, STR_AUTO_PRECISION, ' '); // pico printf %g is broken; use MMBasic's formatter
             snprintf(line, sizeof(line), "%s=%s\r\n", m->name, fb); // no leading space with width 0
         }
@@ -5563,7 +5564,10 @@ static int OptionApplyLine(struct option_s *o, char *line)
         strncpy(dst, val, m->size - 1);
     }
     else if (m->type == OPT_FLT)
-        *(float *)((char *)o + m->off) = (float)atof(val);
+    {
+        float v = (float)atof(val);
+        memcpy((char *)o + m->off, &v, sizeof(v));
+    }
     else
         OptSetInt(o, m, (int64_t)strtoll(val, NULL, 0));
     return 0;
@@ -5574,8 +5578,6 @@ static void OptionLoadText(char *buf)
 {
     struct option_s *def = (struct option_s *)GetMemory(sizeof(struct option_s));
     BuildDefaultOptions(def);
-    memcpy(&Option, def, sizeof(struct option_s));
-    FreeMemory((void *)def);
     int unknown = 0;
     char *p = buf;
     while (*p)
@@ -5583,13 +5585,13 @@ static void OptionLoadText(char *buf)
         char *nl = strchr(p, '\n');
         if (nl)
             *nl = 0;
-        unknown += OptionApplyLine(&Option, p);
+        unknown += OptionApplyLine(def, p);
         if (!nl)
             break;
         p = nl + 1;
     }
-    Option.Magic = MagicKey;
-    Option.version = hashversion();
+    def->Magic = MagicKey;
+    def->version = hashversion();
     if (unknown)
     {
         int state = OptionConsole;
@@ -5597,13 +5599,30 @@ static void OptionLoadText(char *buf)
         MMPrintString("Warning: some saved options are not used by this firmware and were ignored\r\n");
         OptionConsole = state;
     }
-#ifndef CLOCK_DST
-    /* A daylight saving rule in the file, on a build that has none (the clock in UTC plan, D8a): refused, as OPTION
-       TIMEZONE refuses one, and for the same reason: the clock would be an hour out all summer with nothing said.
-       Nothing has been written yet, and error() puts the options back as they were (ReloadOptionsKeepLive). */
-    if (DstStart() || DstEnd())
+    /* A daylight saving rule that OPTION TIMEZONE would refuse (an edited file: month 13 is read outside the months'
+       lengths), or any on a build that has none (the clock in UTC plan, D8a), where the clock would be an hour out all
+       summer with nothing said. The options in use are still as they were. */
+    uint8_t was[sizeof(Option.DST)];
+    memcpy(was, Option.DST, sizeof(was));
+    memcpy(Option.DST, def->DST, sizeof(was));
+#ifdef CLOCK_DST
+    bool good = ZoneRuleOK();
+#else
+    bool good = !(DstStart() || DstEnd());
+#endif
+    if (!good)
+    {
+        memcpy(Option.DST, was, sizeof(was));
+        FreeMemory((void *)def);
+        FreeMemory((void *)buf);
+#ifdef CLOCK_DST
+        error("Invalid daylight saving rule");
+#else
         error("No daylight saving rule in this firmware");
 #endif
+    }
+    memcpy(&Option, def, sizeof(struct option_s));
+    FreeMemory((void *)def);
 }
 #endif
 /* The ", SAMPLE [, entries]" tail of OPTION PROFILING ON: start the PC

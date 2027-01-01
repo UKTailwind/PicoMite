@@ -162,10 +162,13 @@ set(OPTIMIZED_SOURCES
 	net/MMudp.c
 	net/MMtftp.c
 	net/MMtftpclient.c
+	net/MMMqtt.c
+	net/MMTCPclient.c
 )
 # net/MMntp.c, MMping.c, MMudp.c and MMtftp.c (2026-11-24) make room on WebMiteRP2350 for FORMAT$'s exact conversion
 # (MM_Misc.c format_digits): none is speed-critical, and none reads a char array as words (ntp_stamps is decoded byte
-# by byte; ping's headers are in lwIP's aligned pbufs).
+# by byte; ping's headers are in lwIP's aligned pbufs). net/MMMqtt.c and net/MMTCPclient.c (2027-01-01) likewise, for
+# room on the PC3: their time is the network's, and what they read as words is the program's own integer arrays.
 # misc/FileIO.c is here for ~3.7 KB of flash, which is what lets VGA's
 # FLASH_TARGET_OFFSET sit at 800 KB rather than 816 KB.
 # It boot-looped every RP2040 image until 2026-09-16: -Os turns off GCC's arm

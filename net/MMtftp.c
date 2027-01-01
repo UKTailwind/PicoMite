@@ -206,7 +206,8 @@ int tftp_write(void *handle, struct pbuf *p)
     tftp_guard_t g;
     tftp_guard_enter(&g);
     FSerror = 0;
-    FilePutData(p->payload, fnbr, p->tot_len);
+    for (struct pbuf *q = p; q && !FSerror; q = q->next) // (a block put together from IP fragments is a chain)
+        FilePutData(q->payload, fnbr, q->len);
     int err = FSerror;
     tftp_guard_leave(&g);
     return err ? -1 : p->tot_len; // -1: the server sends an error and closes
@@ -220,7 +221,8 @@ void tftp_error(void *handle, int err, const char *msg, int size)
     tftp_guard_leave(&g);
     TftpDone = 2;
     MMPrintString("TFTP Error: ");
-    MMPrintString((char *)msg);
+    while (size-- > 0 && *msg) // (the client's text: a zero at its end is only what it should have)
+        MMputchar(*msg++, 1);
     PRet();
 }
 int cmd_tftp_server_init(void)
