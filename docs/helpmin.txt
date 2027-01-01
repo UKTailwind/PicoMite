@@ -7702,9 +7702,9 @@ OPTION SYSTEM SPI DISABLE
 Described with the rest of its family:  HELP OPTION SYSTEM SPI
 
 ~OPTION TAB
-OPTION TAB 2 | 3 | 4 | 8
+OPTION TAB 2 | 3 | 4 | 8 | 10
 
-Set the spacing for the tab key. Default is 2.
+Set the number of columns between tab stops. Default is 2.
 
 ~OPTION TCP
 OPTION TCP
@@ -8655,14 +8655,15 @@ PRINT expression  [[,; ]expression] ... etc
 
 Outputs text to the serial console followed by a carriage return/newline pair.
 Multiple expressions can be used and must be separated by either a: Comma (,)
-which will output the tab character Semicolon (;) which will not output
-anything (it is just used to separate expressions).
+which will output spaces up to the next tab stop (see OPTION TAB) Semicolon
+(;) which will not output anything (it is just used to separate expressions).
 
 PRINT #nbr, expression  [[,; ]expression] ... etc
 
 Same as above except that the output is directed to a serial communications
-port or a file opened for OUTPUT or APPEND with a file number of 'nbr'. See
-the OPEN command.
+port or a file opened for OUTPUT or APPEND with a file number of 'nbr'. A
+comma is sent as the tab character, except to a printer (OPEN "LPT1:"), which
+is sent spaces as the console is.
 
 PRINT #GPS, expression  [[,; ]expression] ... etc
 

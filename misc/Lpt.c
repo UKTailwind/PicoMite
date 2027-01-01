@@ -78,10 +78,10 @@ void LptPut(char *s, int n)
         unsigned char c = s[i];
         if (c == '\t')
         {
-            int t = Option.Tab - lptcol % Option.Tab;
+            int t = TabStop() - lptcol % TabStop();
             if (i > k)
                 FilePutRaw(s + k, LptFnbr, i - k);
-            FilePutRaw("        ", LptFnbr, t);                     // (OPTION TAB is 8 at the most)
+            FilePutRaw("          ", LptFnbr, t);                   // (OPTION TAB is 10 at the most)
             lptcol += t;
             lptmore = 0;
             k = i + 1;

@@ -177,9 +177,8 @@ CLOSE #1
 - A job with `LIST ALL` in it is headed with the name of the file listed, or of the program in memory if no file is given (the
   first, if there are several). This needs firmware later than 8.00.00RC8 on a Colour Maximite 2, or than 8.00.00RC10 on a
   PicoMite.
-- The comma in `PRINT #1, a, b` goes to the next column of `OPTION TAB`, as it does on the screen. This needs the same
-  firmware as the line above: before it every tab went to a fourth column, whatever the option was. A terminal on the serial
-  console has tab stops of its own, usually every eighth column, which is what `OPTION TAB 8` gives on the screen and the paper.
+- The comma in `PRINT #1, a, b` goes to the next column of `OPTION TAB`, as it does on the screen and the serial console. This
+  needs the same firmware as the line above: before it every tab went to a fourth column on the paper, whatever the option was.
 - For another heading use `-t`: `OPEN "LPT1:-t My results" FOR OUTPUT AS #1`. All the words up to the next option are the title, and
   its first 38 characters are printed. (Before printer.app 1.11 it ended at the first space.)
 - `CLOSE` waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.

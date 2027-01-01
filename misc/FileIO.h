@@ -410,6 +410,7 @@ extern "C"
                 uint8_t ClockFlags;
 #define CLOCK_ZONE_GIVEN 1 /* OPTION TIMEZONE has been given since the options were last reset (ZoneGiven) */
 #define CLOCK_CHIP_UTC 2   /* the clock chip holds UTC */
+#define TAB_TEN 4          /* (not the clock's) OPTION TAB 10, and Tab is 8: see TabStop */
                 /* OPTION SDCARD SDIO (RP2350): 1 = the SD card is in 4-bit SD mode on PIO1, and then SD_CLK_PIN is
                    CLK, SD_MOSI_PIN is CMD, SD_MISO_PIN is D0 and SD_CS is D3 - the same wires as in SPI mode. Taken
                    from the end of extensions[] in each arm above, so nothing that already exists moves, and every

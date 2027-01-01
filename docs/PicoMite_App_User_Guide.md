@@ -3313,7 +3313,7 @@ CLOSE #1
 
 - **Options** go after the colon: `OPEN "LPT1:-d" FOR OUTPUT AS #1` prints on both sides of the paper.
 - **The heading** of each page has the program's name, or `MMBasic` if it is done at the prompt. From V8.00.00RC11 a job with `LIST ALL` in it has the name of the file listed, or of the program in memory if no file is given (the first, if there are several). For another use `-t`: `OPEN "LPT1:-t My results" FOR OUTPUT AS #1`. All the words up to the next option are the title, and its first 38 characters are printed.
-- **The comma** in `PRINT #1, a, b` goes to the next column of `OPTION TAB`, as it does on the screen, from V8.00.00RC11. Before that every tab went to a fourth column, whatever the option was. A terminal on the serial console has tab stops of its own, usually every eighth column, which is what `OPTION TAB 8` gives on the screen and the paper.
+- **The comma** in `PRINT #1, a, b` goes to the next column of `OPTION TAB`, as it does on the screen and the serial console, from V8.00.00RC11. Before that every tab went to a fourth column on the paper, whatever the option was.
 - **A new page** is started by `CHR$(12)`.
 - **CLOSE** waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.
 - **If it cannot be printed** the reason is shown, `CLOSE` gives an error, and the text stays in `printout.txt`, beside `printer.app`.

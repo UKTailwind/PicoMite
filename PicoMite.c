@@ -1381,6 +1381,77 @@ uint8_t PSRAMpin;
        do_end() so an error message or a Ctrl-C never follows it out. */
     volatile int ConsoleRedirect = 0;
     int ConsoleRedirectDepth = 0; // the ExecDepth the command ran at (see error())
+    /* A tab on the console: USB, the serial port and Telnet are sent as many spaces as the screen shows, up to OPTION TAB's
+       next column, and not a tab, which a terminal takes to an eighth column whatever the option is (Peter, 1 Jan 2027; the
+       Colour Maximite 2's) */
+    static int TermCol; // the column a terminal's cursor is in, from what it has been sent
+#define TERMWIDTH (Option.DISPLAY_CONSOLE ? 0x7FFF : Option.Width) // (with a screen Option.Width is its font's columns)
+#ifndef PICOMITEMIN
+    static void __noinline TermMove(int c)
+    {
+        static int esc, num; // in an escape sequence: 1 after ESC, 2 after its [, 3 after a semicolon, 4 after a bracket
+        static int more;     // the bytes to come of a UTF-8 character, which is one column
+        int col = TermCol, wide = TERMWIDTH;
+        if (c == '\r')
+            col = esc = more = 0;
+        else if (c == 27)
+            esc = 1;
+        else if (esc == 1)
+            esc = c == '[' ? num = 0, 2 : c == '(' || c == ')' ? 4 : 0; // (ESC ( 0 and ESC ( B change the letters' set)
+        else if (esc == 4)
+            esc = 0;
+        else if (esc)
+        {
+            if (c >= '0' && c <= '9')
+                num = num * 10 + c - '0';
+            else if (c == ';')
+                num = 0, esc = 3;
+            else if (c >= '@')
+            {
+                num += !num;
+                if (c == 'H' || c == 'f') // the cursor sent to a place: ESC [ row ; column H
+                    col = esc == 3 ? num - 1 : 0;
+                else if (c == 'G') // to a column
+                    col = num - 1;
+                else if (c == 'C') // right
+                    col += num;
+                else if (c == 'D') // left
+                    col -= num;
+                col = col < 0 ? 0 : col < wide ? col : wide - 1;
+                esc = 0;
+            }
+        }
+        else if (more && (c & 0xC0) == 0x80)
+            more--;
+        else if (c == '\b')
+            col -= col > 0;
+        else if (c >= ' ' && c != 127)
+        {
+            more = c < 0xC2 || c > 0xF4 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
+            col = col < wide ? col + 1 : 1;
+        }
+        TermCol = col;
+    }
+#endif
+#ifdef LOADER
+    int ConsoleTabs(void)
+    {
+        if (Option.DISPLAY_CONSOLE && (OptionConsole & 2) && TTFONT(gui_font >> 4))
+            return 8; // (a TrueType font's stops are its own, eight widths of "0": TTFPut)
+        return TabStop();
+    }
+#endif
+    int __noinline ConsoleTab(void)
+    {
+        int tabs = ConsoleTabs();
+        if (Option.DISPLAY_CONSOLE && (OptionConsole & 2)
+#ifdef LOADER
+            && !TTFONT(gui_font >> 4)
+#endif
+        )
+            return DisplayTab();
+        return TabSpaces(TermCol, 1, TERMWIDTH, tabs);
+    }
     void __not_in_flash_func(putConsole)(int c, int flush)
     {
 #ifndef PICOMITEMIN
@@ -1390,14 +1461,21 @@ uint8_t PSRAMpin;
             return;
         }
 #endif
+        int n = 1;
+        if (c == '\t')
+            n = ConsoleTab(); // (before the screen's position moves)
         if (OptionConsole & 2)
             DisplayPutC(c);
         if (OptionConsole & 1)
-            SerialConsolePutC(c, flush);
+            while (n--)
+                SerialConsolePutC(c == '\t' ? ' ' : c, n ? 0 : flush);
     }
     // put a character out to the serial console
     char __not_in_flash_func(SerialConsolePutC)(char c, int flush)
     {
+#ifndef PICOMITEMIN
+        TermMove(c);
+#endif
         if (c == '\b')
         {
             if (MMCharPos != 1)
@@ -1462,15 +1540,25 @@ uint8_t PSRAMpin;
     }
     char MMputchar(char c, int flush)
     {
+        int n = c == '\t' ? ConsoleTab() : isprint(c) ? 1 : 0; // the columns it takes
         putConsole(c, flush);
 #ifndef PICOMITEMIN
         if (ConsoleRedirect)
             return c; // output sent to #n leaves the console's column alone (and a listing unwrapped)
 #endif
-        if (isprint(c))
-            MMCharPos++;
+        MMCharPos += n;
+#ifdef PICOMITEMIN
+        TermCol += n; // (no room there for TermMove)
+        if (TermCol > TERMWIDTH)
+            TermCol -= TERMWIDTH;
+        if (c == '\b')
+            TermCol -= TermCol > 0;
+#endif
         if (c == '\r')
         {
+#ifdef PICOMITEMIN
+            TermCol = 0;
+#endif
             MMCharPos = 1;
         }
         return c;
@@ -1920,22 +2008,8 @@ int __not_in_flash_func(MMInkey)(void)
 
             if (c == TAB)
             {
-                strcpy(buf, "        ");
-                switch (Option.Tab)
-                {
-                case 2:
-                    buf[2 - (CharIndex % 2)] = 0;
-                    break;
-                case 3:
-                    buf[3 - (CharIndex % 3)] = 0;
-                    break;
-                case 4:
-                    buf[4 - (CharIndex % 4)] = 0;
-                    break;
-                case 8:
-                    buf[8 - (CharIndex % 8)] = 0;
-                    break;
-                }
+                strcpy(buf, "          "); // (OPTION TAB's most, 10)
+                buf[TabStop() - CharIndex % TabStop()] = 0;
             }
             else
             {

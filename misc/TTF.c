@@ -650,10 +650,13 @@ int TTFPrint(const char *s, int n)
     }
     for (i = 0; i < n; i++)
     {                                           // (as putConsole and MMputchar)
+        int tab = s[i] == '\t';
+        k = tab ? ConsoleTab() : 1;
+        if (tab || isprint((unsigned char)s[i]))
+            MMCharPos += k;
         if (OptionConsole & 1)
-            SerialConsolePutC(s[i], i == n - 1);
-        if (isprint((unsigned char)s[i]))
-            MMCharPos++;
+            while (k--)
+                SerialConsolePutC(tab ? ' ' : s[i], !k && i == n - 1);
         if (s[i] == '\r')
             MMCharPos = 1;
     }

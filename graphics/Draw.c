@@ -6722,6 +6722,31 @@ void DrawCircleRingLineByLine(int x, int y, int r1, int r2, int c, MMFLOAT aspec
     }
 }
 
+/* OPTION TAB. 10 is saved as 8 with a flag: firmware before 8.00.00RC11 knows 2, 3, 4 and 8 only, and takes options with any
+   other for damaged: it resets them, erases the program, the slots and the saved variables, and formats A: */
+int TabStop(void)
+{
+    return Option.Tab == 8 && (Option.ClockFlags & TAB_TEN) ? 10 : Option.Tab;
+}
+
+/* The spaces that a tab is at x, with characters w wide and an edge at wide: up to a column that tabs divides, which is on the
+   next line if the edge comes first. With a font so big that the screen has fewer columns than that the last one is the stop:
+   there was none, and a comma in PRINT never ended */
+int TabSpaces(int x, int w, int wide, int tabs)
+{
+    int n = 0;
+    if (tabs > wide / w)
+        tabs = wide < w ? 1 : wide / w;
+    do
+    {
+        if (x + w > wide)
+            x = 0;
+        x += w;
+        n++;
+    } while ((x / w) % tabs);
+    return n;
+}
+
 /******************************************************************************************
  Print a char on the LCD display (SSD1963 and in landscape only).  It handles control chars
  such as newline and will wrap at the end of the line and scroll the display if necessary.
@@ -6784,10 +6809,8 @@ void DisplayPutC(char c)
         }
         return;
     case '\t':
-        do
-        {
+        for (int n = DisplayTab(); n--;)
             DisplayPutC(' ');
-        } while ((CurrentX / gui_font_width) % Option.Tab);
         return;
     }
     GUIPrintChar(gui_font, gui_fcolour, gui_bcolour, c, ORIENT_NORMAL); // print it

@@ -10866,8 +10866,8 @@ using the SEEK command.  When opened the read/write pointer is positioned at
 the end of the file.  If the file does not exist , it will be created.
 'fnbr' is the file number (1 to 10).  The # is optional.  Up to 10 files can
 be open simultaneously and can be on either or both the A: and B: drives.  The
-INPUT, LINE INPUT, PRINT, WRITE and CLOSE commands as well as the EOF() and
-INPUT$() functions all use 'fnbr' to identify the file being operated on.
+INPUT, LINE INPUT, PRINT and CLOSE commands as well as the EOF() and INPUT$()
+functions all use 'fnbr' to identify the file being operated on.
 See also ON ERROR and MM.ERRNO for error handling.
 
 OPEN "LPT1:[options]" FOR OUTPUT AS [#]fnbr
@@ -12252,9 +12252,16 @@ OPTION SYSTEM SPI DISABLE
 Described with the rest of its family:  HELP OPTION SYSTEM SPI
 
 ~OPTION TAB
-OPTION TAB 2 | 3 | 4 | 8
+OPTION TAB 2 | 3 | 4 | 8 | 10
 
-Set the spacing for the tab key.  Default is 2.
+Set the number of columns between tab stops.  Default is 2.  The stops are
+where the Tab key goes to in the editor and at the command prompt, and where a
+comma in PRINT (or CHR$(9)) goes to on the console.  All of the console is
+sent spaces, never the tab character: the screen, USB, the serial port,
+Bluetooth and Telnet.
+A file or a serial port opened with OPEN is sent the tab character itself.  A
+TrueType font has stops of its own, eight widths of "0" apart.  10 needs
+version 8.00.00RC11 or later; older firmware takes it as 8.
 
 ~OPTION TCP
 OPTION TCP
@@ -13803,7 +13810,7 @@ PRINT expression  [[,; ]expression] ... etc
 
 Outputs text to the serial console followed by a carriage return/newline pair.
 Multiple expressions can be used and must be separated by either a:
-  Comma (,) which will output the tab character
+  Comma (,) which will output spaces up to the next tab stop (see OPTION TAB)
   Semicolon (;) which will not output anything (it is just used to separate
   expressions).
   Nothing or a space which will act the same as a semicolon.
@@ -13821,8 +13828,9 @@ function can be used to justify or otherwise format strings.
 PRINT #nbr, expression  [[,; ]expression] ... etc
 
 Same as above except that the output is directed to a serial communications
-port or a file opened for OUTPUT or APPEND with a file number of 'nbr'.  See
-the OPEN command.
+port or a file opened for OUTPUT or APPEND with a file number of 'nbr'.  A
+comma is sent as the tab character, except to a printer (OPEN "LPT1:"), which
+is sent spaces as the console is.  See the OPEN command.
 
 PRINT #GPS, expression  [[,; ]expression] ... etc
 

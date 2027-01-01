@@ -2952,7 +2952,7 @@ void MIPS16 printoptions(void)
     if (Option.Listcase != CONFIG_TITLE)
         PO2Str("CASE", CaseList[(int)Option.Listcase]);
     if (Option.Tab != 2)
-        PO2Int("TAB", Option.Tab);
+        PO2Int("TAB", TabStop());
     if (Option.DefaultFC != WHITE || Option.DefaultBC != BLACK)
     {
         PO("DEFAULT COLOURS");
@@ -7716,27 +7716,13 @@ void MIPS16 cmd_option(void)
     tp = checkstring(cmdline, (unsigned char *)"TAB");
     if (tp)
     {
-        if (checkstring(tp, (unsigned char *)"2"))
+        int i = getint(tp, 2, 10);
+        if (i <= 4 || i == 8 || i == 10)
         {
-            Option.Tab = 2;
-            SaveOptions();
-            return;
-        }
-        if (checkstring(tp, (unsigned char *)"3"))
-        {
-            Option.Tab = 3;
-            SaveOptions();
-            return;
-        }
-        if (checkstring(tp, (unsigned char *)"4"))
-        {
-            Option.Tab = 4;
-            SaveOptions();
-            return;
-        }
-        if (checkstring(tp, (unsigned char *)"8"))
-        {
-            Option.Tab = 8;
+            Option.Tab = i == 10 ? 8 : i; // (TabStop)
+            Option.ClockFlags &= ~TAB_TEN;
+            if (i == 10)
+                Option.ClockFlags |= TAB_TEN;
             SaveOptions();
             return;
         }

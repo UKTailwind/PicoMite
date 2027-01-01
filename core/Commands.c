@@ -414,10 +414,10 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 	int i, t, fnbr;
 	int docrlf; // this is used to suppress the cr/lf if needed
 
-/* The column PRINT keeps for TAB() and POS. A comma writes a tab character,
-   counted to the next 8-column stop as a terminal or a file viewer shows it
-   (#37; it was counted to 14-column zones). The screen pads a tab to
-   OPTION TAB, so it differs while that is not 8. */
+/* The column PRINT keeps for TAB() and POS. A comma writes a tab character.
+   On the console it is OPTION TAB's spaces (ConsoleTab), and on LPT1:. In a
+   file or to a COM port it stays a tab, counted to the next 8-column stop as
+   a terminal or a file viewer shows it (#37). */
 #define ADV_CHARPOS(ch)                                        \
 	do                                                         \
 	{                                                          \
@@ -427,8 +427,7 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 		}                                                      \
 		else if ((ch) == '\t')                                 \
 		{                                                      \
-			int nexttab = (((charpos - 1) / 8) + 1) * 8 + 1;   \
-			charpos = nexttab;                                 \
+			charpos += tabs - (charpos - 1) % tabs;            \
 		}                                                      \
 		else                                                   \
 		{                                                      \
@@ -509,8 +508,16 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 	/* A file or COM port has a column of its own (#38): TAB() and POS in its
 	   items count from it, and the console's column is left as it was. */
 	int filecol = (fnbr >= 1 && fnbr <= MAXOPENFILES);
+	int tabs = ConsoleTabs();
 	if (filecol)
+	{
 		charpos = FileCharPos[fnbr];
+		tabs = 8;
+#ifdef LOADER
+		if (fnbr == LptFnbr)
+			tabs = TabStop();
+#endif
+	}
 
 	// Get initial buffer for accumulating output
 	unsigned char *outbuf = GetTempMemory(STRINGSIZE);
@@ -570,7 +577,7 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 					strcpy((char *)bufptr, (char *)inpbuf);
 					bufptr += len;
 					used += len;
-					ADV_CHUNK(inpbuf, len);
+					charpos += len; // (no tab or new line in a number)
 				}
 				else if (t & T_INT)
 				{
@@ -592,7 +599,7 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 					strcpy((char *)bufptr, (char *)inpbuf);
 					bufptr += len;
 					used += len;
-					ADV_CHUNK(inpbuf, len);
+					charpos += len; // (no tab or new line in a number)
 				}
 				else if (t & T_STR)
 				{
@@ -2123,7 +2130,7 @@ static int ListPinNo(int gp)
 }
 /* LIST PINS [ALL] [#n]: each GP pin, its physical pin and its use, as MM.INFO(PIN) gives it.  This was a tokenised BASIC
    program (If MM.DISPLAY Then CLS; If MM.WIDTH <= 40 Then FONT 7; a PRINT for each pin, with a "Press any key to
-   continue" every MM.HEIGHT - 3 lines) and prints the same; sent to #n it leaves the screen alone and is not paged,
+   continue" every MM.HEIGHT - 3 lines) and prints the same, in columns of its own; sent to #n it leaves the screen alone and is not paged,
    and with ALL it is not paged either. */
 static void ListPins(int all)
 {
@@ -2150,13 +2157,8 @@ static void ListPins(int all)
 	for (int gp = 0; gp <= maxgp; gp++)
 	{
 		int pin = ListPinNo(gp);
-		MMPrintString("GP");
-		PInt(gp);
-		MMputchar('\t', 0); // PRINT's comma
-		if (pin >= 0)
-			MMputchar(' ', 0); // and the space PRINT puts in front of a number
-		PInt(pin);
-		MMputchar('\t', 0);
+		sprintf(s, "GP%-3d%4d  ", gp, pin); // (columns that line up whatever OPTION TAB is)
+		MMPrintString(s);
 		PinStatusText(pin, s);
 		MMPrintString(s);
 		MMPrintString("\r\n");
