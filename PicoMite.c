@@ -2915,8 +2915,8 @@ int __not_in_flash_func(MMInkey)(void)
                 IrTimeout = IrTick + 150;
                 IrReset();
             }
-            else if (IrTick > IrTimeout + 350)
-                LastIrBits = 0; // repeats after this are of another button, whose message was not read (a few lost do no harm)
+            else if (IrTick > IrTimeout)
+                LastIrBits = 0; // the key is released: a repeat after this (sent every 108 mS) is of another one, whose message was not read
             IrTick++;
         }
         // === Period counter updates ===

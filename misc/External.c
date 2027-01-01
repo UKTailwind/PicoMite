@@ -141,7 +141,7 @@ void *IrDev, *IrCmd;
 volatile char IrVarType;
 volatile char IrState, IrGotMsg;
 int IrBits, IrCount;
-unsigned int LastIrBits; // the last NEC message read whole, which the repeat signal after it stands for; 0 if none (or half a second old: PicoMite.c)
+unsigned int LastIrBits; // the last NEC message read whole, which the repeat signal after it stands for; 0 if none (or the key is released: PicoMite.c)
 unsigned char *IrInterrupt;
 #define CALLBACK_ONESHOT 128
 #define ONESHOT_STATE_IDLE 0
