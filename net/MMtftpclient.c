@@ -383,6 +383,7 @@ void cmd_tftp_client(unsigned char *tp)
                 strcpy(why, "TFTP server error: ");
                 pbuf_copy_partial(pk, why + 19, m, 4);
                 why[19 + m] = 0;
+                CleanText(why);
                 if (why[19] == 0)
                     sprintf(why + 19, "code %d", num);
             }

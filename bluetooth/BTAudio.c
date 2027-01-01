@@ -1385,6 +1385,7 @@ static void bta_scan(unsigned char *tp)
                      12);
         if (found[i].name[0])
         {
+            CleanText(found[i].name); // (here, so that CONNECT takes the name as it is shown)
             MMputchar('"', 1);
             MMPrintString(found[i].name);
             MMputchar('"', 1);

@@ -885,6 +885,7 @@ void SIntComma(int64_t n);
  * Function declarations - String output
  * ============================================================================ */
 void MMPrintString(char *s);
+void CleanText(char *s); // control characters as '.', in a text from outside
 void SSPrintString(char *s);
 void myprintf(char *s);
 

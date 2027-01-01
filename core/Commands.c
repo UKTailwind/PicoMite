@@ -557,6 +557,13 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 				t = T_NOTYPE;
 				MMCharPos = charpos;					 // Ensure TAB() sees the current column before evaluation
 				p = evaluate(p, &f, &i64, &s, &t, true); // get the value and type of the argument
+				int nowtabs;
+				if (!filecol && (nowtabs = ConsoleTabs()) != tabs)
+				{ // a function in it has changed the font: the commas so far are put out with this one too
+					tabs = nowtabs;
+					charpos = conpos;
+					ADV_CHUNK(outbuf, used);
+				}
 				if (t & T_NBR)
 				{
 					*inpbuf = ' ';																				   // preload a space
@@ -655,14 +662,6 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 			ADV_CHARPOS('\n');
 		}
 	}
-#ifndef PICOMITEMIN /* (no room there) */
-	else if (!filecol && (i = ConsoleTabs()) != tabs)
-	{ // a function in an argument has changed the font: the commas are put out with this one
-		tabs = i;
-		charpos = conpos;
-		ADV_CHUNK(outbuf, used);
-	}
-#endif
 
 	// Null terminate the C string
 	*bufptr = '\0';

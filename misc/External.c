@@ -141,6 +141,7 @@ void *IrDev, *IrCmd;
 volatile char IrVarType;
 volatile char IrState, IrGotMsg;
 int IrBits, IrCount;
+unsigned int LastIrBits; // the last NEC message read whole, which the repeat signal after it stands for; 0 if none (or half a second old: PicoMite.c)
 unsigned char *IrInterrupt;
 #define CALLBACK_ONESHOT 128
 #define ONESHOT_STATE_IDLE 0
@@ -2805,8 +2806,9 @@ void MIPS16 cmd_ir(void)
  * The following section will be excluded from the documentation.
  */
 
-void IrInit(void)
+void MIPS16 IrInit(void)
 {
+    LastIrBits = 0;
     writeusclock(0);
     if (ExtCurrentConfig[IRpin] >= EXT_COM_RESERVED)
         error("Pin %/% is in use", IRpin, IRpin);
@@ -3002,7 +3004,7 @@ void MIPS16 PWMoff(int slice)
     pwm_set_enabled(slice, false);
 }
 #ifndef PICOMITEVGA
-void setBacklight(int level, int setfrequency)
+void MIPS16 setBacklight(int level, int setfrequency)
 {
 #if PICOMITERP2350
     if (((Option.DISPLAY_TYPE > I2C_PANEL && Option.DISPLAY_TYPE < BufferedPanel) || Option.DISPLAY_TYPE >= NEXTGEN || (Option.DISPLAY_TYPE >= SSDPANEL && Option.DISPLAY_TYPE < VIRTUAL)) && Option.DISPLAY_BL)
@@ -6184,7 +6186,6 @@ void __not_in_flash_func(TM_EXTI_Handler_4)(void)
 void MIPS16 __not_in_flash_func(IRHandler)(void)
 {
     int ElapsedMicroSec;
-    static unsigned int LastIrBits;
     ElapsedMicroSec = readIRclock();
     switch (IrState)
     {
@@ -6227,36 +6228,36 @@ void MIPS16 __not_in_flash_func(IRHandler)(void)
         IrState = SONY_WAIT_BIT_START;                // go back and wait for the next data bit
         break;
     case NEC_WAIT_FIRST_BIT_START:
-        if (ElapsedMicroSec > 2000 && ElapsedMicroSec < 2500)
+        if (ElapsedMicroSec > 1900 && ElapsedMicroSec < 2500 && LastIrBits)
         {
-            IrBits = LastIrBits; // key is held down so just repeat the last code
+            IrBits = LastIrBits; // key is held down so just repeat the last code (if it was read: LastIrBits)
             IrCount = 32;        // and signal that we are finished
-            IrState = NEC_WAIT_BIT_END;
-            break;
         }
         else if (ElapsedMicroSec > 4000 && ElapsedMicroSec < 5000)
-            IrState = NEC_WAIT_BIT_END; // wait for the end of this data bit
+            LastIrBits = 0; // a new message
         else
         {
             IrReset(); // the start bit was not valid
             break;
         }
-        writeIRclock(); // reset the timer
+        IrState = NEC_WAIT_BIT_END; // wait for the end of this data bit
+        writeIRclock();             // reset the timer (after a repeat too: the next edge was measured from the wrong place, and the repeat lost)
         break;
     case NEC_WAIT_BIT_START:
-        if (ElapsedMicroSec < 400 || ElapsedMicroSec > 1800)
+        if (ElapsedMicroSec < 250 || ElapsedMicroSec > 1900) // (as NEC_WAIT_BIT_END: a longer pulse is a shorter space)
         {
             IrReset();
             break;
         }
         IrBits |= (ElapsedMicroSec > 840) << (31 - IrCount); // get the data bit
-        LastIrBits = IrBits;
-        IrCount++;                  // and increment our count
+        IrCount++;                                           // and increment our count
+        if (IrCount == 32)
+            LastIrBits = IrBits; // (at every bit, half a message was given for a button by the repeats after it)
         writeIRclock();             // reset the timer
         IrState = NEC_WAIT_BIT_END; // wait for the end of this data bit
         break;
     case NEC_WAIT_BIT_END:
-        if (ElapsedMicroSec < 400 || ElapsedMicroSec > 700)
+        if (ElapsedMicroSec < 300 || ElapsedMicroSec > 900) // (562 is sent; receivers make it longer, 650 as a rule)
         {
             IrReset();
             break;

@@ -2527,6 +2527,14 @@ int __not_in_flash_func(MMInkey)(void)
         ShowCursor(0);
         return c;
     }
+    // a text from outside (a name that came by radio, another machine's message) before it is printed: its control characters,
+    // an escape sequence's too, as '.'
+    void CleanText(char *s)
+    {
+        for (; *s; s++)
+            if ((unsigned char)*s < ' ' || *s == 127)
+                *s = '.';
+    }
     // print a string to the console interfaces
     void MMPrintString(char *s)
     {
@@ -2907,6 +2915,8 @@ int __not_in_flash_func(MMInkey)(void)
                 IrTimeout = IrTick + 150;
                 IrReset();
             }
+            else if (IrTick > IrTimeout + 350)
+                LastIrBits = 0; // repeats after this are of another button, whose message was not read (a few lost do no harm)
             IrTick++;
         }
         // === Period counter updates ===
