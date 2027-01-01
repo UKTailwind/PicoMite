@@ -177,6 +177,9 @@ CLOSE #1
 - A job with `LIST ALL` in it is headed with the name of the file listed, or of the program in memory if no file is given (the
   first, if there are several). This needs firmware later than 8.00.00RC8 on a Colour Maximite 2, or than 8.00.00RC10 on a
   PicoMite.
+- The comma in `PRINT #1, a, b` goes to the next column of `OPTION TAB`, as it does on the screen. This needs the same
+  firmware as the line above: before it every tab went to a fourth column, whatever the option was. A terminal on the serial
+  console has tab stops of its own, usually every eighth column, which is what `OPTION TAB 8` gives on the screen and the paper.
 - For another heading use `-t`: `OPEN "LPT1:-t My results" FOR OUTPUT AS #1`. All the words up to the next option are the title, and
   its first 38 characters are printed. (Before printer.app 1.11 it ended at the first space.)
 - `CLOSE` waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.
@@ -233,7 +236,7 @@ RUN "A:/printer/printer.app", "-q -w 150 A:/screen.bmp"
 
 - Each page has a heading: the file's name, the date and time (if the clock is set), and the page number.
 - A line longer than 80 characters goes on to the next line. It is broken at a space where there is one in its second half.
-- Tabs go to every fourth column. A form feed (character 12) starts a new page. Blank pages at the end are left out.
+- Tabs in a file go to every fourth column (on `LPT1:` it is `OPTION TAB` that says: see above). A form feed (character 12) starts a new page. Blank pages at the end are left out.
 - Accented letters are printed from files in Latin-1 or UTF-8. A character the font does not have is printed as `?`.
 - A file that is neither text nor a picture it knows is refused before anything is printed.
 

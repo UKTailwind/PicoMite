@@ -651,6 +651,9 @@ _Static_assert(sizeof(struct option_s) == 896 + 2048, "struct option_s must stay
         char FilePutChar(char c, int fnbr);
         //        void FilePutStr(int count, char *c, int fnbr);
         void FilePutData(char *c, int fnbr, int n);
+#ifdef LOADER
+        void FilePutRaw(char *c, int fnbr, int n); // FilePutData without LPT1:'s tabs: LptPut's
+#endif
         int __not_in_flash_func(FileGetData)(int fnbr, void *buff, int count, unsigned int *read);
 
         /* ============================================================================

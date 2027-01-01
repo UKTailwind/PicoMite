@@ -6050,6 +6050,13 @@ int __not_in_flash_func(FileGetData)(int fnbr, void *buff, int count, unsigned i
 }
 char __not_in_flash_func(FilePutChar)(char c, int fnbr)
 {
+#ifdef LOADER
+    if (fnbr && fnbr == LptFnbr)
+    { // (LPT1:'s: its tabs are OPTION TAB's)
+        LptPut(&c, 1);
+        return c;
+    }
+#endif
     if (filesource[fnbr] == FLASHFILE)
     {
         FSerror = lfs_file_write(&lfs, FileTable[fnbr].lfsptr, &c, 1);
@@ -6074,7 +6081,18 @@ char __not_in_flash_func(FilePutChar)(char c, int fnbr)
         return t;
     }
 }
+#ifdef LOADER
 void __not_in_flash_func(FilePutData)(char *c, int fnbr, int n)
+{
+    if (fnbr && fnbr == LptFnbr)
+        LptPut(c, n); // (as FilePutChar: it writes with FilePutRaw)
+    else
+        FilePutRaw(c, fnbr, n);
+}
+void __not_in_flash_func(FilePutRaw)(char *c, int fnbr, int n)
+#else
+void __not_in_flash_func(FilePutData)(char *c, int fnbr, int n)
+#endif
 {
     if (filesource[fnbr] == FLASHFILE)
     {

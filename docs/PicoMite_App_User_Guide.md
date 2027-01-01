@@ -3313,6 +3313,7 @@ CLOSE #1
 
 - **Options** go after the colon: `OPEN "LPT1:-d" FOR OUTPUT AS #1` prints on both sides of the paper.
 - **The heading** of each page has the program's name, or `MMBasic` if it is done at the prompt. From V8.00.00RC11 a job with `LIST ALL` in it has the name of the file listed, or of the program in memory if no file is given (the first, if there are several). For another use `-t`: `OPEN "LPT1:-t My results" FOR OUTPUT AS #1`. All the words up to the next option are the title, and its first 38 characters are printed.
+- **The comma** in `PRINT #1, a, b` goes to the next column of `OPTION TAB`, as it does on the screen, from V8.00.00RC11. Before that every tab went to a fourth column, whatever the option was. A terminal on the serial console has tab stops of its own, usually every eighth column, which is what `OPTION TAB 8` gives on the screen and the paper.
 - **A new page** is started by `CHR$(12)`.
 - **CLOSE** waits until the printer has everything, and stops any sound that is playing. The rest of the program then goes on.
 - **If it cannot be printed** the reason is shown, `CLOSE` gives an error, and the text stays in `printout.txt`, beside `printer.app`.
@@ -3330,7 +3331,7 @@ RUN "B:/printer/printer.app", "-q -w 150 B:/screen.bmp"
 ### How It Is Laid Out
 
 - Each page of text has a heading: the file's name, the date and time (if the clock is set), and the page number.
-- A line longer than 80 characters goes on to the next line. It is broken at a space where there is one in its second half. Tabs go to every fourth column.
+- A line longer than 80 characters goes on to the next line. It is broken at a space where there is one in its second half. Tabs in a file go to every fourth column. On `LPT1:` it is `OPTION TAB` that says where they go: see above.
 - Accented letters are printed from files in Latin-1 or UTF-8. A character the font does not have is printed as `?`.
 - Each picture has a page to itself, in the middle, with no heading. It is as big as fits with its shape kept, unless `-w` says how wide it is to be. The biggest is 204 x 291 mm on A4, and 210 x 273 mm (8.3 x 10.8 inches) on letter; it is a little smaller on a laser printer, and on an AirPrint printer that says it needs wider margins.
 - A photo that the camera marked as taken sideways or upside down is turned the right way up.
