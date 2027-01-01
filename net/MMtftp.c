@@ -61,6 +61,27 @@ static void __attribute__((noinline)) tftp_guard_leave(tftp_guard_t *g)
     memcpy(MMErrMsg, g->msg, MAXERRMSG);
 }
 
+// A client's text on the console: up to n characters, a control character (an escape sequence's too) as a '.'. In pieces
+// that end between two characters, as a TrueType font reads a UTF-8 one only whole
+static void PrintClient(const char *s, int n)
+{
+    char t[64];
+    int k = 0;
+    for (;; s++)
+    {
+        int c = n-- > 0 ? (unsigned char)*s : 0;
+        if (c == 0 || k == 63 || (k >= 60 && (c & 0xC0) != 0x80))
+        {
+            t[k] = 0;
+            MMPrintString(t);
+            k = 0;
+        }
+        if (c == 0)
+            return;
+        t[k++] = c < ' ' || c == 127 ? '.' : c;
+    }
+}
+
 extern char filepath[HAS_USB_MSC ? 3 : 2][FF_MAX_LFN]; // (FileIO.c) each drive's current directory, "A:/..."
 
 /* True when getfullfilename(), which BasicFileOpen() runs first, takes name on drive without an error. Its length
@@ -151,7 +172,7 @@ void *tftp_open(const char *fname, const char *fmode, u8_t write)
         {
             MMPrintString(write ? "TFTP request to create " : "TFTP request to read ");
             MMPrintString(strcmp(fmode, "octet") == 0 ? "binary file : " : "ascii file : ");
-            MMPrintString((char *)fname);
+            PrintClient(fname, STRINGSIZE);
             PRet();
         }
         // Select the drive again: InitSDCard() calls ErrorThrow(), which resets
@@ -221,8 +242,7 @@ void tftp_error(void *handle, int err, const char *msg, int size)
     tftp_guard_leave(&g);
     TftpDone = 2;
     MMPrintString("TFTP Error: ");
-    while (size-- > 0 && *msg) // (the client's text: a zero at its end is only what it should have)
-        MMputchar(*msg++, 1);
+    PrintClient(msg, size); // (a zero at its end is only what it should have)
     PRet();
 }
 int cmd_tftp_server_init(void)

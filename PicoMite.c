@@ -1433,14 +1433,19 @@ uint8_t PSRAMpin;
         TermCol = col;
     }
 #endif
-#ifdef LOADER
-    int ConsoleTabs(void)
+    int __noinline ConsoleTabs(void)
     {
-        if (Option.DISPLAY_CONSOLE && (OptionConsole & 2) && TTFONT(gui_font >> 4))
-            return 8; // (a TrueType font's stops are its own, eight widths of "0": TTFPut)
-        return TabStop();
-    }
+        int tabs = TabStop();
+        if (Option.DISPLAY_CONSOLE && (OptionConsole & 2))
+        {
+#ifdef LOADER
+            if (TTFONT(gui_font >> 4))
+                return 8; // (a TrueType font's stops are its own, eight widths of "0": TTFPut)
 #endif
+            tabs = TabFit(gui_font_width, HRes, tabs);
+        }
+        return tabs;
+    }
     int __noinline ConsoleTab(void)
     {
         int tabs = ConsoleTabs();
@@ -1449,7 +1454,7 @@ uint8_t PSRAMpin;
             && !TTFONT(gui_font >> 4)
 #endif
         )
-            return DisplayTab();
+            return TabSpaces(CurrentX, gui_font_width, HRes, tabs);
         return TabSpaces(TermCol, 1, TERMWIDTH, tabs);
     }
     void __not_in_flash_func(putConsole)(int c, int flush)

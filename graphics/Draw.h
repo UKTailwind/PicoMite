@@ -476,6 +476,7 @@ void restorepanel(void);
 void ResetDisplay(void);
 void DisplayPutC(char c);
 int TabStop(void);                                          // OPTION TAB: 2, 3, 4, 8 or 10
+int TabFit(int w, int wide, int tabs);                      // and no more than the line has
 int TabSpaces(int x, int w, int wide, int tabs);            // the spaces that a tab is at x
 #define DisplayTab() TabSpaces(CurrentX, gui_font_width, HRes, TabStop())    // and on the screen where the print position is now
 void ShowCursor(int show);

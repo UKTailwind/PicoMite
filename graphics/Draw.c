@@ -6729,14 +6729,20 @@ int TabStop(void)
     return Option.Tab == 8 && (Option.ClockFlags & TAB_TEN) ? 10 : Option.Tab;
 }
 
+/* With a font so big that a line has fewer columns than tabs the last one is the stop: there was none, and a comma in PRINT never
+   ended. Characters w wide, and an edge at wide */
+int __noinline TabFit(int w, int wide, int tabs)
+{
+    int cols = wide / w;
+    return tabs <= cols ? tabs : cols ? cols : 1;
+}
+
 /* The spaces that a tab is at x, with characters w wide and an edge at wide: up to a column that tabs divides, which is on the
-   next line if the edge comes first. With a font so big that the screen has fewer columns than that the last one is the stop:
-   there was none, and a comma in PRINT never ended */
+   next line if the edge comes first */
 int TabSpaces(int x, int w, int wide, int tabs)
 {
     int n = 0;
-    if (tabs > wide / w)
-        tabs = wide < w ? 1 : wide / w;
+    tabs = TabFit(w, wide, tabs);
     do
     {
         if (x + w > wide)

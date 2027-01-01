@@ -35,8 +35,7 @@
 #define DstEnd()   ((unsigned)(Option.DST[2] | Option.DST[3] << 8))
 // 1 if a rule is held and the build uses it
 #ifdef CLOCK_DST
-#define ZoneHasRule() (DstStart() && DstEnd())
-int ZoneRuleOK(void);   // 1 if the rule in the options is one that OPTION TIMEZONE takes, or none
+extern int ZoneHasRule(void);
 #else
 #define ZoneHasRule() 0
 #endif

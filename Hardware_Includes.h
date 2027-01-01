@@ -825,11 +825,7 @@ void mT4IntEnable(int status);
  * ============================================================================ */
 int kbhitConsole(void);
 void putConsole(int c, int flush);
-#ifdef LOADER
 int ConsoleTabs(void); // the columns from one of a tab's stops to the next on the console (PicoMite.c)
-#else
-#define ConsoleTabs() TabStop()
-#endif
 int ConsoleTab(void); // and the spaces that a tab is there now
 int getConsole(void);
 char SerialConsolePutC(char c, int flush);

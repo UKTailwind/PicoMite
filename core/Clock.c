@@ -62,7 +62,7 @@ bool ZoneGiven(void)
     int q = OptionTimeZone();
     if (q == TIMEZONE_OFF)
         return false;
-    return (Option.ClockFlags & CLOCK_ZONE_GIVEN) || q != 0 || (DstStart() && DstEnd());
+    return (Option.ClockFlags & CLOCK_ZONE_GIVEN) || q != 0 || ZoneHasRule();
 }
 
 // the clock set to a local time: TIME$ =, DATE$ =, the clock chip and a loadable program's datetime_set. With a zone

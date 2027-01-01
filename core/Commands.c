@@ -655,6 +655,14 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 			ADV_CHARPOS('\n');
 		}
 	}
+#ifndef PICOMITEMIN /* (no room there) */
+	else if (!filecol && (i = ConsoleTabs()) != tabs)
+	{ // a function in an argument has changed the font: the commas are put out with this one
+		tabs = i;
+		charpos = conpos;
+		ADV_CHUNK(outbuf, used);
+	}
+#endif
 
 	// Null terminate the C string
 	*bufptr = '\0';

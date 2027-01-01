@@ -5606,7 +5606,7 @@ static void OptionLoadText(char *buf)
     memcpy(was, Option.DST, sizeof(was));
     memcpy(Option.DST, def->DST, sizeof(was));
 #ifdef CLOCK_DST
-    bool good = ZoneRuleOK();
+    bool good = ZoneHasRule() || !(DstStart() || DstEnd());
 #else
     bool good = !(DstStart() || DstEnd());
 #endif

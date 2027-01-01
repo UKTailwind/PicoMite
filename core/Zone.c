@@ -33,6 +33,16 @@ static const struct { const char *name; uint16_t start, end; } ZoneRules[] = {
 };
 #define NRULES ((int)(sizeof(ZoneRules) / sizeof(ZoneRules[0])))
 
+// 1 if a rule is held whose halves OPTION TIMEZONE takes (month 1 to 12, week 1 to 5, day 0 to 6: damaged options could
+// have any). Functions, and not in line: the PicoMite's smallest build has no room for this at each use
+static int __attribute__((noinline)) HalfOK(const uint8_t *p) {
+    const unsigned r = p[0] | p[1] << 8;
+    return (r & 15) - 1 < 12 && ((r >> 4) & 7) - 1 < 5 && ((r >> 7) & 7) < 7;
+}
+int ZoneHasRule(void) {
+    return HalfOK(Option.DST) && HalfOK(Option.DST + 2);
+}
+
 // a rule's moment in the year y, in UTC. std: the zone's standard time, seconds from UTC
 static long long RuleUTC(unsigned r, int y, int std, int end) {
     static const uint8_t len[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -49,14 +59,6 @@ static long long RuleUTC(unsigned r, int y, int std, int end) {
     at = first + (long long)(d - 1) * 86400 + hr * 3600;
     if(r & DST_UTC) return at;
     return at - std - (end ? 3600 : 0);
-}
-
-// 1 if the rule in the options is one that OPTION TIMEZONE takes, or none: those of a file may be anything
-int ZoneRuleOK(void) {
-    unsigned r = DstStart() | DstEnd() << 16;
-    for(int i = 0; r && i < 2; i++, r = r >> 16 | r << 16)
-        if((r & 15) - 1 > 11 || (r >> 4 & 7) - 1 > 4 || (r >> 7 & 7) > 6) return 0;
-    return 1;
 }
 
 // 1 if OPTION TIMEZONE's rule has daylight saving in force at utc
