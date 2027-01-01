@@ -51,6 +51,8 @@ The pin is driven low for logic 0, and set to high-impedance (input with pull-up
 
 3. **Even number of transitions required**: The count parameter must specify an even number of transitions. This ensures the pin returns to the HIGH (hi-Z) idle state after transmission. An error is generated if an odd count is specified.
 
+4. **Afterwards**: The pin stays released (HIGH through its pull-up) until something sets it: `PIN(n) =`, `PORT()`, `PULSE` or a `BITSTREAM` in push-pull mode drive it again.
+
 **Note:** When using open-collector mode, ensure appropriate pull-up resistors are connected to the signal lines (typically 4.7kΩ to 10kΩ to VCC).
 
 ## Dual Pin Operation

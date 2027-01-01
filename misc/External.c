@@ -545,6 +545,7 @@ void __not_in_flash_func(PinSetBit)(int pin, unsigned int offset)
         return;
     case LATINV:
         gpio_xor_mask64((uint64_t)1 << PinDef[pin].GPno);
+        gpio_set_dir(PinDef[pin].GPno, GPIO_OUT); // (as in ExtSet)
         return;
     case TRISSET:
         gpio_set_dir(PinDef[pin].GPno, GPIO_IN);
@@ -616,7 +617,9 @@ void __not_in_flash_func(ExtSet)(int pin, int val)
     if (ExtCurrentConfig[pin] == EXT_NOT_CONFIG || ExtCurrentConfig[pin] == EXT_DIG_OUT /* || ExtCurrentConfig[pin] == EXT_OC_OUT*/)
     {
         PinSetBit(pin, val ? LATSET : LATCLR);
-        if (ExtCurrentConfig[pin] == EXT_NOT_CONFIG)
+        if (ExtCurrentConfig[pin] == EXT_DIG_OUT)
+            gpio_set_dir(PinDef[pin].GPno, GPIO_OUT); // (BITSTREAM's open-collector mode leaves it released)
+        else
         {
             pinmask |= (1 << PinDef[pin].GPno);
             if (val)
@@ -2404,6 +2407,7 @@ void cmd_port(void)
             if (IsInvalidPin(pin) || !(ExtCurrentConfig[pin] == EXT_DIG_OUT))
                 error("Invalid output pin");
             gpio_set_drive_strength(PinDef[pin].GPno, GPIO_DRIVE_STRENGTH_8MA);
+            gpio_set_dir(PinDef[pin].GPno, GPIO_OUT); // (as in ExtSet)
             mask |= (1ll << PinDef[pin].GPno);
             if (value & 1)
                 setmask |= (1ll << PinDef[pin].GPno);
@@ -4715,7 +4719,7 @@ void __not_in_flash_func(bitstream2)(uint64_t gppin1, int gpno1, int mode1, unsi
     // Initialize based on mode so first toggle produces correct action
     int state1 = (mode1 == 1) ? 1 : 0; // OC starts Hi-Z (HIGH), so state=1
     int state2 = (mode2 == 1) ? 1 : 0;
-    int prev_combined = 0; // For same-pin logic modes, track previous combined state
+    int prev_combined = mode1; // For same-pin mode, track previous combined state (XOR: open-collector starts released, 1)
 
     // For same-pin mode with logic, compute initial combined state
     if (samepin && logic != 0)
@@ -4797,36 +4801,16 @@ void __not_in_flash_func(bitstream2)(uint64_t gppin1, int gpno1, int mode1, unsi
         // Handle pin output based on same-pin mode and logic
         if (samepin)
         {
-            // Same pin - apply logic function
-            int combined;
-            if (logic == 0)
+            // Same pin - apply logic function: XOR toggles on any event (original behavior), AND and OR only change the
+            // output when the combined state changes
+            int combined = logic == 0 ? !prev_combined : logic == 1 ? (state1 & state2) : (state1 | state2);
+            if (combined != prev_combined)
             {
-                // XOR mode: toggle on any event (original behavior)
-                gpio_xor_mask64(gppin1);
-            }
-            else
-            {
-                // AND or OR mode: only change output when combined state changes
-                if (logic == 1)
-                    combined = state1 & state2;
+                if (mode1 == 0)
+                    gpio_xor_mask64(gppin1);
                 else
-                    combined = state1 | state2;
-
-                if (combined != prev_combined)
-                {
-                    if (mode1 == 0)
-                    {
-                        gpio_xor_mask64(gppin1);
-                    }
-                    else
-                    {
-                        if (combined)
-                            gpio_set_dir(gpno1, GPIO_IN);
-                        else
-                            gpio_set_dir(gpno1, GPIO_OUT);
-                    }
-                    prev_combined = combined;
-                }
+                    gpio_set_dir(gpno1, combined ? GPIO_IN : GPIO_OUT);
+                prev_combined = combined;
             }
         }
         else
@@ -5011,7 +4995,28 @@ int __not_in_flash_func(serialrx)(
         }
     }
 }
-void cmd_bitstream(void)
+// A pin of BITSTREAM made ready. Open-collector: released, an input with its pull-up. Otherwise driven, which it is not
+// after the open-collector mode
+static void MIPS16 __attribute__((noinline)) bitstream_pin(int pin, int mode, int num, char *odd)
+{
+    int gpno = PinDef[pin].GPno;
+    if (!(ExtCurrentConfig[pin] == EXT_DIG_OUT || ExtCurrentConfig[pin] == EXT_NOT_CONFIG))
+        StandardErrorParam2(43, pin, pin);
+    if (mode)
+    {
+        // Open-collector mode requires even number of transitions to return to Hi-Z
+        if (num & 1)
+            error(odd);
+        gpio_set_dir(gpno, GPIO_IN);
+        gpio_put(gpno, 1); // (or a pin that is not set up goes low for a moment)
+    }
+    if (ExtCurrentConfig[pin] == EXT_NOT_CONFIG)
+        ExtCfg(pin, EXT_DIG_OUT, 0);
+    if (mode)
+        gpio_set_pulls(gpno, true, false);
+    gpio_set_dir(gpno, mode ? GPIO_IN : GPIO_OUT);
+}
+void MIPS16 cmd_bitstream(void)
 {
     int i, num, size;
     uint32_t pin;
@@ -5031,23 +5036,10 @@ void cmd_bitstream(void)
         pin = getpinarg(argv[0]);
         int gpno = PinDef[pin].GPno;
         uint64_t gppin = ((uint64_t)1 << gpno);
-        if (!(ExtCurrentConfig[pin] == EXT_DIG_OUT || ExtCurrentConfig[pin] == EXT_NOT_CONFIG))
-            StandardErrorParam2(43, pin, pin);
-        if (ExtCurrentConfig[pin] == EXT_NOT_CONFIG)
-            ExtCfg(pin, EXT_DIG_OUT, 0);
         // Check for optional mode parameter
         if (argc >= 7 && *argv[6])
             mode = getint(argv[6], 0, 1);
-        if (mode == 1)
-        {
-            // Open-collector mode requires even number of transitions to return to Hi-Z
-            if (num & 1)
-                error("Open-collector mode requires even number of transitions");
-            // Open-collector: start in Hi-Z state (input with pullup)
-            gpio_set_pulls(gpno, true, false);
-            gpio_set_dir(gpno, GPIO_IN);
-            gpio_put(gpno, 0); // Pre-set output register to low for when we switch to output
-        }
+        bitstream_pin(pin, mode, num, "Open-collector mode requires even number of transitions");
         size = parsenumberarray(argv[4], &a1float, &a1int, 3, 1, NULL, false, NULL);
         if (size < num)
             error("Array too small");
@@ -5078,7 +5070,9 @@ void cmd_bitstream(void)
         else
         {
             // Use bitstream2 with same pin for both channels, second channel has 0 events
+            gpio_put(gpno, 0); // Pre-set output register to low for when we switch to output
             bitstream2(gppin, gpno, mode, data, num, gppin, gpno, mode, NULL, 0, 0, 0);
+            gpio_put(gpno, 1); // (the level it is left at, released: for PIN(n), and for PULSE's first edge)
         }
         enable_interrupts_pico();
     }
@@ -5128,41 +5122,15 @@ void cmd_bitstream(void)
         // Configure pin1
         uint64_t gppin1 = ((uint64_t)1 << PinDef[pin1].GPno);
         int gpno1 = PinDef[pin1].GPno;
-        if (!(ExtCurrentConfig[pin1] == EXT_DIG_OUT || ExtCurrentConfig[pin1] == EXT_NOT_CONFIG))
-            StandardErrorParam2(43, pin1, pin1);
-        if (ExtCurrentConfig[pin1] == EXT_NOT_CONFIG)
-            ExtCfg(pin1, EXT_DIG_OUT, 0);
-        if (mode1 == 1)
-        {
-            // Open-collector mode requires even number of transitions to return to Hi-Z
-            if (num1 & 1)
-                error("Open-collector mode requires even number of transitions for pin1");
-            // Open-collector: start in Hi-Z state (input with pullup)
-            gpio_set_pulls(gpno1, true, false);
-            gpio_set_dir(gpno1, GPIO_IN);
-            gpio_put(gpno1, 0); // Pre-set output register to low for when we switch to output
-        }
+        bitstream_pin(pin1, mode1, num1, "Open-collector mode requires even number of transitions for pin1");
 
         // Configure pin2
         uint64_t gppin2 = ((uint64_t)1 << PinDef[pin2].GPno);
         int gpno2 = PinDef[pin2].GPno;
-        if (pin1 != pin2)
-        { // Only configure if different pin
-            if (!(ExtCurrentConfig[pin2] == EXT_DIG_OUT || ExtCurrentConfig[pin2] == EXT_NOT_CONFIG))
-                StandardErrorParam2(43, pin2, pin2);
-            if (ExtCurrentConfig[pin2] == EXT_NOT_CONFIG)
-                ExtCfg(pin2, EXT_DIG_OUT, 0);
-        }
-        if (mode2 == 1)
-        {
-            // Open-collector mode requires even number of transitions to return to Hi-Z
-            if (num2 & 1)
-                error("Open-collector mode requires even number of transitions for pin2");
-            // Open-collector: start in Hi-Z state (input with pullup)
-            gpio_set_pulls(gpno2, true, false);
-            gpio_set_dir(gpno2, GPIO_IN);
-            gpio_put(gpno2, 0); // Pre-set output register to low for when we switch to output
-        }
+        if (pin1 != pin2) // Only configure if different pin
+            bitstream_pin(pin2, mode2, num2, "Open-collector mode requires even number of transitions for pin2");
+        else if (mode2 && (num2 & 1)) // (one pin is set up as mode1 says)
+            error("Open-collector mode requires even number of transitions for pin2");
 
         // Parse array1
         size1 = parsenumberarray(argv[4], &a1float1, &a1int1, 3, 1, NULL, false, NULL);
@@ -5220,7 +5188,15 @@ void cmd_bitstream(void)
             error("Logic parameter only valid when both pins are the same");
 
         disable_interrupts_pico();
+        if (mode1)
+            gpio_put(gpno1, 0); // Pre-set output register to low for when we switch to output
+        if (mode2 && !samepin)
+            gpio_put(gpno2, 0);
         bitstream2(gppin1, gpno1, mode1, data1, num1, gppin2, gpno2, mode2, data2, num2, samepin, logic);
+        if (mode1)
+            gpio_put(gpno1, 1);
+        if (mode2 && !samepin)
+            gpio_put(gpno2, 1);
         enable_interrupts_pico();
     }
 }
