@@ -901,7 +901,7 @@ void edit(unsigned char *cmdline, bool cmdfile)
     FullScreenEditor(x, y, filename, edit_buff_size, cmdfile);
     if (cmdfile)
         memset(tknbuf, 0, STRINGSIZE); // zero this so that nextstmt is pointing to the end of program
-    MMCharPos = 0;
+    MMCharPos = 1; // (the first column: at 0 the POS and TAB() of a program's first PRINT after F2 were one out)
 }
 
 /*  @endcond */
