@@ -766,6 +766,10 @@ The files are beside the game, with its name:
 
 A cartridge's clock goes on while the board is off, by the board's own clock, so set `TIME$` and `DATE$` first, or let the board set them (*The Clock* in the PicoCalc chapter, and `OPTION RTC` in the PicoMite User Manual).
 
+### The Sound
+
+It comes through `OPTION AUDIO`'s output. If it says *gameboy: no sound* on the serial console as it starts, either no `OPTION AUDIO` is set (the code it gives is -1), or there was no room for its sound in the SRAM heap (-3). The variables of a BASIC program that has run before it can take that room: type `CLEAR` at the command prompt and start it again.
+
 ### The Serial Console
 
 The same keys work there, except Tab, the right Shift, and Ctrl or Alt with a function key. The space bar is A too. Each press is a short one. Ctrl-T saves the screen as gb00.png, gb01.png and so on in the current folder.
