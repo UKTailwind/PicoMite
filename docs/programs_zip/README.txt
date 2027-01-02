@@ -1,4 +1,4 @@
-Loadable programs for the PicoMite, firmware 8.00.00RC10
+Loadable programs for the PicoMite, firmware 8.00.00RC11
 ========================================================
 
 These programs are written in C and C++ and run with MMBasic's RUN command
@@ -95,7 +95,14 @@ WebMiteRP2350USB firmware with OPTION WIFI. These five have been tried on the
 PicoMitePC3 and the PicoMitePicoCalc, and all but text to speech on the
 PicoMiteHDMIUSBWEB.
 
-Changed since 8.00.00RC9's zip:
+Changed since 8.00.00RC10's zip:
+  gameboy   pico-gameboy 3.4.9 in place of 3.4.7. Cartridges of 72, 80 and 96
+            banks start, and a game can no longer write over the emulator's
+            own memory through a clock register that does not exist. Your
+            saved games and saved states work as before.
+No other program has changed.
+
+Changed in 8.00.00RC10's zip since 8.00.00RC9's:
   gameboy   new: a Game Boy and Game Boy Color emulator. If you have it from
             Game_Boy_Emulator.zip, it is the same program.
   zx81      new: a Sinclair ZX81 and ZX80 emulator. It is newer than the test
@@ -1034,7 +1041,7 @@ nova.nes          Nova the Squirrel 1.0.6a, by NovaSquirrel. Its code: GNU GPL
 thwaite.nes       Thwaite 0.04, by Damian Yerrick. GNU GPL version 3 or later
                   (licences/GPL-3.0.txt). Its source is
                   github.com/pinobatch/thwaite-nes.
-gameboy.app       pico-gameboy 3.4.7 by DnCraptor: Copyright (c) 2023 Ilya
+gameboy.app       pico-gameboy 3.4.9 by DnCraptor: Copyright (c) 2023 Ilya
                   Maslennikov, with Peanut-GB, Copyright (c) 2018-2023 Mahyar
                   Koshkouei, its colours by Vincent Mistler, and minigb_apu,
                   Copyright (c) 2017 Alex Baines and (c) 2019 Mahyar

@@ -94,7 +94,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 
 ### Installing the Programs
 
-The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00RC10.zip`.
+The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00RC11.zip`.
 
 1. Update the firmware first. Some of these programs need the firmware of the same release.
 2. Unzip the file on a PC.
@@ -640,7 +640,7 @@ It runs at the Game Boy's own speed, 59.7 pictures a second, on both boards it h
 <!-- widths: 34,24,42 -->
 | Board | Time to spare | Pictures shown |
 |---|---|---|
-| PicoComputer 3, 315 MHz | 18% to 63% | All |
+| PicoComputer 3, 315 MHz | 14% to 63% | All |
 | PicoCalc, 436 MHz | 25% to 54% | Every second one, as its screen takes that long to fill |
 
 ### Installing It
@@ -772,7 +772,7 @@ The same keys work there, except Tab, the right Shift, and Ctrl or Alt with a fu
 
 ### What Has Been Tried
 
-On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has no gaps in it on either, and has been listened to on the PicoCalc. With V8.00.00RC10 one game has been run on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 20% to 38% to spare.
+On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has been listened to on the PicoCalc, and has no gaps in it there. On the PicoComputer 3 a single short gap can come now and then. With V8.00.00RC10 one game has been run on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 20% to 38% to spare. The program in the zip from V8.00.00RC11 on is pico-gameboy 3.4.9, where the earlier ones were 3.4.7. It has been run on a PicoComputer 3 with the same four games: it is as fast, and loads the states that the earlier one saved.
 
 Not yet tried here: the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 
@@ -3917,7 +3917,7 @@ The game data is not part of it: `hexen.wad` is copyright Raven Software and id 
 
 ### The Game Boy
 
-`gameboy.app`: MIT (`LICENSE.txt` in its folder, or in Game_Boy_Emulator.zip). It is pico-gameboy 3.4.7 by DnCraptor, copyright (c) 2023 Ilya Maslennikov, with Peanut-GB, copyright (c) 2018-2023 Mahyar Koshkouei, its colours by Vincent Mistler, and minigb_apu, copyright (c) 2017 Alex Baines and (c) 2019 Mahyar Koshkouei. Its source is github.com/DnCraptor/pico-gameboy at the commit named in `apps/gameboy/make.py` of the firmware's repository, with the files in `apps/gameboy`. No game and no boot ROM comes with it. Game Boy is a trademark of Nintendo, who have no part in this.
+`gameboy.app`: MIT (`LICENSE.txt` in its folder, or in Game_Boy_Emulator.zip). It is pico-gameboy 3.4.9 by DnCraptor, copyright (c) 2023 Ilya Maslennikov, with Peanut-GB, copyright (c) 2018-2023 Mahyar Koshkouei, its colours by Vincent Mistler, and minigb_apu, copyright (c) 2017 Alex Baines and (c) 2019 Mahyar Koshkouei. Its source is github.com/DnCraptor/pico-gameboy at the commit named in `apps/gameboy/make.py` of the firmware's repository, with the files in `apps/gameboy`. No game and no boot ROM comes with it. Game Boy is a trademark of Nintendo, who have no part in this.
 
 ### The BBC Micro
 

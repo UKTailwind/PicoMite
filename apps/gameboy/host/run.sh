@@ -6,7 +6,7 @@ H=$(cd "$(dirname "$0")" && pwd); A=$(dirname "$H"); R=$(dirname "$(dirname "$A"
 [ -z "${AS:-}" ] && { AS=pm; [ -f "$R/Inc/cmm2img.h" ] && AS=cmm2; }
 D=; [ $AS = pm ] && D=-DPICOMITE; O=~/gb_host_$AS${SAN:+_san}; mkdir -p $O
 F="-O2 -g -DHOST $D -DSTACK_BYTES=0 -fshort-enums -funsigned-char -fwrapv -fno-strict-aliasing -w ${SAN:-} \
- -I$A/stub -I$A -I$P/inc -I$P/src -I$P/ext/minigb_apu -I$P/drivers/graphics -I$R/tools/sdk"
+ -I$A/stub -I$A -I$A/out/core -I$P/inc -I$P/src -I$P/ext/minigb_apu -I$P/drivers/graphics -I$R/tools/sdk"
 S="$A/gb_app.cpp $A/gb_core.cpp $A/gb_apu.c $A/gb_files.cpp $P/src/game_genie.cpp $H/host_cmm2.c"
 new=$(find "$A" -path "$P/.git" -prune -o \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name run.sh \) -newer $O/gb_host -print 2>/dev/null | head -1)
 if [ ! -f $O/gb_host ] || [ -n "$new" ]; then

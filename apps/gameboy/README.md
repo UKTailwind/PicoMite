@@ -1,6 +1,6 @@
 # The Nintendo Game Boy and Game Boy Color for the Colour Maximite 2 and the PicoMite
 
-This is [pico-gameboy](https://github.com/DnCraptor/pico-gameboy), DnCraptor's Game Boy for the Raspberry Pi Pico (from xrip's, and that from Peanut-GB), version 3.4.7, as a loadable program. The processor, the display, the cartridges, the sound, the Game Genie and the palettes are pico-gameboy's, unchanged. `gb_app.cpp` is the picture, the sound's way out, the controls and the menus on the firmware's services. The folder is the same in both repositories.
+This is [pico-gameboy](https://github.com/DnCraptor/pico-gameboy), DnCraptor's Game Boy for the Raspberry Pi Pico (from xrip's, and that from Peanut-GB), version 3.4.9, as a loadable program. The processor, the display, the cartridges, the sound, the Game Genie and the palettes are pico-gameboy's, unchanged but for one line, for speed (`core()` in make.py). `gb_app.cpp` is the picture, the sound's way out, the controls and the menus on the firmware's services. The folder is the same in both repositories.
 
 It plays Game Boy games, in the colours a Game Boy Color or a Super Game Boy gave them or in others, and Game Boy Color games. It has the battery's saves and the cartridge's clock, eight saved states a game, Game Genie codes, and gamepads.
 
@@ -8,15 +8,17 @@ It needs a Colour Maximite 2 with 8.00.00RC7 or later, or an RP2350 PicoMite wit
 
 There is no game in it, and no boot ROM: it needs none.
 
-## State, 30 December 2026
+## State, 2 January 2027
+
+pico-gameboy 3.4.9 has been tried on the PC, on a Generation 3 and on a PicoComputer 3. The other lines are from 30 December 2026, with 3.4.7.
 
 | | |
 |---|---|
 | PC (`host/run.sh`) | Both displays' code: four cartridges (two of each kind), zips, damaged files, menus, colours, codes, states, the battery's saves left at every step of a write, the clock, a gamepad. No error under the address checker |
 | Colour Maximite 2, Generation 1 | 400 MHz, 8.00.00RC8 (test build): 59.7 pictures a second, every one shown, 43% to 64% of the time to spare, no gaps in the sound |
 | Colour Maximite 2, Generation 2 | 480 MHz, 8.00.00RC8 (test build): 59.7 pictures a second, every one shown, 55% to 79% of the time to spare, no gaps in the sound |
-| Colour Maximite 2, Generation 3 | 480 MHz, 8.00.00RC8 (test build): the same, 52% to 71% to spare |
-| PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every one shown in steady running, 18% to 63% to spare, no gaps in the sound in steady running |
+| Colour Maximite 2, Generation 3 | 480 MHz, 8.00.00RC8 (test build): the same, 52% to 71% to spare. With 3.4.9: the same, and states saved with 3.4.7 load |
+| PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every one shown in steady running, 14% to 63% to spare, no gaps in the sound in steady running. With 3.4.9, on 8.00.00RC11: as fast, within half a percent in the same four games, and a state saved with either version loads in the other. Now and then one short gap in the sound, with either: five in nine minutes, then none in four |
 | PicoCalc | 436 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every second one shown (see below), 25% to 54% to spare, no gaps in the sound |
 
 The sound has been listened to only on the PicoCalc, where it works.
@@ -113,16 +115,19 @@ A cartridge's clock goes on while the board is off, by the board's own clock, so
 
 pico-gameboy's picture frames, its demo mode, its recording of a game, its palette editor, the settings of clocks and the launcher.
 
-## Faults in pico-gameboy that this program works round
+## Faults found in pico-gameboy
 
-They are reported there, as issues 1 to 6:
+They were reported there as issues 1 to 6, and DnCraptor corrected them all in version 3.4.9. Two of the corrections are in the core, and so in this program:
 
-1. The battery's memory was never written to the card.
-2. The memory for it was 32 KB, and some cartridges have 64 or 128 KB.
-3. A saved state has pointers in it, which are right only in the program that saved it. The sound's state was not in it.
-4. After an instruction that does not exist the machine went on into nothing. Here the game stops, with a message.
-5. The cartridge's clock stood still.
-6. A register of the clock's that does not exist can be written. This one is in the core and is not worked round: no game is known to do it, and what it overwrites is the game's own machine.
+- A register of the cartridge's clock that does not exist could be written, over the machine's own memory (issue 6). It reads 0xFF now, and a write to it does nothing.
+- A cartridge that gives its memory as 64 KB, or as a size there is none of (issue 2): the core knows the one and refuses the other. This program had a table of its own for that, and no longer needs it.
+
+The others are outside the core, in what this program has always done in its own way:
+
+1. The battery's memory was never written to the card (issue 1), and there were 32 KB for it, where some cartridges have 64 or 128 (issue 2).
+2. A saved state had pointers in it, right only in the program that saved it, and not the sound's state (issue 3).
+3. After an instruction that does not exist the machine went on into nothing (issue 4). pico-gameboy skips it now. Here the game stops, with a message.
+4. The cartridge's clock stood still (issue 5). pico-gameboy's goes on while the game runs; here it goes on while the board is off too.
 
 ## How it keeps up on a PicoMite
 

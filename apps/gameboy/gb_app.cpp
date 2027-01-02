@@ -1159,7 +1159,7 @@ static void at_end(void) {
 static jmp_buf trouble;
 static int trouble_kind;
 static uint16_t trouble_at;
-static void on_error(struct gb_s *g, const enum gb_error_e e, const uint16_t addr) {   /* (never back: the core counts on that) */
+static void on_error(struct gb_s *g, const enum gb_error_e e, const uint16_t addr) {   /* (never back: the game stops, with a message. The core would skip it) */
     (void)g;
     trouble_kind = (int)e;
     trouble_at = addr;
@@ -1189,13 +1189,11 @@ static void game_out(void) {
 
 /* the game's file put in and started: NULL, or why not */
 static const char *game_in(const char *name) {
-    static const uint32_t ram_sizes[] = { 0, 0x800, 0x2000, 0x8000, 0x20000, 0x10000 };
     uint32_t size;
     const char *why;
     game_out();
     uint8_t *p = cartridge_get(name, &size, &why);
     if(p == NULL) return why;
-    if(p[0x148] > 8 || p[0x149] >= COUNT(ram_sizes)) { rom_free(p); return "Not a Game Boy's game"; }
     gb_rom = p;
     snprintf(rom_name, sizeof(rom_name), "%s", name);
     memset(&gb, 0, sizeof(gb));
@@ -1207,7 +1205,7 @@ static const char *game_in(const char *name) {
     }
     if(gb.num_rom_banks_mask >= size / 0x4000) gb.num_rom_banks_mask = (uint16_t)(size / 0x4000 - 1);   /* (a file shorter than it says) */
     const uint8_t kind = p[0x147];
-    cart_size = gb.mbc == 2 ? 0x200 : gb.cart_ram ? ram_sizes[p[0x149]] : 0;
+    cart_size = gb.cart_ram ? gb_get_save_size(&gb) : 0;
     has_clock = kind == 0x0F || kind == 0x10;
     battery = kind == 0x03 || kind == 0x06 || kind == 0x09 || kind == 0x0D || has_clock || kind == 0x13 || kind == 0x1B || kind == 0x1E;
     if(cart_size == 0 && !has_clock) battery = false;

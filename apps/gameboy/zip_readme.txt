@@ -3,7 +3,7 @@ A Game Boy and Game Boy Color for the Colour Maximite 2 and the PicoMite
 30 December 2026
 
 It plays the games of the Nintendo Game Boy and the Game Boy Color, at their own
-speed and with their sound. It is pico-gameboy 3.4.7, DnCraptor's emulator for
+speed and with their sound. It is pico-gameboy 3.4.9, DnCraptor's emulator for
 the Raspberry Pi Pico, as a program that MMBasic runs. The firmware needs no
 change.
 
