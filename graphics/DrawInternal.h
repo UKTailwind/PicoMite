@@ -217,18 +217,21 @@ static inline void getargaddress(unsigned char *p, long long int **ip, MMFLOAT *
 /* The wait for the top of the frame that a program asks for: FRAMEBUFFER WAIT, FRAMEBUFFER COPY ...,B and LAYER ...,B,
    and MAP's RESET, MAXIMITE, SET and GREYSCALE.  One function, so that the threads (USE_THREADS) change one place
    when a thread is to let the others run while it waits (the plan's Stage P4), and an upstream change to one of these
-   commands meets a call, not a loop the threads have rewritten.  Inline: each build compiles the loop it had.  The
-   firmware's own frame waits (setmode, mapreset, the GUI, merge) are not this. */
+   commands meets a call, not a loop the threads have rewritten.  The
+   firmware's own frame waits (setmode, mapreset, the GUI, merge) are not this; a scrolled line's is. */
 #ifdef PICOMITEVGA
 extern volatile int QVgaScanLine;
 static inline __attribute__((always_inline)) void FrameWaitLoop(void)
 {
+    /* until line 0, or until the line has gone back: line 0 lasts some 25 us, and an interrupt can take longer. Looked
+       for alone, it was missed then, and the wait was a whole frame longer. Now it is longer by what is left of the
+       interrupt, which can be more than the blanking */
 #ifdef HDMI
-    while (v_scanline != 0)
+    for (int last = v_scanline, now; (now = v_scanline) != 0 && now >= last; last = now)
     {
     }
 #else
-    while (QVgaScanLine != 0)
+    for (int last = QVgaScanLine, now; (now = QVgaScanLine) != 0 && now >= last; last = now)
     {
     }
 #endif

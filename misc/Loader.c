@@ -806,12 +806,9 @@ static __attribute__((used, noinline)) int ld_vmode(int mode, int depth, cmm2_vi
 static void ld_frame(void)
 {
     uint64_t dl = time_us_64() + 50000;
-    while (v_scanline == 0 && time_us_64() < dl)
-    {
-    }
-    while (v_scanline != 0 && time_us_64() < dl)
-    {
-    }
+    int last = v_scanline, now;                                     // (a frame has started when the line goes back: line 0 itself
+    while ((now = v_scanline) >= last && time_us_64() < dl)         // lasts some 25 us, and an interrupt, as the program's own sound,
+        last = now;                                                 // can take longer: looked for, it cost a whole frame)
 }
 static int ld_palette(int start, int count, const uint8_t *rgb)
 {

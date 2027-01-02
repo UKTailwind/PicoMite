@@ -5681,15 +5681,7 @@ void ScrollLCD2(int lines)
     if (lines >= 0)
     {
 #ifdef PICOMITEVGA
-#ifndef HDMI
-        while (QVgaScanLine != 0)
-        {
-        }
-#else
-        while (v_scanline != 0)
-        {
-        }
-#endif
+        FrameWaitLoop();
         int ya = ytileheight;
         if ((lines % ya == 0))
         {
@@ -5730,15 +5722,7 @@ void ScrollLCD2(int lines)
     {
         lines = -lines;
 #ifdef PICOMITEVGA
-#ifndef HDMI
-        while (QVgaScanLine != 0)
-        {
-        }
-#else
-        while (v_scanline != 0)
-        {
-        }
-#endif
+        FrameWaitLoop();
         int ya = ytileheight;
         if ((lines % ya == 0))
         {
