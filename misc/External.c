@@ -141,7 +141,7 @@ void *IrDev, *IrCmd;
 volatile char IrVarType;
 volatile char IrState, IrGotMsg;
 int IrBits, IrCount;
-unsigned int LastIrBits; // the last NEC message read whole, which the repeat signal after it stands for; 0 if none (or the key is released: PicoMite.c)
+unsigned int LastIrBits; // the last NEC message read whole and right, which the repeat signal after it stands for; 0 if none (or the key is released: PicoMite.c)
 unsigned char *IrInterrupt;
 #define CALLBACK_ONESHOT 128
 #define ONESHOT_STATE_IDLE 0
@@ -2837,6 +2837,22 @@ void IrReset(void)
     IrState = IR_WAIT_START;
     IrCount = 0;
     writeIRclock();
+}
+
+// called by the 1 mS tick when 32 bits of an NEC remote have come and no more: false if they are not as they were sent
+bool MIPS16 NecMessage(void)
+{
+    int x = IrBits ^ (IrBits >> 8); // bits 16 to 23 are set if the address has its inverse, 0 to 7 if the key has
+    if ((x & 0xff0000) == 0xff0000 && (x & 0xff) != 0xff)
+    {
+        IrReset(); // this remote sends inverses, and the key's is wrong
+        return false;
+    }
+    LastIrBits = IrBits; // for the repeats after it
+    // check if it is a NON extended address and adjust if it is (only where its first bit is 1; left so, as programs go by the numbers)
+    if ((IrBits >> 24) == ~((IrBits >> 16) & 0xff))
+        IrBits = (IrBits & 0x0000ffff) | ((IrBits >> 8) & 0x00ff0000);
+    return true;
 }
 
 // this modulates (at about 38KHz) the IR beam for transmit
@@ -6222,24 +6238,28 @@ void MIPS16 __not_in_flash_func(IRHandler)(void)
     case NEC_WAIT_BIT_START:
         // timed from the start of the last pulse to the start of this one, 1125 for a 0 and 2250 for a 1: a receiver near the remote makes
         // the pulses much longer and the spaces as much shorter, and this stays right
-        if (ElapsedMicroSec < 850 || ElapsedMicroSec > 2800 || (ElapsedMicroSec > 1480 && ElapsedMicroSec < 1750))
+        if (IrCount < 32)
         {
-            IrReset();
-            break;
+            if (ElapsedMicroSec < 850 || ElapsedMicroSec > 2800 || (ElapsedMicroSec > 1480 && ElapsedMicroSec < 1750))
+            {
+                IrReset();
+                break;
+            }
+            IrBits |= (ElapsedMicroSec > 1680) << (31 - IrCount); // get the data bit
         }
-        IrBits |= (ElapsedMicroSec > 1680) << (31 - IrCount); // get the data bit
-        IrCount++;                                            // and increment our count
-        if (IrCount == 32)
-            LastIrBits = IrBits; // (at every bit, half a message was given for a button by the repeats after it)
-        writeIRclock();             // reset the timer
+        if (IrCount < 32 || ElapsedMicroSec >= 850) // (what comes sooner after the last pulse belongs to it)
+        {
+            IrCount++;      // and increment our count; 33 is a pulse too many
+            writeIRclock(); // reset the timer
+        }
         IrState = NEC_WAIT_BIT_END; // wait for the end of this data bit
         break;
     case NEC_WAIT_BIT_END:
-        if (IrCount == 32)
-            break; // the pulse that ends the message: its length says nothing
-        if (ElapsedMicroSec < 200 || ElapsedMicroSec > 1500) // (562 is sent)
+        if (IrCount == 33 && ElapsedMicroSec < 300)
+            IrCount = 32; // only a bounce after the last pulse, which may have any length
+        else if (IrCount != 32 && (ElapsedMicroSec < 300 || ElapsedMicroSec > 1500 || IrCount == 33)) // (562 is sent)
         {
-            IrReset();
+            IrReset(); // not a pulse of a remote, or a 33rd bit: a stray pulse has made two of one
             break;
         }
         IrState = NEC_WAIT_BIT_START; // go back and wait for the next data bit; the timer runs on from the start of this pulse

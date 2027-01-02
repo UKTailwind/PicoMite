@@ -311,6 +311,7 @@ extern void *IrDev, *IrCmd;
 extern volatile char IrVarType, IrState, IrGotMsg;
 extern int IrBits, IrCount;
 extern unsigned int LastIrBits;
+bool NecMessage(void);
 extern unsigned char *IrInterrupt;
 extern volatile uint64_t IRoffset;
 

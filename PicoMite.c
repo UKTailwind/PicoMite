@@ -2881,12 +2881,9 @@ int __not_in_flash_func(MMInkey)(void)
                 IrCmdTmp = (IrBits & 0b1111111) | ((IrBits >> 5) & ~0b1111111);
             }
 
-            // check for any NEC IR receive activity
-            if (IrState == NEC_WAIT_BIT_END && IrCount == 32)
+            // check for any NEC IR receive activity: 32 bits, and no other for 3 mS after the start of the last pulse
+            if (IrState >= NEC_WAIT_BIT_START && IrCount == 32 && ElapsedMicroSec > 3000 && NecMessage())
             {
-                // check if it is a NON extended address and adjust if it is
-                if ((IrBits >> 24) == ~((IrBits >> 16) & 0xff))
-                    IrBits = (IrBits & 0x0000ffff) | ((IrBits >> 8) & 0x00ff0000);
                 IrDevTmp = ((IrBits >> 16) & 0xffff);
                 IrCmdTmp = ((IrBits >> 8) & 0xff);
             }
