@@ -776,7 +776,7 @@ The same keys work there, except Tab, the right Shift, and Ctrl or Alt with a fu
 
 ### What Has Been Tried
 
-On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has been listened to on the PicoCalc, and has no gaps in it there. On the PicoComputer 3 a single short gap can come now and then. With V8.00.00RC10 one game has been run on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 20% to 38% to spare. The program in the zip from V8.00.00RC11 on is pico-gameboy 3.4.9, where the earlier ones were 3.4.7. It has been run on a PicoComputer 3 with the same four games: it is as fast, and loads the states that the earlier one saved.
+On a PicoComputer 3 and a PicoCalc, with V8.00.00RC9, worked from the serial console: two Game Boy games and two Game Boy Color games, the menu, the colours, the sizes, saved games and saved states. The sound has been listened to on the PicoCalc, and has no gaps in it there. On the PicoComputer 3 a single short gap can come now and then with firmware before V8.00.00RC11. With V8.00.00RC10 one game has been run on the PicoMiteHDMIUSBWEB, at 315 MHz: full speed, with 20% to 38% to spare. The program in the zip from V8.00.00RC11 on is pico-gameboy 3.4.9, where the earlier ones were 3.4.7. It has been run on a PicoComputer 3 with the same four games: it is as fast, and loads the states that the earlier one saved.
 
 Not yet tried here: the PicoMiteHDMIUSB and the WebMiteRP2350USB.
 

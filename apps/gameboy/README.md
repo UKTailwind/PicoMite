@@ -18,7 +18,7 @@ pico-gameboy 3.4.9 has been tried on the PC, on a Generation 3 and on a PicoComp
 | Colour Maximite 2, Generation 1 | 400 MHz, 8.00.00RC8 (test build): 59.7 pictures a second, every one shown, 43% to 64% of the time to spare, no gaps in the sound |
 | Colour Maximite 2, Generation 2 | 480 MHz, 8.00.00RC8 (test build): 59.7 pictures a second, every one shown, 55% to 79% of the time to spare, no gaps in the sound |
 | Colour Maximite 2, Generation 3 | 480 MHz, 8.00.00RC8 (test build): the same, 52% to 71% to spare. With 3.4.9: the same, and states saved with 3.4.7 load |
-| PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every one shown in steady running, 14% to 63% to spare, no gaps in the sound in steady running. With 3.4.9, on 8.00.00RC11: as fast, within half a percent in the same four games, and a state saved with either version loads in the other. Now and then one short gap in the sound, with either: five in nine minutes |
+| PicoMite | PicoComputer 3 at 315 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every one shown in steady running, 14% to 63% to spare, no gaps in the sound in steady running. With 3.4.9, on 8.00.00RC11: as fast, within half a percent in the same four games, and a state saved with either version loads in the other. With firmware before 8.00.00RC11 there is now and then one short gap in the sound, with either version: its wait for the display could miss a frame |
 | PicoCalc | 436 MHz, 8.00.00RC9 and a later test build: 59.7 pictures a second, every second one shown (see below), 25% to 54% to spare, no gaps in the sound |
 
 The sound has been listened to only on the PicoCalc, where it works.
