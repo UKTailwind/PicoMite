@@ -659,6 +659,8 @@ int TTFPrint(const char *s, int n)
                 SerialConsolePutC(tab ? ' ' : s[i], !k && i == n - 1);
         if (s[i] == '\r')
             MMCharPos = 1;
+        if (s[i] == '\r' || s[i] == '\n')
+            ConsoleLine++;
     }
     return 1;
 }

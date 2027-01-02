@@ -251,6 +251,7 @@ static void usercall(int slot, const cmm2user_head *t, char *text, cmm2_value *v
         LoaderModuleLeave(was);
         memcpy(mark, savemark, sizeof(jmp_buf));
         memcpy(ErrNext, savenext, sizeof(jmp_buf));
+        PrintAbandoned(); // (the PRINT that called it, as error() does)
         longjmp(ErrNext, 1);
     }
     userdepth = depth + 1;

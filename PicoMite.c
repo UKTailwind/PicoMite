@@ -300,6 +300,7 @@ uint8_t PSRAMpin;
 #define KBDBLCHECKTIME 1000 // once per second - staggered   // *EB*
     int ListCnt;
     int MMCharPos;
+    int ConsoleLine; // goes up with each line the console begins (PrintColumn)
     int MMPromptPos;
     int busfault = 0;
     int ExitMMBasicFlag = false;
@@ -1566,6 +1567,8 @@ uint8_t PSRAMpin;
 #endif
             MMCharPos = 1;
         }
+        if (c == '\r' || c == '\n')
+            ConsoleLine++;
         return c;
     }
     // returns the number of character waiting in the console input queue
@@ -5001,6 +5004,7 @@ uint32_t testPSRAM(void)
             ConsoleRedirect = 0; // LIST ALL #n etc cut short: the prompt is the console's (SerialPutchar's Ctrl-C jumps here directly)
             FlashLoad = 0;
             ExecDepth = 0; // (see ExecuteProgram)
+            Printing = NULL; // (END "command" goes on from here without LiveFromHere)
             OptionErrorSkip = 0; // the prompt has no ON ERROR of the program's (issue 35)
             clearrepeat();
             ScrewUpTimer = 0;
@@ -5480,6 +5484,7 @@ uint32_t testPSRAM(void)
             ProgramRunStarted = false;
             if (setjmp(jmprun) != 0)
             {
+                Printing = NULL; // (EXECUTE "RUN ..." in a FUNCTION in a PRINT)
                 ExecDepth = 0; // (see ExecuteProgram)
                 PrepareProgram(false); // Don't abort on error
                 CurrentLinePtr = 0;

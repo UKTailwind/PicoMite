@@ -191,6 +191,17 @@ extern void ForPush(void *var, int vartype, const unsigned char *forptr); // FOR
 extern void ForSettle(void);                                              // (cmd_for and Stream.c)
 extern unsigned char *const ForHalf;                                      // an entry whose values are not known: its forptr
 extern unsigned char *IfResume;                                           // the IF whose THEN statement an interrupt cut short
+struct s_printing
+{ // a PRINT whose items are being worked out (cmd_print, on its own stack)
+	struct s_printing *outer; // the one that it is in an item of, in a FUNCTION
+	unsigned char *text;	  // what it has ready to go out
+	int used, depth, line;	  // its length, ExecDepth, and ConsoleLine as the item began
+	uint32_t landing;		  // where an error in it goes (PrintAbandoned)
+	int *filecol;			  // the file's or COM port's column, NULL for the console
+};
+extern struct s_printing *Printing; // the innermost (NULL: none), each thread's own
+int PrintColumn(void);				// the column that POS and TAB() go by
+void PrintAbandoned(void);			// an error is about to go to ErrNext
 #define STATICNAMELEN ((MAXVARLEN * 2) + 33) // STATIC's hidden name, with its bounds
 extern int restorepointer;
 extern unsigned short *frame, *outframe;

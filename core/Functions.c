@@ -1820,7 +1820,7 @@ void fun_version(void)
 // n = POS
 void fun_pos(void)
 {
-	iret = MMCharPos;
+	iret = PrintColumn();
 	targ = T_INT;
 }
 
@@ -1828,19 +1828,20 @@ void fun_pos(void)
 // PRINT TAB( number )
 void fun_tab(void)
 {
-	int i;
+	int i, col;
 	unsigned char *p;
 
 	i = getint(ep, 1, 255);
+	col = PrintColumn();
 	sret = p = GetTempStrMemory(); // this will last for the life of the command
-	if (MMCharPos > i)
+	if (col > i)
 	{
 		i--;
 		*p++ = '\r';
 		*p++ = '\n';
 	}
 	else
-		i -= MMCharPos;
+		i -= col;
 	memset(p, ' ', i);
 	p[i] = 0;
 	CtoM(sret);

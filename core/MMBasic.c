@@ -7538,6 +7538,7 @@ void MIPS16 error(char *msg, ...)
 #ifdef PICOMITEWEB
         ExplicitOff &= LEVELBIT - 1;
 #endif
+        PrintAbandoned(); // (the PRINT that it ended)
         longjmp(ErrNext, 1);
     }
 #ifdef PICOMITE
@@ -8308,6 +8309,7 @@ void MIPS16 LiveFromHere(void)
 {
     LiveCalls = gosubindex;
     LiveLocals = g_hashlistpointer;
+    Printing = NULL; // (nor does a PRINT that one of them was in go on)
 }
 // the block of the heap or the PSRAM that the variable r has its data in, or NULL
 unsigned char *MIPS16 VarData(struct s_vartbl *r)
@@ -8563,6 +8565,7 @@ void MIPS16 ClearStack(void)
     InterruptReturn = NULL;
     PauseInterrupted = false; // a PAUSE whose interrupt ended in an error is never resumed
     IfResume = NULL;
+    Printing = NULL;
     EscapeOff = 0; // (a FUNCTION in such an argument can RUN a program)
 #ifdef PICOMITEWEB
     ExplicitOff = 0;

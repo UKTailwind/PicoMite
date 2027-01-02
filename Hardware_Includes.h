@@ -469,7 +469,7 @@ extern volatile int ConsoleTxBufTail;
  * External variables - Display and graphics
  * ============================================================================ */
 extern volatile int DISPLAY_TYPE;
-extern int MMCharPos;
+extern int MMCharPos, ConsoleLine;
 extern unsigned char *StartEditPoint;
 extern int StartEditChar;
 extern int PromptFont, PromptFC, PromptBC;

@@ -398,6 +398,50 @@ void MIPS16 __not_in_flash_func(cmd_inc)(void)
 			SyntaxError();
 	}
 }
+/* The column for POS and TAB(): where the console's line (or the file's) is, and then the text that the PRINT they are in has
+   ready. It is worked out when it is asked for, as a FUNCTION in the same line may have printed something, or changed the font.
+   MMCharPos was set to it before each item: what such a FUNCTION printed began at the wrong column and was not counted after it,
+   and a PRINT that ended in an error left its own there. On the console a comma is OPTION TAB's spaces (ConsoleTab), and on
+   LPT1:. In a file or to a COM port it stays a tab, counted to the next 8-column stop as a terminal or a file viewer shows it
+   (#37). In the statements of that FUNCTION the text counts too, as one that pads to a column needs it, until the FUNCTION has
+   begun a new line: then it is the console's column */
+struct s_printing *Printing;
+int PrintColumn(void)
+{
+	struct s_printing *pr = Printing;
+	int col = MMCharPos, tabs;
+	if (pr == NULL || (ExecDepth != pr->depth && ConsoleLine != pr->line))
+		return col;
+	tabs = ConsoleTabs();
+	if (pr->filecol)
+	{ // (a file or COM port has a column of its own: #38)
+		col = *pr->filecol;
+		tabs = 8;
+#ifdef LOADER
+		if (pr->filecol == &FileCharPos[LptFnbr])
+			tabs = TabStop();
+#endif
+	}
+	for (int i = 0; i < pr->used; i++)
+	{
+		if (pr->text[i] == '\r' || pr->text[i] == '\n')
+			col = 1;
+		else if (pr->text[i] == '\t')
+			col += tabs - (col - 1) % tabs;
+		else
+			col++;
+	}
+	return col;
+}
+/* An error is about to go to ErrNext: the PRINT that it ended, begun with the same landing in force, is over, and its record
+   goes while its stack frame is still there. A jmp_buf's ninth word is the stack pointer (newlib's, on both chips), which no two
+   landings in use share */
+#define LANDING (((uint32_t *)ErrNext)[8])
+void MIPS16 PrintAbandoned(void)
+{
+	while (Printing && Printing->landing == LANDING)
+		Printing = Printing->outer;
+}
 // the PRINT command
 #if defined(PICOMITEWEB) && !defined(rp2350)
 // (in flash on the RP2040 WebMite, whose RAM is full: the list of live locals
@@ -414,41 +458,11 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 	int i, t, fnbr;
 	int docrlf; // this is used to suppress the cr/lf if needed
 
-/* The column PRINT keeps for TAB() and POS. A comma writes a tab character.
-   On the console it is OPTION TAB's spaces (ConsoleTab), and on LPT1:. In a
-   file or to a COM port it stays a tab, counted to the next 8-column stop as
-   a terminal or a file viewer shows it (#37). */
-#define ADV_CHARPOS(ch)                                        \
-	do                                                         \
-	{                                                          \
-		if ((ch) == '\r' || (ch) == '\n')                      \
-		{                                                      \
-			charpos = 1;                                       \
-		}                                                      \
-		else if ((ch) == '\t')                                 \
-		{                                                      \
-			charpos += tabs - (charpos - 1) % tabs;            \
-		}                                                      \
-		else                                                   \
-		{                                                      \
-			charpos++;                                         \
-		}                                                      \
-	} while (0)
-
-#define ADV_CHUNK(ptr, len)                         \
-	do                                              \
-	{                                               \
-		for (int adv_i = 0; adv_i < (len); adv_i++) \
-			ADV_CHARPOS((ptr)[adv_i]);              \
-	} while (0)
-
 	getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, (unsigned char *)";,"); // this is a macro and must be the first executable stmt
 
 	//    s = 0; *s = 56;											    // for testing the exception handler
 
 	docrlf = true;
-	int charpos = MMCharPos; // Track current column for TAB() function
-	int conpos = MMCharPos;	 // the console's column, put back after a PRINT to a file or COM port
 
 	if (argc > 0 && *argv[0] == '#')
 	{ // check if the first arg is a file number
@@ -505,19 +519,9 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 		fnbr = 0; // no file number so default to the standard output
 		i = 0;
 	}
-	/* A file or COM port has a column of its own (#38): TAB() and POS in its
-	   items count from it, and the console's column is left as it was. */
-	int filecol = (fnbr >= 1 && fnbr <= MAXOPENFILES);
-	int tabs = ConsoleTabs();
-	if (filecol)
-	{
-		charpos = FileCharPos[fnbr];
-		tabs = 8;
-#ifdef LOADER
-		if (fnbr == LptFnbr)
-			tabs = TabStop();
-#endif
-	}
+	struct s_printing me = {Printing, NULL, 0, ExecDepth, 0, LANDING, NULL}; // what TAB() and POS in the items go by (PrintColumn)
+	if (fnbr >= 1 && fnbr <= MAXOPENFILES)
+		me.filecol = &FileCharPos[fnbr];
 
 	// Get initial buffer for accumulating output
 	unsigned char *outbuf = GetTempMemory(STRINGSIZE);
@@ -542,7 +546,6 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 			}
 			*bufptr++ = '\t';
 			used++;
-			ADV_CHARPOS('\t');
 			docrlf = false; // a trailing comma should suppress CR/LF
 		}
 		else if (*argv[i] == ';')
@@ -555,15 +558,12 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 			while (*p)
 			{
 				t = T_NOTYPE;
-				MMCharPos = charpos;					 // Ensure TAB() sees the current column before evaluation
+				me.text = outbuf;
+				me.used = used;
+				me.line = ConsoleLine;
+				Printing = &me;
 				p = evaluate(p, &f, &i64, &s, &t, true); // get the value and type of the argument
-				int nowtabs;
-				if (!filecol && (nowtabs = ConsoleTabs()) != tabs)
-				{ // a function in it has changed the font: the commas so far are put out with this one too
-					tabs = nowtabs;
-					charpos = conpos;
-					ADV_CHUNK(outbuf, used);
-				}
+				Printing = me.outer;
 				if (t & T_NBR)
 				{
 					*inpbuf = ' ';																				   // preload a space
@@ -584,7 +584,6 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 					strcpy((char *)bufptr, (char *)inpbuf);
 					bufptr += len;
 					used += len;
-					charpos += len; // (no tab or new line in a number)
 				}
 				else if (t & T_INT)
 				{
@@ -606,7 +605,6 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 					strcpy((char *)bufptr, (char *)inpbuf);
 					bufptr += len;
 					used += len;
-					charpos += len; // (no tab or new line in a number)
 				}
 				else if (t & T_STR)
 				{
@@ -628,7 +626,6 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 					memcpy(bufptr, cstr, len);
 					bufptr += len;
 					used += len;
-					ADV_CHUNK(cstr, len);
 				}
 				else
 					error("Attempt to print reserved word");
@@ -651,7 +648,6 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 		}
 		*bufptr++ = '\r';
 		used++;
-		ADV_CHARPOS('\r');
 #ifdef USBKEYBOARD
 		// For USB CDC host ports (COM3-COM6), send only CR, not CRLF
 		if (!(fnbr >= 1 && fnbr <= MAXOPENFILES && FileTable[fnbr].com >= 3 && FileTable[fnbr].com <= 6))
@@ -659,12 +655,18 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 		{
 			*bufptr++ = '\n';
 			used++;
-			ADV_CHARPOS('\n');
 		}
 	}
 
 	// Null terminate the C string
 	*bufptr = '\0';
+
+	// The column the line will leave, from where it starts
+	me.text = outbuf;
+	me.used = used;
+	Printing = &me;
+	int charpos = PrintColumn();
+	Printing = me.outer;
 
 	// Output the buffer - don't null terminate, use explicit lengths
 	if (used <= 255)
@@ -692,16 +694,10 @@ void MIPS16 __not_in_flash_func(cmd_print)(void)
 	if (PrintPixelMode != 0)
 		SSPrintString("\033[m");
 	PrintPixelMode = 0;
-	if (filecol)
-	{ // the file's column waits for its next PRINT; the console's is restored
-		FileCharPos[fnbr] = charpos;
-		MMCharPos = conpos;
-	}
+	if (me.filecol)
+		*me.filecol = charpos; // (the file's column waits for its next PRINT)
 	else
 		MMCharPos = charpos; // Final column state after buffered output
-
-#undef ADV_CHUNK
-#undef ADV_CHARPOS
 }
 void cmd_arrayset(void)
 {

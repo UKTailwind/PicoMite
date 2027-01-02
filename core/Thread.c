@@ -129,6 +129,7 @@ struct s_thread {
     unsigned char *ifresume;                                        // the IF that an interrupt cut short (IfResume, Commands.c)
     int pauseint, waitresume;                                       // PAUSE's and THREAD WAIT's state for an interrupt that
     long long pauseuntil, waitlimit;                                // cuts them short (PauseInterrupted, PauseUntil; WaitFor)
+    struct s_printing *printing;                                    // the PRINT it is working out the items of (Commands.c)
     uint64_t escapeoff;                                             // the levels with OPTION ESCAPE off (RawString)
 #ifdef PICOMITEWEB
     uint64_t explicitoff;                                           // and with OPTION EXPLICIT off
@@ -451,7 +452,7 @@ static void ContextSave(struct s_thread *t) {
 #endif
     t->pauseint = PauseInterrupted; t->pauseuntil = PauseUntil;     // (an interrupt may cut any thread's wait short: 4b)
     t->waitresume = WaitResume; t->waitlimit = WaitLimit; t->ifresume = IfResume;
-    t->escapeoff = EscapeOff;
+    t->escapeoff = EscapeOff; t->printing = Printing;
 #ifdef PICOMITEWEB
     t->explicitoff = ExplicitOff;
 #endif
@@ -546,7 +547,7 @@ static void ContextLoad(struct s_thread *t) {
 #endif
     PauseInterrupted = t->pauseint; PauseUntil = t->pauseuntil;
     WaitResume = t->waitresume; WaitLimit = t->waitlimit; IfResume = t->ifresume;
-    EscapeOff = t->escapeoff;
+    EscapeOff = t->escapeoff; Printing = t->printing;
 #ifdef PICOMITEWEB
     ExplicitOff = t->explicitoff;
 #endif

@@ -1250,6 +1250,7 @@ void MIPS16 cmd_psram(void)
             error("RAM slot empty"); // (before the switch: the program in memory stays)
         ProgMemory = slotmem;
         THREADS_END(); // (its threads end with the program it replaces, as CHAIN's do)
+        Printing = NULL; // (and a PRINT that this is in a FUNCTION of)
         FlashLoad = i;
         if (PrepareProgram(true))
         {
@@ -1898,6 +1899,7 @@ void MIPS16 cmd_flash(void)
             error("Flash slot empty"); // (before the switch: the program in memory stays)
         ProgMemory = slotmem;
         THREADS_END(); // (its threads end with the program it replaces, as CHAIN's do)
+        Printing = NULL; // (and a PRINT that this is in a FUNCTION of)
         FlashLoad = i;
         if (PrepareProgram(true))
         {
