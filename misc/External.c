@@ -6172,7 +6172,7 @@ void MIPS16 __not_in_flash_func(IRHandler)(void)
     case IR_WAIT_START_END:
         if (ElapsedMicroSec > 2000 && ElapsedMicroSec < 2800)
             IrState = SONY_WAIT_BIT_START; // probably a Sony remote, now wait for the first data bit
-        else if (ElapsedMicroSec > 8000 && ElapsedMicroSec < 10000)
+        else if (ElapsedMicroSec > 7000 && ElapsedMicroSec < 11500)
             IrState = NEC_WAIT_FIRST_BIT_START; // probably an NEC remote, now wait for the first data bit
         else
         {
@@ -6204,12 +6204,12 @@ void MIPS16 __not_in_flash_func(IRHandler)(void)
         IrState = SONY_WAIT_BIT_START;                // go back and wait for the next data bit
         break;
     case NEC_WAIT_FIRST_BIT_START:
-        if (ElapsedMicroSec > 1900 && ElapsedMicroSec < 2500 && LastIrBits)
+        if (ElapsedMicroSec > 1300 && ElapsedMicroSec < 3000 && LastIrBits) // (2250 is sent)
         {
             IrBits = LastIrBits; // key is held down so just repeat the last code (if it was read: LastIrBits)
             IrCount = 32;        // and signal that we are finished
         }
-        else if (ElapsedMicroSec > 4000 && ElapsedMicroSec < 5000)
+        else if (ElapsedMicroSec >= 3000 && ElapsedMicroSec < 5800) // (4500 is sent)
             LastIrBits = 0; // a new message
         else
         {
@@ -6217,31 +6217,32 @@ void MIPS16 __not_in_flash_func(IRHandler)(void)
             break;
         }
         IrState = NEC_WAIT_BIT_END; // wait for the end of this data bit
-        writeIRclock();             // reset the timer (after a repeat too: the next edge was measured from the wrong place, and the repeat lost)
+        writeIRclock();             // reset the timer: the first data bit is timed from here, the start of its pulse
         break;
     case NEC_WAIT_BIT_START:
-        if (ElapsedMicroSec < 250 || ElapsedMicroSec > 1900) // (as NEC_WAIT_BIT_END: a longer pulse is a shorter space)
+        // timed from the start of the last pulse to the start of this one, 1125 for a 0 and 2250 for a 1: a receiver near the remote makes
+        // the pulses much longer and the spaces as much shorter, and this stays right
+        if (ElapsedMicroSec < 850 || ElapsedMicroSec > 2800 || (ElapsedMicroSec > 1480 && ElapsedMicroSec < 1750))
         {
             IrReset();
             break;
         }
-        IrBits |= (ElapsedMicroSec > 840) << (31 - IrCount); // get the data bit
-        IrCount++;                                           // and increment our count
+        IrBits |= (ElapsedMicroSec > 1680) << (31 - IrCount); // get the data bit
+        IrCount++;                                            // and increment our count
         if (IrCount == 32)
             LastIrBits = IrBits; // (at every bit, half a message was given for a button by the repeats after it)
         writeIRclock();             // reset the timer
         IrState = NEC_WAIT_BIT_END; // wait for the end of this data bit
         break;
     case NEC_WAIT_BIT_END:
-        if (ElapsedMicroSec < 300 || ElapsedMicroSec > 900) // (562 is sent; receivers make it longer, 650 as a rule)
+        if (IrCount == 32)
+            break; // the pulse that ends the message: its length says nothing
+        if (ElapsedMicroSec < 200 || ElapsedMicroSec > 1500) // (562 is sent)
         {
             IrReset();
             break;
         }
-        if (IrCount == 32)
-            break;
-        writeIRclock();               // reset the timer
-        IrState = NEC_WAIT_BIT_START; // go back and wait for the next data bit
+        IrState = NEC_WAIT_BIT_START; // go back and wait for the next data bit; the timer runs on from the start of this pulse
         break;
     }
 }
